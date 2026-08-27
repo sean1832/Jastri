@@ -19,4 +19,8 @@
             <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
         </PackageReference>
     </ItemGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\Jastri.Core\Jastri.Core.csproj" />
+    </ItemGroup>
 </Project>

@@ -110,7 +110,7 @@ public sealed class Document
     {
         if (!_undoLog.TryPopRedo(out UndoRecord? record))
             return;
-        JsonPointer.Write(_root, record.Pointer, record.Old?.DeepClone());
+        JsonPointer.Write(_root, record.Pointer, record.New?.DeepClone());
         Changed?.Invoke(new DocumentChange(record.Pointer, ChangeKind.Redo));
     }
 }

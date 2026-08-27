@@ -66,6 +66,16 @@ public static class JsonPointer
     }
     
     /// <summary>
+    /// Builds the pointer of a child key. Pass an empty parent for a root key.
+    /// </summary>
+    /// <param name="parentPointer">The pointer of the containing object.</param>
+    /// <param name="key">The unescaped property name.</param>
+    public static string Child(string parentPointer, string key)
+    {
+        return parentPointer + "/" + Escape(key);
+    }
+    
+    /// <summary>
     /// Splits a pointer into unescaped segments.
     /// </summary>
     internal static string[] Parse(string pointer)

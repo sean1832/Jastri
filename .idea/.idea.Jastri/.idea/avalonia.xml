@@ -3,6 +3,7 @@
   <component name="AvaloniaProject">
     <option name="projectPerEditor">
       <map>
+        <entry key="src/Jastri.Desktop/App.axaml" value="src/Jastri.Desktop/Jastri.Desktop.csproj" />
         <entry key="src/Jastri.Desktop/MainWindow.axaml" value="src/Jastri.Desktop/Jastri.Desktop.csproj" />
       </map>
     </option>

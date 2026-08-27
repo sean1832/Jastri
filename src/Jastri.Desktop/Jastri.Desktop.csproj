@@ -3,12 +3,23 @@
         <OutputType>WinExe</OutputType>
         <AssemblyName>Jastri</AssemblyName>
         <ApplicationManifest>app.manifest</ApplicationManifest>
+        <IsAotCompatible>true</IsAotCompatible>
+        <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     </PropertyGroup>
 
     <PropertyGroup Condition="'$(Configuration)' == 'Release'">
         <PublishAot>true</PublishAot>
     </PropertyGroup>
+    
+    <ItemGroup>
+        <ProjectReference Include="..\Jastri.Core\Jastri.Core.csproj" />
+    </ItemGroup>
 
+    <ItemGroup>
+        <Folder Include="Assets\Fonts\" />
+        <AvaloniaResource Include="Assets\Fonts\*"/>
+    </ItemGroup>
+    
     <ItemGroup>
         <PackageReference Include="Avalonia" Version="12.1.1"/>
         <PackageReference Include="Avalonia.Desktop" Version="12.1.1"/>
@@ -20,7 +31,4 @@
         </PackageReference>
     </ItemGroup>
 
-    <ItemGroup>
-      <ProjectReference Include="..\Jastri.Core\Jastri.Core.csproj" />
-    </ItemGroup>
 </Project>

@@ -38,6 +38,29 @@ public class DocumentStructureTests
         return keys.ToArray();
     }
 
+    private static Document PropertiesDocument()
+    {
+        return Document.Parse("""
+            {
+              "properties": {
+                "title": { "type": "string" },
+                "count": { "type": "integer" },
+                "live": { "type": "boolean" }
+              }
+            }
+            """);
+    }
+
+    private static string[] PropertyKeys(Document document)
+    {
+        List<string> keys = [];
+        foreach (KeyValuePair<string, JsonNode?> property in (JsonObject)document.Root["properties"]!)
+        {
+            keys.Add(property.Key);
+        }
+        return keys.ToArray();
+    }
+
     // --- Insert ---
 
     [Fact]
@@ -224,10 +247,12 @@ public class DocumentStructureTests
     }
 
     [Theory]
-    [InlineData("/items/0", "/site/title")]     // different containers
-    [InlineData("/site/title", "/site/title")]  // an object, not an array
-    [InlineData("/items/9", "/items/0")]        // from out of range
-    [InlineData("/items/0", "/items/9")]        // to out of range
+    [InlineData("/items/0", "/site/title")]           // different containers
+    [InlineData("/site/title/x", "/site/title/y")]    // the parent is a scalar
+    [InlineData("/items/9", "/items/0")]              // from out of range
+    [InlineData("/items/0", "/items/9")]              // to out of range
+    [InlineData("/site/missing", "/site/title")]      // from key not present
+    [InlineData("/site/title", "/site/missing")]      // to key not present
     public void Move_BadPointers_Throw(string fromPointer, string toPointer)
     {
         Document document = SampleDocument();
@@ -253,6 +278,110 @@ public class DocumentStructureTests
         document.Move("/items/0", "/items/2");
         document.Undo();
         Assert.Equal(new[] { "a", "b", "c" }, Items(document));
+    }
+
+    // --- Move on object keys ---
+
+    [Fact]
+    public void Move_ObjectKey_Forward_ReordersKeys()
+    {
+        // The destination names the key that holds the slot now.
+        Document document = PropertiesDocument();
+        document.Move("/properties/title", "/properties/live");
+        Assert.Equal(new[] { "count", "live", "title" }, PropertyKeys(document));
+    }
+
+    [Fact]
+    public void Move_ObjectKey_Backward_ReordersKeys()
+    {
+        Document document = PropertiesDocument();
+        document.Move("/properties/live", "/properties/title");
+        Assert.Equal(new[] { "live", "title", "count" }, PropertyKeys(document));
+    }
+
+    [Fact]
+    public void Move_ObjectKey_ToDash_MovesToEnd()
+    {
+        Document document = PropertiesDocument();
+        document.Move("/properties/title", "/properties/-");
+        Assert.Equal(new[] { "count", "live", "title" }, PropertyKeys(document));
+    }
+
+    [Fact]
+    public void Move_ObjectKey_KeepsEveryValue()
+    {
+        Document document = PropertiesDocument();
+        document.Move("/properties/title", "/properties/live");
+        Assert.Equal("string", document.Root["properties"]?["title"]?["type"]?.GetValue<string>());
+        Assert.Equal("integer", document.Root["properties"]?["count"]?["type"]?.GetValue<string>());
+        Assert.Equal("boolean", document.Root["properties"]?["live"]?["type"]?.GetValue<string>());
+    }
+
+    [Fact]
+    public void Move_ObjectKey_SamePosition_DoesNothing()
+    {
+        Document document = PropertiesDocument();
+        List<DocumentChange> changes = [];
+        document.Changed += changes.Add;
+        document.Move("/properties/count", "/properties/count");
+        Assert.Empty(changes);
+        Assert.False(document.CanUndo);
+    }
+
+    [Fact]
+    public void Move_ObjectKey_FiresChanged_WithContainerPointer()
+    {
+        Document document = PropertiesDocument();
+        List<DocumentChange> changes = [];
+        document.Changed += changes.Add;
+        document.Move("/properties/title", "/properties/live");
+        Assert.Single(changes);
+        Assert.Equal("/properties", changes[0].Pointer);
+        Assert.Equal(ChangeKind.Move, changes[0].Kind);
+    }
+
+    [Fact]
+    public void Move_ObjectKey_Undo_RestoresOrder()
+    {
+        Document document = PropertiesDocument();
+        document.Move("/properties/title", "/properties/live");
+        document.Undo();
+        Assert.Equal(new[] { "title", "count", "live" }, PropertyKeys(document));
+    }
+
+    [Fact]
+    public void Move_ObjectKey_Redo_ReappliesOrder()
+    {
+        Document document = PropertiesDocument();
+        document.Move("/properties/title", "/properties/live");
+        document.Undo();
+        document.Redo();
+        Assert.Equal(new[] { "count", "live", "title" }, PropertyKeys(document));
+    }
+
+    [Fact]
+    public void Move_RootKey_ReordersTopLevel()
+    {
+        // The parent pointer is "", so this also covers the root container.
+        Document document = SampleDocument();
+        document.Move("/site", "/items");
+        Assert.Equal(new[] { "items", "site" }, RootKeys(document));
+    }
+
+    [Fact]
+    public void Move_ObjectKey_InsideABatch_UndoesWithTheRest()
+    {
+        // Adding a field then placing it is one step for the author.
+        Document document = PropertiesDocument();
+        using (document.BeginBatch())
+        {
+            document.Insert("/properties/slug", JsonNode.Parse("""{ "type": "string" }"""));
+            document.Move("/properties/slug", "/properties/count");
+        }
+
+        Assert.Equal(new[] { "title", "slug", "count", "live" }, PropertyKeys(document));
+        document.Undo();
+        Assert.Equal(new[] { "title", "count", "live" }, PropertyKeys(document));
     }
 
     // --- All four mutators together ---

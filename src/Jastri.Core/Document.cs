@@ -9,12 +9,43 @@ namespace Jastri.Core;
 public readonly record struct DocumentChange(string Pointer, ChangeKind Kind);
 
 /// <summary>
+/// Specifies whether JSON output is formatted with indentation or written compactly.
+/// </summary>
+public enum JsonFormat
+{
+    /// <summary>
+    /// Formats JSON output with indentation and line breaks for improved readability.
+    /// </summary>
+    Indented,
+
+    /// <summary>
+    /// Formats JSON output without indentation or line breaks to minimize its size.
+    /// </summary>
+    Compact
+}
+
+/// <summary>
 /// Represents a mutable JSON document with change notifications and undo/redo support.
 /// </summary>
 public sealed class Document
 {
+    private static readonly JsonSerializerOptions IndentedOptions = new() { WriteIndented = true };
+    private static readonly JsonSerializerOptions CompactOptions = new() { WriteIndented = false };
+    
     private readonly JsonNode _root;
     private readonly UndoLog _undoLog = new();
+    private string? _filePath;
+    private UndoRecord? _savedRecord;
+
+    /// <summary>
+    /// Gets the path of the file associated with this document, or <c>null</c> if the document has not been opened from or saved to a file.
+    /// </summary>
+    public string? FilePath => _filePath;
+
+    /// <summary>
+    /// Gets a value indicating whether the document contains changes that have not been saved.
+    /// </summary>
+    public bool IsDirty => !ReferenceEquals(_undoLog.NewestApplied, _savedRecord);
 
     private Document(JsonNode root)
     {
@@ -84,7 +115,57 @@ public sealed class Document
         Changed?.Invoke(new DocumentChange(pointer, ChangeKind.Set));
     }
 
-    // ----------------OPERATIONS----------------
+    // ----------------FILE OPERATIONS----------------
+
+    /// <summary>
+    /// Opens a JSON document from the specified file path.
+    /// </summary>
+    /// <param name="path">The path of the file containing the JSON document.</param>
+    /// <returns>A document initialized with the file's JSON content and associated with <paramref name="path"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="path"/> is <c>null</c>.</exception>
+    /// <exception cref="FileNotFoundException">The file specified by <paramref name="path"/> does not exist.</exception>
+    /// <exception cref="IOException">An error occurs while reading the file.</exception>
+    /// <exception cref="UnauthorizedAccessException">The caller does not have permission to read the file.</exception>
+    /// <exception cref="JsonException">The file content is not valid JSON.</exception>
+    /// <exception cref="ArgumentException">The file contains JSON <c>null</c> as its root value.</exception>
+    public static Document Open(string path)
+    {
+        Document document = Parse(File.ReadAllText(path));
+        document._filePath = path;
+        return document;
+    }
+
+    /// <summary>
+    /// Saves the document to its associated file path and marks the current state as saved.
+    /// </summary>
+    /// <param name="format">JSON output format.</param>
+    /// <exception cref="InvalidOperationException">
+    /// The document does not have an associated file path.
+    /// </exception>
+    public void Save(JsonFormat format = JsonFormat.Indented)
+    {
+        if (_filePath is null)
+            throw new InvalidOperationException("The document has no file path. Use SaveAs");
+        SaveAs(_filePath, format);
+    }
+
+    /// <summary>
+    /// Saves the document as indented JSON at the specified path and associates the document with that file.
+    /// </summary>
+    /// <param name="path">The path of the file to create or overwrite.</param>
+    /// <param name="format">JSON output format.</param>
+    public void SaveAs(string path, JsonFormat format = JsonFormat.Indented)
+    {
+        JsonSerializerOptions options = format == JsonFormat.Compact ? CompactOptions : IndentedOptions;
+        string json = _root.ToJsonString(options);
+        string tempPath = path + ".tmp";
+        File.WriteAllText(tempPath, json + Environment.NewLine);
+        File.Move(tempPath, path, overwrite: true);
+        _filePath = path;
+        _savedRecord = _undoLog.NewestApplied;
+    }
+
+    // ----------------JSON OPERATIONS----------------
 
     /// <summary>
     /// Inserts a value at the specified JSON Pointer location.

@@ -44,6 +44,16 @@ internal sealed class UndoLog
     /// </summary>
     public bool CanRedo => _redo.Count > 0;
 
+    public UndoRecord? NewestApplied
+    {
+        get
+        {
+            if (_undo.TryPeek(out UndoRecord? record))
+                return record;
+            return null;
+        }
+    }
+
     /// <summary>
     /// Adds an undo record and clears any redo records.
     /// </summary>

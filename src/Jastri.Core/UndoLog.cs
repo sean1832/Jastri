@@ -29,10 +29,18 @@ internal sealed class UndoRecord
     public JsonNode? New { get; init; }
 }
 
+/// <summary>
+/// Groups undo records that are applied or reverted as a single operation.
+/// </summary>
+internal sealed class UndoBatch
+{
+    public required IReadOnlyList<UndoRecord> Records { get; init; }
+}
+
 internal sealed class UndoLog
 {
-    private readonly Stack<UndoRecord> _undo = new();
-    private readonly Stack<UndoRecord> _redo = new();
+    private readonly Stack<UndoBatch> _undo = new();
+    private readonly Stack<UndoBatch> _redo = new();
 
     /// <summary>
     /// Gets a value indicating whether an undo operation is available.
@@ -44,11 +52,11 @@ internal sealed class UndoLog
     /// </summary>
     public bool CanRedo => _redo.Count > 0;
 
-    public UndoRecord? NewestApplied
+    public UndoBatch? NewestApplied
     {
         get
         {
-            if (_undo.TryPeek(out UndoRecord? record))
+            if (_undo.TryPeek(out UndoBatch? record))
                 return record;
             return null;
         }
@@ -57,36 +65,36 @@ internal sealed class UndoLog
     /// <summary>
     /// Adds an undo record and clears any redo records.
     /// </summary>
-    /// <param name="record">The undo record to add.</param>
-    public void Push(UndoRecord record)
+    /// <param name="batch">The undo record to add.</param>
+    public void Push(UndoBatch batch)
     {
-        _undo.Push(record);
+        _undo.Push(batch);
         _redo.Clear();
     }
 
     /// <summary>
     /// Attempts to remove the most recent undo record and restore it to the redo stack.
     /// </summary>
-    /// <param name="record">When this method returns <see langword="true"/>, contains the undo record that was removed; otherwise, <see langword="null"/>.</param>
+    /// <param name="batch">When this method returns <see langword="true"/>, contains the undo record that was removed; otherwise, <see langword="null"/>.</param>
     /// <returns><see langword="true"/> if an undo record was available and removed; otherwise, <see langword="false"/>.</returns>
-    public bool TryPopUndo([NotNullWhen(true)] out UndoRecord? record)
+    public bool TryPopUndo([NotNullWhen(true)] out UndoBatch? batch)
     {
-        if (!_undo.TryPop(out record))
+        if (!_undo.TryPop(out batch))
             return false;
-        _redo.Push(record);
+        _redo.Push(batch);
         return true;
     }
 
     /// <summary>
     /// Attempts to remove the most recent redo record and restore it to the undo stack.
     /// </summary>
-    /// <param name="record">When this method returns <see langword="true"/>, contains the redo record that was removed; otherwise, <see langword="null"/>.</param>
+    /// <param name="batch">When this method returns <see langword="true"/>, contains the redo record that was removed; otherwise, <see langword="null"/>.</param>
     /// <returns><see langword="true"/> if a redo record was available and removed; otherwise, <see langword="false"/>.</returns>
-    public bool TryPopRedo([NotNullWhen(true)] out UndoRecord? record)
+    public bool TryPopRedo([NotNullWhen(true)] out UndoBatch? batch)
     {
-        if (!_redo.TryPop(out record))
+        if (!_redo.TryPop(out batch))
             return false;
-        _undo.Push(record);
+        _undo.Push(batch);
         return true;
     }
 }

@@ -25,6 +25,27 @@ public enum JsonFormat
 }
 
 /// <summary>
+/// Represents an active compound-edit scope that completes its associated batch when disposed.
+/// </summary>
+public readonly struct BatchScope : IDisposable
+{
+    private readonly Document? _document;
+
+    internal BatchScope(Document document)
+    {
+        _document = document;
+    }
+
+    /// <summary>
+    /// Completes the associated batch, committing its accumulated edits as a single undoable operation.
+    /// </summary>
+    public void Dispose()
+    {
+        _document?.EndBatch();
+    }
+}
+
+/// <summary>
 /// Represents a mutable JSON document with change notifications and undo/redo support.
 /// </summary>
 public sealed class Document
@@ -35,7 +56,11 @@ public sealed class Document
     private readonly JsonNode _root;
     private readonly UndoLog _undoLog = new();
     private string? _filePath;
-    private UndoRecord? _savedRecord;
+    private UndoBatch? _savedBatch;
+
+    private readonly List<UndoRecord> _batchRecords = [];
+    private readonly List<DocumentChange> _batchChanges = [];
+    private int _batchDepth;
 
     private JsonNode? _schemaRoot;
     private FieldSchema? _schema;
@@ -48,7 +73,7 @@ public sealed class Document
     /// <summary>
     /// Gets a value indicating whether the document contains changes that have not been saved.
     /// </summary>
-    public bool IsDirty => !ReferenceEquals(_undoLog.NewestApplied, _savedRecord);
+    public bool IsDirty => !ReferenceEquals(_undoLog.NewestApplied, _savedBatch);
 
     private Document(JsonNode root)
     {
@@ -166,9 +191,10 @@ public sealed class Document
             New = value?.DeepClone()
         };
         JsonPointer.Write(_root, pointer, value?.DeepClone());
-        _undoLog.Push(record);
-        Changed?.Invoke(new DocumentChange(pointer, ChangeKind.Set));
+        PushRecord(record);
+        Notify(new DocumentChange(pointer, ChangeKind.Set));
     }
+    
 
     // ----------------FILE OPERATIONS----------------
 
@@ -220,7 +246,7 @@ public sealed class Document
         File.WriteAllText(tempPath, json + Environment.NewLine);
         File.Move(tempPath, path, overwrite: true);
         _filePath = path;
-        _savedRecord = _undoLog.NewestApplied;
+        _savedBatch = _undoLog.NewestApplied;
     }
 
     // ----------------JSON OPERATIONS----------------
@@ -255,7 +281,7 @@ public sealed class Document
                 throw new ArgumentException($"Parent is not a container: {pointer}");
         }
         PushContainerRecord(parentPointer, before, parent);
-        Changed?.Invoke(new DocumentChange(parentPointer, ChangeKind.Insert));
+        Notify(new DocumentChange(parentPointer, ChangeKind.Insert));
     }
 
     /// <summary>
@@ -288,7 +314,7 @@ public sealed class Document
                 throw new ArgumentException($"Parent is not a container: {pointer}");
         }
         PushContainerRecord(parentPointer, before, parent);
-        Changed?.Invoke(new DocumentChange(parentPointer, ChangeKind.Remove));
+        Notify(new DocumentChange(parentPointer, ChangeKind.Insert));
     }
 
     /// <summary>
@@ -322,7 +348,42 @@ public sealed class Document
         jsonArray.RemoveAt(fromIndex);   // RemoveAt detaches the node, so it can be re-inserted
         jsonArray.Insert(toIndex, moved);
         PushContainerRecord(fromParentPointer, before, jsonArray);
-        Changed?.Invoke(new DocumentChange(fromParentPointer, ChangeKind.Move));
+        Notify(new DocumentChange(fromParentPointer, ChangeKind.Insert));
+    }
+
+    // ----------------COMPOUND EDIT----------------
+    /// <summary>
+    /// Starts a compound edit so that every mutation until the scope is disposed undoes and redoes as one step.
+    /// </summary>
+    /// <returns>A scope that closes the compound edit when disposed.</returns>
+    /// <remarks>
+    /// Changed does not fire during the batch. The collected events fire in order when the batch closes,
+    /// so a listener never sees a half finished edit. A nested batch joins the outermost one.
+    /// </remarks>
+    public BatchScope BeginBatch()
+    {
+        _batchDepth++;
+        return new BatchScope(this);
+    }
+
+    internal void EndBatch()
+    {
+        if (_batchDepth == 0)
+            return;
+        _batchDepth--;
+        if (_batchDepth > 0)
+            return;
+
+        if (_batchRecords.Count > 0)
+        {
+            _undoLog.Push(new UndoBatch { Records = _batchRecords.ToArray() });
+            _batchRecords.Clear();
+        }
+        foreach (DocumentChange change in _batchChanges)
+        {
+            Changed?.Invoke(change);
+        }
+        _batchChanges.Clear();
     }
     
     // ----------------UNDO / REDO----------------
@@ -336,10 +397,19 @@ public sealed class Document
     /// </remarks>
     public void Undo()
     {
-        if (!_undoLog.TryPopUndo(out UndoRecord? record))
+        if (_batchDepth > 0)
+            throw new InvalidOperationException("Cannot undo inside a batch.");
+        if (!_undoLog.TryPopUndo(out UndoBatch? batch))
             return;
-        Apply(record, record.Old);
-        Changed?.Invoke(new DocumentChange(record.Pointer, ChangeKind.Undo));
+
+        for (int index = batch.Records.Count - 1; index >= 0; index--)
+        {
+            Apply(batch.Records[index], batch.Records[index].Old);
+        }
+        for (int index = batch.Records.Count - 1; index >= 0; index--)
+        {
+            Changed?.Invoke(new DocumentChange(batch.Records[index].Pointer, ChangeKind.Undo));
+        }
     }
 
     /// <summary>
@@ -351,13 +421,42 @@ public sealed class Document
     /// </remarks>
     public void Redo()
     {
-        if (!_undoLog.TryPopRedo(out UndoRecord? record))
+        if (_batchDepth > 0)
+            throw new InvalidOperationException("Cannot redo inside a batch.");
+        if (!_undoLog.TryPopRedo(out UndoBatch? batch))
             return;
-        Apply(record, record.New);
-        Changed?.Invoke(new DocumentChange(record.Pointer, ChangeKind.Redo));
+
+        for (int index = 0; index < batch.Records.Count; index++)
+        {
+            Apply(batch.Records[index], batch.Records[index].New);
+        }
+        for (int index = 0; index < batch.Records.Count; index++)
+        {
+            Changed?.Invoke(new DocumentChange(batch.Records[index].Pointer, ChangeKind.Redo));
+        }
     }
 
     // ----------------HELPERS----------------
+    
+    private void PushRecord(UndoRecord record)
+    {
+        if (_batchDepth > 0)
+        {
+            _batchRecords.Add(record);
+            return;
+        }
+        _undoLog.Push(new UndoBatch{ Records = [record]});
+    }
+    
+    private void Notify(DocumentChange change)
+    {
+        if (_batchDepth > 0)
+        {
+            _batchChanges.Add(change);
+            return;
+        }
+        Changed?.Invoke(change);
+    }
 
     private void Apply(UndoRecord record, JsonNode? value)
     {
@@ -409,7 +508,7 @@ public sealed class Document
     
     private void PushContainerRecord(string containerPointer, JsonNode before, JsonNode container)
     {
-        _undoLog.Push(new UndoRecord
+        PushRecord(new UndoRecord
         {
             Shape = UndoShape.ReplaceContainer,
             Pointer = containerPointer,

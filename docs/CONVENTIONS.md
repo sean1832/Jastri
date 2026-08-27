@@ -7,7 +7,7 @@ ARCHITECTURE.md says what to build. This file says where code lives and what to 
 ```
 src/
   Jastri.Core/       flat
-  Jastri.Desktop/    ViewModels/, Views/
+  Jastri.Desktop/    ViewModels/, Views/, Theme/, Assets/
   Jastri.Test/       flat
 docs/                design docs
 ```
@@ -16,6 +16,12 @@ docs/                design docs
   genuinely separate concern, never to sort files by kind.
 - Desktop groups by role: view models under `ViewModels/`, XAML under `Views/`.
   Namespace follows folder: `Jastri.Desktop.ViewModels`.
+- `Theme/` holds tokens and styles. `Tokens.axaml` is a `ResourceDictionary` of
+  colours and sizes. A styles file has a `Styles` root and is loaded with
+  `StyleInclude`. Mixing the two roots is the most common paste error.
+- `Assets/` holds files that ship inside the binary, such as fonts.
+- A view names classes. The theme names colours. A view holds no `StaticResource`
+  brush and no literal colour.
 
 ## Type placement
 

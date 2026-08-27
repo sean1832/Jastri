@@ -37,6 +37,9 @@ public sealed class Document
     private string? _filePath;
     private UndoRecord? _savedRecord;
 
+    private JsonNode? _schemaRoot;
+    private FieldSchema? _schema;
+
     /// <summary>
     /// Gets the path of the file associated with this document, or <c>null</c> if the document has not been opened from or saved to a file.
     /// </summary>
@@ -73,19 +76,42 @@ public sealed class Document
     public bool CanRedo => _undoLog.CanRedo;
 
     /// <summary>
+    /// Gets the schema that describes the structure, fields, and constraints of the document's JSON content.
+    /// If no schema was provided, a schema is inferred from the document content.
+    /// </summary>
+    public FieldSchema Schema
+    {
+        get
+        {
+            if (_schema is null)
+            {
+                _schemaRoot ??= SchemaInference.Infer(_root);
+                _schema = SchemaParser.Parse(_schemaRoot);
+            }
+            return _schema;
+        }
+    }
+
+    // ----------------IN-MEMORY-READ/WRITE----------------
+
+    /// <summary>
     /// Parses JSON text into a document.
     /// </summary>
     /// <param name="json">The JSON text to parse. The root value cannot be JSON <c>null</c>.</param>
+    /// <param name="schemaJson">Schema that describe the JSON.</param>
     /// <returns>A document containing the parsed JSON root.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="json"/> is <c>null</c>.</exception>
     /// <exception cref="JsonException">The supplied text is not valid JSON.</exception>
     /// <exception cref="ArgumentException">The parsed JSON root is <c>null</c>.</exception>
-    public static Document Parse(string json)
+    public static Document Parse(string json, string? schemaJson = null)
     {
         JsonNode? root = JsonNode.Parse(json);
         if (root is null)
             throw new ArgumentException("The document root cannot be JSON null.");
-        return new Document(root);
+        var document = new Document(root);
+        if (schemaJson is not null)
+            document._schemaRoot = JsonNode.Parse(schemaJson);
+        return document;
     }
 
     /// <summary>
@@ -131,6 +157,9 @@ public sealed class Document
     public static Document Open(string path)
     {
         Document document = Parse(File.ReadAllText(path));
+        string schemaPath = Path.ChangeExtension(path, ".schema.json");
+        if (File.Exists(schemaPath))
+            document._schemaRoot = JsonNode.Parse(File.ReadAllText(schemaPath));
         document._filePath = path;
         return document;
     }

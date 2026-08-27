@@ -35,6 +35,20 @@ internal static class JsonPointer
     /// </summary>
     public static JsonNode? Resolve(JsonNode root, string pointer)
     {
+        TryResolve(root, pointer, out JsonNode? result);
+        return result;
+    }
+
+    /// <summary>
+    /// Attempts to resolve an RFC 6901 JSON Pointer against the specified JSON node tree.
+    /// </summary>
+    /// <param name="root">The root node from which to resolve the pointer.</param>
+    /// <param name="pointer">The JSON Pointer to resolve.</param>
+    /// <param name="result">When this method returns <see langword="true"/>, contains the resolved node, which may be <see langword="null"/> for a JSON null value; otherwise, <see langword="null"/>.</param>
+    /// <returns><see langword="true"/> if the pointer resolves successfully; otherwise, <see langword="false"/>.</returns>
+    public static bool TryResolve(JsonNode root, string pointer, out JsonNode? result)
+    {
+        result = null;
         JsonNode? current = root;
         foreach (string segment in Parse(pointer))
         {
@@ -43,22 +57,64 @@ internal static class JsonPointer
                 case JsonObject jsonObject:
                 {
                     if (!jsonObject.TryGetPropertyValue(segment, out current))
-                        return null;
+                        return false;
                     break;
                 }
                 case JsonArray jsonArray:
                 {
                     if (!TryParseIndex(segment, out int itemIndex) || itemIndex >= jsonArray.Count)
-                        return null;
+                        return false;
                     current = jsonArray[itemIndex];
                     break;
                 }
                 default:
-                    return null;
+                    return false;
             }
         }
+        result = current;
+        return true;
+    }
 
-        return current;
+    /// <summary>
+    /// Replaces the JSON value at the specified pointer. The target must already exist.
+    /// </summary>
+    /// <param name="root">The root node of the JSON tree to modify.</param>
+    /// <param name="pointer">The RFC 6901 JSON Pointer identifying an existing object property or array element.</param>
+    /// <param name="value">The value to assign at the specified pointer. This value may be <see langword="null"/>.</param>
+    /// <exception cref="ArgumentException">
+    /// Thrown when the pointer targets the root, does not resolve to an existing value, has no resolvable parent,
+    /// or has a parent that is not a JSON object or array.
+    /// </exception>
+    public static void Write(JsonNode root, string pointer, JsonNode? value)
+    {
+        string[] segments = Parse(pointer);
+        if (segments.Length == 0)
+            throw new ArgumentException("Cannot write to the root.");
+
+        string parentPointer = pointer[..pointer.LastIndexOf('/')];
+        if (!TryResolve(root, parentPointer, out JsonNode? parent))
+            throw new ArgumentException($"No parent at pointer: {pointer}");
+
+        string lastSegment = segments[^1];
+        switch (parent)
+        {
+            case JsonObject jsonObject:
+            {
+                if (!jsonObject.ContainsKey(lastSegment))
+                    throw new ArgumentException($"No value at pointer: {pointer}");
+                jsonObject[lastSegment] = value;
+                break;
+            }
+            case JsonArray jsonArray:
+            {
+                if (!TryParseIndex(lastSegment, out int itemIndex) || itemIndex >= jsonArray.Count)
+                    throw new ArgumentException($"No element at pointer: {pointer}");
+                jsonArray[itemIndex] = value;
+                break;
+            }
+            default:
+                throw new ArgumentException($"Parent is not a container at pointer: {pointer}");
+        }
     }
     
     /// <summary>

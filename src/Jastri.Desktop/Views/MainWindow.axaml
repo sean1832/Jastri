@@ -1,0 +1,122 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="800"
+        x:Class="Jastri.Desktop.Views.MainWindow"
+        Title="Jastri"
+        Width="1280" Height="800" MinWidth="900" MinHeight="560">
+    
+        <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+                <!-- ===== Menu bar ===== -->
+                <Border Grid.Row="0" Classes="menuBar">
+                        <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                                        <!-- LOGO -->
+                                        <Border Classes="logoMark">
+                                                <TextBlock Classes="mono" Text="J" Foreground="White"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <TextBlock Text="Jastri" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <TextBlock Classes="menu" Text="File"/>
+                                <TextBlock Classes="menu" Text="Edit"/>
+                                <TextBlock Classes="menu" Text="View"/>
+                                <TextBlock Classes="menu" Text="Help"/>
+                        </StackPanel>
+                </Border>
+                
+                <!-- ===== Tab strip ===== -->
+                <Border Grid.Row="1" Classes="tabStrip">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
+                                <Border Classes="tab">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <Ellipse Classes="dirtyDot"/>
+                                                <TextBlock Text="content.json" FontSize="12.5"/>
+                                                <TextBlock Classes="mono" Text="x"/>
+                                        </StackPanel>
+                                </Border>
+                        </StackPanel>
+                </Border>
+                
+                <!-- ===== Toolbar ===== -->
+                <Border Grid.Row="2" Classes="toolbar">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                                <Button Classes="tool" Content="Open"/>
+                                <Button Classes="tool" Content="Save"/>
+                                <Border Classes="divider"/>
+                                <Button Classes="tool" Content="Undo"/>
+                                <Button Classes="tool" Content="Redo"/>
+                                <Border Classes="divider"/>
+                                <Border Classes="segmentGroup">
+                                        <StackPanel Orientation="Horizontal" Spacing="2">
+                                                <Button Classes="segment on" Content="Edit"/>
+                                                <Button Classes="segment" Content="Design"/>
+                                        </StackPanel>
+                                </Border>
+                        </StackPanel>
+                </Border>
+                
+                <!-- ===== Body ===== -->
+                <Grid Grid.Row="3" ColumnDefinitions="240,*,280">
+
+                    <Border Grid.Column="0" Classes="dock left">
+                        <DockPanel>
+                            <Border DockPanel.Dock="Top" Classes="panelHead">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Classes="panelHead" Text="EXPLORER"/>
+                                    <TextBlock Grid.Column="1" Classes="mono" Text="content.json"/>
+                                </Grid>
+                            </Border>
+                            <ScrollViewer Classes="panelBody">
+                                <TextBlock Classes="placeholder" Text="Tree, phase 5"/>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Border>
+
+                    <ScrollViewer Grid.Column="1" Classes="workspace">
+                        <StackPanel Classes="stack">
+                            <StackPanel Orientation="Horizontal" Spacing="14">
+                                <TextBlock Classes="docTitle" Text="My little site"/>
+                                <TextBlock Classes="mono" Text="content.json" VerticalAlignment="Bottom"/>
+                            </StackPanel>
+                            <TextBlock Classes="placeholder" Text="Form, phase 2"/>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <Border Grid.Column="2" Classes="dock right">
+                        <Grid RowDefinitions="*,180">
+                            <DockPanel Grid.Row="0">
+                                <Border DockPanel.Dock="Top" Classes="panelHead">
+                                    <TextBlock Classes="panelHead" Text="FIELD SETTINGS"/>
+                                </Border>
+                                <ScrollViewer Classes="panelBody">
+                                    <TextBlock Classes="placeholder" Text="Settings, phase 6"/>
+                                </ScrollViewer>
+                            </DockPanel>
+
+                            <DockPanel Grid.Row="1">
+                                <Border DockPanel.Dock="Top" Classes="panelHead stacked">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Classes="panelHead" Text="PROBLEMS"/>
+                                        <TextBlock Grid.Column="1" Classes="mono" Text="0"/>
+                                    </Grid>
+                                </Border>
+                                <ScrollViewer Classes="panelBody">
+                                    <TextBlock Classes="placeholder" Text="Problems, phase 4"/>
+                                </ScrollViewer>
+                            </DockPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+                
+                <!-- ===== Status bar ===== -->
+                <Border Grid.Row="4" Classes="statusBar">
+                    <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                        <TextBlock Grid.Column="0" Classes="mono" Text="/"/>
+                        <TextBlock Grid.Column="1" Classes="status" Text="No problems" Margin="16,0,0,0"/>
+                        <TextBlock Grid.Column="3" Classes="mono" Text="UTF-8 . Indented"/>
+                    </Grid>
+                </Border>
+        </Grid>
+</Window>

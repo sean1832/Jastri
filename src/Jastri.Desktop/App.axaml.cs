@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Jastri.Desktop.Views;
 
 namespace Jastri.Desktop;
 

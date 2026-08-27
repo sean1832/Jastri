@@ -5,8 +5,11 @@
       <map>
         <entry key="src/Jastri.Desktop/App.axaml" value="src/Jastri.Desktop/Jastri.Desktop.csproj" />
         <entry key="src/Jastri.Desktop/MainWindow.axaml" value="src/Jastri.Desktop/Jastri.Desktop.csproj" />
+        <entry key="src/Jastri.Desktop/Theme/Chome.axaml" value="src/Jastri.Desktop/Jastri.Desktop.csproj" />
+        <entry key="src/Jastri.Desktop/Theme/Chrome.axaml" value="src/Jastri.Desktop/Jastri.Desktop.csproj" />
         <entry key="src/Jastri.Desktop/Theme/Token.axaml" value="src/Jastri.Desktop/Jastri.Desktop.csproj" />
         <entry key="src/Jastri.Desktop/Theme/Tokens.axaml" value="src/Jastri.Desktop/Jastri.Desktop.csproj" />
+        <entry key="src/Jastri.Desktop/Views/MainWindow.axaml" value="src/Jastri.Desktop/Jastri.Desktop.csproj" />
       </map>
     </option>
   </component>

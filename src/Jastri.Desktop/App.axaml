@@ -13,6 +13,7 @@
              
     <Application.Styles>
         <FluentTheme />
+        <StyleInclude Source="avares://Jastri/Theme/Chrome.axaml"/>
         <!-- Font and size inherit down the tree, so one setter covers the app. -->
         <Style Selector="Window">
             <Setter Property="FontFamily" Value="{StaticResource JastriFontFamily}"/>

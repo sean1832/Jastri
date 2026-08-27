@@ -1,0 +1,169 @@
+﻿<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Design.PreviewWith>
+        <Border Padding="20">
+            <!-- Add Controls for Previewer Here -->
+        </Border>
+    </Design.PreviewWith>
+
+    <!-- ===== Menu bar ===== -->
+    <Style Selector="Border.menuBar">
+        <Setter Property="Height" Value="34"/>
+        <Setter Property="Padding" Value="10,0"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineSoftBrush}"/>
+        <Setter Property="BorderThickness" Value="0,0,0,1"/>
+    </Style>
+    <Style Selector="Border.logoMark">
+        <Setter Property="Width" Value="16"/>
+        <Setter Property="Height" Value="16"/>
+        <Setter Property="CornerRadius" Value="4"/>
+        <Setter Property="Background" Value="{StaticResource JastriAccentBrush}"/>
+    </Style>
+    <Style Selector="TextBlock.menu">
+        <Setter Property="Foreground" Value="{StaticResource JastriTextDimBrush}"/>
+        <Setter Property="Padding" Value="9,4"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TextBlock.menu:pointerover">
+        <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
+    </Style>
+
+    <!-- ===== Tab strip ===== -->
+    <Style Selector="Border.tabStrip">
+        <Setter Property="Padding" Value="10,6,10,0"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
+        <Setter Property="BorderThickness" Value="0,0,0,1"/>
+    </Style>
+    <Style Selector="Border.tab">
+        <Setter Property="Padding" Value="14,7"/>
+        <Setter Property="CornerRadius" Value="7,7,0,0"/>
+        <Setter Property="Background" Value="{StaticResource JastriPanelBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
+        <Setter Property="BorderThickness" Value="1,1,1,0"/>
+    </Style>
+    <Style Selector="Ellipse.dirtyDot">
+        <Setter Property="Width" Value="6"/>
+        <Setter Property="Height" Value="6"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Fill" Value="{StaticResource JastriAccentBrush}"/>
+    </Style>
+
+    <!-- ===== Toolbar ===== -->
+    <Style Selector="Border.toolbar">
+        <Setter Property="Padding" Value="10,6"/>
+        <Setter Property="Background" Value="{StaticResource JastriPanelBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
+        <Setter Property="BorderThickness" Value="0,0,0,1"/>
+    </Style>
+    <Style Selector="Border.divider">
+        <Setter Property="Width" Value="1"/>
+        <Setter Property="Height" Value="16"/>
+        <Setter Property="Margin" Value="6,0"/>
+        <Setter Property="Background" Value="{StaticResource JastriLineBrush}"/>
+    </Style>
+    <Style Selector="Button.tool">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextDimBrush}"/>
+        <Setter Property="FontSize" Value="12.5"/>
+        <Setter Property="Padding" Value="10,5"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
+    </Style>
+    <!-- Fluent paints the button state on the inner presenter, so the selector must reach it. -->
+    <Style Selector="Button.tool:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
+        <Setter Property="TextBlock.Foreground" Value="{StaticResource JastriTextBrush}"/>
+    </Style>
+    <Style Selector="Border.segmentGroup">
+        <Setter Property="Padding" Value="2"/>
+        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
+        <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
+    </Style>
+    <Style Selector="Button.segment">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextDimBrush}"/>
+        <Setter Property="FontSize" Value="12.5"/>
+        <Setter Property="Padding" Value="12,3"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="CornerRadius" Value="4"/>
+    </Style>
+    <Style Selector="Button.segment.on">
+        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
+    </Style>
+
+    <!-- ===== Docks ===== -->
+    <Style Selector="Border.dock">
+        <Setter Property="Background" Value="{StaticResource JastriPanelBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
+    </Style>
+    <Style Selector="Border.dock.left">
+        <Setter Property="BorderThickness" Value="0,0,1,0"/>
+    </Style>
+    <Style Selector="Border.dock.right">
+        <Setter Property="BorderThickness" Value="1,0,0,0"/>
+    </Style>
+    <Style Selector="Border.panelHead">
+        <Setter Property="Padding" Value="12,8"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineSoftBrush}"/>
+        <Setter Property="BorderThickness" Value="0,0,0,1"/>
+    </Style>
+    <!-- A panel stacked under another needs a rule above it too. -->
+    <Style Selector="Border.panelHead.stacked">
+        <Setter Property="BorderThickness" Value="0,1,0,1"/>
+    </Style>
+    <Style Selector="ScrollViewer.panelBody">
+        <Setter Property="Padding" Value="8"/>
+    </Style>
+    <!-- Uppercase is typed into the view. Avalonia has no text-transform. -->
+    <Style Selector="TextBlock.panelHead">
+        <Setter Property="FontSize" Value="10.5"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="LetterSpacing" Value="1.05"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextDimBrush}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+
+    <!-- ===== Workspace ===== -->
+    <Style Selector="ScrollViewer.workspace">
+        <Setter Property="Background" Value="{StaticResource JastriChromeBrush}"/>
+    </Style>
+    <Style Selector="StackPanel.stack">
+        <Setter Property="Margin" Value="28,20,28,80"/>
+        <Setter Property="Spacing" Value="15"/>
+        <Setter Property="MaxWidth" Value="720"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+    </Style>
+    <Style Selector="TextBlock.docTitle">
+        <Setter Property="FontSize" Value="19"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+
+    <!-- ===== Status bar ===== -->
+    <Style Selector="Border.statusBar">
+        <Setter Property="Height" Value="26"/>
+        <Setter Property="Padding" Value="12,0"/>
+        <Setter Property="Background" Value="{StaticResource JastriPanelBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
+        <Setter Property="BorderThickness" Value="0,1,0,0"/>
+    </Style>
+    <Style Selector="TextBlock.status">
+        <Setter Property="FontSize" Value="{StaticResource JastriFontSizeSmall}"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextDimBrush}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+
+    <!-- ===== Shared text ===== -->
+    <Style Selector="TextBlock.mono">
+        <Setter Property="FontFamily" Value="{StaticResource JastriMonoFontFamily}"/>
+        <Setter Property="FontSize" Value="{StaticResource JastriFontSizeSmall}"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextFaintBrush}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TextBlock.placeholder">
+        <Setter Property="Foreground" Value="{StaticResource JastriTextFaintBrush}"/>
+    </Style>
+</Styles>

@@ -1,6 +1,6 @@
 using Avalonia.Controls;
 
-namespace Jastri.Desktop;
+namespace Jastri.Desktop.Views;
 
 public partial class MainWindow : Window
 {

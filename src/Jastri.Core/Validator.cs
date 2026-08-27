@@ -157,6 +157,9 @@ internal sealed class Validator
         }
         foreach (FieldSchema child in schema.Children)
         {
+            if (child.IsSeparator)
+                continue; // separator is visual only, can never be wrong
+            
             string childPointer = pointer + "/" + JsonPointer.Escape(child.Key);
             if (!jsonObject.TryGetPropertyValue(child.Key, out JsonNode? childData))
             {

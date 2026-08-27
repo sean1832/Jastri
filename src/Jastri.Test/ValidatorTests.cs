@@ -155,6 +155,53 @@ public class ValidatorTests
         Assert.Equal("/a~1b", errors[0].Pointer);
     }
 
+    // --- Separator and hidden ---
+
+    private const string LayoutSchemaJson = """
+        {
+          "type": "object",
+          "required": ["_sep_1", "draft"],
+          "properties": {
+            "_sep_1": { "x-widget": "separator", "title": "Publishing" },
+            "draft": { "type": "boolean", "x-hidden": true },
+            "level": { "type": "integer", "x-hidden": true, "maximum": 10 }
+          }
+        }
+        """;
+
+    [Fact]
+    public void Validate_Separator_IsSkipped()
+    {
+        // A separator holds no value, so a missing key is not a problem even when required lists it.
+        Document document = Document.Parse("""{ "draft": true }""", LayoutSchemaJson);
+        Assert.Empty(document.Validate());
+    }
+
+    [Fact]
+    public void Validate_Separator_WithStrayDataValue_IsStillSkipped()
+    {
+        Document document = Document.Parse("""{ "_sep_1": 123, "draft": true }""", LayoutSchemaJson);
+        Assert.Empty(document.Validate());
+    }
+
+    [Fact]
+    public void Validate_HiddenField_StillChecksRules()
+    {
+        // Hiding a field must not let it become an invisible broken field.
+        Document document = Document.Parse("""{ "draft": true, "level": 99 }""", LayoutSchemaJson);
+        ValidationError error = Single(document);
+        Assert.Equal("/level", error.Pointer);
+    }
+
+    [Fact]
+    public void Validate_HiddenRequiredField_IsStillRequired()
+    {
+        Document document = Document.Parse("""{ }""", LayoutSchemaJson);
+        ValidationError error = Single(document);
+        Assert.Equal("/draft", error.Pointer);
+        Assert.Contains("required", error.Message);
+    }
+
     // --- One field ---
 
     [Fact]

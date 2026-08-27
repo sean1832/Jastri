@@ -178,6 +178,69 @@ public class SchemaParserTests
         Assert.Equal("original", parsed.Default?.GetValue<string>());
     }
 
+    // --- Separator and hidden ---
+
+    private const string LayoutSchemaJson = """
+        {
+          "type": "object",
+          "properties": {
+            "_sep_1": { "x-widget": "separator", "title": "Publishing" },
+            "title": { "type": "string" },
+            "draft": { "type": "boolean", "x-hidden": true },
+            "shown": { "type": "boolean", "x-hidden": false }
+          }
+        }
+        """;
+
+    private static FieldSchema ParseLayout()
+    {
+        return SchemaParser.Parse(JsonNode.Parse(LayoutSchemaJson)!);
+    }
+
+    [Fact]
+    public void Parse_SeparatorWidget_SetsIsSeparator()
+    {
+        Assert.True(Child(ParseLayout(), "_sep_1").IsSeparator);
+    }
+
+    [Fact]
+    public void Parse_SeparatorKeepsItsTitle()
+    {
+        // The title is the caption drawn on the rule.
+        Assert.Equal("Publishing", Child(ParseLayout(), "_sep_1").Label);
+    }
+
+    [Fact]
+    public void Parse_OtherWidget_IsNotASeparator()
+    {
+        Assert.False(Child(ParseSample(), "colour").IsSeparator);
+    }
+
+    [Fact]
+    public void Parse_HiddenTrue_SetsHidden()
+    {
+        Assert.True(Child(ParseLayout(), "draft").Hidden);
+    }
+
+    [Fact]
+    public void Parse_HiddenFalse_IsNotHidden()
+    {
+        Assert.False(Child(ParseLayout(), "shown").Hidden);
+    }
+
+    [Fact]
+    public void Parse_NoHiddenKeyword_IsNotHidden()
+    {
+        Assert.False(Child(ParseLayout(), "title").Hidden);
+    }
+
+    [Fact]
+    public void Parse_HiddenAndSeparator_AreKnownKeywords()
+    {
+        Assert.Empty(Child(ParseLayout(), "_sep_1").UnknownKeywords);
+        Assert.Empty(Child(ParseLayout(), "draft").UnknownKeywords);
+    }
+
     // --- Unknown keywords ---
 
     [Fact]

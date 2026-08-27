@@ -7,11 +7,13 @@ namespace Jastri.Core;
 /// </summary>
 internal static class SchemaParser
 {
+    private const string SeparatorWidget = "separator";
+    
     private static readonly HashSet<string> KnownKeywords = new(StringComparer.Ordinal)
     {
         "type", "title", "description", "default", "required", "properties", "items",
         "enum", "minimum", "maximum", "multipleOf", "minLength", "maxLength",
-        "pattern", "format", "x-widget",
+        "pattern", "format", "x-widget", "x-hidden",
     };
 
     /// <summary>
@@ -56,7 +58,8 @@ internal static class SchemaParser
             if (!KnownKeywords.Contains(member.Key))
                 unknownKeywords.Add(member.Key);
         }
-
+        
+        string? widget = ReadString(node, "x-widget");
         return new FieldSchema
         {
             Key = key,
@@ -75,7 +78,9 @@ internal static class SchemaParser
             MaxLength = ReadInt(node, "maxLength"),
             Pattern = ReadString(node, "pattern"),
             Format = ReadString(node, "format"),
-            Widget = ReadString(node, "x-widget"),
+            Widget = widget,
+            IsSeparator = widget == SeparatorWidget,
+            Hidden = ReadBool(node, "x-hidden"),
             UnknownKeywords = unknownKeywords,
         };
     }
@@ -132,5 +137,12 @@ internal static class SchemaParser
         if (node[key] is JsonValue value && value.TryGetValue(out int number))
             return number;
         return null;
+    }
+    
+    private static bool ReadBool(JsonObject node, string key)
+    {
+        if (node[key] is JsonValue value && value.TryGetValue(out bool flag))
+            return flag;
+        return false;
     }
 }

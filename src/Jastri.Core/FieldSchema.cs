@@ -76,6 +76,12 @@ public sealed class FieldSchema
 
     /// <summary>The x-widget override, such as colour, or null.</summary>
     public string? Widget { get; internal init; }
+    
+    /// <summary>True when the field is a visual rule in the form and holds no data value.</summary>
+    public bool IsSeparator { get; internal init; }
+
+    /// <summary>True when the form does not show the field. The data and the rules are untouched.</summary>
+    public bool Hidden { get; internal init; }
 
     /// <summary>Schema keywords on this field that the app does not support. For the warning banner.</summary>
     public IReadOnlyList<string> UnknownKeywords { get; internal init; } = [];

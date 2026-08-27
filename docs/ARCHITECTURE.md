@@ -1,0 +1,212 @@
+# Jastri Architecture
+
+## Principles
+
+- `JsonNode` is the document. There is no parallel data model.
+- One path vocabulary: RFC 6901 JSON Pointer, such as `/items/0/title`.
+- Core knows nothing about Avalonia.
+- Nothing in the app uses reflection. See Native AOT below.
+
+## Who uses the app
+
+Two people, and they are often not the same person.
+
+| Person | What they do | How often |
+| --- | --- | --- |
+| Author | Defines the fields | Once per project |
+| Editor | Fills the form | Every day |
+
+The form is the product. The editor never sees JSON. Every design choice serves that.
+
+## Projects
+
+| Project | Depends on | Job |
+| --- | --- | --- |
+| `Jastri.Core` | `System.Text.Json` only | Document, schema, validation |
+| `Jastri.Desktop` | Core, Avalonia | View models and views |
+| `Jastri.Test` | Core | Unit tests, no window |
+
+All code lives under `src/`. Add a fourth project only when a real need appears.
+
+## The document
+
+`Document` owns the data `JsonNode`, the schema, the file path, and the undo log.
+
+```csharp
+var doc = Document.Open("content.json");   // loads data plus sidecar schema
+doc.Set("/site/title", "Hello");
+doc.Undo();
+var errors = doc.Validate();               // list of (pointer, message)
+doc.Save();
+```
+
+Four mutators, all undoable: `Set`, `Insert`, `Remove`, `Move`.
+
+Three rules keep undo honest:
+
+- `Document` is the only writer. Every edit, data or schema, goes through the four
+  mutators. Nothing else writes to the DOM.
+- A mutator clones any node it is given. The caller keeps no live reference into
+  the document.
+- One event, `Changed`, fires after every mutation, undo, and redo. It carries the
+  pointer and the kind of change. The UI listens and refreshes. Nothing polls.
+
+`Save` writes to a temp file in the same folder, then renames it over the target.
+A crash mid-save cannot destroy the file.
+
+Using the DOM gives four features at no cost:
+
+| Feature | Reason |
+| --- | --- |
+| Key order kept | `JsonObject` keeps insert order |
+| Unknown keys kept | The app never touches them |
+| Number form kept | A parsed `JsonValue` holds the raw text |
+| No reflection | The DOM needs none |
+
+## Undo
+
+One record type, two shapes.
+
+- `SetValue` stores the pointer, the old node, and the new node.
+- `ReplaceContainer` stores the pointer and a clone of the array or object, before and after.
+
+Scalar edits use `SetValue`, so a large array is never cloned for a keystroke.
+Structural edits use `ReplaceContainer`. This is correct for any structure change.
+The UI debounces typing, so a word of text makes one undo entry, not one per key.
+
+Schema edits share this one stack. The author tunes a field, presses undo, and the
+schema change reverts, in order with the data edits.
+
+The record shapes are internal to Core. Callers see only `Undo` and `Redo`. If large
+arrays make `ReplaceContainer` too costly, it can swap to inverse operations, which
+store one node instead of two clones. That swap breaks nothing.
+
+## The schema
+
+The file on disk is a JSON Schema subset. It is read as a `JsonNode` and parsed once
+into a `FieldSchema` tree. Nothing after the parser sees JSON Schema.
+
+`FieldSchema` is one type. It holds the key, a `FieldKind` enum, the label, the
+description, the default, the constraints, and the child fields. Code branches on
+`FieldKind` with an exhaustive switch.
+
+### Supported keywords
+
+`type`, `title`, `description`, `default`, `required`, `properties`, `items`, `enum`,
+`minimum`, `maximum`, `multipleOf`, `minLength`, `maxLength`, `pattern`, `format`.
+
+Field order comes from the key order in `properties`. There is no order keyword.
+
+### Widget map
+
+| Schema | Widget |
+| --- | --- |
+| `string` | Single line |
+| `string` + `x-widget: text` | Multi-line |
+| `string` + `enum` | Dropdown |
+| `string` + `format: date-time` | Date and time picker |
+| `string` + `x-widget: colour` | Colour swatch |
+| `string` + `x-widget: image` | Image path with thumbnail |
+| `string` + `x-widget: file` | File path with dialog |
+| `integer` or `number` | Number box with min, max, step |
+| `boolean` | Toggle |
+| `object` | Folding group |
+| `array` | Rows with add, remove, reorder |
+| `array` of `object` | Repeated sub-forms |
+
+### Unsupported keywords
+
+Keywords outside the list above are ignored, not an error. The app shows one warning
+banner that names them. They stay in the file when the schema is saved.
+
+## How the author gets a schema
+
+Three steps, cheapest first. Only the first two are in v1.
+
+1. **Guess it.** Open any `.json` file. The app reads the types and builds a form at once.
+   No authoring at all.
+2. **Tune one field.** Click a field in the form. A side panel shows label, description,
+   widget, default, and required. Editing it rewrites that one node in the schema `JsonNode`,
+   then rebuilds that one field view model.
+3. **Full schema editor.** Add, remove, rename, reorder, and nest fields. This is v2.
+
+Step 2 needs no new machinery. The schema is already a `JsonNode`, and the form already
+rebuilds a subtree on a structural change.
+
+## Validation
+
+A pure function. Data plus schema in, an error list out. No observers and no framework.
+
+- One field on each edit, for the inline message.
+- The whole document on save and on load.
+
+## UI layer
+
+The form is built at run time, but no binding is dynamic.
+
+- One view model type per editor, about eleven in total.
+- An `ItemsControl` holds them. Avalonia matches the template by view model type.
+- Every template sets `x:DataType`. All bindings compile. No `ReflectionBinding`.
+
+A field view model holds its JSON Pointer. It reads the DOM directly, so there is no
+cached value and no sync bug. It writes only through `Document.Set`, never straight
+into the DOM, so undo and validation see every edit. It refreshes when `Changed`
+reports its pointer.
+A structural change rebuilds the child view models of that array or object only.
+
+The tree view is also the editor for a file with no schema. One component, two uses.
+
+## Native AOT
+
+Native AOT is a hard commitment, from the first release. There is no fallback.
+
+What it buys: the app opens in about a fifth of the time, and the binary is small.
+It does not make the app run faster once open. Startup is the point.
+
+What it costs: no reflection, anywhere. That cost is already paid. The DOM needs none,
+the compiled bindings need none, and the typed view models need none. So the constraint
+is close to free for this design.
+
+Rules that follow from the commitment:
+
+- A dependency that is not AOT clean does not go in. There is no exception.
+- CI runs an AOT publish on Windows, macOS, and Linux. A red job blocks the merge.
+- Build new `JsonNode` values from JSON text, not from a CLR object. `JsonValue.Create<T>`
+  can warn when trimming. Parsing a literal never does.
+
+### What AOT means for plugins
+
+AOT forbids one plugin style: loading a .NET assembly into the process at run time.
+There is no JIT to compile it with. Out-of-process plugins, WebAssembly modules, and
+native libraries all still work.
+
+That is the right trade for a data editor. An in-process plugin holds a direct reference
+to the document `JsonNode`, so it can skip the four mutators. Undo would miss the change
+and validation would never run. An out-of-process plugin has no such reference. It can
+only send a message, which we apply through the same four mutators. It also cannot crash
+the app or ignore the local-only rule.
+
+It also keeps the public surface small. In-process plugins would freeze `Document` and
+`FieldSchema` as a binary contract we could never refactor.
+
+One case does lose out: a plugin that draws its own field widget. That cannot cross a
+process boundary. For now a new widget is one view model plus one template, so a pull
+request is cheaper than a plugin API.
+
+### The exit
+
+The AOT decision is reversible in the cheap direction. Removing `PublishAot` is one line,
+and every rule above still holds under JIT. Adding AOT later would not be cheap.
+
+Reopen this only when three separate people ask for a widget that does not belong in the
+main app. Until then, add the widget.
+
+## Known limits
+
+- A number the user edits may lose its form, so `1.0` can save as `1`. Numbers nobody
+  edits round trip exactly.
+- Comments are read and dropped.
+
+## Open items
+
+- Where a shared schema lives when many data files use one schema.

@@ -1,0 +1,17 @@
+<Project>
+  <PropertyGroup>
+  	<TargetFramework>net10.0</TargetFramework>
+   	<LangVersion>14</LangVersion>
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <Product>Jastri</Product>
+    <Title>Jastri</Title>
+    <Version>0.0.1</Version>
+    <Owners>Zeke Zhang</Owners>
+    <Authors>Zeke Zhang</Authors>
+  </PropertyGroup>
+</Project>

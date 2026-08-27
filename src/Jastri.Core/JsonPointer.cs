@@ -120,7 +120,7 @@ internal static class JsonPointer
     /// <summary>
     /// Parses an array index per RFC 6901. Rejects "-", signs, and leading zeros.
     /// </summary>
-    private static bool TryParseIndex(string segment, out int index)
+    public static bool TryParseIndex(string segment, out int index)
     {
         index = 0;
         if (segment.Length == 0)

@@ -84,6 +84,110 @@ public sealed class Document
         Changed?.Invoke(new DocumentChange(pointer, ChangeKind.Set));
     }
 
+    // ----------------OPERATIONS----------------
+
+    /// <summary>
+    /// Inserts a value at the specified JSON Pointer location.
+    /// </summary>
+    /// <param name="pointer">The JSON Pointer identifying a new object member or an array insertion position.</param>
+    /// <param name="value">The JSON value to insert. A <c>null</c> value inserts a JSON null value.</param>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="pointer"/> does not identify a valid insertion location, identifies an existing object member,
+    /// specifies an invalid array index, or has a parent that is not a JSON object or array.
+    /// </exception>
+    public void Insert(string pointer, JsonNode? value)
+    {
+        (JsonNode parent, string parentPointer, string lastSegment) = ResolveParentContainer(pointer);
+        JsonNode before = parent.DeepClone();
+        switch (parent)
+        {
+            case JsonObject jsonObject:
+                if (jsonObject.ContainsKey(lastSegment))
+                    throw new ArgumentException($"A value already exists at pointer: {pointer}");
+                jsonObject[lastSegment] = value?.DeepClone();
+                break;
+            case JsonArray jsonArray:
+                int itemIndex = jsonArray.Count;
+                if (lastSegment != "-" && (!JsonPointer.TryParseIndex(lastSegment, out itemIndex) || itemIndex > jsonArray.Count))
+                    throw new ArgumentException($"Cannot insert at pointer: {pointer}");
+                jsonArray.Insert(itemIndex, value?.DeepClone());
+                break;
+            default:
+                throw new ArgumentException($"Parent is not a container: {pointer}");
+        }
+        PushContainerRecord(parentPointer, before, parent);
+        Changed?.Invoke(new DocumentChange(parentPointer, ChangeKind.Insert));
+    }
+
+    /// <summary>
+    /// Removes the value identified by the specified JSON Pointer.
+    /// </summary>
+    /// <param name="pointer">The JSON Pointer identifying the object property or array element to remove.</param>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="pointer"/> does not identify an existing object property or array element, or its parent is not a container.
+    /// </exception>
+    public void Remove(string pointer)
+    {
+        (JsonNode parent, string parentPointer, string lastSegment) = ResolveParentContainer(pointer);
+        JsonNode before = parent.DeepClone();
+        switch (parent)
+        {
+            case JsonObject jsonObject:
+            {
+                if (!jsonObject.Remove(lastSegment))
+                    throw new ArgumentException($"No value at pointer: {pointer}");
+                break;
+            }
+            case JsonArray jsonArray:
+            {
+                if (!JsonPointer.TryParseIndex(lastSegment, out int itemIndex) || itemIndex >= jsonArray.Count)
+                    throw new ArgumentException($"No element at pointer: {pointer}");
+                jsonArray.RemoveAt(itemIndex);
+                break;
+            }
+            default:
+                throw new ArgumentException($"Parent is not a container: {pointer}");
+        }
+        PushContainerRecord(parentPointer, before, parent);
+        Changed?.Invoke(new DocumentChange(parentPointer, ChangeKind.Remove));
+    }
+
+    /// <summary>
+    /// Moves an element to another position within the same JSON array.
+    /// </summary>
+    /// <param name="fromPointer">The JSON Pointer identifying the array element to move.</param>
+    /// <param name="toPointer">The JSON Pointer identifying the destination array position, or an append segment.</param>
+    /// <exception cref="ArgumentException">
+    /// The pointers do not resolve to positions in the same array, the source element does not exist,
+    /// or the destination position is invalid.
+    /// </exception>
+    public void Move(string fromPointer, string toPointer)
+    {
+        (JsonNode fromParent, string fromParentPointer, string fromSegment) = ResolveParentContainer(fromPointer);
+        (JsonNode toParent, _, string toSegment) = ResolveParentContainer(toPointer);
+        if (!ReferenceEquals(fromParent, toParent))
+            throw new ArgumentException("Move works inside one container. Use Remove and Insert across containers.");
+        if (fromParent is not JsonArray jsonArray)
+            throw new ArgumentException($"Move works on arrays only: {fromPointer}");
+
+        if (!JsonPointer.TryParseIndex(fromSegment, out int fromIndex) || fromIndex >= jsonArray.Count)
+            throw new ArgumentException($"No element at pointer: {fromPointer}");
+        int toIndex = jsonArray.Count - 1;
+        if (toSegment != "-" && (!JsonPointer.TryParseIndex(toSegment, out toIndex) || toIndex >= jsonArray.Count))
+            throw new ArgumentException($"No position at pointer: {toPointer}");
+        if (fromIndex == toIndex)
+            return;
+
+        JsonNode before = jsonArray.DeepClone();
+        JsonNode? moved = jsonArray[fromIndex];
+        jsonArray.RemoveAt(fromIndex);   // RemoveAt detaches the node, so it can be re-inserted
+        jsonArray.Insert(toIndex, moved);
+        PushContainerRecord(fromParentPointer, before, jsonArray);
+        Changed?.Invoke(new DocumentChange(fromParentPointer, ChangeKind.Move));
+    }
+    
+    // ----------------UNDO / REDO----------------
+    
     /// <summary>
     /// Reverts the most recent change, restoring the previous value at the affected JSON Pointer.
     /// </summary>
@@ -95,7 +199,7 @@ public sealed class Document
     {
         if (!_undoLog.TryPopUndo(out UndoRecord? record))
             return;
-        JsonPointer.Write(_root, record.Pointer, record.Old?.DeepClone());
+        Apply(record, record.Old);
         Changed?.Invoke(new DocumentChange(record.Pointer, ChangeKind.Undo));
     }
 
@@ -110,7 +214,68 @@ public sealed class Document
     {
         if (!_undoLog.TryPopRedo(out UndoRecord? record))
             return;
-        JsonPointer.Write(_root, record.Pointer, record.New?.DeepClone());
+        Apply(record, record.New);
         Changed?.Invoke(new DocumentChange(record.Pointer, ChangeKind.Redo));
+    }
+
+    // ----------------HELPERS----------------
+
+    private void Apply(UndoRecord record, JsonNode? value)
+    {
+        switch (record.Shape)
+        {
+            case UndoShape.SetValue:
+                JsonPointer.Write(_root, record.Pointer, value?.DeepClone());
+                break;
+            case UndoShape.ReplaceContainer:
+                RestoreContainer(record.Pointer, value!);
+                break;
+            default:
+                throw new InvalidOperationException($"Unknown undo shape: {record.Shape}");
+        }
+    }
+    
+    /// <summary>Refills the container at the pointer from a snapshot. Never swaps the node, so the root works too.</summary>
+    private void RestoreContainer(string pointer, JsonNode snapshot)
+    {
+        JsonNode? target = JsonPointer.Resolve(_root, pointer);
+        switch (target)
+        {
+            case JsonObject jsonObject:
+                jsonObject.Clear();
+                foreach (KeyValuePair<string, JsonNode?> property in (JsonObject)snapshot)
+                    jsonObject[property.Key] = property.Value?.DeepClone();
+                break;
+            case JsonArray jsonArray:
+                jsonArray.Clear();
+                foreach (JsonNode? element in (JsonArray)snapshot)
+                    jsonArray.Add(element?.DeepClone());
+                break;
+            default:
+                throw new InvalidOperationException($"No container at pointer: {pointer}");
+        }
+    }
+
+    
+    private (JsonNode Parent, string ParentPointer, string LastSegment) ResolveParentContainer(string pointer)
+    {
+        string[] segments = JsonPointer.Parse(pointer);
+        if (segments.Length == 0)
+            throw new ArgumentException("The root has no parent.");
+        string parentPointer = pointer[..pointer.LastIndexOf('/')];
+        if (!JsonPointer.TryResolve(_root, parentPointer, out JsonNode? parent) || parent is null)
+            throw new ArgumentException($"No container at pointer: {parentPointer}");
+        return (parent, parentPointer, segments[^1]);
+    }
+    
+    private void PushContainerRecord(string containerPointer, JsonNode before, JsonNode container)
+    {
+        _undoLog.Push(new UndoRecord
+        {
+            Shape = UndoShape.ReplaceContainer,
+            Pointer = containerPointer,
+            Old = before,
+            New = container.DeepClone(),
+        });
     }
 }

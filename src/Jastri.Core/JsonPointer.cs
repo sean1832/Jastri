@@ -8,28 +8,8 @@ namespace Jastri.Core;
 /// <remarks>
 /// See: https://datatracker.ietf.org/doc/html/rfc6901
 /// </remarks>
-internal static class JsonPointer
+public static class JsonPointer
 {
-    /// <summary>
-    /// Splits a pointer into unescaped segments.
-    /// </summary>
-    public static string[] Parse(string pointer)
-    {
-        if (pointer.Length == 0)
-            return [];
-        if (pointer[0] != '/')
-            throw new ArgumentException($"Pointer must start with '/': {pointer}");
-
-        string[] segments = pointer[1..].Split('/');
-        for (int index = 0; index < segments.Length; index++)
-        {
-            // ~1 before ~0, so "~01" decodes to "~1" and not "/". See RFC 6901 section 4.
-            // https://datatracker.ietf.org/doc/html/rfc6901#section-4
-            segments[index] = segments[index].Replace("~1", "/").Replace("~0", "~");
-        }
-        return segments;
-    }
-    
     /// <summary>
     /// Returns the node at the pointer, or null when the path does not exist.
     /// </summary>
@@ -74,6 +54,36 @@ internal static class JsonPointer
         result = current;
         return true;
     }
+    
+    /// <summary>
+    /// Escapes a JSON Pointer segment according to RFC 6901.
+    /// </summary>
+    /// <param name="segment">The unescaped segment to encode.</param>
+    /// <returns>The segment with tilde and slash characters escaped for use in a JSON Pointer.</returns>
+    public static string Escape(string segment)
+    {
+        return segment.Replace("~", "~0").Replace("/", "~1");
+    }
+    
+    /// <summary>
+    /// Splits a pointer into unescaped segments.
+    /// </summary>
+    internal static string[] Parse(string pointer)
+    {
+        if (pointer.Length == 0)
+            return [];
+        if (pointer[0] != '/')
+            throw new ArgumentException($"Pointer must start with '/': {pointer}");
+
+        string[] segments = pointer[1..].Split('/');
+        for (int index = 0; index < segments.Length; index++)
+        {
+            // ~1 before ~0, so "~01" decodes to "~1" and not "/". See RFC 6901 section 4.
+            // https://datatracker.ietf.org/doc/html/rfc6901#section-4
+            segments[index] = segments[index].Replace("~1", "/").Replace("~0", "~");
+        }
+        return segments;
+    }
 
     /// <summary>
     /// Replaces the JSON value at the specified pointer. The target must already exist.
@@ -85,7 +95,7 @@ internal static class JsonPointer
     /// Thrown when the pointer targets the root, does not resolve to an existing value, has no resolvable parent,
     /// or has a parent that is not a JSON object or array.
     /// </exception>
-    public static void Write(JsonNode root, string pointer, JsonNode? value)
+    internal static void Write(JsonNode root, string pointer, JsonNode? value)
     {
         string[] segments = Parse(pointer);
         if (segments.Length == 0)
@@ -120,7 +130,7 @@ internal static class JsonPointer
     /// <summary>
     /// Parses an array index per RFC 6901. Rejects "-", signs, and leading zeros.
     /// </summary>
-    public static bool TryParseIndex(string segment, out int index)
+    internal static bool TryParseIndex(string segment, out int index)
     {
         index = 0;
         if (segment.Length == 0)
@@ -134,15 +144,5 @@ internal static class JsonPointer
         }
 
         return int.TryParse(segment, out index);
-    }
-
-    /// <summary>
-    /// Escapes a JSON Pointer segment according to RFC 6901.
-    /// </summary>
-    /// <param name="segment">The unescaped segment to encode.</param>
-    /// <returns>The segment with tilde and slash characters escaped for use in a JSON Pointer.</returns>
-    public static string Escape(string segment)
-    {
-        return segment.Replace("~", "~0").Replace("/", "~1");
     }
 }

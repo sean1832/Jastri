@@ -5,3 +5,12 @@
 - Keep your response concise, clear and direct.
 - If unsure, search for documentation, or ask user, do not hallucinate
 - Forbid wall of text in any part of the repo. Clearly state "what".
+
+## Docs
+- Section headings name their subject as a noun phrase. No question-shaped titles.
+- State placement rules, not counts. No file counts, line limits, or inventories that rot as the project grows.
+- Body text is bullet rules, one rule per bullet.
+
+## References
+- docs/ARCHITECTURE.md defines the design: document, schema, undo, validation, AOT.
+- docs/CONVENTIONS.md defines folder layout, type placement, naming, and code style.

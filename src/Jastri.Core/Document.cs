@@ -6,7 +6,7 @@ namespace Jastri.Core;
 /// <summary>
 /// What happened, and where, after every mutation.
 /// </summary>
-public readonly record struct DocumentChange(string Pointer, ChangeKind Kind);
+public readonly record struct DocumentChange(string Pointer, ChangeKind Kind, EditTarget Target);
 
 /// <summary>
 /// Specifies whether JSON output is formatted with indentation or written compactly.
@@ -169,30 +169,33 @@ public sealed class Document
     }
 
     /// <summary>
-    /// Replaces the JSON value at the specified pointer with a copy of the supplied value.
+    /// Replaces the JSON value at the specified pointer with a copy of the supplied value and records the change for undo and redo.
     /// </summary>
     /// <param name="pointer">The JSON Pointer identifying an existing non-root value to replace.</param>
     /// <param name="value">The replacement value, or <c>null</c> to store a JSON null value.</param>
+    /// <param name="target">The tree to write to. Data by default.</param>
     /// <exception cref="ArgumentException">
-    /// <paramref name="pointer"/> does not identify an existing value, or identifies the document root.
+    /// <paramref name="pointer"/> does not identify an existing value or identifies the document root.
     /// </exception>
-    public void Set(string pointer, JsonNode? value)
+    public void Set(string pointer, JsonNode? value, EditTarget target = EditTarget.Data)
     {
-        if (!JsonPointer.TryResolve(_root, pointer, out JsonNode? oldValue))
+        JsonNode root = TargetRoot(target);
+        if (!JsonPointer.TryResolve(root, pointer, out JsonNode? oldValue))
             throw new ArgumentException($"No value at pointer: {pointer}");
-        if (ReferenceEquals(oldValue, _root))
+        if (ReferenceEquals(oldValue, root))
             throw new ArgumentException("Cannot set the root.");
 
         var record = new UndoRecord
         {
             Shape = UndoShape.SetValue,
             Pointer = pointer,
+            Target = target,
             Old = oldValue?.DeepClone(),
             New = value?.DeepClone()
         };
-        JsonPointer.Write(_root, pointer, value?.DeepClone());
+        JsonPointer.Write(root, pointer, value?.DeepClone());
         PushRecord(record);
-        Notify(new DocumentChange(pointer, ChangeKind.Set));
+        Notify(new DocumentChange(pointer, ChangeKind.Set, target));
     }
     
 
@@ -256,13 +259,14 @@ public sealed class Document
     /// </summary>
     /// <param name="pointer">The JSON Pointer identifying a new object member or an array insertion position.</param>
     /// <param name="value">The JSON value to insert. A <c>null</c> value inserts a JSON null value.</param>
+    /// <param name="target">The tree to write to. Data by default.</param>
     /// <exception cref="ArgumentException">
     /// <paramref name="pointer"/> does not identify a valid insertion location, identifies an existing object member,
     /// specifies an invalid array index, or has a parent that is not a JSON object or array.
     /// </exception>
-    public void Insert(string pointer, JsonNode? value)
+    public void Insert(string pointer, JsonNode? value, EditTarget target = EditTarget.Data)
     {
-        (JsonNode parent, string parentPointer, string lastSegment) = ResolveParentContainer(pointer);
+        (JsonNode parent, string parentPointer, string lastSegment) = ResolveParentContainer(pointer, target);
         JsonNode before = parent.DeepClone();
         switch (parent)
         {
@@ -280,20 +284,21 @@ public sealed class Document
             default:
                 throw new ArgumentException($"Parent is not a container: {pointer}");
         }
-        PushContainerRecord(parentPointer, before, parent);
-        Notify(new DocumentChange(parentPointer, ChangeKind.Insert));
+        PushContainerRecord(parentPointer, before, parent, target);
+        Notify(new DocumentChange(parentPointer, ChangeKind.Insert, target));
     }
 
     /// <summary>
     /// Removes the value identified by the specified JSON Pointer.
     /// </summary>
     /// <param name="pointer">The JSON Pointer identifying the object property or array element to remove.</param>
+    /// <param name="target">The tree to write to. Data by default.</param>
     /// <exception cref="ArgumentException">
     /// <paramref name="pointer"/> does not identify an existing object property or array element, or its parent is not a container.
     /// </exception>
-    public void Remove(string pointer)
+    public void Remove(string pointer, EditTarget target = EditTarget.Data)
     {
-        (JsonNode parent, string parentPointer, string lastSegment) = ResolveParentContainer(pointer);
+        (JsonNode parent, string parentPointer, string lastSegment) = ResolveParentContainer(pointer, target);
         JsonNode before = parent.DeepClone();
         switch (parent)
         {
@@ -313,8 +318,8 @@ public sealed class Document
             default:
                 throw new ArgumentException($"Parent is not a container: {pointer}");
         }
-        PushContainerRecord(parentPointer, before, parent);
-        Notify(new DocumentChange(parentPointer, ChangeKind.Remove));
+        PushContainerRecord(parentPointer, before, parent, target);
+        Notify(new DocumentChange(parentPointer, ChangeKind.Remove, target));
     }
 
     /// <summary>
@@ -322,6 +327,7 @@ public sealed class Document
     /// </summary>
     /// <param name="fromPointer">The JSON Pointer identifying the array element or object member to move.</param>
     /// <param name="toPointer">The JSON Pointer identifying the destination slot, or an append segment.</param>
+    /// <param name="target">The tree to write to. Data by default.</param>
     /// <exception cref="ArgumentException">
     /// The pointers do not resolve into the same container, the source does not exist,
     /// or the destination slot is invalid.
@@ -330,10 +336,10 @@ public sealed class Document
     /// The destination names the slot to take. In an array that is an index, in an object it is the key
     /// that holds the slot now. The segment "-" means the last slot.
     /// </remarks>
-    public void Move(string fromPointer, string toPointer)
+    public void Move(string fromPointer, string toPointer, EditTarget target = EditTarget.Data)
     {
-        (JsonNode fromParent, string fromParentPointer, string fromSegment) = ResolveParentContainer(fromPointer);
-        (JsonNode toParent, _, string toSegment) = ResolveParentContainer(toPointer);
+        (JsonNode fromParent, string fromParentPointer, string fromSegment) = ResolveParentContainer(fromPointer, target);
+        (JsonNode toParent, _, string toSegment) = ResolveParentContainer(toPointer, target);
         if (!ReferenceEquals(fromParent, toParent))
             throw new ArgumentException("Move works inside one container. Use Remove and Insert across containers.");
 
@@ -353,7 +359,7 @@ public sealed class Document
                 JsonNode? moved = jsonArray[fromIndex];
                 jsonArray.RemoveAt(fromIndex);   // RemoveAt detaches the node, so it can be re-inserted
                 jsonArray.Insert(toIndex, moved);
-                PushContainerRecord(fromParentPointer, before, jsonArray);
+                PushContainerRecord(fromParentPointer, before, jsonArray, target);
                 break;
             }
             case JsonObject jsonObject:
@@ -388,13 +394,13 @@ public sealed class Document
                 {
                     jsonObject.Add(pairs[index].Key, pairs[index].Value);
                 }
-                PushContainerRecord(fromParentPointer, before, jsonObject);
+                PushContainerRecord(fromParentPointer, before, jsonObject, target);
                 break;
             }
             default:
                 throw new ArgumentException($"Parent is not a container: {fromPointer}");
         }
-        Notify(new DocumentChange(fromParentPointer, ChangeKind.Move));
+        Notify(new DocumentChange(fromParentPointer, ChangeKind.Move, target));
     }
 
 
@@ -455,7 +461,8 @@ public sealed class Document
         }
         for (int index = batch.Records.Count - 1; index >= 0; index--)
         {
-            Changed?.Invoke(new DocumentChange(batch.Records[index].Pointer, ChangeKind.Undo));
+            UndoRecord record = batch.Records[index];
+            Changed?.Invoke(new DocumentChange(batch.Records[index].Pointer, ChangeKind.Undo, record.Target));
         }
     }
 
@@ -479,14 +486,26 @@ public sealed class Document
         }
         for (int index = 0; index < batch.Records.Count; index++)
         {
-            Changed?.Invoke(new DocumentChange(batch.Records[index].Pointer, ChangeKind.Redo));
+            UndoRecord record = batch.Records[index];
+            Changed?.Invoke(new DocumentChange(batch.Records[index].Pointer, ChangeKind.Redo, record.Target));
         }
     }
 
     // ----------------HELPERS----------------
+
+    private JsonNode TargetRoot(EditTarget target)
+    {
+        if (target == EditTarget.Data)
+            return _root;
+        _schemaRoot ??= SchemaInference.Infer(_root);
+        return _schemaRoot;
+    }
     
     private void PushRecord(UndoRecord record)
     {
+        if (record.Target == EditTarget.Schema)
+            _schema = null;  // the parsed tree is stale, rebuild it on next read
+        
         if (_batchDepth > 0)
         {
             _batchRecords.Add(record);
@@ -507,13 +526,16 @@ public sealed class Document
 
     private void Apply(UndoRecord record, JsonNode? value)
     {
+        if (record.Target == EditTarget.Schema)
+            _schema = null;
+        JsonNode root = TargetRoot(record.Target);
         switch (record.Shape)
         {
             case UndoShape.SetValue:
-                JsonPointer.Write(_root, record.Pointer, value?.DeepClone());
+                JsonPointer.Write(root, record.Pointer, value?.DeepClone());
                 break;
             case UndoShape.ReplaceContainer:
-                RestoreContainer(record.Pointer, value!);
+                RestoreContainer(root, record.Pointer, value!);
                 break;
             default:
                 throw new InvalidOperationException($"Unknown undo shape: {record.Shape}");
@@ -521,9 +543,9 @@ public sealed class Document
     }
     
     /// <summary>Refills the container at the pointer from a snapshot. Never swaps the node, so the root works too.</summary>
-    private void RestoreContainer(string pointer, JsonNode snapshot)
+    private static void RestoreContainer(JsonNode root, string pointer, JsonNode snapshot)
     {
-        JsonNode? target = JsonPointer.Resolve(_root, pointer);
+        JsonNode? target = JsonPointer.Resolve(root, pointer);
         switch (target)
         {
             case JsonObject jsonObject:
@@ -542,22 +564,24 @@ public sealed class Document
     }
 
     
-    private (JsonNode Parent, string ParentPointer, string LastSegment) ResolveParentContainer(string pointer)
+    private (JsonNode Parent, string ParentPointer, string LastSegment) ResolveParentContainer(string pointer, EditTarget target)
     {
+        JsonNode root = TargetRoot(target);
         string[] segments = JsonPointer.Parse(pointer);
         if (segments.Length == 0)
             throw new ArgumentException("The root has no parent.");
         string parentPointer = pointer[..pointer.LastIndexOf('/')];
-        if (!JsonPointer.TryResolve(_root, parentPointer, out JsonNode? parent) || parent is null)
+        if (!JsonPointer.TryResolve(root, parentPointer, out JsonNode? parent) || parent is null)
             throw new ArgumentException($"No container at pointer: {parentPointer}");
         return (parent, parentPointer, segments[^1]);
     }
     
-    private void PushContainerRecord(string containerPointer, JsonNode before, JsonNode container)
+    private void PushContainerRecord(string containerPointer, JsonNode before, JsonNode container, EditTarget target)
     {
         PushRecord(new UndoRecord
         {
             Shape = UndoShape.ReplaceContainer,
+            Target = target,
             Pointer = containerPointer,
             Old = before,
             New = container.DeepClone(),

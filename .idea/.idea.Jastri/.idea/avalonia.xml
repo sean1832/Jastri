@@ -5,6 +5,8 @@
       <map>
         <entry key="src/Jastri.Desktop/App.axaml" value="src/Jastri.Desktop/Jastri.Desktop.csproj" />
         <entry key="src/Jastri.Desktop/MainWindow.axaml" value="src/Jastri.Desktop/Jastri.Desktop.csproj" />
+        <entry key="src/Jastri.Desktop/Theme/Token.axaml" value="src/Jastri.Desktop/Jastri.Desktop.csproj" />
+        <entry key="src/Jastri.Desktop/Theme/Tokens.axaml" value="src/Jastri.Desktop/Jastri.Desktop.csproj" />
       </map>
     </option>
   </component>

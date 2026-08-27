@@ -3,8 +3,22 @@
              x:Class="Jastri.Desktop.App"
              RequestedThemeVariant="Default">
              <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
-
+     <Application.Resources>
+         <ResourceDictionary>
+             <ResourceDictionary.MergedDictionaries>
+                 <ResourceInclude Source="avares://Jastri/Theme/Tokens.axaml"/>
+             </ResourceDictionary.MergedDictionaries>
+         </ResourceDictionary>
+     </Application.Resources>
+             
     <Application.Styles>
         <FluentTheme />
+        <!-- Font and size inherit down the tree, so one setter covers the app. -->
+        <Style Selector="Window">
+            <Setter Property="FontFamily" Value="{StaticResource JastriFontFamily}"/>
+            <Setter Property="FontSize" Value="{StaticResource JastriFontSize}"/>
+            <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
+            <Setter Property="Background" Value="{StaticResource JastriChromeBrush}"/>
+        </Style>
     </Application.Styles>
 </Application>

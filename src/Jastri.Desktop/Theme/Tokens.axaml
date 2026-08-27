@@ -1,0 +1,36 @@
+﻿<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    
+    <!-- Primary font settings -->
+    <FontFamily x:Key="JastriFontFamily">avares://Jastri/Assets/Fonts#IBM Plex Sans</FontFamily>
+    <FontFamily x:Key="JastriMonoFontFamily">avares://Jastri/Assets/Fonts#IBM Plex Mono</FontFamily>
+
+    <x:Double x:Key="JastriFontSizeSmall">11</x:Double>
+    <x:Double x:Key="JastriFontSize">13</x:Double>
+
+    <CornerRadius x:Key="JastriCornerRadius">6</CornerRadius>
+
+    <!-- Surfaces, back to front. -->
+    <SolidColorBrush x:Key="JastriChromeBrush">#0f1013</SolidColorBrush>
+    <SolidColorBrush x:Key="JastriPanelBrush">#16171b</SolidColorBrush>
+    <SolidColorBrush x:Key="JastriSurfaceBrush">#1d1f24</SolidColorBrush>
+    <SolidColorBrush x:Key="JastriHoverBrush">#26282f</SolidColorBrush>
+
+    <!-- Dividers. -->
+    <SolidColorBrush x:Key="JastriLineBrush">#2a2c33</SolidColorBrush>
+    <SolidColorBrush x:Key="JastriLineSoftBrush">#232529</SolidColorBrush>
+
+    <!-- Text, loudest first. -->
+    <SolidColorBrush x:Key="JastriTextBrush">#e9eaee</SolidColorBrush>
+    <SolidColorBrush x:Key="JastriTextDimBrush">#878c99</SolidColorBrush>
+    <SolidColorBrush x:Key="JastriTextFaintBrush">#565b66</SolidColorBrush>
+
+    <!-- Meaning. The soft pair is the same hue as a fill behind text. -->
+    <SolidColorBrush x:Key="JastriAccentBrush">#4d9fff</SolidColorBrush>
+    <SolidColorBrush x:Key="JastriAccentSoftBrush">#214d9fff</SolidColorBrush>
+    <SolidColorBrush x:Key="JastriErrorBrush">#ff5d5d</SolidColorBrush>
+    <SolidColorBrush x:Key="JastriErrorSoftBrush">#1fff5d5d</SolidColorBrush>
+    <SolidColorBrush x:Key="JastriWarningBrush">#e8b93e</SolidColorBrush>
+    <SolidColorBrush x:Key="JastriWarningSoftBrush">#1ae8b93e</SolidColorBrush>
+    <SolidColorBrush x:Key="JastriSuccessBrush">#43d17c</SolidColorBrush>
+</ResourceDictionary>

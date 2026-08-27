@@ -24,9 +24,12 @@ The form is the product. The editor never sees JSON. Every design choice serves 
 | --- | --- | --- |
 | `Jastri.Core` | `System.Text.Json` only | Document, schema, validation |
 | `Jastri.Desktop` | Core, Avalonia | View models and views |
-| `Jastri.Test` | Core | Unit tests, no window |
+| `Jastri.Test` | Core, Desktop | Unit tests, no window |
 
 All code lives under `src/`. Add a fourth project only when a real need appears.
+
+Tests reach into Desktop because a field view model holds no Avalonia type, so a test can
+construct one. Views stay thin and stay untested.
 
 ## The document
 
@@ -42,6 +45,10 @@ doc.Save();
 
 Four mutators, all undoable: `Set`, `Insert`, `Remove`, `Move`.
 
+Each takes an edit target, data or schema. Data is the default, so an editor-facing call
+reads the same as before. `Move` reorders inside one array, or reorders the keys of one
+object, which is how a field is dragged into place.
+
 Three rules keep undo honest:
 
 - `Document` is the only writer. Every edit, data or schema, goes through the four
@@ -49,10 +56,11 @@ Three rules keep undo honest:
 - A mutator clones any node it is given. The caller keeps no live reference into
   the document.
 - One event, `Changed`, fires after every mutation, undo, and redo. It carries the
-  pointer and the kind of change. The UI listens and refreshes. Nothing polls.
+  pointer, the kind of change, and the target. The UI listens and refreshes. Nothing polls.
 
 `Save` writes to a temp file in the same folder, then renames it over the target.
-A crash mid-save cannot destroy the file.
+A crash mid-save cannot destroy the file. An edited schema is written beside the data as
+`name.schema.json`. A schema nobody edited is left alone.
 
 Using the DOM gives four features at no cost:
 
@@ -77,6 +85,10 @@ The UI debounces typing, so a word of text makes one undo entry, not one per key
 Schema edits share this one stack. The author tunes a field, presses undo, and the
 schema change reverts, in order with the data edits.
 
+`BeginBatch` groups edits into one step. Adding a field writes the schema and the data,
+and one undo must revert both. `Changed` is held back until the batch closes, so no
+listener sees a half finished edit.
+
 The record shapes are internal to Core. Callers see only `Undo` and `Redo`. If large
 arrays make `ReplaceContainer` too costly, it can swap to inverse operations, which
 store one node instead of two clones. That swap breaks nothing.
@@ -93,9 +105,13 @@ description, the default, the constraints, and the child fields. Code branches o
 ### Supported keywords
 
 `type`, `title`, `description`, `default`, `required`, `properties`, `items`, `enum`,
-`minimum`, `maximum`, `multipleOf`, `minLength`, `maxLength`, `pattern`, `format`.
+`minimum`, `maximum`, `multipleOf`, `minLength`, `maxLength`, `pattern`, `format`,
+`x-widget`, `x-hidden`.
 
 Field order comes from the key order in `properties`. There is no order keyword.
+
+`x-hidden` takes a field out of the form and leaves it in the tree. The data is untouched
+and the rules still run, so a hidden field cannot become an invisible broken field.
 
 ### Widget map
 
@@ -113,6 +129,9 @@ Field order comes from the key order in `properties`. There is no order keyword.
 | `object` | Folding group |
 | `array` | Rows with add, remove, reorder |
 | `array` of `object` | Repeated sub-forms |
+| `x-widget: separator` | Titled rule, no value |
+
+A separator is a property with no data value. Validation skips it.
 
 ### Unsupported keywords
 
@@ -121,17 +140,20 @@ banner that names them. They stay in the file when the schema is saved.
 
 ## How the author gets a schema
 
-Three steps, cheapest first. Only the first two are in v1.
+Three steps, cheapest first.
 
 1. **Guess it.** Open any `.json` file. The app reads the types and builds a form at once.
    No authoring at all.
 2. **Tune one field.** Click a field in the form. A side panel shows label, description,
    widget, default, and required. Editing it rewrites that one node in the schema `JsonNode`,
    then rebuilds that one field view model.
-3. **Full schema editor.** Add, remove, rename, reorder, and nest fields. This is v2.
+3. **Design mode.** Add, remove, rename, reorder, and nest fields on the form itself.
 
-Step 2 needs no new machinery. The schema is already a `JsonNode`, and the form already
-rebuilds a subtree on a structural change.
+Steps 2 and 3 need no new machinery beyond the edit target and the batch. The schema is
+already a `JsonNode`, and the form already rebuilds a subtree on a structural change.
+
+One case is refused: dragging a field across the boundary of a repeated sub-form. The items
+share one template, so crossing it is a migration, not a move. See docs/DESKTOP-PLAN.md.
 
 ## Validation
 

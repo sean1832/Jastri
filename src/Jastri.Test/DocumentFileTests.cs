@@ -146,6 +146,92 @@ public sealed class DocumentFileTests : IDisposable
         Assert.True(saved.IndexOf("zebra") < saved.IndexOf("apple"));
     }
 
+    // --- Schema sidecar ---
+
+    [Fact]
+    public void Save_SchemaNotEdited_WritesNoSidecar()
+    {
+        string path = WriteFile("content.json", """{ "title": "Hello" }""");
+        Document document = Document.Open(path);
+        document.Set("/title", JsonNode.Parse("\"Bye\""));
+        document.Save();
+        Assert.False(File.Exists(Path.Combine(_directory, "content.schema.json")));
+    }
+
+    [Fact]
+    public void Save_SchemaEdited_WritesSidecar()
+    {
+        string path = WriteFile("content.json", """{ "title": "Hello" }""");
+        WriteFile("content.schema.json", """
+            {
+              "type": "object",
+              "properties": { "title": { "type": "string", "title": "Site title" } }
+            }
+            """);
+        Document document = Document.Open(path);
+        document.Set("/properties/title/title", JsonNode.Parse("\"Headline\""), EditTarget.Schema);
+        document.Save();
+
+        JsonNode? saved = JsonNode.Parse(File.ReadAllText(Path.Combine(_directory, "content.schema.json")));
+        Assert.Equal("Headline", saved?["properties"]?["title"]?["title"]?.GetValue<string>());
+    }
+
+    [Fact]
+    public void Save_SchemaEdited_SurvivesReopen()
+    {
+        string path = WriteFile("content.json", """{ "title": "Hello" }""");
+        Document document = Document.Open(path);
+        document.Insert("/properties/title/title", JsonNode.Parse("\"Headline\""), EditTarget.Schema);
+        document.Save();
+
+        Assert.Equal("Headline", Document.Open(path).Schema.Children[0].Label);
+    }
+
+    [Fact]
+    public void Save_InferredSchemaEdited_WritesTheGuessToDisk()
+    {
+        // No sidecar existed. The first schema edit bakes the guess, and save keeps it.
+        string path = WriteFile("content.json", """{ "title": "Hello", "count": 3 }""");
+        Document document = Document.Open(path);
+        document.Insert("/properties/title/title", JsonNode.Parse("\"Headline\""), EditTarget.Schema);
+        document.Save();
+
+        JsonNode? saved = JsonNode.Parse(File.ReadAllText(Path.Combine(_directory, "content.schema.json")));
+        Assert.Equal("integer", saved?["properties"]?["count"]?["type"]?.GetValue<string>());
+    }
+
+    [Fact]
+    public void SaveAs_SchemaEdited_WritesSidecarBesideTheNewFile()
+    {
+        Document document = Document.Parse("""{ "title": "Hello" }""");
+        document.Insert("/properties/title/title", JsonNode.Parse("\"Headline\""), EditTarget.Schema);
+        document.SaveAs(Path.Combine(_directory, "moved.json"));
+
+        Assert.True(File.Exists(Path.Combine(_directory, "moved.schema.json")));
+    }
+
+    [Fact]
+    public void Save_SchemaEdited_LeavesNoTempFile()
+    {
+        Document document = Document.Parse("""{ "title": "Hello" }""");
+        document.Insert("/properties/title/title", JsonNode.Parse("\"Headline\""), EditTarget.Schema);
+        document.SaveAs(Path.Combine(_directory, "a.json"));
+        Assert.Equal(2, Directory.GetFiles(_directory).Length);
+    }
+
+    [Fact]
+    public void Save_TwiceAfterOneSchemaEdit_WritesTheSidecarOnce()
+    {
+        Document document = Document.Parse("""{ "title": "Hello" }""");
+        document.Insert("/properties/title/title", JsonNode.Parse("\"Headline\""), EditTarget.Schema);
+        string path = Path.Combine(_directory, "a.json");
+        document.SaveAs(path);
+
+        File.Delete(Path.Combine(_directory, "a.schema.json"));
+        document.Save();
+        Assert.False(File.Exists(Path.Combine(_directory, "a.schema.json")));
+    }
+
     // --- IsDirty ---
 
     [Fact]

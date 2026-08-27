@@ -58,6 +58,8 @@ public sealed class Document
     private string? _filePath;
     private UndoBatch? _savedBatch;
 
+    private bool _schemaEdited;
+
     private readonly List<UndoRecord> _batchRecords = [];
     private readonly List<DocumentChange> _batchChanges = [];
     private int _batchDepth;
@@ -244,10 +246,13 @@ public sealed class Document
     public void SaveAs(string path, JsonFormat format = JsonFormat.Indented)
     {
         JsonSerializerOptions options = format == JsonFormat.Compact ? CompactOptions : IndentedOptions;
-        string json = _root.ToJsonString(options);
-        string tempPath = path + ".tmp";
-        File.WriteAllText(tempPath, json + Environment.NewLine);
-        File.Move(tempPath, path, overwrite: true);
+        WriteFileAtomic(path, _root.ToJsonString(options));
+        if (_schemaEdited && _schemaRoot is not null)
+        {
+            WriteFileAtomic(Path.ChangeExtension(path, ".schema.json"), _schemaRoot.ToJsonString(options));
+            _schemaEdited = false;
+        }
+
         _filePath = path;
         _savedBatch = _undoLog.NewestApplied;
     }
@@ -504,7 +509,10 @@ public sealed class Document
     private void PushRecord(UndoRecord record)
     {
         if (record.Target == EditTarget.Schema)
+        {
             _schema = null;  // the parsed tree is stale, rebuild it on next read
+            _schemaEdited = true; // the sidecar must be written on next save
+        }
         
         if (_batchDepth > 0)
         {
@@ -586,5 +594,15 @@ public sealed class Document
             Old = before,
             New = container.DeepClone(),
         });
+    }
+    
+    /// <summary>
+    /// Write a temp file, then replace the original to prevent crash and destroy original data.
+    /// </summary>
+    private static void WriteFileAtomic(string path, string json)
+    {
+        string tempPath = path + ".tmp";
+        File.WriteAllText(tempPath, json + Environment.NewLine);
+        File.Move(tempPath, path, overwrite: true);
     }
 }

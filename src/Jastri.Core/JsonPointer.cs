@@ -135,4 +135,14 @@ internal static class JsonPointer
 
         return int.TryParse(segment, out index);
     }
+
+    /// <summary>
+    /// Escapes a JSON Pointer segment according to RFC 6901.
+    /// </summary>
+    /// <param name="segment">The unescaped segment to encode.</param>
+    /// <returns>The segment with tilde and slash characters escaped for use in a JSON Pointer.</returns>
+    public static string Escape(string segment)
+    {
+        return segment.Replace("~", "~0").Replace("/", "~1");
+    }
 }

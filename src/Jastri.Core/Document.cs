@@ -92,6 +92,35 @@ public sealed class Document
         }
     }
 
+    /// <summary>
+    /// Validates the document against its schema.
+    /// </summary>
+    /// <returns>A read-only list of validation errors found in the document.</returns>
+    public IReadOnlyList<ValidationError> Validate()
+    {
+        return Validator.Validate(_root, Schema, "");
+    }
+
+    /// <summary>
+    /// Validates the field identified by the specified JSON Pointer against its schema.
+    /// </summary>
+    /// <param name="pointer">The JSON Pointer identifying the field to validate.</param>
+    /// <returns>A read-only list of validation errors for the specified field, or an empty list when the field is valid, optional and missing, or not defined by the schema.</returns>
+    public IReadOnlyList<ValidationError> Validate(string pointer)
+    {
+        FieldSchema? fieldSchema = Validator.FindSchema(Schema, pointer);
+        if (fieldSchema is null)
+            return [];
+        if (!JsonPointer.TryResolve(_root, pointer, out JsonNode? data))
+        {
+            if (fieldSchema.Required)
+                return [new ValidationError(pointer, "This field is required")];
+            return [];
+        }
+
+        return Validator.Validate(data, fieldSchema, pointer);
+    }
+
     // ----------------IN-MEMORY-READ/WRITE----------------
 
     /// <summary>

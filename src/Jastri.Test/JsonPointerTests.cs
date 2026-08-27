@@ -109,6 +109,23 @@ public class JsonPointerTests
         Assert.Equal(2, node?.GetValue<int>());
     }
 
+    [Fact]
+    public void TryResolve_JsonNullValue_ReturnsTrueWithNullNode()
+    {
+        // "found holding JSON null" and "not found" must be distinguishable.
+        JsonNode root = JsonNode.Parse("""{ "nothing": null }""")!;
+        bool found = JsonPointer.TryResolve(root, "/nothing", out JsonNode? node);
+        Assert.True(found);
+        Assert.Null(node);
+    }
+
+    [Fact]
+    public void TryResolve_MissingPath_ReturnsFalse()
+    {
+        JsonNode root = SampleDocument();
+        Assert.False(JsonPointer.TryResolve(root, "/missing", out _));
+    }
+
     [Theory]
     [InlineData("/missing")]        // key not present
     [InlineData("/items/5")]        // index out of range

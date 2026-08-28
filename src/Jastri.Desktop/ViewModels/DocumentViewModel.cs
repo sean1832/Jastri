@@ -96,6 +96,8 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
             case FieldKind.String:
                 if (schema.EnumValues.Count > 0)
                     return new ChoiceFieldViewModel(_document, schema, pointer);
+                if (schema.Format is "date-time" or "date" or "time")
+                    return new DateTimeFieldViewModel(_document, schema, pointer);
                 return new StringFieldViewModel(_document, schema, pointer);
             case FieldKind.Integer:
             case FieldKind.Number:

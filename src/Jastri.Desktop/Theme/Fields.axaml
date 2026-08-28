@@ -99,6 +99,46 @@
     <Style Selector="ComboBox.field.invalid">
         <Setter Property="BorderBrush" Value="{StaticResource JastriErrorBrush}"/>
     </Style>
+    
+    <!-- Datetime Fields (calendar and clock) -->
+    <!-- Fluent builds the calendar from a text box, so it can match the other fields. -->
+    <Style Selector="CalendarDatePicker.field">
+        <Setter Property="Width" Value="170"/>
+        <Setter Property="MinHeight" Value="30"/>
+        <Setter Property="Padding" Value="10,0"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
+        <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
+    </Style>
+    <!-- Fluent repaints its own box on hover, focus and error, so those states are set on the part. -->
+    <Style Selector="CalendarDatePicker.field /template/ Border#Background">
+        <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
+    </Style>
+    <Style Selector="CalendarDatePicker.field:pointerover /template/ Border#Background">
+        <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
+    </Style>
+    <Style Selector="CalendarDatePicker.field:focus-within /template/ Border#Background">
+        <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
+    </Style>
+    <Style Selector="CalendarDatePicker.field.invalid /template/ Border#Background">
+        <Setter Property="BorderBrush" Value="{StaticResource JastriErrorBrush}"/>
+    </Style>
+    <Style Selector="CalendarDatePicker.field /template/ Button#PART_Button">
+        <Setter Property="Foreground" Value="{StaticResource JastriTextFaintBrush}"/>
+    </Style>
+    
+    <!-- The clock. A plain box, so it matches every other field. -->
+    <Style Selector="TextBox.field.clock">
+        <Setter Property="Width" Value="86"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="TextAlignment" Value="Center"/>
+    </Style>
 
     <!-- The wrap switch beside the label. -->
     <Style Selector="ToggleButton.wrapToggle">

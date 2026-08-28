@@ -17,7 +17,10 @@ public partial class App : Application
           "author": "",
           "count": 100,
           "isWeb": false,
-          "theme": "dark"
+          "theme": "dark",
+          "published": "2026-08-28T14:30:00+10:00",
+          "day": "2026-08-28",
+          "start": "09:00:00"
         }
         """;
 
@@ -32,7 +35,10 @@ public partial class App : Application
             "author": { "type": "string", "title": "Author", "description": "Shown in the footer" },
             "count": { "type": "integer", "title": "Posts per page", "minimum": 1, "maximum": 50 },
             "isWeb": { "type": "boolean", "title": "Publish to web" },
-            "theme": { "type": "string", "title": "Theme", "enum": ["light", "dark", "auto"] }
+            "theme": { "type": "string", "title": "Theme", "enum": ["light", "dark", "auto"] },
+            "published": { "type": "string", "title": "Published", "format": "date-time" },
+            "day": { "type": "string", "title": "Launch day", "format": "date" },
+            "start": { "type": "string", "title": "Opening time", "format": "time" }
           }
         }
         """;

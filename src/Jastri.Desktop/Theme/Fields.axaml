@@ -194,6 +194,19 @@
         <Setter Property="RenderTransform" Value="translateX(16px)"/>
         <Setter Property="Fill" Value="White"/>
     </Style>
+    
+    <!-- The colour swatch beside the hex box. -->
+    <Style Selector="Border.swatch">
+        <Setter Property="Width" Value="30"/>
+        <Setter Property="Height" Value="30"/>
+        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+    <Style Selector="TextBox.field.colour">
+        <Setter Property="Width" Value="120"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+    </Style>
 
     <!-- The wrap switch beside the label. -->
     <Style Selector="ToggleButton.wrapToggle">

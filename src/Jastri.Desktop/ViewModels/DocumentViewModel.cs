@@ -98,6 +98,8 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
                     return new ChoiceFieldViewModel(_document, schema, pointer);
                 if (schema.Format is "date-time" or "date" or "time")
                     return new DateTimeFieldViewModel(_document, schema, pointer);
+                if (schema.Widget is "colour" or "color" || schema.Format is "colour" or "color")
+                    return new ColourFieldViewModel(_document, schema, pointer);
                 return new StringFieldViewModel(_document, schema, pointer);
             case FieldKind.Integer:
             case FieldKind.Number:

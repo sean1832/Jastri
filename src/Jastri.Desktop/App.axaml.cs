@@ -20,7 +20,8 @@ public partial class App : Application
           "theme": "dark",
           "published": "2026-08-28T14:30:00+10:00",
           "day": "2026-08-28",
-          "start": "09:00:00"
+          "start": "09:00:00",
+          "accent": "#fcba03"
         }
         """;
 
@@ -38,7 +39,8 @@ public partial class App : Application
             "theme": { "type": "string", "title": "Theme", "enum": ["light", "dark", "auto"] },
             "published": { "type": "string", "title": "Published", "format": "date-time" },
             "day": { "type": "string", "title": "Launch day", "format": "date" },
-            "start": { "type": "string", "title": "Opening time", "format": "time" }
+            "start": { "type": "string", "title": "Opening time", "format": "time" },
+            "accent": { "type": "string", "title": "Accent colour", "x-widget": "colour" }
           }
         }
         """;

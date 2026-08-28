@@ -27,7 +27,7 @@ internal sealed class UndoRecord
     public required EditTarget Target { get; init; }
     public required string Pointer { get; init; }
     public JsonNode? Old { get; init; }
-    public JsonNode? New { get; init; }
+    public JsonNode? New { get; set; }
 }
 
 /// <summary>

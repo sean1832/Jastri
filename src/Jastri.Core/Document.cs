@@ -176,10 +176,14 @@ public sealed class Document
     /// <param name="pointer">The JSON Pointer identifying an existing non-root value to replace.</param>
     /// <param name="value">The replacement value, or <c>null</c> to store a JSON null value.</param>
     /// <param name="target">The tree to write to. Data by default.</param>
+    /// <param name="step">Whether the edit starts a new undo step or joins the newest one.</param>
     /// <exception cref="ArgumentException">
     /// <paramref name="pointer"/> does not identify an existing value or identifies the document root.
     /// </exception>
-    public void Set(string pointer, JsonNode? value, EditTarget target = EditTarget.Data)
+    /// <remarks>
+    /// Same is ignored unless the newest step is a single Set of the same pointer and target.
+    /// </remarks>
+    public void Set(string pointer, JsonNode? value, EditTarget target = EditTarget.Data, UndoStep step = UndoStep.New)
     {
         JsonNode root = TargetRoot(target);
         if (!JsonPointer.TryResolve(root, pointer, out JsonNode? oldValue))
@@ -196,7 +200,7 @@ public sealed class Document
             New = value?.DeepClone()
         };
         JsonPointer.Write(root, pointer, value?.DeepClone());
-        PushRecord(record);
+        PushRecord(record, step);
         Notify(new DocumentChange(pointer, ChangeKind.Set, target));
     }
     
@@ -517,7 +521,7 @@ public sealed class Document
         return _schemaRoot;
     }
     
-    private void PushRecord(UndoRecord record)
+    private void PushRecord(UndoRecord record, UndoStep step)
     {
         if (record.Target == EditTarget.Schema)
         {
@@ -527,10 +531,37 @@ public sealed class Document
         
         if (_batchDepth > 0)
         {
-            _batchRecords.Add(record);
+            _batchRecords.Add(record);  // the batch is already one step
             return;
         }
+        if (step == UndoStep.Same && TryMergeWithNewest(record)) 
+            return;
+        
         _undoLog.Push(new UndoBatch{ Records = [record]});
+    }
+    
+    /// <summary>
+    /// Folds a repeat edit of one value into the newest step. Returns false when the step cannot take it.
+    /// </summary>
+    private bool TryMergeWithNewest(UndoRecord record)
+    {
+        if (_undoLog.CanRedo)
+            return false;  // a fresh edit must clear the redo stack, so it needs its own push
+
+        UndoBatch? newest = _undoLog.NewestApplied;
+        if (newest is null || newest.Records.Count != 1)
+            return false;
+        if (ReferenceEquals(newest, _savedBatch))
+            return false; // that step marks the saved state, so IsDirty must still flip
+
+        UndoRecord open = newest.Records[0];
+        if (open.Shape != UndoShape.SetValue)
+            return false;
+        if (open.Pointer != record.Pointer || open.Target != record.Target)
+            return false;
+
+        open.New = record.New;
+        return true;
     }
     
     private void Notify(DocumentChange change)
@@ -604,7 +635,7 @@ public sealed class Document
             Pointer = containerPointer,
             Old = before,
             New = container.DeepClone(),
-        });
+        }, UndoStep.New);
     }
     
     /// <summary>

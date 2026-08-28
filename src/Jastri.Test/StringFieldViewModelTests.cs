@@ -252,4 +252,64 @@ public class StringFieldViewModelTests
         source.PropertyChanged += (_, arguments) => names.Add(arguments.PropertyName);
         return names;
     }
+
+    // --- Undo grouping ---
+
+    private static StringFieldViewModel TypingField(out Document document)
+    {
+        document = Document.Parse("""{ "text": "" }""");
+        return new StringFieldViewModel(document, document.Schema.Children[0], "/text");
+    }
+
+    private static void Type(StringFieldViewModel field, string text)
+    {
+        for (int index = 1; index <= text.Length; index++)
+        {
+            field.Value = text[..index];
+        }
+    }
+
+    [Fact]
+    public void Value_TypeOneWord_UndoesAsOneStep()
+    {
+        StringFieldViewModel field = TypingField(out Document document);
+        Type(field, "hello");
+
+        document.Undo();
+        Assert.Equal("", field.Value);
+        Assert.False(document.CanUndo);
+    }
+
+    [Fact]
+    public void Value_TypeTwoWords_UndoesOneWordAtATime()
+    {
+        StringFieldViewModel field = TypingField(out Document document);
+        Type(field, "hello world");
+
+        document.Undo();
+        Assert.Equal("hello ", field.Value);
+        document.Undo();
+        Assert.Equal("", field.Value);
+    }
+
+    [Fact]
+    public void Value_TypeALineBreak_EndsTheStep()
+    {
+        StringFieldViewModel field = TypingField(out Document document);
+        Type(field, "one\ntwo");
+
+        document.Undo();
+        Assert.Equal("one\n", field.Value);
+    }
+
+    [Fact]
+    public void Value_SetTheWholeTextAtOnce_IsOneStep()
+    {
+        StringFieldViewModel field = TypingField(out Document document);
+        field.Value = "a pasted sentence";
+
+        document.Undo();
+        Assert.Equal("", field.Value);
+        Assert.False(document.CanUndo);
+    }
 }

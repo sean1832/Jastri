@@ -11,6 +11,7 @@ public sealed class StringFieldViewModel: FieldViewModel
     private const int MultilineLengthThreshold = 90;
 
     private bool _isMultiline;
+    private bool _continueUndoStep;
     
     /// <summary>
     /// Creates a text field bound to one pointer.
@@ -55,7 +56,14 @@ public sealed class StringFieldViewModel: FieldViewModel
         {
             if (Value == value)
                 return;
-            Document.Set(Pointer, value);
+
+            UndoStep step = UndoStep.New;
+            if (_continueUndoStep)
+                step = UndoStep.Same;
+            Document.Set(Pointer, value, step: step);
+
+            // a trailing space ends the word, so the next keystroke starts a new step
+            _continueUndoStep = value.Length > 0 && !char.IsWhiteSpace(value[^1]);
         }
     }
     

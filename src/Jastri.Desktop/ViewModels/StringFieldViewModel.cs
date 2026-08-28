@@ -8,7 +8,7 @@ public sealed class StringFieldViewModel: FieldViewModel
     /// <summary>
     /// A string longer than this does not fit one line at the form width.
     /// </summary>
-    private const int MultilineLengthThreshold = 120;
+    private const int MultilineLengthThreshold = 90;
 
     private bool _isMultiline;
     

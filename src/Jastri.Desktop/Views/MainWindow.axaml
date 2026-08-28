@@ -2,8 +2,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="using:Jastri.Desktop.ViewModels"
         mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="800"
         x:Class="Jastri.Desktop.Views.MainWindow"
+        x:DataType="vm:DocumentViewModel"
         Title="Jastri"
         Width="1280" Height="800" MinWidth="900" MinHeight="560">
     
@@ -78,9 +80,31 @@
                         <StackPanel Classes="stack">
                             <StackPanel Orientation="Horizontal" Spacing="14">
                                 <TextBlock Classes="docTitle" Text="My little site"/>
-                                <TextBlock Classes="mono" Text="content.json" VerticalAlignment="Bottom"/>
+                                <TextBlock Classes="mono" Text="{Binding FileName}" VerticalAlignment="Bottom"/>
                             </StackPanel>
-                            <TextBlock Classes="placeholder" Text="Form, phase 2"/>
+
+                            <ItemsControl ItemsSource="{Binding Fields}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Spacing="15"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.DataTemplates>
+                                    <DataTemplate DataType="vm:StringFieldViewModel">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal" Spacing="7" Margin="0,0,0,6">
+                                                <TextBlock Classes="fieldLabel" Text="{Binding Label}"/>
+                                                <TextBlock Classes="required" Text="*" IsVisible="{Binding IsRequired}"/>
+                                                <TextBlock Classes="hint" Text="{Binding Description}"/>
+                                            </StackPanel>
+                                            <TextBox Classes="field" Classes.invalid="{Binding HasError}"
+                                                     Text="{Binding Value}"/>
+                                            <TextBlock Classes="fieldError" Text="{Binding Error}"
+                                                       IsVisible="{Binding HasError}"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.DataTemplates>
+                            </ItemsControl>
                         </StackPanel>
                     </ScrollViewer>
 

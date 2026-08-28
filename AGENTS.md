@@ -12,6 +12,9 @@
 - A limit the build enforces is a separate case. Name the analyser rule, never repeat its number in prose.
 - Body text is bullet rules, one rule per bullet.
 
+## Codebase
+- Uses Avalonia 12.1.1
+
 ## References
 - docs/ARCHITECTURE.md defines the design: document, schema, undo, validation, AOT.
 - docs/CONVENTIONS.md defines folder layout, type placement, naming, and code style.

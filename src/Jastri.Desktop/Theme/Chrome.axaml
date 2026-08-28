@@ -135,7 +135,7 @@
         <Setter Property="Margin" Value="28,20,28,80"/>
         <Setter Property="Spacing" Value="15"/>
         <Setter Property="MaxWidth" Value="720"/>
-        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
     </Style>
     <Style Selector="TextBlock.docTitle">
         <Setter Property="FontSize" Value="19"/>

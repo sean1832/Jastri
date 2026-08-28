@@ -77,35 +77,37 @@
                     </Border>
 
                     <ScrollViewer Grid.Column="1" Classes="workspace">
-                        <StackPanel Classes="stack">
-                            <StackPanel Orientation="Horizontal" Spacing="14">
-                                <TextBlock Classes="docTitle" Text="My little site"/>
-                                <TextBlock Classes="mono" Text="{Binding FileName}" VerticalAlignment="Bottom"/>
-                            </StackPanel>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Grid.Column="0" Classes="stack">
+                                <StackPanel Orientation="Horizontal" Spacing="14">
+                                    <TextBlock Classes="docTitle" Text="My little site"/>
+                                    <TextBlock Classes="mono" Text="{Binding FileName}" VerticalAlignment="Bottom"/>
+                                </StackPanel>
 
-                            <ItemsControl ItemsSource="{Binding Fields}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <StackPanel Spacing="15"/>
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.DataTemplates>
-                                    <DataTemplate DataType="vm:StringFieldViewModel">
-                                        <StackPanel>
-                                            <StackPanel Orientation="Horizontal" Spacing="7" Margin="0,0,0,6">
-                                                <TextBlock Classes="fieldLabel" Text="{Binding Label}"/>
-                                                <TextBlock Classes="required" Text="*" IsVisible="{Binding IsRequired}"/>
-                                                <TextBlock Classes="hint" Text="{Binding Description}"/>
+                                <ItemsControl ItemsSource="{Binding Fields}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Spacing="15"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.DataTemplates>
+                                        <DataTemplate DataType="vm:StringFieldViewModel">
+                                            <StackPanel>
+                                                <StackPanel Orientation="Horizontal" Spacing="7" Margin="0,0,0,6">
+                                                    <TextBlock Classes="fieldLabel" Text="{Binding Label}"/>
+                                                    <TextBlock Classes="required" Text="*" IsVisible="{Binding IsRequired}"/>
+                                                    <TextBlock Classes="hint" Text="{Binding Description}"/>
+                                                </StackPanel>
+                                                <TextBox Classes="field" Classes.invalid="{Binding HasError}"
+                                                         Text="{Binding Value}"/>
+                                                <TextBlock Classes="fieldError" Text="{Binding Error}"
+                                                           IsVisible="{Binding HasError}"/>
                                             </StackPanel>
-                                            <TextBox Classes="field" Classes.invalid="{Binding HasError}"
-                                                     Text="{Binding Value}"/>
-                                            <TextBlock Classes="fieldError" Text="{Binding Error}"
-                                                       IsVisible="{Binding HasError}"/>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ItemsControl.DataTemplates>
-                            </ItemsControl>
-                        </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.DataTemplates>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Grid>
                     </ScrollViewer>
 
                     <Border Grid.Column="2" Classes="dock right">

@@ -25,20 +25,7 @@
         <Setter Property="Margin" Value="0,5,0,0"/>
         <Setter Property="Foreground" Value="{StaticResource JastriErrorBrush}"/>
     </Style>
-
-    <Style Selector="TextBox.field">
-        <Setter Property="Height" Value="30"/>
-        <Setter Property="MinHeight" Value="0"/>
-        <Setter Property="MaxWidth" Value="520"/>
-        <Setter Property="HorizontalAlignment" Value="Stretch"/>
-        <Setter Property="Padding" Value="10,0"/>
-        <Setter Property="VerticalContentAlignment" Value="Center"/>
-        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
-        <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
-        <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
-    </Style>
+    
     <!-- Fluent repaints its own border on hover and focus, so those states are set on the part. -->
     <Style Selector="TextBox.field:pointerover /template/ Border#PART_BorderElement">
         <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>

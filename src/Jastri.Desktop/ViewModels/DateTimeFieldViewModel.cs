@@ -17,6 +17,9 @@ public sealed class DateTimeFieldViewModel : FieldViewModel
     
     // Handwritten data is looser than what we write back, so accept a short clock too.
     private static readonly string[] ClockPatterns = [@"hh\:mm\:ss", @"h\:mm\:ss", @"hh\:mm", @"h\:mm"];
+
+    private string? _pendingTime;
+    private string? _timeError;
     
     /// <summary>
     /// True when the form shows the calendar.
@@ -74,17 +77,25 @@ public sealed class DateTimeFieldViewModel : FieldViewModel
     {
         get
         {
+            if (_pendingTime is not null)
+                return _pendingTime;
             if (!TryRead(out DateTimeOffset moment))
                 return "";
             return moment.ToString(ClockShortFormat, CultureInfo.InvariantCulture);
         }
         set
         {
-            if (!TimeSpan.TryParseExact(value.Trim(), ClockPatterns, CultureInfo.InvariantCulture, out TimeSpan clock))
+            string text = value.Trim();
+            if (!TimeSpan.TryParseExact(text, ClockPatterns, CultureInfo.InvariantCulture, out TimeSpan clock))
             {
-                RaisePropertyChanged();   // the box still holds the bad text, so send the stored time back
+                // hold the bad text so the user can correct it, and say what is wrong
+                _pendingTime = text;
+                TimeError = "Time must be hh:mm, from 00:00 to 23:59.";
                 return;
             }
+
+            _pendingTime = null;
+            TimeError = null;
             if (TryRead(out DateTimeOffset stored) && stored.TimeOfDay == clock)
                 return;
 
@@ -96,8 +107,32 @@ public sealed class DateTimeFieldViewModel : FieldViewModel
         }
     }
     
+    /// <summary>
+    /// True when the typed clock time cannot be read.
+    /// </summary>
+    public bool HasTimeError => _timeError is not null;
+    
+    /// <summary>
+    /// The reason the typed clock time cannot be read, or null when it can.
+    /// </summary>
+    public string? TimeError
+    {
+        get => _timeError;
+        private set
+        {
+            if (_timeError == value)
+                return;
+            _timeError = value;
+            RaisePropertyChanged();
+            RaisePropertyChanged(nameof(HasTimeError));
+        }
+    }
+
     public override void RefreshValue()
     {
+        // the data changed underneath, so half typed text is stale
+        _pendingTime = null;
+        TimeError = null;
         RaisePropertyChanged(nameof(Date));
         RaisePropertyChanged(nameof(TimeText));
     }

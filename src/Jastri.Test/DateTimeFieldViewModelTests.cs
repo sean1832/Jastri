@@ -105,6 +105,21 @@ public class DateTimeFieldViewModelTests
     }
 
     [Fact]
+    public void TimeText_ClockOutOfRange_WritesNothing()
+    {
+        DateTimeFieldViewModel field = Field("published", """{ "published": "2026-08-28T14:30:00+10:00" }""", out Document document);
+
+        field.TimeText = "10:90";
+        Assert.False(document.CanUndo);
+
+        field.TimeText = "25:00";
+        Assert.False(document.CanUndo);
+
+        field.TimeText = "23:59";
+        Assert.True(document.CanUndo);
+    }
+
+    [Fact]
     public void Parts_TextIsNotADate_ReadNull()
     {
         DateTimeFieldViewModel field = Field("published", """{ "published": "soon" }""", out Document _);

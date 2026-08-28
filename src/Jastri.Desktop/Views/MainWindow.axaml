@@ -173,12 +173,14 @@
                                                                         PlaceholderText="yyyy-mm-dd"
                                                                         SelectedDate="{Binding Date, Mode=TwoWay}"/>
                                                     <TextBox Classes="field clock"
+                                                             Classes.invalid="{Binding HasTimeError}"
                                                              IsVisible="{Binding ShowTime}"
                                                              PlaceholderText="hh:mm"
                                                              MaxLength="5"
                                                              Text="{Binding TimeText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
                                                 </StackPanel>
                                                 <TextBlock Classes="fieldError" Text="{Binding Error}" IsVisible="{Binding HasError}"/>
+                                                <TextBlock Classes="fieldError" Text="{Binding TimeError}" IsVisible="{Binding HasTimeError}"/>
                                             </StackPanel>
                                         </DataTemplate>
                                     </ItemsControl.DataTemplates>

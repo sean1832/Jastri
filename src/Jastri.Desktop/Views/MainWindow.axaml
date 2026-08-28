@@ -129,13 +129,14 @@
                                         <!-- Boolean -->
                                         <DataTemplate DataType="vm:BooleanFieldViewModel">
                                             <StackPanel>
-                                                <CheckBox Classes="field" IsChecked="{Binding Value}">
-                                                    <StackPanel Orientation="Horizontal" Spacing="7">
+                                                <Grid ColumnDefinitions="Auto,*" MinHeight="30" HorizontalAlignment="Left">
+                                                    <ToggleButton Grid.Column="0" Classes="toggle" Margin="0,0,9,0" VerticalAlignment="Center" IsChecked="{Binding Value}"/>
+                                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
                                                         <TextBlock Classes="fieldLabel" Text="{Binding Label}"/>
                                                         <TextBlock Classes="required" Text="*" IsVisible="{Binding IsRequired}"/>
                                                         <TextBlock Classes="hint" Text="{Binding Description}"/>
                                                     </StackPanel>
-                                                </CheckBox>
+                                                </Grid>
                                                 <TextBlock Classes="fieldError" Text="{Binding Error}" IsVisible="{Binding HasError}"/>
                                             </StackPanel>
                                         </DataTemplate>

@@ -16,7 +16,24 @@ public partial class App : Application
           "tagline": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, ",
           "author": "",
           "count": 100,
-          "isWeb": false
+          "isWeb": false,
+          "theme": "dark"
+        }
+        """;
+
+    private const string SampleSchemaJson =
+        """
+        {
+          "type": "object",
+          "required": ["title"],
+          "properties": {
+            "title": { "type": "string", "title": "Title", "minLength": 3 },
+            "tagline": { "type": "string", "title": "Tagline" },
+            "author": { "type": "string", "title": "Author", "description": "Shown in the footer" },
+            "count": { "type": "integer", "title": "Posts per page", "minimum": 1, "maximum": 50 },
+            "isWeb": { "type": "boolean", "title": "Publish to web" },
+            "theme": { "type": "string", "title": "Theme", "enum": ["light", "dark", "auto"] }
+          }
         }
         """;
     
@@ -34,7 +51,7 @@ public partial class App : Application
         {
             desktop.MainWindow = new MainWindow
             {
-                DataContext = new DocumentViewModel(Document.Parse(SampleJson))
+                DataContext = new DocumentViewModel(Document.Parse(SampleJson, SampleSchemaJson))
             };
         }
 

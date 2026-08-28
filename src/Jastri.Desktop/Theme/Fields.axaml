@@ -83,6 +83,22 @@
         <Setter Property="MinHeight" Value="30"/>
         <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
     </Style>
+    
+    <!-- Choice Fields (dropdown) -->
+    <Style Selector="ComboBox.field">
+        <Setter Property="MinHeight" Value="30"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="Padding" Value="10,0"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
+        <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
+    </Style>
+    <Style Selector="ComboBox.field.invalid">
+        <Setter Property="BorderBrush" Value="{StaticResource JastriErrorBrush}"/>
+    </Style>
 
     <!-- The wrap switch beside the label. -->
     <Style Selector="ToggleButton.wrapToggle">

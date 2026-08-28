@@ -127,7 +127,6 @@
                                         </DataTemplate>
                                         
                                         <!-- Boolean -->
-                                        
                                         <DataTemplate DataType="vm:BooleanFieldViewModel">
                                             <StackPanel>
                                                 <CheckBox Classes="field" IsChecked="{Binding Value}">
@@ -137,6 +136,23 @@
                                                         <TextBlock Classes="hint" Text="{Binding Description}"/>
                                                     </StackPanel>
                                                 </CheckBox>
+                                                <TextBlock Classes="fieldError" Text="{Binding Error}" IsVisible="{Binding HasError}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                        
+                                        <!-- Choice Field -->
+                                        <DataTemplate DataType="vm:ChoiceFieldViewModel">
+                                            <StackPanel>
+                                                <StackPanel Orientation="Horizontal" Spacing="7" Margin="0,0,0,6">
+                                                    <TextBlock Classes="fieldLabel" Text="{Binding Label}"/>
+                                                    <TextBlock Classes="required" Text="*" IsVisible="{Binding IsRequired}"/>
+                                                    <TextBlock Classes="hint" Text="{Binding Description}"/>
+                                                </StackPanel>
+                                                <ComboBox Classes="field"
+                                                          Classes.invalid="{Binding HasError}"
+                                                          ItemsSource="{Binding Options}"
+                                                          SelectedItem="{Binding Value, Mode=TwoWay}"
+                                                          PlaceholderText="Choose one"/>
                                                 <TextBlock Classes="fieldError" Text="{Binding Error}" IsVisible="{Binding HasError}"/>
                                             </StackPanel>
                                         </DataTemplate>

@@ -94,6 +94,8 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         switch (schema.Kind)
         {
             case FieldKind.String:
+                if (schema.EnumValues.Count > 0)
+                    return new ChoiceFieldViewModel(_document, schema, pointer);
                 return new StringFieldViewModel(_document, schema, pointer);
             case FieldKind.Integer:
             case FieldKind.Number:

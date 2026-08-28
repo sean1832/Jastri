@@ -62,7 +62,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
 
             string pointer = JsonPointer.Child("", child.Key);
             var field = new StringFieldViewModel(_document, child, pointer);
-            field.RefreshValue();
+            field.RefreshError();
             Fields.Add(field);
             _fieldsByPointer[pointer] = field;
         }

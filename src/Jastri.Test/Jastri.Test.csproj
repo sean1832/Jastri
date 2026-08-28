@@ -20,6 +20,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\Jastri.Core\Jastri.Core.csproj"/>
+        <ProjectReference Include="..\Jastri.Desktop\Jastri.Desktop.csproj"/>
     </ItemGroup>
 
 </Project>

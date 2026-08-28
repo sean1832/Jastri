@@ -1,0 +1,18 @@
+# Repository line endings and diff behaviour. Overrides each contributor's core.autocrlf.
+
+# Every text file is LF in the repository and in the working tree.
+* text=auto eol=lf
+
+# Types Git should not have to guess about.
+*.cs    text diff=csharp
+*.md    text diff=markdown
+*.html  text diff=html
+
+# Binary assets. No line ending translation, no text diff.
+*.ttf   binary
+*.otf   binary
+*.woff  binary
+*.woff2 binary
+*.png   binary
+*.jpg   binary
+*.ico   binary

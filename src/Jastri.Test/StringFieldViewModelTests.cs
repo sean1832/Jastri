@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Text.Json.Nodes;
 using Jastri.Core;
 using Jastri.Desktop.ViewModels;
 
@@ -142,6 +143,107 @@ public class StringFieldViewModelTests
         List<string?> raised = Recorded(field);
         field.RefreshError();
         Assert.Empty(raised);
+    }
+
+
+    // --- Multiline detection ---
+
+    private const string PlainString = """{ "type": "string" }""";
+
+    private static StringFieldViewModel MultilineField(string value, string propertySchema)
+    {
+        string dataJson = new JsonObject { ["text"] = value }.ToJsonString();
+        string schemaJson = $$"""
+            { "type": "object", "properties": { "text": {{propertySchema}} } }
+            """;
+        Document document = Document.Parse(dataJson, schemaJson);
+        return new StringFieldViewModel(document, document.Schema.Children[0], "/text");
+    }
+
+    [Fact]
+    public void IsMultiline_ShortValue_StartsShort()
+    {
+        StringFieldViewModel field = MultilineField("Hello", PlainString);
+        Assert.False(field.IsMultiline);
+    }
+
+    [Fact]
+    public void IsMultiline_LongValue_StartsTall()
+    {
+        StringFieldViewModel field = MultilineField(new string('d', 200), PlainString);
+        Assert.True(field.IsMultiline);
+    }
+
+    [Fact]
+    public void IsMultiline_ValueWithALineBreak_StartsTall()
+    {
+        StringFieldViewModel field = MultilineField("one\ntwo", PlainString);
+        Assert.True(field.IsMultiline);
+    }
+
+    [Fact]
+    public void IsMultiline_SchemaNamesTextarea_StartsTall()
+    {
+        StringFieldViewModel field = MultilineField(
+            "Hello",
+            """{ "type": "string", "x-widget": "textarea" }""");
+        Assert.True(field.IsMultiline);
+    }
+
+    [Fact]
+    public void IsMultiline_SchemaNamesAnotherWidget_StartsShort()
+    {
+        // The schema wins over the data.
+        StringFieldViewModel field = MultilineField(
+            new string('d', 200),
+            """{ "type": "string", "x-widget": "colour" }""");
+        Assert.False(field.IsMultiline);
+    }
+
+    [Fact]
+    public void IsMultiline_SchemaAllowsALongString_StartsTall()
+    {
+        StringFieldViewModel field = MultilineField(
+            "Hello",
+            """{ "type": "string", "maxLength": 400 }""");
+        Assert.True(field.IsMultiline);
+    }
+
+    [Fact]
+    public void IsMultiline_SchemaCapsTheLength_StartsShort()
+    {
+        // The cap says the field is short, so the box stays short even when the data breaks the cap.
+        StringFieldViewModel field = MultilineField(
+            new string('d', 200),
+            """{ "type": "string", "maxLength": 40 }""");
+        Assert.False(field.IsMultiline);
+    }
+
+    [Fact]
+    public void IsMultiline_Set_RaisesTheChange()
+    {
+        StringFieldViewModel field = MultilineField("Hello", PlainString);
+        List<string?> raised = Recorded(field);
+        field.IsMultiline = true;
+        Assert.Contains(nameof(StringFieldViewModel.IsMultiline), raised);
+    }
+
+    [Fact]
+    public void IsMultiline_SetTheSameFlag_RaisesNothing()
+    {
+        StringFieldViewModel field = MultilineField("Hello", PlainString);
+        List<string?> raised = Recorded(field);
+        field.IsMultiline = false;
+        Assert.Empty(raised);
+    }
+
+    [Fact]
+    public void IsMultiline_ValueGrowsLater_KeepsTheOpeningChoice()
+    {
+        // Detection runs once, when the field is built. The user toggles it after that.
+        StringFieldViewModel field = MultilineField("Hello", PlainString);
+        field.Value = new string('d', 200);
+        Assert.False(field.IsMultiline);
     }
 
     private static List<string?> Recorded(INotifyPropertyChanged source)

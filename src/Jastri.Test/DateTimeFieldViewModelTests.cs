@@ -1,4 +1,4 @@
-using Jastri.Core;
+﻿using Jastri.Core;
 using Jastri.Desktop.ViewModels;
 
 namespace Jastri.Test;
@@ -91,16 +91,41 @@ public class DateTimeFieldViewModelTests
     }
 
     [Fact]
-    public void TimeText_TextIsNotATime_KeepsTheDataAndSnapsBack()
+    public void TimeText_TextIsNotATime_KeepsTheDataAndReportsIt()
     {
         DateTimeFieldViewModel field = Field("published", """{ "published": "2026-08-28T14:30:00+10:00" }""", out Document document);
-        List<string?> names = [];
-        field.PropertyChanged += (_, arguments) => names.Add(arguments.PropertyName);
 
         field.TimeText = "half past";
 
         Assert.False(document.CanUndo);
-        Assert.Equal([nameof(DateTimeFieldViewModel.TimeText)], names);
+        Assert.Equal("2026-08-28T14:30:00+10:00", Stored(document, "published"));
+        Assert.Equal("half past", field.TimeText);   // the typed text stays so it can be corrected
+        Assert.True(field.HasTimeError);
+    }
+
+    [Fact]
+    public void TimeText_GoodTextAfterBad_ClearsTheMessage()
+    {
+        DateTimeFieldViewModel field = Field("published", """{ "published": "2026-08-28T14:30:00+10:00" }""", out Document document);
+        field.TimeText = "half past";
+
+        field.TimeText = "09:05";
+
+        Assert.False(field.HasTimeError);
+        Assert.Null(field.TimeError);
+        Assert.Equal("09:05", field.TimeText);
+        Assert.StartsWith("2026-08-28T09:05:00", Stored(document, "published"));
+    }
+
+    [Fact]
+    public void RefreshValue_AfterBadText_DropsTheTypedText()
+    {
+        DateTimeFieldViewModel field = Field("published", """{ "published": "2026-08-28T14:30:00+10:00" }""", out Document _);
+        field.TimeText = "half past";
+
+        field.RefreshValue();
+
+        Assert.False(field.HasTimeError);
         Assert.Equal("14:30", field.TimeText);
     }
 
@@ -111,12 +136,15 @@ public class DateTimeFieldViewModelTests
 
         field.TimeText = "10:90";
         Assert.False(document.CanUndo);
+        Assert.True(field.HasTimeError);
 
         field.TimeText = "25:00";
         Assert.False(document.CanUndo);
+        Assert.True(field.HasTimeError);
 
         field.TimeText = "23:59";
         Assert.True(document.CanUndo);
+        Assert.False(field.HasTimeError);
     }
 
     [Fact]

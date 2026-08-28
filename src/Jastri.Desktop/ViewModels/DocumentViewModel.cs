@@ -61,7 +61,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
             string pointer = JsonPointer.Child("", child.Key);
             FieldViewModel? field = CreateField(child, pointer);
             if (field is null) 
-                return;
+                continue;  // a group or a list has no widget yet, skip it and keep going
             
             field.RefreshError();
             Fields.Add(field);

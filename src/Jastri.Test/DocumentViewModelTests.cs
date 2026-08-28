@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Text.Json.Nodes;
 using Jastri.Core;
 using Jastri.Desktop.ViewModels;
@@ -186,5 +186,27 @@ public class DocumentViewModelTests: IDisposable
         List<string?> names = [];
         source.PropertyChanged += (_, arguments) => names.Add(arguments.PropertyName);
         return names;
+    }
+
+    [Fact]
+    public void Fields_ContainerInTheMiddle_KeepsTheFieldsAfterIt()
+    {
+        Document document = Document.Parse(
+            """{ "before": "a", "group": { "inner": 1 }, "after": "b" }""",
+            """
+            {
+              "type": "object",
+              "properties": {
+                "before": { "type": "string" },
+                "group": { "type": "object", "properties": { "inner": { "type": "integer" } } },
+                "after": { "type": "string" }
+              }
+            }
+            """);
+        using var form = new DocumentViewModel(document);
+
+        Assert.Equal(2, form.Fields.Count);
+        Assert.Equal("/before", form.Fields[0].Pointer);
+        Assert.Equal("/after", form.Fields[1].Pointer);
     }
 }

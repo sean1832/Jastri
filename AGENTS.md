@@ -8,7 +8,8 @@
 
 ## Docs
 - Section headings name their subject as a noun phrase. No question-shaped titles.
-- State placement rules, not counts. No file counts, line limits, or inventories that rot as the project grows.
+- State placement rules, not counts. No file counts or inventories that rot as the project grows.
+- A limit the build enforces is a separate case. Name the analyser rule, never repeat its number in prose.
 - Body text is bullet rules, one rule per bullet.
 
 ## References

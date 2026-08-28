@@ -220,6 +220,46 @@
         <Setter Property="Background" Value="{DynamicResource ColorControlCheckeredBackgroundBrush}"/>
         <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
     </Style>
+    
+    <!-- The image thumbnail. Clicking it shows the picture full size. -->
+    <Style Selector="Button.thumbnail">
+        <Setter Property="Width" Value="44"/>
+        <Setter Property="Height" Value="30"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="ClipToBounds" Value="True"/>
+        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
+    </Style>
+    <Style Selector="Button.thumbnail /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
+        <Setter Property="Padding" Value="0"/>
+    </Style>
+    <Style Selector="Button.thumbnail:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
+    </Style>
+
+    <!-- The Browse button beside a path box. -->
+    <Style Selector="Button.browse">
+        <Setter Property="MinHeight" Value="30"/>
+        <Setter Property="Padding" Value="12,0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.browse /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
+    </Style>
+    <Style Selector="Button.browse:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
+    </Style>
 
     <!-- The wrap switch beside the label. -->
     <Style Selector="ToggleButton.wrapToggle">

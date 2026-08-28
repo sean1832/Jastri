@@ -166,4 +166,20 @@
     <Style Selector="TextBlock.placeholder">
         <Setter Property="Foreground" Value="{StaticResource JastriTextFaintBrush}"/>
     </Style>
+    
+    <!-- The full size picture that covers the window. -->
+    <Style Selector="Border.previewOverlay">
+        <Setter Property="Background" Value="#E60F1013"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Image.previewImage">
+        <Setter Property="Margin" Value="64,64,64,56"/>
+    </Style>
+    <Style Selector="TextBlock.previewHint">
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Bottom"/>
+        <Setter Property="Margin" Value="0,0,0,22"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextFaintBrush}"/>
+    </Style>
 </Styles>

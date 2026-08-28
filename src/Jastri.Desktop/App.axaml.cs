@@ -21,7 +21,9 @@ public partial class App : Application
           "published": "2026-08-28T14:30:00+10:00",
           "day": "2026-08-28",
           "start": "09:00:00",
-          "accent": "#fcba03"
+          "accent": "#fcba03",
+          "hero": "image/test.png",
+          "manual": "docs/manual.pdf"
         }
         """;
 
@@ -40,7 +42,9 @@ public partial class App : Application
             "published": { "type": "string", "title": "Published", "format": "date-time" },
             "day": { "type": "string", "title": "Launch day", "format": "date" },
             "start": { "type": "string", "title": "Opening time", "format": "time" },
-            "accent": { "type": "string", "title": "Accent colour", "x-widget": "colour" }
+            "accent": { "type": "string", "title": "Accent colour", "x-widget": "colour" },
+            "hero": { "type": "string", "title": "Hero image", "x-widget": "image" },
+            "manual": { "type": "string", "title": "Manual", "x-widget": "file" }
           }
         }
         """;

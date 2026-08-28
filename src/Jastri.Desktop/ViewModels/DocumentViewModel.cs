@@ -46,13 +46,27 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     public void Dispose()
     {
         _document.Changed -= OnDocumentChanged;
+        
+        // dispose all fields when disposable
+        foreach (FieldViewModel field in Fields)
+        {
+            if (field is IDisposable disposable)
+                disposable.Dispose();
+        }
     }
 
     // ----------------HELPERS----------------
     private void BuildFields()
     {
+        // dispose old fields first
+        foreach (FieldViewModel old in Fields)
+        {
+            if (old is IDisposable disposable)
+                disposable.Dispose();
+        }
         Fields.Clear();
         _fieldsByPointer.Clear();
+        
         foreach (FieldSchema child in _document.Schema.Children)
         {
             if (child.Hidden || child.IsSeparator)
@@ -100,6 +114,8 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
                     return new DateTimeFieldViewModel(_document, schema, pointer);
                 if (schema.Widget is "colour" or "color" || schema.Format is "colour" or "color")
                     return new ColourFieldViewModel(_document, schema, pointer);
+                if (schema.Widget is "image" or "file")
+                    return new PathFieldViewModel(_document, schema, pointer);
                 return new StringFieldViewModel(_document, schema, pointer);
             case FieldKind.Integer:
             case FieldKind.Number:

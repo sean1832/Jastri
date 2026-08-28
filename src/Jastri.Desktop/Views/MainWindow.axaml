@@ -200,7 +200,6 @@
                                                 </StackPanel>
                                             </StackPanel>
                                         </DataTemplate>
-
                                         
                                         <!-- Datetime Fields -->
                                         <DataTemplate DataType="vm:DateTimeFieldViewModel">
@@ -226,6 +225,38 @@
                                                 </StackPanel>
                                                 <TextBlock Classes="fieldError" Text="{Binding Error}" IsVisible="{Binding HasError}"/>
                                                 <TextBlock Classes="fieldError" Text="{Binding TimeError}" IsVisible="{Binding HasTimeError}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                        
+                                        <!-- File / Image Fields -->
+                                        <DataTemplate DataType="vm:PathFieldViewModel">
+                                            <StackPanel>
+                                                <StackPanel Orientation="Horizontal" Spacing="7" Margin="0,0,0,6">
+                                                    <TextBlock Classes="fieldLabel" Text="{Binding Label}"/>
+                                                    <TextBlock Classes="required" Text="*" IsVisible="{Binding IsRequired}"/>
+                                                    <TextBlock Classes="hint" Text="{Binding Description}"/>
+                                                </StackPanel>
+                                                
+                                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                                    <Button Grid.Column="0"
+                                                            Classes="thumbnail"
+                                                            Margin="0,0,8,0"
+                                                            IsVisible="{Binding HasImage}"
+                                                            ToolTip.Tip="Click to see it full size"
+                                                            Click="OnShowPreview">
+                                                        <Image Source="{Binding Image}" Stretch="UniformToFill"/>
+                                                    </Button>
+                                                    <TextBox Grid.Column="1"
+                                                             Classes="field"
+                                                             Classes.invalid="{Binding HasPathError}"
+                                                             Margin="0,0,8,0"
+                                                             PlaceholderText="images/hero.png"
+                                                             Text="{Binding Text, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                                                    <Button Grid.Column="2" Classes="browse" Content="Browse" Click="OnBrowseFile"/>
+                                                </Grid>
+                                                
+                                                <TextBlock Classes="fieldError" Text="{Binding Error}" IsVisible="{Binding HasError}"/>
+                                                <TextBlock Classes="fieldError" Text="{Binding PathError}" IsVisible="{Binding HasPathError}"/>
                                             </StackPanel>
                                         </DataTemplate>
                                     </ItemsControl.DataTemplates>
@@ -266,6 +297,21 @@
                         <TextBlock Grid.Column="0" Classes="mono" Text="/"/>
                         <TextBlock Grid.Column="1" Classes="status" Text="No problems" Margin="16,0,0,0"/>
                         <TextBlock Grid.Column="3" Classes="mono" Text="UTF-8 . Indented"/>
+                    </Grid>
+                </Border>
+                
+                <!-- ===== Full size picture ===== -->
+                <Border Grid.Row="0" Grid.RowSpan="5"
+                        x:Name="PreviewOverlay"
+                        Classes="previewOverlay"
+                        IsVisible="False"
+                        PointerPressed="OnClosePreview">
+                    <Grid>
+                        <Image x:Name="PreviewImage"
+                               Classes="previewImage"
+                               Stretch="Uniform"
+                               StretchDirection="DownOnly"/>
+                        <TextBlock Classes="previewHint" Text="Click anywhere or press Esc to close"/>
                     </Grid>
                 </Border>
         </Grid>

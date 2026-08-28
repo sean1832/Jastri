@@ -5,6 +5,7 @@
     <UseArtifactsOutput>true</UseArtifactsOutput>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+     <WarningsNotAsErrors>$(WarningsNotAsErrors);</WarningsNotAsErrors>
   </PropertyGroup>
 
   <PropertyGroup>
@@ -14,4 +15,11 @@
     <Owners>Zeke Zhang</Owners>
     <Authors>Zeke Zhang</Authors>
   </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference
+            Include="Meziantou.Analyzer"
+            Version="2.0.246"
+            PrivateAssets="all" />
+  </ItemGroup>
 </Project>

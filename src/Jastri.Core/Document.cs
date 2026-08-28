@@ -163,7 +163,7 @@ public sealed class Document
     {
         JsonNode? root = JsonNode.Parse(json);
         if (root is null)
-            throw new ArgumentException("The document root cannot be JSON null.");
+            throw new ArgumentException("The document root cannot be JSON null.", nameof(json));
         var document = new Document(root);
         if (schemaJson is not null)
             document._schemaRoot = JsonNode.Parse(schemaJson);
@@ -183,9 +183,9 @@ public sealed class Document
     {
         JsonNode root = TargetRoot(target);
         if (!JsonPointer.TryResolve(root, pointer, out JsonNode? oldValue))
-            throw new ArgumentException($"No value at pointer: {pointer}");
+            throw new ArgumentException($"No value at pointer: {pointer}", nameof(pointer));
         if (ReferenceEquals(oldValue, root))
-            throw new ArgumentException("Cannot set the root.");
+            throw new ArgumentException("Cannot set the root.", nameof(pointer));
 
         var record = new UndoRecord
         {
@@ -277,17 +277,17 @@ public sealed class Document
         {
             case JsonObject jsonObject:
                 if (jsonObject.ContainsKey(lastSegment))
-                    throw new ArgumentException($"A value already exists at pointer: {pointer}");
+                    throw new ArgumentException($"A value already exists at pointer: {pointer}", nameof(pointer));
                 jsonObject[lastSegment] = value?.DeepClone();
                 break;
             case JsonArray jsonArray:
                 int itemIndex = jsonArray.Count;
                 if (lastSegment != "-" && (!JsonPointer.TryParseIndex(lastSegment, out itemIndex) || itemIndex > jsonArray.Count))
-                    throw new ArgumentException($"Cannot insert at pointer: {pointer}");
+                    throw new ArgumentException($"Cannot insert at pointer: {pointer}", nameof(pointer));
                 jsonArray.Insert(itemIndex, value?.DeepClone());
                 break;
             default:
-                throw new ArgumentException($"Parent is not a container: {pointer}");
+                throw new ArgumentException($"Parent is not a container: {pointer}", nameof(pointer));
         }
         PushContainerRecord(parentPointer, before, parent, target);
         Notify(new DocumentChange(parentPointer, ChangeKind.Insert, target));
@@ -310,18 +310,18 @@ public sealed class Document
             case JsonObject jsonObject:
             {
                 if (!jsonObject.Remove(lastSegment))
-                    throw new ArgumentException($"No value at pointer: {pointer}");
+                    throw new ArgumentException($"No value at pointer: {pointer}", nameof(pointer));
                 break;
             }
             case JsonArray jsonArray:
             {
                 if (!JsonPointer.TryParseIndex(lastSegment, out int itemIndex) || itemIndex >= jsonArray.Count)
-                    throw new ArgumentException($"No element at pointer: {pointer}");
+                    throw new ArgumentException($"No element at pointer: {pointer}", nameof(pointer));
                 jsonArray.RemoveAt(itemIndex);
                 break;
             }
             default:
-                throw new ArgumentException($"Parent is not a container: {pointer}");
+                throw new ArgumentException($"Parent is not a container: {pointer}", nameof(pointer));
         }
         PushContainerRecord(parentPointer, before, parent, target);
         Notify(new DocumentChange(parentPointer, ChangeKind.Remove, target));
@@ -346,65 +346,18 @@ public sealed class Document
         (JsonNode fromParent, string fromParentPointer, string fromSegment) = ResolveParentContainer(fromPointer, target);
         (JsonNode toParent, _, string toSegment) = ResolveParentContainer(toPointer, target);
         if (!ReferenceEquals(fromParent, toParent))
-            throw new ArgumentException("Move works inside one container. Use Remove and Insert across containers.");
+            throw new ArgumentException("Move works inside one container. Use Remove and Insert across containers.", nameof(toPointer));
 
-        switch (fromParent)
+        JsonNode? before = fromParent switch
         {
-            case JsonArray jsonArray:
-            {
-                if (!JsonPointer.TryParseIndex(fromSegment, out int fromIndex) || fromIndex >= jsonArray.Count)
-                    throw new ArgumentException($"No element at pointer: {fromPointer}");
-                int toIndex = jsonArray.Count - 1;
-                if (toSegment != "-" && (!JsonPointer.TryParseIndex(toSegment, out toIndex) || toIndex >= jsonArray.Count))
-                    throw new ArgumentException($"No position at pointer: {toPointer}");
-                if (fromIndex == toIndex)
-                    return;
+            JsonArray jsonArray => MoveInArray(jsonArray, fromSegment, toSegment, fromPointer, toPointer),
+            JsonObject jsonObject => MoveInObject(jsonObject, fromSegment, toSegment, fromPointer, toPointer),
+            _ => throw new ArgumentException($"Parent is not a container: {fromPointer}", nameof(fromPointer)),
+        };
+        if (before is null)
+            return;
 
-                JsonNode before = jsonArray.DeepClone();
-                JsonNode? moved = jsonArray[fromIndex];
-                jsonArray.RemoveAt(fromIndex);   // RemoveAt detaches the node, so it can be re-inserted
-                jsonArray.Insert(toIndex, moved);
-                PushContainerRecord(fromParentPointer, before, jsonArray, target);
-                break;
-            }
-            case JsonObject jsonObject:
-            {
-                var pairs = new List<KeyValuePair<string, JsonNode?>>(jsonObject.Count);
-                int fromIndex = -1;
-                int toIndex = -1;
-                foreach (KeyValuePair<string, JsonNode?> property in jsonObject)
-                {
-                    if (property.Key == fromSegment)
-                        fromIndex = pairs.Count;
-                    if (property.Key == toSegment)
-                        toIndex = pairs.Count;
-                    pairs.Add(property);
-                }
-                if (fromIndex < 0)
-                    throw new ArgumentException($"No value at pointer: {fromPointer}");
-                if (toSegment == "-")
-                    toIndex = pairs.Count - 1;
-                else if (toIndex < 0)
-                    throw new ArgumentException($"No position at pointer: {toPointer}");
-                if (fromIndex == toIndex)
-                    return;
-
-                JsonNode before = jsonObject.DeepClone();
-                KeyValuePair<string, JsonNode?> moved = pairs[fromIndex];
-                pairs.RemoveAt(fromIndex);
-                pairs.Insert(toIndex, moved);
-
-                jsonObject.Clear();   // Clear detaches every value, so the same nodes go back in
-                for (int index = 0; index < pairs.Count; index++)
-                {
-                    jsonObject.Add(pairs[index].Key, pairs[index].Value);
-                }
-                PushContainerRecord(fromParentPointer, before, jsonObject, target);
-                break;
-            }
-            default:
-                throw new ArgumentException($"Parent is not a container: {fromPointer}");
-        }
+        PushContainerRecord(fromParentPointer, before, fromParent, target);
         Notify(new DocumentChange(fromParentPointer, ChangeKind.Move, target));
     }
 
@@ -497,6 +450,64 @@ public sealed class Document
     }
 
     // ----------------HELPERS----------------
+    
+    /// <summary>
+    /// Reorders one element inside an array and returns the pre-move clone, or null when nothing moved.
+    /// </summary>
+    private static JsonNode? MoveInArray(JsonArray jsonArray, string fromSegment, string toSegment, string fromPointer, string toPointer)
+    {
+        if (!JsonPointer.TryParseIndex(fromSegment, out int fromIndex) || fromIndex >= jsonArray.Count)
+            throw new ArgumentException($"No element at pointer: {fromPointer}", nameof(fromPointer));
+        int toIndex = jsonArray.Count - 1;
+        if (toSegment != "-" && (!JsonPointer.TryParseIndex(toSegment, out toIndex) || toIndex >= jsonArray.Count))
+            throw new ArgumentException($"No position at pointer: {toPointer}", nameof(toPointer));
+        if (fromIndex == toIndex)
+            return null;
+
+        JsonNode before = jsonArray.DeepClone();
+        JsonNode? moved = jsonArray[fromIndex];
+        jsonArray.RemoveAt(fromIndex);   // RemoveAt detaches the node, so it can be re-inserted
+        jsonArray.Insert(toIndex, moved);
+        return before;
+    }
+
+    /// <summary>
+    /// Reorders one property inside an object and returns the pre-move clone, or null when nothing moved.
+    /// </summary>
+    private static JsonNode? MoveInObject(JsonObject jsonObject, string fromSegment, string toSegment, string fromPointer, string toPointer)
+    {
+        var pairs = new List<KeyValuePair<string, JsonNode?>>(jsonObject.Count);
+        int fromIndex = -1;
+        int toIndex = -1;
+        foreach (KeyValuePair<string, JsonNode?> property in jsonObject)
+        {
+            if (property.Key == fromSegment)
+                fromIndex = pairs.Count;
+            if (property.Key == toSegment)
+                toIndex = pairs.Count;
+            pairs.Add(property);
+        }
+        if (fromIndex < 0)
+            throw new ArgumentException($"No value at pointer: {fromPointer}", nameof(fromPointer));
+        if (toSegment == "-")
+            toIndex = pairs.Count - 1;
+        else if (toIndex < 0)
+            throw new ArgumentException($"No position at pointer: {toPointer}", nameof(toPointer));
+        if (fromIndex == toIndex)
+            return null;
+
+        JsonNode before = jsonObject.DeepClone();
+        KeyValuePair<string, JsonNode?> moved = pairs[fromIndex];
+        pairs.RemoveAt(fromIndex);
+        pairs.Insert(toIndex, moved);
+
+        jsonObject.Clear();   // Clear detaches every value, so the same nodes go back in
+        for (int index = 0; index < pairs.Count; index++)
+        {
+            jsonObject.Add(pairs[index].Key, pairs[index].Value);
+        }
+        return before;
+    }
 
     private JsonNode TargetRoot(EditTarget target)
     {
@@ -577,10 +588,10 @@ public sealed class Document
         JsonNode root = TargetRoot(target);
         string[] segments = JsonPointer.Parse(pointer);
         if (segments.Length == 0)
-            throw new ArgumentException("The root has no parent.");
+            throw new ArgumentException("The root has no parent.", nameof(pointer));
         string parentPointer = pointer[..pointer.LastIndexOf('/')];
         if (!JsonPointer.TryResolve(root, parentPointer, out JsonNode? parent) || parent is null)
-            throw new ArgumentException($"No container at pointer: {parentPointer}");
+            throw new ArgumentException($"No container at pointer: {parentPointer}", nameof(pointer));
         return (parent, parentPointer, segments[^1]);
     }
     

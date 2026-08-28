@@ -1,4 +1,5 @@
-﻿using System.Text.Json.Nodes;
+﻿using System.Globalization;
+using System.Text.Json.Nodes;
 
 namespace Jastri.Core;
 
@@ -83,7 +84,7 @@ public static class JsonPointer
         if (pointer.Length == 0)
             return [];
         if (pointer[0] != '/')
-            throw new ArgumentException($"Pointer must start with '/': {pointer}");
+            throw new ArgumentException($"Pointer must start with '/': {pointer}", nameof(pointer));
 
         string[] segments = pointer[1..].Split('/');
         for (int index = 0; index < segments.Length; index++)
@@ -109,11 +110,11 @@ public static class JsonPointer
     {
         string[] segments = Parse(pointer);
         if (segments.Length == 0)
-            throw new ArgumentException("Cannot write to the root.");
+            throw new ArgumentException("Cannot write to the root.", nameof(pointer));
 
         string parentPointer = pointer[..pointer.LastIndexOf('/')];
         if (!TryResolve(root, parentPointer, out JsonNode? parent))
-            throw new ArgumentException($"No parent at pointer: {pointer}");
+            throw new ArgumentException($"No parent at pointer: {pointer}", nameof(pointer));
 
         string lastSegment = segments[^1];
         switch (parent)
@@ -121,19 +122,19 @@ public static class JsonPointer
             case JsonObject jsonObject:
             {
                 if (!jsonObject.ContainsKey(lastSegment))
-                    throw new ArgumentException($"No value at pointer: {pointer}");
+                    throw new ArgumentException($"No value at pointer: {pointer}", nameof(pointer));
                 jsonObject[lastSegment] = value;
                 break;
             }
             case JsonArray jsonArray:
             {
                 if (!TryParseIndex(lastSegment, out int itemIndex) || itemIndex >= jsonArray.Count)
-                    throw new ArgumentException($"No element at pointer: {pointer}");
+                    throw new ArgumentException($"No element at pointer: {pointer}", nameof(pointer));
                 jsonArray[itemIndex] = value;
                 break;
             }
             default:
-                throw new ArgumentException($"Parent is not a container at pointer: {pointer}");
+                throw new ArgumentException($"Parent is not a container at pointer: {pointer}", nameof(pointer));
         }
     }
     
@@ -153,6 +154,6 @@ public static class JsonPointer
                 return false;
         }
 
-        return int.TryParse(segment, out index);
+        return int.TryParse(segment, CultureInfo.InvariantCulture, out index);
     }
 }

@@ -1,0 +1,17 @@
+﻿[*.cs]
+
+# MA0048: we file small supporting types with their owner type.
+# See docs/CONVENTIONS.md, "Type placement".
+dotnet_diagnostic.MA0048.severity = none
+
+# MA0046: Document.Changed is consumed one-handler-per-document.
+# An object? sender would add a cast and tell the handler nothing new.
+dotnet_diagnostic.MA0046.severity = none
+
+# MA0006: == on string is already an ordinal compare. The rule only adds noise.
+dotnet_diagnostic.MA0006.severity = none
+
+[src/Jastri.Test/**.cs]
+
+# MA0074: xUnit asserts have no StringComparison overload, so this is unfixable here.
+dotnet_diagnostic.MA0074.severity = none

@@ -10,6 +10,10 @@ public readonly record struct ValidationError(string Pointer, string Message);
 
 internal sealed class Validator
 {
+    // A schema pattern comes from the schema author, and a careless one can backtrack for a very long time.
+    // See https://learn.microsoft.com/dotnet/standard/base-types/backtracking-in-regular-expressions
+    private static readonly TimeSpan PatternTimeout = TimeSpan.FromMilliseconds(100);
+
     /// <summary>
     /// Validates the specified JSON data against a field schema.
     /// </summary>
@@ -115,18 +119,22 @@ internal sealed class Validator
             errors.Add(new ValidationError(pointer, $"Must be at least {minLength} characters"));
         if (schema.MaxLength is { } maxLength && text.Length > maxLength)
             errors.Add(new ValidationError(pointer, $"Must be at most {maxLength} characters"));
-        if (schema.EnumValues.Count > 0 && !schema.EnumValues.Contains(text))
+        if (schema.EnumValues.Count > 0 && !schema.EnumValues.Contains(text, StringComparer.Ordinal))
             errors.Add(new ValidationError(pointer, $"Must be one of: {string.Join(", ", schema.EnumValues)}"));
         if (schema.Pattern is { } pattern)
         {
             try
             {
-                if (!Regex.IsMatch(text, pattern))
+                if (!Regex.IsMatch(text, pattern, RegexOptions.None, PatternTimeout))
                     errors.Add(new ValidationError(pointer, "Does not match the required pattern"));
             }
             catch (RegexParseException)
             {
                 // A broken pattern is the author's problem, not the data's. Skip it.
+            }
+            catch (RegexMatchTimeoutException)
+            {
+                // A pattern too slow to run is also the author's problem. Skip it.
             }
         }
     }

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Jastri.Core;
 
 namespace Jastri.Test;
@@ -241,5 +242,28 @@ public class ValidatorTests
         IReadOnlyList<ValidationError> errors = document.Validate("/tags/1");
         Assert.Single(errors);
         Assert.Equal("/tags/1", errors[0].Pointer);
+    }
+
+    [Fact]
+    public void ValidateField_CatastrophicPattern_GivesUpInsteadOfHanging()
+    {
+        // A schema author can write a pattern that backtracks for hours. Validation must give up on it.
+        const string schemaJson = """
+            {
+              "type": "object",
+              "properties": {
+                "code": { "type": "string", "pattern": "^(a+)+$" }
+              }
+            }
+            """;
+        string dataJson = $$"""{ "code": "{{new string('a', 40)}}!" }""";
+        Document document = Document.Parse(dataJson, schemaJson);
+
+        Stopwatch stopwatch = Stopwatch.StartNew();
+        IReadOnlyList<ValidationError> errors = document.Validate("/code");
+        stopwatch.Stop();
+
+        Assert.Empty(errors);
+        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(5), $"Validation took {stopwatch.Elapsed}, so the pattern timeout did not apply.");
     }
 }

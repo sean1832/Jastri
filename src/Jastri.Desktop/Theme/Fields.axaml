@@ -195,17 +195,30 @@
         <Setter Property="Fill" Value="White"/>
     </Style>
     
-    <!-- The colour swatch beside the hex box. -->
-    <Style Selector="Border.swatch">
+    <!-- The colour swatch. Clicking it opens the picker. -->
+    <Style Selector="Button.swatch">
         <Setter Property="Width" Value="30"/>
         <Setter Property="Height" Value="30"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
     </Style>
-    <Style Selector="TextBox.field.colour">
-        <Setter Property="Width" Value="120"/>
-        <Setter Property="HorizontalAlignment" Value="Left"/>
+    <!-- Fluent repaints the button on hover and press, so the checkerboard is kept on the part. -->
+    <Style Selector="Button.swatch /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ColorControlCheckeredBackgroundBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
+        <Setter Property="Padding" Value="0"/>
+    </Style>
+    <Style Selector="Button.swatch:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ColorControlCheckeredBackgroundBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
+    </Style>
+    <Style Selector="Button.swatch:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ColorControlCheckeredBackgroundBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
     </Style>
 
     <!-- The wrap switch beside the label. -->

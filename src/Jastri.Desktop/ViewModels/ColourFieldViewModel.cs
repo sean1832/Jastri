@@ -76,6 +76,30 @@ public sealed class ColourFieldViewModel : FieldViewModel
     }
     
     /// <summary>
+    /// The colour the picker shows and sets, or black when the text cannot be read.
+    /// </summary>
+    public Color Colour
+    {
+        get
+        {
+            if (!TryReadColour(Text, out Color colour))
+                return Colors.Black;
+            return colour;
+        }
+        set
+        {
+            string hex = ToHex(value);
+            if (Text == hex)
+                return;
+
+            _pendingText = null;
+            ColourError = null;
+            // a drag across the spectrum fires on every pixel, so the whole drag stays one undo step
+            Write(hex, UndoStep.Same);
+        }
+    }
+    
+    /// <summary>
     /// The reason the typed colour cannot be read, or null when it can.
     /// </summary>
     public string? ColourError
@@ -99,6 +123,7 @@ public sealed class ColourFieldViewModel : FieldViewModel
         ColourError = null;
         RaisePropertyChanged(nameof(Text));
         RaisePropertyChanged(nameof(Swatch));
+        RaisePropertyChanged(nameof(Colour));
     }
     
     

@@ -1,4 +1,6 @@
-﻿using System.Text.Json.Nodes;
+﻿using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 namespace Jastri.Core;
@@ -141,7 +143,7 @@ internal sealed class Validator
     
     private static void ValidateNumber(JsonNode data, FieldSchema schema, string pointer, List<ValidationError> errors, bool mustBeWhole)
     {
-        if (data is not JsonValue value || !value.TryGetValue(out double number))
+        if (!TryReadNumber(data, out double number))
         {
             errors.Add(new ValidationError(pointer, mustBeWhole ? "Must be a whole number" : "Must be a number"));
             return;
@@ -190,5 +192,17 @@ internal sealed class Validator
             return;
         for (int index = 0; index < jsonArray.Count; index++)
             ValidateNode(jsonArray[index], schema.Items, $"{pointer}/{index}", errors);
+    }
+    
+    // A JsonValue answers TryGetValue only for the CLR type behind it, so an int or a decimal
+    // refuses a double. The JSON text is the one form every backing agrees on.
+    private static bool TryReadNumber(JsonNode data, out double number)
+    {
+        number = 0;
+        if (data is not JsonValue value || value.GetValueKind() != JsonValueKind.Number)
+            return false;
+        if (value.TryGetValue(out number))
+            return true;
+        return double.TryParse(value.ToJsonString(), NumberStyles.Float, CultureInfo.InvariantCulture, out number);
     }
 }

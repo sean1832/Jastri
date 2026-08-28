@@ -91,6 +91,7 @@
                                         </ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.DataTemplates>
+                                        <!-- String -->
                                         <DataTemplate DataType="vm:StringFieldViewModel">
                                             <StackPanel>
                                                 <StackPanel Orientation="Horizontal" Spacing="7" Margin="0,0,0,6">
@@ -103,6 +104,39 @@
                                                          Classes.invalid="{Binding HasError}"
                                                          Classes.multiline="{Binding IsMultiline}"
                                                          Text="{Binding Value}"/>
+                                                <TextBlock Classes="fieldError" Text="{Binding Error}" IsVisible="{Binding HasError}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                        
+                                        <!-- Numerics -->
+                                        <DataTemplate DataType="vm:NumberFieldViewModel">
+                                            <StackPanel>
+                                                <StackPanel Orientation="Horizontal" Spacing="7" Margin="0,0,0,6">
+                                                    <TextBlock Classes="fieldLabel" Text="{Binding Label}"/>
+                                                    <TextBlock Classes="required" Text="*" IsVisible="{Binding IsRequired}"/>
+                                                    <TextBlock Classes="hint" Text="{Binding Description}"/>
+                                                </StackPanel>
+                                                <NumericUpDown Classes="field"
+                                                               Classes.invalid="{Binding HasError}"
+                                                               Value="{Binding Value}"
+                                                               Minimum="{Binding Minimum}"
+                                                               Maximum="{Binding Maximum}"
+                                                               Increment="{Binding Increment}"/>
+                                                <TextBlock Classes="fieldError" Text="{Binding Error}" IsVisible="{Binding HasError}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                        
+                                        <!-- Boolean -->
+                                        
+                                        <DataTemplate DataType="vm:BooleanFieldViewModel">
+                                            <StackPanel>
+                                                <CheckBox Classes="field" IsChecked="{Binding Value}">
+                                                    <StackPanel Orientation="Horizontal" Spacing="7">
+                                                        <TextBlock Classes="fieldLabel" Text="{Binding Label}"/>
+                                                        <TextBlock Classes="required" Text="*" IsVisible="{Binding IsRequired}"/>
+                                                        <TextBlock Classes="hint" Text="{Binding Description}"/>
+                                                    </StackPanel>
+                                                </CheckBox>
                                                 <TextBlock Classes="fieldError" Text="{Binding Error}" IsVisible="{Binding HasError}"/>
                                             </StackPanel>
                                         </DataTemplate>

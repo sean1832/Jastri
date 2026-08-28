@@ -13,8 +13,10 @@ public partial class App : Application
         """
         {
           "title": "My little site",
-          "tagline": "Small words about small thingssdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-          "author": ""
+          "tagline": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, ",
+          "author": "",
+          "count": 100,
+          "isWeb": false
         }
         """;
     

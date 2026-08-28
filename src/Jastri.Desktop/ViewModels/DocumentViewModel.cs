@@ -57,11 +57,12 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         {
             if (child.Hidden || child.IsSeparator)
                 continue;
-            if (child.Kind != FieldKind.String)
-                continue;
 
             string pointer = JsonPointer.Child("", child.Key);
-            var field = new StringFieldViewModel(_document, child, pointer);
+            FieldViewModel? field = CreateField(child, pointer);
+            if (field is null) 
+                return;
+            
             field.RefreshError();
             Fields.Add(field);
             _fieldsByPointer[pointer] = field;
@@ -85,5 +86,25 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         
         // a container is changed. Rebuilding all of it is correct while the form is flat
         BuildFields();
+    }
+    
+    // A kind with no view model yet is skipped, so the form shows what it can edit.
+    private FieldViewModel? CreateField(FieldSchema schema, string pointer)
+    {
+        switch (schema.Kind)
+        {
+            case FieldKind.String:
+                return new StringFieldViewModel(_document, schema, pointer);
+            case FieldKind.Integer:
+            case FieldKind.Number:
+                return new NumberFieldViewModel(_document, schema, pointer);
+            case FieldKind.Boolean:
+                return new BooleanFieldViewModel(_document, schema, pointer);
+            case FieldKind.Object:
+            case FieldKind.Array:
+                return null;
+            default:
+                throw new InvalidOperationException($"Unknown field kind: {schema.Kind}");
+        }
     }
 }

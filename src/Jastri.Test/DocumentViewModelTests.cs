@@ -42,20 +42,25 @@ public class DocumentViewModelTests: IDisposable
     }
 
     [Fact]
-    public void Fields_StringProperties_AreListedInSchemaOrder()
+    public void Fields_EditableProperties_AreListedInSchemaOrder()
     {
         DocumentViewModel viewModel = Sample(out Document document);
-        Assert.Equal(2, viewModel.Fields.Count);
+        Assert.Equal(3, viewModel.Fields.Count);
         Assert.Equal("/title", viewModel.Fields[0].Pointer);
-        Assert.Equal("/tagline", viewModel.Fields[1].Pointer);
+        Assert.Equal("/count", viewModel.Fields[1].Pointer);
+        Assert.Equal("/tagline", viewModel.Fields[2].Pointer);
     }
 
     [Fact]
-    public void Fields_OtherKinds_AreSkipped()
+    public void Fields_ContainerKinds_AreSkipped()
     {
-        // Only the string widget exists so far. The rest join later.
-        DocumentViewModel viewModel = Sample(out Document document);
-        Assert.DoesNotContain(viewModel.Fields, field => field.Pointer == "/count");
+        // Groups and lists have no widget yet. They join later.
+        Document document = Document.Parse("""
+            { "title": "Hello", "site": { "name": "a" }, "tags": [ "x" ] }
+            """);
+        using var viewModel = new DocumentViewModel(document);
+        Assert.Single(viewModel.Fields);
+        Assert.Equal("/title", viewModel.Fields[0].Pointer);
     }
 
     [Fact]

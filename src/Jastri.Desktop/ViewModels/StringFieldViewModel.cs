@@ -60,7 +60,7 @@ public sealed class StringFieldViewModel: FieldViewModel
             UndoStep step = UndoStep.New;
             if (_continueUndoStep)
                 step = UndoStep.Same;
-            Document.Set(Pointer, value, step: step);
+            Write(value, step);
 
             // a trailing space ends the word, so the next keystroke starts a new step
             _continueUndoStep = value.Length > 0 && !char.IsWhiteSpace(value[^1]);

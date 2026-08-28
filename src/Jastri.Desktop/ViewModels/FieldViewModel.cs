@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Text.Json.Nodes;
 using Jastri.Core;
 
 namespace Jastri.Desktop.ViewModels;
@@ -39,6 +40,21 @@ public abstract class FieldViewModel: ViewModelBase
         Document = document;
         Schema = schema;
         Pointer = pointer;
+    }
+    
+    /// <summary>
+    /// Writes the value at this field's pointer, adding the key when the data does not have it yet.
+    /// </summary>
+    /// <param name="value">The value to store.</param>
+    /// <param name="step">Whether the edit starts a new undo step or joins the newest one.</param>
+    protected void Write(JsonNode? value, UndoStep step = UndoStep.New)
+    {
+        if (JsonPointer.TryResolve(Document.Root, Pointer, out _))
+        {
+            Document.Set(Pointer, value, step: step);
+            return;
+        }
+        Document.Insert(Pointer, value);
     }
     
     /// <summary>

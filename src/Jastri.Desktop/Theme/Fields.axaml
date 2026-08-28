@@ -62,6 +62,27 @@
     <Style Selector="TextBox.field.invalid /template/ Border#PART_BorderElement">
         <Setter Property="BorderBrush" Value="{StaticResource JastriErrorBrush}"/>
     </Style>
+    
+    <!-- Numerics -->
+    <!-- The number spinner. -->
+    <Style Selector="NumericUpDown.field">
+        <Setter Property="MinHeight" Value="30"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
+        <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
+    </Style>
+    <Style Selector="NumericUpDown.field.invalid">
+        <Setter Property="BorderBrush" Value="{StaticResource JastriErrorBrush}"/>
+    </Style>
+    
+    <!-- The on or off switch. Its label sits inside it. -->
+    <Style Selector="CheckBox.field">
+        <Setter Property="MinHeight" Value="30"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
+    </Style>
 
     <!-- The wrap switch beside the label. -->
     <Style Selector="ToggleButton.wrapToggle">

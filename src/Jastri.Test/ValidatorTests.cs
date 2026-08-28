@@ -266,4 +266,63 @@ public class ValidatorTests
         Assert.Empty(errors);
         Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(5), $"Validation took {stopwatch.Elapsed}, so the pattern timeout did not apply.");
     }
+
+    // --- Number backings ---
+
+    // A JsonValue only answers TryGetValue for the CLR type behind it, so every backing needs a check.
+
+    [Fact]
+    public void Validate_IntegerWrittenAsInt_Passes()
+    {
+        Document document = Make("""{ "title": "abc", "level": 0 }""");
+        document.Set("/level", 4);
+        Assert.Empty(document.Validate("/level"));
+    }
+
+    [Fact]
+    public void Validate_IntegerWrittenAsDecimal_Passes()
+    {
+        Document document = Make("""{ "title": "abc", "level": 0 }""");
+        document.Set("/level", 4m);
+        Assert.Empty(document.Validate("/level"));
+    }
+
+    [Fact]
+    public void Validate_IntegerWrittenAsLong_Passes()
+    {
+        Document document = Make("""{ "title": "abc", "level": 0 }""");
+        document.Set("/level", 4L);
+        Assert.Empty(document.Validate("/level"));
+    }
+
+    [Fact]
+    public void Validate_NumberWrittenAsDecimal_Passes()
+    {
+        Document document = Make("""{ "title": "abc", "ratio": 0 }""");
+        document.Set("/ratio", 1.5m);
+        Assert.Empty(document.Validate("/ratio"));
+    }
+
+    [Fact]
+    public void Validate_DecimalBreaksTheBound_ReportsIt()
+    {
+        Document document = Make("""{ "title": "abc", "level": 0 }""");
+        document.Set("/level", 12m);
+        Assert.Equal("Must be at most 10", document.Validate("/level")[0].Message);
+    }
+
+    [Fact]
+    public void Validate_DecimalIsNotWhole_ReportsIt()
+    {
+        Document document = Make("""{ "title": "abc", "level": 0 }""");
+        document.Set("/level", 2.5m);
+        Assert.Equal("Must be a whole number", document.Validate("/level")[0].Message);
+    }
+
+    [Fact]
+    public void Validate_TextInANumberField_ReportsIt()
+    {
+        Document document = Make("""{ "title": "abc", "ratio": "nope" }""");
+        Assert.Equal("Must be a number", document.Validate("/ratio")[0].Message);
+    }
 }

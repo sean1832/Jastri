@@ -308,7 +308,7 @@ public class ValidatorTests
     {
         Document document = Make("""{ "title": "abc", "level": 0 }""");
         document.Set("/level", 12m);
-        Assert.Equal("Must be smaller than 10", document.Validate("/level")[0].Message);
+        Assert.Equal("Must be 10 or less", document.Validate("/level")[0].Message);
     }
 
     [Fact]

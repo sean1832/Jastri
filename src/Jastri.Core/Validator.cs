@@ -151,9 +151,9 @@ internal sealed class Validator
         if (mustBeWhole && Math.Abs(number - Math.Floor(number)) > 1e-6)
             errors.Add(new ValidationError(pointer, "Must be a whole number"));
         if (schema.Minimum is { } minimum && number < minimum)
-            errors.Add(new ValidationError(pointer, $"Must be larger than {minimum}"));
+            errors.Add(new ValidationError(pointer, $"Must be {minimum} or more"));
         if (schema.Maximum is { } maximum && number > maximum)
-            errors.Add(new ValidationError(pointer, $"Must be smaller than {maximum}"));
+            errors.Add(new ValidationError(pointer, $"Must be {maximum} or less"));
         if (schema.MultipleOf is { } step && Math.Abs(Math.IEEERemainder(number, step)) > 1e-9)
             errors.Add(new ValidationError(pointer, $"Must be a multiple of {step}"));
     }

@@ -127,7 +127,7 @@ public class NumberFieldViewModelTests
         NumberFieldViewModel field = Field("count", out Document _);
         field.Value = 12m;
         field.RefreshError();
-        Assert.Equal("Must be smaller than 10", field.Error);
+        Assert.Equal("Must be 10 or less", field.Error);
     }
 
     [Fact]

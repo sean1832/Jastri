@@ -165,13 +165,23 @@
                                                     <Border Background="{Binding Swatch}"
                                                             CornerRadius="{StaticResource JastriCornerRadius}"/>
                                                     <Button.Flyout>
-                                                        <Flyout Placement="BottomEdgeAlignedLeft">
-                                                            <ColorView Color="{Binding Colour, Mode=TwoWay}"
-                                                                       IsAlphaEnabled="True"
-                                                                       IsColorPaletteVisible="False"
-                                                                       IsColorModelVisible="False"
-                                                                       IsComponentTextInputVisible="False"
-                                                                       ColorSpectrumShape="Box"/>
+                                                        <Flyout Placement="BottomEdgeAlignedLeft"
+                                                                FlyoutPresenterClasses="colourPicker">
+                                                            <StackPanel Spacing="10">
+                                                                <ColorSpectrum Name="Spectrum"
+                                                                               Classes="picker"
+                                                                               Shape="Box"
+                                                                               Components="SaturationValue"
+                                                                               Color="{Binding Colour, Mode=TwoWay}"/>
+                                                                <ColorSlider ColorModel="Hsva"
+                                                                             ColorComponent="{Binding #Spectrum.ThirdComponent}"
+                                                                             IsPerceptive="True"
+                                                                             IsAlphaVisible="False"
+                                                                             HsvColor="{Binding #Spectrum.HsvColor, Mode=TwoWay}"/>
+                                                                <ColorSlider ColorModel="Hsva"
+                                                                             ColorComponent="Alpha"
+                                                                             HsvColor="{Binding #Spectrum.HsvColor, Mode=TwoWay}"/>
+                                                            </StackPanel>
                                                         </Flyout>
                                                     </Button.Flyout>
                                                 </Button>
@@ -182,6 +192,7 @@
                                                          Text="{Binding Text, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
                                             </StackPanel>
                                         </DataTemplate>
+
                                         
                                         <!-- Datetime Fields -->
                                         <DataTemplate DataType="vm:DateTimeFieldViewModel">

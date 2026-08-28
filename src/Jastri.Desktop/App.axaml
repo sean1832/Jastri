@@ -18,6 +18,7 @@
         <StyleInclude Source="avares://Jastri/Theme/Fields.axaml"/>
         <StyleInclude Source="avares://Jastri/Theme/Calendar.axaml"/>
         <StyleInclude Source="avares://Jastri/Theme/Dropdown.axaml"/>
+        <StyleInclude Source="avares://Jastri/Theme/ColourPicker.axaml"/>
         <!-- Font and size inherit down the tree, so one setter covers the app. -->
         <Style Selector="Window">
             <Setter Property="FontFamily" Value="{StaticResource JastriFontFamily}"/>

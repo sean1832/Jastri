@@ -1,0 +1,35 @@
+﻿<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Design.PreviewWith>
+        <Border Padding="20" Background="{StaticResource JastriPanelBrush}">
+            <StackPanel Spacing="10">
+                <ColorSpectrum Classes="picker" Shape="Box" Components="SaturationValue"/>
+                <ColorSlider ColorModel="Hsva" ColorComponent="Component1"
+                             IsPerceptive="True" IsAlphaVisible="False"/>
+                <ColorSlider ColorModel="Hsva" ColorComponent="Alpha"/>
+            </StackPanel>
+        </Border>
+    </Design.PreviewWith>
+
+    <!-- The card. Same card as the calendar and the dropdown. Fluent sets a wide
+         MinWidth on every flyout, so it is cleared here. -->
+    <Style Selector="FlyoutPresenter.colourPicker">
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="Padding" Value="10"/>
+        <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
+    </Style>
+
+    <!-- The saturation and value box. -->
+    <Style Selector="ColorSpectrum.picker">
+        <Setter Property="Width" Value="200"/>
+        <Setter Property="Height" Value="200"/>
+        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
+    </Style>
+    <Style Selector="ColorSpectrum.picker /template/ Rectangle#BorderRectangle">
+        <Setter Property="Stroke" Value="{StaticResource JastriLineBrush}"/>
+    </Style>
+</Styles>
+

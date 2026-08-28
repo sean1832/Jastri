@@ -13,7 +13,7 @@ public partial class App : Application
         """
         {
           "title": "My little site",
-          "tagline": "Small words about small things",
+          "tagline": "Small words about small thingssdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
           "author": ""
         }
         """;
@@ -21,6 +21,9 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+#if DEBUG
+        this.AttachDeveloperTools();
+#endif
     }
 
     public override void OnFrameworkInitializationCompleted()

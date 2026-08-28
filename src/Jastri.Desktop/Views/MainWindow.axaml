@@ -97,11 +97,13 @@
                                                     <TextBlock Classes="fieldLabel" Text="{Binding Label}"/>
                                                     <TextBlock Classes="required" Text="*" IsVisible="{Binding IsRequired}"/>
                                                     <TextBlock Classes="hint" Text="{Binding Description}"/>
+                                                    <ToggleButton Classes="wrapToggle" Content="wrap" IsChecked="{Binding IsMultiline}"/>
                                                 </StackPanel>
-                                                <TextBox Classes="field" Classes.invalid="{Binding HasError}"
+                                                <TextBox Classes="field"
+                                                         Classes.invalid="{Binding HasError}"
+                                                         Classes.multiline="{Binding IsMultiline}"
                                                          Text="{Binding Value}"/>
-                                                <TextBlock Classes="fieldError" Text="{Binding Error}"
-                                                           IsVisible="{Binding HasError}"/>
+                                                <TextBlock Classes="fieldError" Text="{Binding Error}" IsVisible="{Binding HasError}"/>
                                             </StackPanel>
                                         </DataTemplate>
                                     </ItemsControl.DataTemplates>

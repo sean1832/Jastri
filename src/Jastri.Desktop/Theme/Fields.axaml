@@ -6,6 +6,7 @@
         </Border>
     </Design.PreviewWith>
 
+    <!-- Label row -->
     <Style Selector="TextBlock.fieldLabel">
         <Setter Property="FontSize" Value="11"/>
         <Setter Property="FontWeight" Value="Medium"/>
@@ -26,7 +27,30 @@
         <Setter Property="Foreground" Value="{StaticResource JastriErrorBrush}"/>
     </Style>
     
-    <!-- Fluent repaints its own border on hover and focus, so those states are set on the part. -->
+    <!-- The input. One line by default. -->
+    <Style Selector="TextBox.field">
+        <Setter Property="MinHeight" Value="30"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="Padding" Value="10,0"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
+        <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
+    </Style>
+    
+    <!-- Multiline -->
+    <Style Selector="TextBox.field.multiline">
+        <Setter Property="MinHeight" Value="88"/>
+        <Setter Property="MaxHeight" Value="320"/>
+        <Setter Property="Padding" Value="10,7"/>
+        <Setter Property="AcceptsReturn" Value="True"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="VerticalContentAlignment" Value="Top"/>
+    </Style>
+    
+     <!-- Fluent repaints its own border on hover and focus, so those states are set on the part. -->
     <Style Selector="TextBox.field:pointerover /template/ Border#PART_BorderElement">
         <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
         <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
@@ -37,5 +61,31 @@
     </Style>
     <Style Selector="TextBox.field.invalid /template/ Border#PART_BorderElement">
         <Setter Property="BorderBrush" Value="{StaticResource JastriErrorBrush}"/>
+    </Style>
+
+    <!-- The wrap switch beside the label. -->
+    <Style Selector="ToggleButton.wrapToggle">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="4,0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextFaintBrush}"/>
+    </Style>
+    <Style Selector="ToggleButton.wrapToggle /template/ ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="ToggleButton.wrapToggle:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="ToggleButton.wrapToggle:checked /template/ ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="ToggleButton.wrapToggle:pointerover">
+        <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
+    </Style>
+    <Style Selector="ToggleButton.wrapToggle:checked">
+        <Setter Property="Foreground" Value="{StaticResource JastriAccentBrush}"/>
     </Style>
 </Styles>

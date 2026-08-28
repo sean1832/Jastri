@@ -1,7 +1,7 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="Jastri.Desktop.App"
-             RequestedThemeVariant="Default">
+             RequestedThemeVariant="Dark">
              <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
      <Application.Resources>
          <ResourceDictionary>
@@ -14,6 +14,7 @@
     <Application.Styles>
         <FluentTheme />
         <StyleInclude Source="avares://Jastri/Theme/Chrome.axaml"/>
+        <StyleInclude Source="avares://Jastri/Theme/Fields.axaml"/>
         <!-- Font and size inherit down the tree, so one setter covers the app. -->
         <Style Selector="Window">
             <Setter Property="FontFamily" Value="{StaticResource JastriFontFamily}"/>

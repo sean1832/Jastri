@@ -1,4 +1,4 @@
-using System.Text.Json.Nodes;
+﻿using System.Text.Json.Nodes;
 using Jastri.Core;
 using Jastri.Desktop.ViewModels;
 
@@ -43,10 +43,11 @@ public class DocumentViewModelHideTests
         }
         """;
 
+    // The eye writes the schema, so every hide test runs in the mode that allows it.
     private static DocumentViewModel Sample(out Document document)
     {
         document = Document.Parse(DataJson, SchemaJson);
-        return new DocumentViewModel(document);
+        return new DocumentViewModel(document) { IsDesignMode = true };
     }
 
     private static TreeNodeViewModel Node(DocumentViewModel form, string pointer)
@@ -235,7 +236,7 @@ public class DocumentViewModelHideTests
               "properties": { "title": { "type": "string", "minLength": 3 } }
             }
             """);
-        using var form = new DocumentViewModel(document);
+        using var form = new DocumentViewModel(document) { IsDesignMode = true };
         Assert.Single(form.Problems);
 
         form.ToggleHidden(Node(form, "/title"));
@@ -248,11 +249,23 @@ public class DocumentViewModelHideTests
     public void ToggleHidden_ADocumentWithNoSchema_StillWorks()
     {
         Document document = Document.Parse("""{ "title": "Hello", "count": 3 }""");
-        using var form = new DocumentViewModel(document);
+        using var form = new DocumentViewModel(document) { IsDesignMode = true };
 
         form.ToggleHidden(Node(form, "/count"));
 
         Assert.True(Node(form, "/count").IsHidden);
         Assert.Null(Field(form, "/count"));
+    }
+
+    [Fact]
+    public void ToggleHidden_EditMode_LeavesTheFieldOnTheForm()
+    {
+        using DocumentViewModel form = Sample(out Document _);
+        form.IsDesignMode = false;
+
+        form.ToggleHidden(Node(form, "/title"));
+
+        Assert.False(Node(form, "/title").IsHidden);
+        Assert.NotNull(Field(form, "/title"));
     }
 }

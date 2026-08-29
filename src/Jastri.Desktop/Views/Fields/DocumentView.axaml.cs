@@ -28,7 +28,7 @@ public partial class DocumentView : UserControl
     // Tunnel, so a click that lands on an input still names the field that input belongs to.
     private void OnFieldPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (DataContext is not DocumentViewModel form || !form.IsDesignMode)
+        if (DataContext is not DocumentViewModel form)
             return;
 
         for (Visual? node = e.Source as Visual; node is not null; node = node.GetVisualParent())

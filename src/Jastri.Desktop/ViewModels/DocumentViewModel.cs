@@ -22,6 +22,9 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     private string _selectedNode = string.Empty;
     private bool _isDesignMode;
     private FieldSettingsViewModel? _settings;
+
+    // Schema keywords that carry no rule, so writing one cannot change what the file must hold.
+    private static readonly string[] CosmeticKeywords = ["title", "description"];
     
     /// <summary>
     /// The pointer of the row the form is showing. Empty means the whole document.
@@ -140,6 +143,53 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         }
     }
     
+    /// <summary>The schema tree, read only, for a panel that reads a keyword the parser drops.</summary>
+    internal JsonNode SchemaRoot => _document.SchemaRoot;
+
+    /// <summary>
+    /// True when the mode allows a write of this schema keyword.
+    /// </summary>
+    /// <param name="keyword">The schema keyword.</param>
+    /// <remarks>Edit mode keeps the shape of the file, so it writes cosmetic keywords only.</remarks>
+    public bool CanWriteSchema(string keyword)
+    {
+        if (_isDesignMode)
+            return true;
+        return Array.IndexOf(CosmeticKeywords, keyword) >= 0;
+    }
+
+    /// <summary>
+    /// Writes one schema keyword of a field.
+    /// </summary>
+    /// <param name="schemaPointer">The JSON Pointer of the field in the schema.</param>
+    /// <param name="keyword">The schema keyword to write.</param>
+    /// <param name="value">The new value, or null to drop the keyword.</param>
+    /// <param name="step">Whether the edit joins the previous undo step.</param>
+    /// <returns>True when the write happened, false when the mode refused it.</returns>
+    /// <remarks>The one door every schema write uses, so no caller can miss the mode rule.</remarks>
+    public bool TryWriteSchema(string schemaPointer, string keyword, JsonNode? value, UndoStep step = UndoStep.New)
+    {
+        if (!CanWriteSchema(keyword))
+            return false;
+
+        string pointer = JsonPointer.Child(schemaPointer, keyword);
+        bool present = JsonPointer.TryResolve(_document.SchemaRoot, pointer, out _);
+
+        // an absent keyword is already the default, so dropping it beats writing a value nobody needed
+        if (value is null)
+        {
+            if (present)
+                _document.Remove(pointer, EditTarget.Schema);
+            return true;
+        }
+
+        if (present)
+            _document.Set(pointer, value, EditTarget.Schema, step);
+        else
+            _document.Insert(pointer, value, EditTarget.Schema);
+        return true;
+    }
+
     /// <summary>Takes back the newest edit.</summary>
     public void Undo()
     {
@@ -255,31 +305,28 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         }
 
         string[] steps = JsonPointer.Parse(pointer);
-        Settings = new FieldSettingsViewModel(_document, pointer, schemaPointer, steps[^1]);
+        Settings = new FieldSettingsViewModel(this, pointer, schemaPointer, steps[^1]);
     }
 
+    /// <summary>
+    /// Takes a field out of the form, or puts it back.
+    /// </summary>
+    /// <param name="node">The explorer row of the field.</param>
     public void ToggleHidden(TreeNodeViewModel node)
     {
         if (!node.CanHide)
             return;
         if (!TrySchemaPointer(node.Pointer, out string schemaPointer))
             return;
-        
-        string flag = JsonPointer.Child(schemaPointer, "x-hidden");
-        bool present = JsonPointer.TryResolve(_document.SchemaRoot, flag, out _);
 
         // absent means shown, so showing a field drops the key rather than writing false
         if (node.IsHidden)
         {
-            if (present)
-                _document.Remove(flag, EditTarget.Schema);
+            TryWriteSchema(schemaPointer, "x-hidden", null);
             return;
         }
 
-        if (present)
-            _document.Set(flag, JsonValue.Create(true), EditTarget.Schema);
-        else
-            _document.Insert(flag, JsonValue.Create(true), EditTarget.Schema);
+        TryWriteSchema(schemaPointer, "x-hidden", JsonValue.Create(true));
     }
 
     /// <summary>

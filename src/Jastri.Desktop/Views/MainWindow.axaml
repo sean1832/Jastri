@@ -1,4 +1,4 @@
-<Window xmlns="https://github.com/avaloniaui"
+﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -160,9 +160,8 @@
                     <!-- Right dock -->
                     <Border Grid.Column="4" Classes="dock right">
                         <DockPanel>
-                            <!-- Field settings, design mode only -->
-                            <DockPanel DockPanel.Dock="Top" Height="300"
-                                       IsVisible="{Binding IsDesignMode}">
+                            <!-- Field settings, both modes. The mode picks what is writable, not what shows. -->
+                            <DockPanel DockPanel.Dock="Top" Height="300">
                                 <Border DockPanel.Dock="Top" Classes="panelHead">
                                     <Grid ColumnDefinitions="*,Auto">
                                         <TextBlock Classes="panelHead" Text="FIELD SETTINGS"/>

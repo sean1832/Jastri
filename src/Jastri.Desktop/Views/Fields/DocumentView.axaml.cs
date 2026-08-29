@@ -36,6 +36,9 @@ public partial class DocumentView : UserControl
     // A stack reaches beside its column, so a drop left or right of a field still lands.
     private const double ColumnReach = 14;
 
+    // How far the pointer travels before a press becomes a drag rather than a click.
+    private const double DragThreshold = 4;
+
     // One field on the form and where it sits, in this view's coordinates.
     private readonly record struct Slot(FieldViewModel Field, FieldViewModel? Parent, Rect Bounds, int Depth);
 
@@ -48,11 +51,18 @@ public partial class DocumentView : UserControl
     private FieldViewModel? _dragged;
     private GroupFieldViewModel? _hovered;
     private Drop _marked;
+    private FieldViewModel? _pressed;
+    private Point _pressPoint;
+
+    // The press that starts a drag. Avalonia takes the pressed args, not the move that follows.
+    private PointerPressedEventArgs? _pressArgs;
 
     public DocumentView()
     {
         InitializeComponent();
         AddHandler(PointerPressedEvent, OnFieldPressed, RoutingStrategies.Tunnel);
+        AddHandler(PointerMovedEvent, OnFieldMoved, RoutingStrategies.Tunnel);
+        AddHandler(PointerReleasedEvent, OnFieldReleased, RoutingStrategies.Tunnel);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DropEvent, OnDrop);
         AddHandler(DragDrop.DragLeaveEvent, OnDragLeave);
@@ -72,7 +82,7 @@ public partial class DocumentView : UserControl
     }
 
     // Tunnel, so a click that lands on an input still names the field that input belongs to.
-    private async void OnFieldPressed(object? sender, PointerPressedEventArgs e)
+    private void OnFieldPressed(object? sender, PointerPressedEventArgs e)
     {
         if (DataContext is not DocumentViewModel form)
             return;
@@ -85,6 +95,42 @@ public partial class DocumentView : UserControl
         if (!form.IsDesignMode || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             return;
 
+        // Held, not dragged. A drag started on the press would eat the click, and a row bar,
+        // a group header and every button inside a field would stop answering.
+        _pressed = field;
+        _pressArgs = e;
+        _pressPoint = e.GetPosition(this);
+    }
+
+    private void OnFieldReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        _pressed = null;
+        _pressArgs = null;
+    }
+
+    private async void OnFieldMoved(object? sender, PointerEventArgs e)
+    {
+        if (_pressed is null || _pressArgs is null || DataContext is not DocumentViewModel form)
+            return;
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            _pressed = null;
+            _pressArgs = null;
+            return;
+        }
+
+        Point point = e.GetPosition(this);
+        if (Math.Abs(point.X - _pressPoint.X) < DragThreshold
+            && Math.Abs(point.Y - _pressPoint.Y) < DragThreshold)
+        {
+            return;
+        }
+
+        FieldViewModel field = _pressed;
+        PointerPressedEventArgs press = _pressArgs;
+        _pressed = null;
+        _pressArgs = null;
+
         var transfer = new DataTransfer();
         transfer.Add(DataTransferItem.Create(FieldFormat, field.Pointer));
         _dragged = field;
@@ -93,7 +139,7 @@ public partial class DocumentView : UserControl
         CollectSlots();
         try
         {
-            await DragDrop.DoDragDropAsync(e, transfer, DragDropEffects.Move);
+            await DragDrop.DoDragDropAsync(press, transfer, DragDropEffects.Move);
         }
         finally
         {

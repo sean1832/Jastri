@@ -62,6 +62,7 @@ public abstract class FieldViewModel: ViewModelBase
             _isDesignMode = value;
             RaisePropertyChanged();
             RaisePropertyChanged(nameof(IsDesignLeaf));
+            OnDesignModeChanged();
             foreach (FieldViewModel child in Children)
             {
                 child.IsDesignMode = value;
@@ -69,12 +70,17 @@ public abstract class FieldViewModel: ViewModelBase
         }
     }
 
-    /// <summary>True when the fields inside this one are shape, so each takes its own slot.</summary>
-    /// <remarks>A list holds data rows rather than shape, so it stays one unit on the form.</remarks>
+    /// <summary>Called when the mode changes, for a field whose layout follows it.</summary>
+    protected virtual void OnDesignModeChanged()
+    {
+    }
+
+    /// <summary>True when the field contains other fields, so the view leaves its inside reachable.</summary>
+    /// <remarks>Asked of the type, not of the children, or an empty group would seal itself shut.</remarks>
     protected virtual bool HostsFields => false;
 
-    /// <summary>True when the shape tools are on and the field is one unit on the form.</summary>
-    /// <remarks>The view shields and dims a unit. A shield over a group would cover its children.</remarks>
+    /// <summary>True when the shape tools are on and the field holds a value of its own.</summary>
+    /// <remarks>The view shields and dims one of these, so an input never eats a drag.</remarks>
     public bool IsDesignLeaf => _isDesignMode && !HostsFields;
 
     /// <summary>True when a drag in flight would land inside this group.</summary>

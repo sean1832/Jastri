@@ -19,6 +19,9 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
 
     /// <inheritdoc/>
     public override IReadOnlyList<FieldViewModel> Children => _items;
+
+    /// <inheritdoc/>
+    protected override bool HostsFields => true;
     
     /// <summary>
     /// True when the rows are objects, so the list shows bars that open a detail pane.
@@ -26,19 +29,23 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
     public bool IsObjectList => Schema.Items?.Kind == FieldKind.Object;
 
     /// <summary>
-    /// True when a row opens on its own page, because a second split pane will not fit.
+    /// True when a row opens on its own page rather than in a split pane beside the list.
     /// </summary>
-    public bool IsZoomed => IsObjectList && _insideRow;
+    /// <remarks>
+    /// A list inside a row has no space for a second split pane. Design mode edits the row
+    /// template, and the shape tools act on the open page, so it opens the row as a page too.
+    /// </remarks>
+    public bool IsZoomed => IsObjectList && (_insideRow || IsDesignMode);
 
     /// <summary>
     /// True when an object row is open, so the list shows the split view.
     /// </summary>
-    public bool IsSplit => IsObjectList && !_insideRow && _selectedItem is not null;
+    public bool IsSplit => IsObjectList && !IsZoomed && _selectedItem is not null;
 
     /// <summary>
     /// True when no object row is open, so the list shows full-width bars.
     /// </summary>
-    public bool ShowOverview => IsObjectList && !_insideRow && _selectedItem is null;
+    public bool ShowOverview => IsObjectList && !IsZoomed && _selectedItem is null;
 
     /// <summary>
     /// The number of rows.
@@ -60,6 +67,14 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
             Write(new JsonArray());
 
         BuildItems();
+    }
+
+    /// <inheritdoc/>
+    protected override void OnDesignModeChanged()
+    {
+        RaisePropertyChanged(nameof(IsZoomed));
+        RaisePropertyChanged(nameof(IsSplit));
+        RaisePropertyChanged(nameof(ShowOverview));
     }
 
     /// <summary>True when the list is open.</summary>

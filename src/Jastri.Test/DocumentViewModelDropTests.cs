@@ -350,6 +350,43 @@ public class DocumentViewModelDropTests
     }
 
     [Fact]
+    public void IsDesignMode_TurnedOn_OpensABlockListRowAsAPage()
+    {
+        Document document = Document.Parse(DataJson, SchemaJson);
+        using var form = new DocumentViewModel(document);
+        var list = (ListFieldViewModel)form.Fields[5];
+        Assert.False(list.IsZoomed);
+
+        form.IsDesignMode = true;
+
+        Assert.True(list.IsZoomed);
+        Assert.False(list.IsSplit);
+        Assert.False(list.ShowOverview);
+    }
+
+    [Fact]
+    public void IsDesignLeaf_AList_StaysFalseSoItsRowsAreReachable()
+    {
+        using DocumentViewModel form = Design(out Document _);
+
+        Assert.False(form.Fields[5].IsDesignLeaf);
+        Assert.False(form.Fields[3].IsDesignLeaf);
+        Assert.True(form.Fields[0].IsDesignLeaf);
+    }
+
+    [Fact]
+    public void AddField_OnAnOpenBlockListRow_WritesTheKeyIntoEveryRow()
+    {
+        using DocumentViewModel form = Design(out Document document);
+        form.ZoomTo("/servers/0");
+
+        Assert.True(form.AddField("text"));
+
+        Assert.NotNull(JsonPointer.Resolve(document.Root, "/servers/0/text"));
+        Assert.NotNull(JsonPointer.Resolve(document.Root, "/servers/1/text"));
+    }
+
+    [Fact]
     public void IsDesignMode_TurnedOn_MarksEveryField()
     {
         Document document = Document.Parse(DataJson, SchemaJson);

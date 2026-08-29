@@ -99,8 +99,8 @@
                                                     Classes.err="{Binding HasError}"
                                                     Margin="{Binding Depth,
                                                              Converter={x:Static fields:FieldConverters.NodeIndent}}">
-                                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                                    <Panel Width="10">
+                                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                                    <Panel Width="18">
                                                         <Button Classes="nodeCaret" Click="OnNodeToggle"
                                                                 IsVisible="{Binding HasChildren}">
                                                             <Path Classes="nodeChevron"
@@ -125,9 +125,11 @@
                     <ScrollViewer Grid.Column="1" Classes="workspace">
                         <ContentControl Content="{Binding ActiveDocument}"/>
                     </ScrollViewer>
-
+                    
+                    <!-- Right dock -->
                     <Border Grid.Column="2" Classes="dock right">
                         <Grid RowDefinitions="*,180">
+                            <!-- Field Settings -->
                             <DockPanel Grid.Row="0">
                                 <Border DockPanel.Dock="Top" Classes="panelHead">
                                     <TextBlock Classes="panelHead" Text="FIELD SETTINGS"/>

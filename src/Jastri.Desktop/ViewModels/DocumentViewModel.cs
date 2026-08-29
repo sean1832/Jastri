@@ -215,7 +215,11 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     private void OnDocumentChanged(DocumentChange change)
     {
         RaiseHistoryChanged();
-        
+
+        // a field is seeding its own missing keys, so the build in progress already covers it
+        if (_building)
+            return;
+
         if (change.Target == EditTarget.Schema)
         {
             BuildFields();
@@ -231,8 +235,16 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
             return;
         }
 
-        field.RefreshValue();
-        field.RefreshError();
+        _building = true;
+        try
+        {
+            field.RefreshValue();
+            field.RefreshError();
+        }
+        finally
+        {
+            _building = false;
+        }
 
         // a container just rebuilt its children, so the map points at fields that are gone
         if (field is GroupFieldViewModel or ListFieldViewModel)

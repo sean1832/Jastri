@@ -321,4 +321,80 @@ public class DocumentViewModelTests: IDisposable
         Assert.Same(leaf, inner.Children[0]);
         Assert.Equal("y", ((StringFieldViewModel)leaf).Value);
     }
+
+    // A new object row seeds its own missing keys, and each seed raises Changed. Handling those
+    // events must not rebuild the form, or every fold state and the scroll go with it.
+    private const string RowsSchemaJson = """
+        {
+          "type": "object",
+          "properties": {
+            "people": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string" },
+                  "tags": { "type": "array", "items": { "type": "string" } }
+                }
+              }
+            }
+          }
+        }
+        """;
+
+    [Fact]
+    public void Fields_AddingObjectRow_KeepsEveryOtherField()
+    {
+        Document document = Document.Parse("""{ "people": [ { "name": "a", "tags": [] } ] }""", RowsSchemaJson);
+        using var form = new DocumentViewModel(document);
+        var people = (ListFieldViewModel)form.Fields[0];
+        var firstRow = (GroupFieldViewModel)people.Children[0];
+        firstRow.IsExpanded = true;
+        people.IsExpanded = true;
+
+        people.AddItem();
+
+        Assert.Same(people, form.Fields[0]);
+        Assert.Same(firstRow, people.Children[0]);
+        Assert.True(people.IsExpanded);
+        Assert.True(firstRow.IsExpanded);
+        Assert.Equal(2, people.Children.Count);
+    }
+
+    [Fact]
+    public void Fields_AddingObjectRow_RoutesLaterEditsToTheNewRow()
+    {
+        Document document = Document.Parse("""{ "people": [ { "name": "a", "tags": [] } ] }""", RowsSchemaJson);
+        using var form = new DocumentViewModel(document);
+        var people = (ListFieldViewModel)form.Fields[0];
+
+        people.AddItem();
+        var newRow = (GroupFieldViewModel)people.Children[1];
+        var newName = (StringFieldViewModel)newRow.Children[0];
+
+        newName.Value = "b";   // the key is absent on a fresh row, so this inserts it
+
+        Assert.Same(newRow, people.Children[1]);
+        Assert.Same(newName, newRow.Children[0]);
+        Assert.Equal("b", newName.Value);
+    }
+
+    [Fact]
+    public void Fields_RemovingObjectRow_KeepsTheRowsThatStay()
+    {
+        Document document = Document.Parse(
+            """{ "people": [ { "name": "a", "tags": [] }, { "name": "b", "tags": [] } ] }""",
+            RowsSchemaJson);
+        using var form = new DocumentViewModel(document);
+        var people = (ListFieldViewModel)form.Fields[0];
+        var firstRow = (GroupFieldViewModel)people.Children[0];
+        firstRow.IsExpanded = true;
+
+        people.RemoveItem(people.Children[1]);
+
+        Assert.Same(people, form.Fields[0]);
+        Assert.Same(firstRow, people.Children[0]);
+        Assert.True(firstRow.IsExpanded);
+        Assert.Single(people.Children);
+    }
 }

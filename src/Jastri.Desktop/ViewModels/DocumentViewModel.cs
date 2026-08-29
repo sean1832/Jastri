@@ -53,7 +53,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     /// <summary>
     /// Every broken rule in the document, in document order.
     /// </summary>
-    public ObservableCollection<ValidationError> Problems { get; } = [];
+    public ObservableCollection<ProblemViewModel> Problems { get; } = [];
     
     /// <summary>
     /// Builds the form for a document and starts listening for changes.
@@ -340,8 +340,46 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         Problems.Clear();
         foreach (ValidationError error in _document.Validate())
         {
-            Problems.Add(error);
+            List<string> labels = LabelTrail(error.Pointer);
+            if (labels.Count == 0)
+            {
+                Problems.Add(new ProblemViewModel(error.Pointer, FileName, "", error.Message));
+                continue;
+            }
+
+            string field = labels[^1];
+            labels.RemoveAt(labels.Count - 1);
+            labels.Insert(0, FileName);
+            Problems.Add(new ProblemViewModel(error.Pointer, field, string.Join(" > ", labels), error.Message));
         }
+    }
+
+    // Names every step of a pointer: schema labels for keys, row names for list indexes.
+    private List<string> LabelTrail(string pointer)
+    {
+        List<string> labels = [];
+        FieldSchema? schema = _document.Schema;
+        string walked = "";
+
+        foreach (string segment in JsonPointer.Parse(pointer))
+        {
+            bool isRow = schema?.Kind == FieldKind.Array;
+            walked = walked + "/" + JsonPointer.Escape(segment);
+            schema = _document.FindSchema(walked);
+
+            if (isRow)
+            {
+                int.TryParse(segment, NumberStyles.None, CultureInfo.InvariantCulture, out int index);
+                labels.Add(RowLabel(walked, index));
+                continue;
+            }
+
+            if (schema is not null && schema.Label.Length > 0)
+                labels.Add(schema.Label);
+            else
+                labels.Add(segment);
+        }
+        return labels;
     }
     
     // Every edit can flip the save state and both history flags.

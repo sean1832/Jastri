@@ -45,7 +45,7 @@ public class DocumentViewModelProblemsTests
     {
         using DocumentViewModel form = Form("""{ "count": 3 }""", out _);
 
-        ValidationError problem = Assert.Single(form.Problems);
+        ProblemViewModel problem = Assert.Single(form.Problems);
         Assert.Equal("/title", problem.Pointer);
     }
 
@@ -56,7 +56,7 @@ public class DocumentViewModelProblemsTests
 
         document.Set("/title", "Hello");
 
-        ValidationError problem = Assert.Single(form.Problems);
+        ProblemViewModel problem = Assert.Single(form.Problems);
         Assert.Equal("/count", problem.Pointer);
     }
 
@@ -67,7 +67,7 @@ public class DocumentViewModelProblemsTests
 
         document.Set("/count", 9);
 
-        ValidationError problem = Assert.Single(form.Problems);
+        ProblemViewModel problem = Assert.Single(form.Problems);
         Assert.Equal("/count", problem.Pointer);
     }
 
@@ -89,7 +89,50 @@ public class DocumentViewModelProblemsTests
 
         document.Remove("/title");
 
-        ValidationError problem = Assert.Single(form.Problems);
+        ProblemViewModel problem = Assert.Single(form.Problems);
         Assert.Equal("/title", problem.Pointer);
+    }
+
+    private const string NestedSchemaJson = """
+        {
+          "type": "object",
+          "properties": {
+            "servers": {
+              "type": "array",
+              "title": "Servers",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string", "title": "Name" },
+                  "port": { "type": "integer", "title": "Port", "maximum": 65535 }
+                }
+              }
+            }
+          }
+        }
+        """;
+
+    [Fact]
+    public void Problems_ARootField_NamesTheFileAsTheTrail()
+    {
+        using DocumentViewModel form = Form("""{ "title": "a", "count": 3 }""", out _);
+
+        ProblemViewModel problem = Assert.Single(form.Problems);
+        Assert.Equal("title", problem.FieldLabel);
+        Assert.Equal("Untitled", problem.Trail);
+    }
+
+    [Fact]
+    public void Problems_AFieldInAListRow_NamesEveryStepAboveIt()
+    {
+        Document document = Document.Parse(
+            """{ "servers": [ { "name": "web-01", "port": 99999 } ] }""",
+            NestedSchemaJson);
+        using var form = new DocumentViewModel(document);
+
+        ProblemViewModel problem = Assert.Single(form.Problems);
+        Assert.Equal("/servers/0/port", problem.Pointer);
+        Assert.Equal("Port", problem.FieldLabel);
+        Assert.Equal("Untitled > Servers > web-01", problem.Trail);
     }
 }

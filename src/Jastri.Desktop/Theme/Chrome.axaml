@@ -182,6 +182,17 @@
         <Setter Property="FontSize" Value="{StaticResource JastriFontSizeSmall}"/>
         <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
     </Style>
+    <!-- The path of named steps above the field that broke the rule. -->
+    <Style Selector="TextBlock.problemTrail">
+        <Setter Property="FontFamily" Value="{StaticResource JastriMonoFontFamily}"/>
+        <Setter Property="FontSize" Value="10.5"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextFaintBrush}"/>
+    </Style>
+    <Style Selector="TextBlock.problemField">
+        <Setter Property="FontSize" Value="{StaticResource JastriFontSizeSmall}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriErrorBrush}"/>
+    </Style>
     
     <!-- ===== Workspace ===== -->
     <Style Selector="ScrollViewer.workspace">

@@ -7,7 +7,6 @@
         x:Class="Jastri.Desktop.Views.MainWindow"
         x:DataType="vm:ShellViewModel"
         xmlns:fields="using:Jastri.Desktop.Views.Fields"
-        xmlns:core="using:Jastri.Core"
         Title="Jastri"
         Width="1280" Height="800" MinWidth="900" MinHeight="560">
     
@@ -122,11 +121,15 @@
                                 <ScrollViewer Classes="panelBody">
                                     <ItemsControl ItemsSource="{Binding ActiveDocument.Problems}">
                                         <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="core:ValidationError">
-                                                <Border Classes="problem">
-                                                    <StackPanel Spacing="3">
-                                                        <TextBlock Classes="mono"
-                                                                   Text="{Binding Pointer, Converter={x:Static fields:FieldConverters.PointerLabel}}"/>
+                                            <DataTemplate x:DataType="vm:ProblemViewModel">
+                                                <Border Classes="problem" ToolTip.Tip="{Binding Detail}">
+                                                    <StackPanel Spacing="2">
+                                                        <TextBlock Classes="problemTrail"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   IsVisible="{Binding Trail,
+                                                                       Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                                   Text="{Binding Trail}"/>
+                                                        <TextBlock Classes="problemField" Text="{Binding FieldLabel}"/>
                                                         <TextBlock Classes="problemText" TextWrapping="Wrap"
                                                                    Text="{Binding Message}"/>
                                                     </StackPanel>

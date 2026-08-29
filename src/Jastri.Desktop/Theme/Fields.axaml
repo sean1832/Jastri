@@ -1,5 +1,6 @@
 ﻿<Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:fields="clr-namespace:Jastri.Desktop.Views.Fields">
     <Design.PreviewWith>
         <Border Padding="20" Background="{StaticResource JastriPanelBrush}">
             <StackPanel Spacing="12" Width="240">
@@ -303,12 +304,11 @@
         <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
     </Style>
     <!-- The padding is what the dashed edge draws around, so the edge needs no negative margin. -->
+    <!-- Transparent, not empty, or the pointer would fall through the gaps between the fields
+         inside a group and the group would light only on its header. -->
     <Style Selector="Border.designFrame.on">
         <Setter Property="Padding" Value="5"/>
-    </Style>
-    <!-- The Into drop lights the whole group, because a line cannot say inside. -->
-    <Style Selector="Border.designFrame.dropInto">
-        <Setter Property="Background" Value="{StaticResource JastriAccentSoftBrush}"/>
+        <Setter Property="Background" Value="Transparent"/>
     </Style>
     <!-- A dashed edge on every draggable unit says the shape is what you edit now. -->
     <Style Selector="Rectangle.designEdge">
@@ -318,6 +318,19 @@
         <Setter Property="RadiusX" Value="6"/>
         <Setter Property="RadiusY" Value="6"/>
         <Setter Property="IsHitTestVisible" Value="False"/>
+    </Style>
+    <!-- The slot under the pointer brightens its edge and its handle, so the unit a drag would
+         pick up is named before the press. The slot carries the state, because the shield sits
+         over the frame and the edge takes no pointer of its own. -->
+    <Style Selector="fields|FieldSlot:pointerover > Rectangle.designEdge">
+        <Setter Property="Stroke" Value="{StaticResource JastriTextDimBrush}"/>
+    </Style>
+    <Style Selector="fields|FieldSlot:pointerover > TextBlock.grip">
+        <Setter Property="Foreground" Value="{StaticResource JastriTextDimBrush}"/>
+    </Style>
+    <!-- The Into drop lights the whole group, because a line cannot say inside. -->
+    <Style Selector="Border.designFrame.dropInto">
+        <Setter Property="Background" Value="{StaticResource JastriAccentSoftBrush}"/>
     </Style>
     <Style Selector="Rectangle.designEdge.dropInto">
         <Setter Property="Stroke" Value="{StaticResource JastriAccentBrush}"/>

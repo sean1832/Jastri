@@ -24,6 +24,11 @@ public partial class App : Application
           "accent": "#fcba03",
           "hero": "image/test.png",
           "manual": "docs/manual.pdf",
+          "tags": [ "avalonia", "json", "editor" ],
+          "links": [
+              { "label": "GitHub", "url": "https://github.com/sean1832" },
+              { "label": "Mastodon", "url": "https://example.social/@sean1832" }
+            ],
           "seo": { "slug": "my-little-site", "noindex": false },
           "setting": {"links": {"github": "https://github.com/sean1832", "instagram": "https://instagram.com/..."}}
         }
@@ -47,6 +52,22 @@ public partial class App : Application
             "accent": { "type": "string", "title": "Accent colour", "x-widget": "colour" },
             "hero": { "type": "string", "title": "Hero image", "x-widget": "image" },
             "manual": { "type": "string", "title": "Manual", "x-widget": "file" },
+            "tags": {
+              "type": "array",
+              "title": "Tags",
+              "items": { "type": "string" }
+            },
+            "links": {
+              "type": "array",
+              "title": "Links",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "label": { "type": "string", "title": "Label" },
+                  "url": { "type": "string", "title": "URL" }
+                }
+              }
+            },
             "seo": {
                 "type": "object",
                 "title": "SEO",

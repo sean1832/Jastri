@@ -279,6 +279,35 @@
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="Padding" Value="14,14,14,16"/>
     </Style>
+    
+    <!-- The small buttons beside a list row. -->
+    <Style Selector="Button.rowAction">
+        <Setter Property="Width" Value="26"/>
+        <Setter Property="Height" Value="26"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
+    </Style>
+    <Style Selector="Button.rowAction /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextDimBrush}"/>
+    </Style>
+    <Style Selector="Button.rowAction:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
+    </Style>
+    <Style Selector="Button.rowAction.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="BorderBrush" Value="{StaticResource JastriErrorBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriErrorBrush}"/>
+    </Style>
+
 
 
     <!-- The wrap switch beside the label. -->

@@ -36,7 +36,7 @@ internal static class FieldFactory
             case FieldKind.Object:
                 return new GroupFieldViewModel(document, schema, pointer);
             case FieldKind.Array:
-                return null;   // no list widget yet
+                return new ListFieldViewModel(document, schema, pointer);
             default:
                 throw new InvalidOperationException($"Unknown field kind: {schema.Kind}");
         }

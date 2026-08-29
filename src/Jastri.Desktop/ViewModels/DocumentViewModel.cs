@@ -133,5 +133,11 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         {
             IndexFields();
         }
+        
+        // a container just rebuilt its children, so the map points at fields that are gone
+        if (field is GroupFieldViewModel or ListFieldViewModel)
+        {
+            IndexFields();
+        }
     }
 }

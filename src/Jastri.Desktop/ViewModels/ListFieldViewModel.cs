@@ -1,0 +1,195 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Text.Json.Nodes;
+using Jastri.Core;
+
+namespace Jastri.Desktop.ViewModels;
+
+/// <summary>
+/// An array shown as rows that can be added, removed, and reordered.
+/// </summary>
+public sealed class ListFieldViewModel : FieldViewModel, IDisposable
+{
+    private readonly ObservableCollection<FieldViewModel> _items = [];
+    private bool _isExpanded;
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<FieldViewModel> Children => _items;
+
+    /// <summary>
+    /// Creates a list bound to one pointer and builds a field for every element.
+    /// </summary>
+    /// <param name="document">The document the list reads and writes.</param>
+    /// <param name="schema">The rules for the list.</param>
+    /// <param name="pointer">The JSON Pointer of the array.</param>
+    public ListFieldViewModel(Document document, FieldSchema schema, string pointer)
+        : base(document, schema, pointer)
+    {
+        if (!JsonPointer.TryResolve(document.Root, pointer, out _))
+            Write(new JsonArray());
+
+        BuildItems();
+    }
+
+    /// <summary>True when the list is open.</summary>
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set
+        {
+            if (_isExpanded == value)
+                return;
+            _isExpanded = value;
+            RaisePropertyChanged();
+        }
+    }
+
+    /// <summary>True when the list holds at least one row.</summary>
+    public bool HasItems => _items.Count > 0;
+
+    /// <summary>True when the schema says what an element looks like, so a row can be added.</summary>
+    public bool CanAdd => Schema.Items is not null;
+
+    /// <summary>
+    /// Appends one row, using the schema default when there is one.
+    /// </summary>
+    public void AddItem()
+    {
+        if (Schema.Items is null)
+            return;
+
+        Document.Insert(JsonPointer.Child(Pointer, "-"), NewItem(Schema.Items));
+    }
+
+    /// <summary>
+    /// Removes one row.
+    /// </summary>
+    /// <param name="item">The field shown in the row.</param>
+    public void RemoveItem(FieldViewModel item)
+    {
+        Document.Remove(item.Pointer);
+    }
+
+    /// <summary>
+    /// Swaps a row with the one above it.
+    /// </summary>
+    /// <param name="item">The field shown in the row.</param>
+    public void MoveItemUp(FieldViewModel item)
+    {
+        MoveItem(item, -1);
+    }
+
+    /// <summary>
+    /// Swaps a row with the one below it.
+    /// </summary>
+    /// <param name="item">The field shown in the row.</param>
+    public void MoveItemDown(FieldViewModel item)
+    {
+        MoveItem(item, 1);
+    }
+
+    /// <inheritdoc/>
+    public override void RefreshValue()
+    {
+        BuildItems();
+    }
+
+    /// <summary>
+    /// Does nothing. Validate on an array returns its rows' errors, and each row shows its own.
+    /// </summary>
+    public override void RefreshError()
+    {
+    }
+
+    /// <summary>
+    /// Releases every field in the list.
+    /// </summary>
+    public void Dispose()
+    {
+        DisposeItems();
+    }
+
+    // ----------------HELPERS----------------
+
+    private void BuildItems()
+    {
+        DisposeItems();
+        _items.Clear();
+
+        if (Schema.Items is not null && JsonPointer.Resolve(Document.Root, Pointer) is JsonArray array)
+        {
+            for (int index = 0; index < array.Count; index++)
+            {
+                string pointer = JsonPointer.Child(Pointer, index.ToString(CultureInfo.InvariantCulture));
+                FieldViewModel? field = FieldFactory.Create(Document, Schema.Items, pointer);
+                if (field is null)
+                    continue;
+
+                field.RefreshError();
+                _items.Add(field);
+            }
+        }
+
+        RaisePropertyChanged(nameof(HasItems));
+    }
+
+    private void DisposeItems()
+    {
+        foreach (FieldViewModel item in _items)
+        {
+            if (item is IDisposable disposable)
+                disposable.Dispose();
+        }
+    }
+
+    private void MoveItem(FieldViewModel item, int offset)
+    {
+        if (!TryReadIndex(item.Pointer, out int index))
+            return;
+        if (JsonPointer.Resolve(Document.Root, Pointer) is not JsonArray array)
+            return;
+
+        int slot = index + offset;
+        if (slot < 0 || slot >= array.Count)
+            return;
+
+        Document.Move(item.Pointer, JsonPointer.Child(Pointer, slot.ToString(CultureInfo.InvariantCulture)));
+    }
+
+    // The pointer carries the position, so no row has to track an index of its own.
+    private static bool TryReadIndex(string pointer, out int index)
+    {
+        index = 0;
+        int cut = pointer.LastIndexOf('/');
+        if (cut < 0)
+            return false;
+        return int.TryParse(pointer.AsSpan(cut + 1), NumberStyles.None, CultureInfo.InvariantCulture, out index);
+    }
+
+    // A new row starts from the schema default, or from the blank value of its kind.
+    private static JsonNode? NewItem(FieldSchema items)
+    {
+        if (items.Default is not null)
+            return items.Default.DeepClone();
+
+        switch (items.Kind)
+        {
+            case FieldKind.String:
+                return "";
+            case FieldKind.Integer:
+                return 0;
+            case FieldKind.Number:
+                return 0d;
+            case FieldKind.Boolean:
+                return false;
+            case FieldKind.Object:
+                return new JsonObject();
+            case FieldKind.Array:
+                return new JsonArray();
+            default:
+                throw new InvalidOperationException($"Unknown field kind: {items.Kind}");
+        }
+    }
+}

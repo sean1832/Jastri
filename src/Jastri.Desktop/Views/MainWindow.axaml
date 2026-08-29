@@ -280,6 +280,43 @@
                                                 </ItemsControl>
                                             </Expander>
                                         </DataTemplate>
+                                        
+                                        <!-- List -->
+                                        <DataTemplate DataType="vm:ListFieldViewModel">
+                                            <Expander Classes="group" IsExpanded="{Binding IsExpanded, Mode=TwoWay}">
+                                                <Expander.Header>
+                                                    <StackPanel Orientation="Horizontal" Spacing="7">
+                                                        <TextBlock Classes="fieldLabel" Text="{Binding Label}"/>
+                                                        <TextBlock Classes="required" Text="*" IsVisible="{Binding IsRequired}"/>
+                                                        <TextBlock Classes="hint" Text="{Binding Description}"/>
+                                                    </StackPanel>
+                                                </Expander.Header>
+                                                <StackPanel Spacing="10">
+                                                    <TextBlock Classes="hint" Text="Nothing here yet." IsVisible="{Binding !HasItems}"/>
+                                                    <ItemsControl ItemsSource="{Binding Children}">
+                                                        <ItemsControl.ItemsPanel>
+                                                            <ItemsPanelTemplate>
+                                                                <StackPanel Spacing="10"/>
+                                                            </ItemsPanelTemplate>
+                                                        </ItemsControl.ItemsPanel>
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate x:DataType="vm:FieldViewModel">
+                                                                <Grid ColumnDefinitions="*,Auto">
+                                                                    <ContentControl Grid.Column="0" Margin="0,0,8,0" Content="{Binding}"/>
+                                                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Top">
+                                                                        <Button Classes="rowAction" Content="&#x2191;" Click="OnMoveItemUp" ToolTip.Tip="Move up"/>
+                                                                        <Button Classes="rowAction" Content="&#x2193;" Click="OnMoveItemDown" ToolTip.Tip="Move down"/>
+                                                                        <Button Classes="rowAction danger" Content="&#x2715;" Click="OnDeleteItem" ToolTip.Tip="Remove"/>
+                                                                    </StackPanel>
+                                                                </Grid>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                    <Button Classes="browse" Content="Add" HorizontalAlignment="Left"
+                                                            IsVisible="{Binding CanAdd}" Click="OnAddItem"/>
+                                                </StackPanel>
+                                            </Expander>
+                                        </DataTemplate>
                                     </ItemsControl.DataTemplates>
                                 </ItemsControl>
                             </StackPanel>

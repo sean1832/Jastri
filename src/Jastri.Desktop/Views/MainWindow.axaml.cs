@@ -68,6 +68,46 @@ public partial class MainWindow : Window
         ClosePreview();
         e.Handled = true;
     }
+    
+    private void OnAddItem(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.DataContext is not ListFieldViewModel list)
+            return;
+        list.AddItem();
+    }
+
+    private void OnDeleteItem(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.DataContext is not FieldViewModel item)
+            return;
+        FindList(button)?.RemoveItem(item);
+    }
+
+    private void OnMoveItemUp(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.DataContext is not FieldViewModel item)
+            return;
+        FindList(button)?.MoveItemUp(item);
+    }
+
+    private void OnMoveItemDown(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.DataContext is not FieldViewModel item)
+            return;
+        FindList(button)?.MoveItemDown(item);
+    }
+
+    // A row button holds its own field, so the list it belongs to is the nearest ancestor that has one.
+    private static ListFieldViewModel? FindList(Control control)
+    {
+        foreach (Visual ancestor in control.GetVisualAncestors())
+        {
+            if (ancestor is StyledElement styled && styled.DataContext is ListFieldViewModel list)
+                return list;
+        }
+        return null;
+    }
+    
 
     private void ClosePreview()
     {

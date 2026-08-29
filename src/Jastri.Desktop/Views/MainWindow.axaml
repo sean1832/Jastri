@@ -264,9 +264,10 @@
                                         <DataTemplate DataType="vm:GroupFieldViewModel">
                                             <Expander Classes="group" IsExpanded="{Binding IsExpanded, Mode=TwoWay}">
                                                 <Expander.Header>
-                                                    <StackPanel Orientation="Horizontal" Spacing="7">
-                                                        <TextBlock Classes="fieldLabel" Text="{Binding Label}"/>
+                                                    <StackPanel Orientation="Horizontal" Spacing="9">
+                                                        <TextBlock Classes="groupName" Text="{Binding Label}"/>
                                                         <TextBlock Classes="required" Text="*" IsVisible="{Binding IsRequired}"/>
+                                                        <TextBlock Classes="mono" Text="{Binding Pointer}" VerticalAlignment="Center"/>
                                                         <TextBlock Classes="hint" Text="{Binding Description}"/>
                                                     </StackPanel>
                                                 </Expander.Header>

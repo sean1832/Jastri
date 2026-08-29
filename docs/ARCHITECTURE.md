@@ -176,6 +176,23 @@ into the DOM, so undo and validation see every edit. It refreshes when `Changed`
 reports its pointer.
 A structural change rebuilds the child view models of that array or object only.
 
+### Form depth
+
+The form has no depth limit. One rule bounds it instead.
+
+- An object shows inline as a folding group, at any depth.
+- An array of scalars shows inline as rows, at any depth.
+- An array of objects shows one row per item. Opening a row replaces the form with the
+  fields of that item.
+- Indent stops growing past the third level. A deeper group uses a heading and a rule.
+
+Two repeated sub-forms are therefore never on screen together. A deeply nested schema
+cannot produce a form nobody can read, so no arbitrary level cap is needed.
+
+`DocumentViewModel` holds the pointer the form is showing, empty for the root. A breadcrumb
+above the form walks back up. The explorer tree sets the same pointer, so navigation needs
+no second mechanism.
+
 The tree view is also the editor for a file with no schema. One component, two uses.
 
 ## Native AOT

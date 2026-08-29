@@ -130,11 +130,9 @@
                     </Border>
 
                     <GridSplitter Grid.Column="1" Classes="dockSplit"/>
-
-                    <ScrollViewer Grid.Column="2" x:Name="Workspace" Classes="workspace">
-                        <ContentControl Content="{Binding ActiveDocument}"/>
-                    </ScrollViewer>
-
+                        <ScrollViewer Grid.Column="2" x:Name="Workspace" Classes="workspace">
+                            <ContentControl Content="{Binding ActiveDocument}"/>
+                        </ScrollViewer>
                     <GridSplitter Grid.Column="3" Classes="dockSplit"/>
 
                     <!-- Right dock -->

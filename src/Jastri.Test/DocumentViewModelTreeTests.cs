@@ -230,6 +230,29 @@ public class DocumentViewModelTreeTests
     }
 
     [Fact]
+    public void SelectNode_ARowWithChildren_OpensIt()
+    {
+        using DocumentViewModel form = Sample(out _);
+
+        form.SelectNode(Node(form, "/site"));
+
+        Assert.True(Node(form, "/site").IsExpanded);
+        Assert.True(Node(form, "/site").IsSelected);
+        Assert.Equal("/site/name", form.Nodes[4].Pointer);
+    }
+
+    [Fact]
+    public void SelectNode_AnOpenRow_LeavesItOpen()
+    {
+        using DocumentViewModel form = Sample(out _);
+        form.ToggleNode(Node(form, "/site"));
+
+        form.SelectNode(Node(form, "/site"));
+
+        Assert.True(Node(form, "/site").IsExpanded);
+    }
+
+    [Fact]
     public void Preview_ALongString_IsCutShort()
     {
         Document document = Document.Parse("""{ "title": "The quick brown fox jumps over the lazy dog" }""");

@@ -184,12 +184,21 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     }
 
     /// <summary>
-    /// Marks one explorer row and puts its field on screen.
+    /// Marks one explorer row, opens it when it has children, and puts its field on screen.
     /// </summary>
     /// <param name="node">The row the user picked.</param>
+    /// <remarks>Picking a row never closes it. The caret is the only way to close one.</remarks>
     public void SelectNode(TreeNodeViewModel node)
     {
         _selectedNode = node.Pointer;
+
+        if (node.HasChildren && _openNodes.Add(node.Pointer))
+        {
+            BuildNodes();   // the rows are rebuilt, so this also marks the new selection
+            Reveal(node.Pointer);
+            return;
+        }
+
         foreach (TreeNodeViewModel row in Nodes)
         {
             row.IsSelected = row.Pointer == _selectedNode;

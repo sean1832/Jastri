@@ -42,7 +42,7 @@ public class ListFieldViewModelTests
         foreach (FieldSchema child in document.Schema.Children)
         {
             if (child.Key == key)
-                return new ListFieldViewModel(document, child, "/" + key);
+                return new ListFieldViewModel(document, child, "/" + key, insideRow: false);
         }
         throw new ArgumentException($"No such key: {key}", nameof(key));
     }
@@ -77,7 +77,7 @@ public class ListFieldViewModelTests
     public void Items_ScalarElements_GetTheWidgetForTheirKind()
     {
         ListFieldViewModel tags = List("tags", """{ "tags": [ "a" ], "counts": [ 1 ] }""", out Document document);
-        var counts = new ListFieldViewModel(document, document.Schema.Children[1], "/counts");
+        var counts = new ListFieldViewModel(document, document.Schema.Children[1], "/counts", insideRow: false);
 
         Assert.IsType<StringFieldViewModel>(tags.Children[0]);
         Assert.IsType<NumberFieldViewModel>(counts.Children[0]);
@@ -149,7 +149,7 @@ public class ListFieldViewModelTests
     public void AddItem_ItemsHaveADefault_UsesIt()
     {
         Document document = Document.Parse("""{ "counts": [] }""", SchemaJson);
-        var list = new ListFieldViewModel(document, document.Schema.Children[1], "/counts");
+        var list = new ListFieldViewModel(document, document.Schema.Children[1], "/counts", insideRow: false);
 
         list.AddItem();
 
@@ -356,7 +356,7 @@ public class ListFieldViewModelTests
               }
             }
             """);
-        var list = new ListFieldViewModel(document, document.Schema.Children[0], "/tags");
+        var list = new ListFieldViewModel(document, document.Schema.Children[0], "/tags", insideRow: false);
 
         list.RefreshError();
 

@@ -1,4 +1,4 @@
-using System.Text.Json.Nodes;
+﻿using System.Text.Json.Nodes;
 using Jastri.Core;
 using Jastri.Desktop.ViewModels;
 
@@ -251,6 +251,135 @@ public class DocumentViewModelShapeTests
         Assert.False(form.MoveFieldDown());
 
         Assert.Equal(["title", "count", "site", "servers"], Keys(document, ""));
+    }
+
+    [Fact]
+    public void RenameField_APickedField_WritesTheSchemaAndTheData()
+    {
+        using DocumentViewModel form = Design(out Document document);
+        form.SelectField("/title");
+
+        Assert.True(form.RenameField("heading"));
+
+        Assert.NotNull(JsonPointer.Resolve(document.SchemaRoot, "/properties/heading"));
+        Assert.Null(JsonPointer.Resolve(document.SchemaRoot, "/properties/title"));
+        Assert.Equal("Hello", JsonPointer.Resolve(document.Root, "/heading")!.GetValue<string>());
+    }
+
+    [Fact]
+    public void RenameField_APickedField_KeepsTheSlot()
+    {
+        using DocumentViewModel form = Design(out Document document);
+        form.SelectField("/title");
+
+        form.RenameField("heading");
+
+        Assert.Equal(["heading", "count", "site", "servers"], Keys(document, ""));
+    }
+
+    [Fact]
+    public void RenameField_TheLastField_KeepsTheSlot()
+    {
+        using DocumentViewModel form = Design(out Document document);
+        form.SelectField("/servers");
+
+        form.RenameField("hosts");
+
+        Assert.Equal(["title", "count", "site", "hosts"], Keys(document, ""));
+    }
+
+    [Fact]
+    public void RenameField_APickedField_PicksTheNewKey()
+    {
+        using DocumentViewModel form = Design(out Document _);
+        form.SelectField("/title");
+
+        form.RenameField("heading");
+
+        Assert.Equal("/heading", form.Settings!.Pointer);
+        Assert.Equal("heading", form.Settings.Key);
+    }
+
+    [Fact]
+    public void RenameField_AKeyAlreadyInUse_ChangesNothing()
+    {
+        using DocumentViewModel form = Design(out Document document);
+        form.SelectField("/title");
+
+        Assert.False(form.RenameField("count"));
+
+        Assert.False(document.IsDirty);
+    }
+
+    [Fact]
+    public void RenameField_AnEmptyKey_ChangesNothing()
+    {
+        using DocumentViewModel form = Design(out Document document);
+        form.SelectField("/title");
+
+        Assert.False(form.RenameField(""));
+
+        Assert.False(document.IsDirty);
+    }
+
+    [Fact]
+    public void RenameField_EditMode_KeepsTheKey()
+    {
+        using DocumentViewModel form = Design(out Document document);
+        form.SelectField("/title");
+        form.IsDesignMode = false;
+
+        Assert.False(form.RenameField("heading"));
+
+        Assert.NotNull(JsonPointer.Resolve(document.Root, "/title"));
+    }
+
+    [Fact]
+    public void RenameField_ARequiredField_FollowsTheRequiredList()
+    {
+        Document document = Document.Parse(
+            """{ "title": "Hello" }""",
+            """
+            {
+              "type": "object",
+              "required": [ "title" ],
+              "properties": { "title": { "type": "string" } }
+            }
+            """);
+        using var form = new DocumentViewModel(document) { IsDesignMode = true };
+        form.SelectField("/title");
+
+        form.RenameField("heading");
+
+        JsonNode? required = JsonPointer.Resolve(document.SchemaRoot, "/required/0");
+        Assert.Equal("heading", required!.GetValue<string>());
+    }
+
+    [Fact]
+    public void RenameField_InsideABlockListRow_RenamesEveryRow()
+    {
+        using DocumentViewModel form = Design(out Document document);
+        form.ZoomTo("/servers/0");
+        form.SelectField("/servers/0/host");
+
+        Assert.True(form.RenameField("address"));
+
+        Assert.Equal("web-01", JsonPointer.Resolve(document.Root, "/servers/0/address")!.GetValue<string>());
+        Assert.Equal("web-02", JsonPointer.Resolve(document.Root, "/servers/1/address")!.GetValue<string>());
+        Assert.Null(JsonPointer.Resolve(document.Root, "/servers/0/host"));
+    }
+
+    [Fact]
+    public void RenameField_APickedField_UndoesAsOneStep()
+    {
+        using DocumentViewModel form = Design(out Document document);
+        form.SelectField("/title");
+
+        form.RenameField("heading");
+        document.Undo();
+
+        Assert.Equal(["title", "count", "site", "servers"], Keys(document, ""));
+        Assert.Equal("Hello", JsonPointer.Resolve(document.Root, "/title")!.GetValue<string>());
     }
 
     [Fact]

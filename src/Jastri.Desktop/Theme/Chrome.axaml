@@ -130,6 +130,11 @@
         <Setter Property="TextBlock.Foreground" Value="{StaticResource JastriTextBrush}"/>
     </Style>
 
+    <Style Selector="TextBlock.keyWarn">
+        <Setter Property="FontSize" Value="11.5"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriWarningBrush}"/>
+    </Style>
+
     <!-- Remove field. Lives in the field settings panel, not on the canvas. -->
     <Style Selector="Button.removeField">
         <Setter Property="HorizontalAlignment" Value="Stretch"/>

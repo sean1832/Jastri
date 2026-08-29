@@ -9,6 +9,7 @@ namespace Jastri.Desktop.ViewModels;
 public sealed class FieldSettingsViewModel : ViewModelBase
 {
     private readonly DocumentViewModel _form;
+    private readonly string _key;
     private bool _continueUndoStep;
 
     /// <summary>The JSON Pointer of the field in the data.</summary>
@@ -18,7 +19,21 @@ public sealed class FieldSettingsViewModel : ViewModelBase
     public string SchemaPointer { get; }
 
     /// <summary>The key the field has in its parent object.</summary>
-    public string Key { get; }
+    /// <remarks>A rename rewrites the file, so readers outside Jastri depend on this.</remarks>
+    public string Key
+    {
+        get => _key;
+        set
+        {
+            if (_key == value)
+                return;
+
+            // A rename replaces this panel with one for the new key, so nothing here is updated.
+            // A refused rename puts the old key back in the box.
+            if (!_form.RenameField(value))
+                RaisePropertyChanged();
+        }
+    }
 
     /// <summary>True when the mode allows the shape of the field to change.</summary>
     public bool CanEditShape => _form.IsDesignMode;
@@ -35,7 +50,7 @@ public sealed class FieldSettingsViewModel : ViewModelBase
         _form = form;
         Pointer = pointer;
         SchemaPointer = schemaPointer;
-        Key = key;
+        _key = key;
     }
 
     /// <summary>The caption shown above the field. Empty means the form falls back to the key.</summary>

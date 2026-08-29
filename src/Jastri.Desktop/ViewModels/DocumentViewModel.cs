@@ -271,6 +271,50 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         return true;
     }
 
+    /// <summary>
+    /// Renames the key of the picked field.
+    /// </summary>
+    /// <param name="newKey">The key the field takes.</param>
+    /// <returns>True when the key changed.</returns>
+    /// <remarks>
+    /// One compound edit on the schema and the data. A key already in use refuses the rename.
+    /// </remarks>
+    public bool RenameField(string newKey)
+    {
+        if (!_isDesignMode || _settings is null)
+            return false;
+        if (newKey.Length == 0 || newKey == _settings.Key)
+            return false;
+
+        string propertiesPointer = ParentPointer(_settings.SchemaPointer);
+        if (!JsonPointer.TryResolve(_document.SchemaRoot, propertiesPointer, out JsonNode? node))
+            return false;
+        if (node is not JsonObject properties || properties.ContainsKey(newKey))
+            return false;
+
+        string oldKey = _settings.Key;
+        string containerPointer = ParentPointer(_settings.Pointer);
+        List<string> containers = Containers(containerPointer);
+        foreach (string container in containers)
+        {
+            if (JsonPointer.TryResolve(_document.Root, JsonPointer.Child(container, newKey), out _))
+                return false;
+        }
+
+        using (_document.BeginBatch())
+        {
+            RenameKey(propertiesPointer, oldKey, newKey, EditTarget.Schema);
+            RenameRequired(ParentPointer(propertiesPointer), oldKey, newKey);
+            foreach (string container in containers)
+            {
+                RenameKey(container, oldKey, newKey, EditTarget.Data);
+            }
+        }
+
+        SelectField(JsonPointer.Child(containerPointer, newKey));
+        return true;
+    }
+
     /// <summary>Moves the picked field one place up among its siblings.</summary>
     /// <returns>True when the field moved.</returns>
     public bool MoveFieldUp()
@@ -536,6 +580,63 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
             }
         }
         return true;
+    }
+
+    // There is no rename mutator, so a rename is remove, insert, then move back into the old slot.
+    private void RenameKey(string containerPointer, string oldKey, string newKey, EditTarget target)
+    {
+        JsonNode root = target == EditTarget.Schema ? _document.SchemaRoot : _document.Root;
+        if (!JsonPointer.TryResolve(root, containerPointer, out JsonNode? node))
+            return;
+        if (node is not JsonObject container || !container.ContainsKey(oldKey))
+            return;
+
+        string? neighbour = KeyAfter(container, oldKey);
+        JsonNode? value = container[oldKey]?.DeepClone();
+
+        _document.Remove(JsonPointer.Child(containerPointer, oldKey), target);
+        _document.Insert(JsonPointer.Child(containerPointer, newKey), value, target);
+        if (neighbour is null)
+            return;
+
+        _document.Move(
+            JsonPointer.Child(containerPointer, newKey),
+            JsonPointer.Child(containerPointer, neighbour),
+            target);
+    }
+
+    // The required list names keys, so a rename must follow it or the rule points at nothing.
+    private void RenameRequired(string objectSchemaPointer, string oldKey, string newKey)
+    {
+        string requiredPointer = objectSchemaPointer + "/required";
+        if (!JsonPointer.TryResolve(_document.SchemaRoot, requiredPointer, out JsonNode? node))
+            return;
+        if (node is not JsonArray required)
+            return;
+
+        for (int index = 0; index < required.Count; index++)
+        {
+            if (required[index] is not JsonValue name || !name.TryGetValue(out string? text) || text != oldKey)
+                continue;
+
+            string slot = JsonPointer.Child(requiredPointer, index.ToString(CultureInfo.InvariantCulture));
+            _document.Set(slot, JsonValue.Create(newKey), EditTarget.Schema);
+            return;
+        }
+    }
+
+    // The key that holds the slot after this one, or null when this key is last.
+    private static string? KeyAfter(JsonObject container, string key)
+    {
+        bool found = false;
+        foreach (KeyValuePair<string, JsonNode?> property in container)
+        {
+            if (found)
+                return property.Key;
+            if (property.Key == key)
+                found = true;
+        }
+        return null;
     }
 
     // The schema node of the object the form is showing. A block list row resolves to its item template.

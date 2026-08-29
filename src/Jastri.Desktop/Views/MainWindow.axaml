@@ -261,6 +261,13 @@
                                             <ContentControl.ContentTemplate>
                                                 <DataTemplate x:DataType="vm:FieldSettingsViewModel">
                                                     <StackPanel Spacing="14">
+                                                        <StackPanel Spacing="6" IsVisible="{Binding CanEditShape}">
+                                                            <TextBlock Classes="fieldLabel" Text="Key"/>
+                                                            <TextBox Classes="field"
+                                                                     Text="{Binding Key, UpdateSourceTrigger=LostFocus}"/>
+                                                            <TextBlock Classes="keyWarn" TextWrapping="Wrap"
+                                                                       Text="A rename rewrites the file. Readers outside Jastri depend on the key."/>
+                                                        </StackPanel>
                                                         <StackPanel Spacing="6">
                                                             <TextBlock Classes="fieldLabel" Text="Label"/>
                                                             <TextBox Classes="field" Text="{Binding Label}"

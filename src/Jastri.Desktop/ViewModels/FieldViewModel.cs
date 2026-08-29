@@ -29,6 +29,9 @@ public abstract class FieldViewModel: ViewModelBase
     /// <summary>True when the schema lists this field as required.</summary>
     public bool IsRequired => Schema.Required;
     
+    /// <summary>The fields nested inside this one. Empty for a field that holds a value.</summary>
+    public virtual IReadOnlyList<FieldViewModel> Children => [];
+    
     /// <summary>
     /// Creates a field bound to one pointer in one document.
     /// </summary>
@@ -86,7 +89,7 @@ public abstract class FieldViewModel: ViewModelBase
     /// <summary>
     /// Re-runs the rules for this one field.
     /// </summary>
-    public void RefreshError()
+    public virtual void RefreshError()
     {
         IReadOnlyList<ValidationError> errors = Document.Validate(Pointer);
         if (errors.Count == 0)

@@ -23,7 +23,8 @@ public partial class App : Application
           "start": "09:00:00",
           "accent": "#fcba03",
           "hero": "image/test.png",
-          "manual": "docs/manual.pdf"
+          "manual": "docs/manual.pdf",
+          "seo": { "slug": "my-little-site", "noindex": false }
         }
         """;
 
@@ -44,7 +45,15 @@ public partial class App : Application
             "start": { "type": "string", "title": "Opening time", "format": "time" },
             "accent": { "type": "string", "title": "Accent colour", "x-widget": "colour" },
             "hero": { "type": "string", "title": "Hero image", "x-widget": "image" },
-            "manual": { "type": "string", "title": "Manual", "x-widget": "file" }
+            "manual": { "type": "string", "title": "Manual", "x-widget": "file" },
+            "seo": {
+                "type": "object",
+                "title": "SEO",
+                "properties": {
+                    "slug": { "type": "string", "title": "Slug" },
+                    "noindex": { "type": "boolean", "title": "Hide from search" }
+                }
+            }
           }
         }
         """;

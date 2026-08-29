@@ -260,6 +260,26 @@
         <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
         <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
     </Style>
+    
+    <!-- A folding group of nested fields. -->
+    <Style Selector="Expander.group">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
+    </Style>
+    <Style Selector="Expander.group /template/ ToggleButton#ExpanderHeader">
+        <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="MinHeight" Value="34"/>
+        <Setter Property="Padding" Value="12,0"/>
+    </Style>
+    <Style Selector="Expander.group /template/ Border#ExpanderContent">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="14,14,14,16"/>
+    </Style>
+
 
     <!-- The wrap switch beside the label. -->
     <Style Selector="ToggleButton.wrapToggle">

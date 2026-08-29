@@ -259,6 +259,26 @@
                                                 <TextBlock Classes="fieldError" Text="{Binding PathError}" IsVisible="{Binding HasPathError}"/>
                                             </StackPanel>
                                         </DataTemplate>
+                                        
+                                        <!-- Group -->
+                                        <DataTemplate DataType="vm:GroupFieldViewModel">
+                                            <Expander Classes="group" IsExpanded="{Binding IsExpanded, Mode=TwoWay}">
+                                                <Expander.Header>
+                                                    <StackPanel Orientation="Horizontal" Spacing="7">
+                                                        <TextBlock Classes="fieldLabel" Text="{Binding Label}"/>
+                                                        <TextBlock Classes="required" Text="*" IsVisible="{Binding IsRequired}"/>
+                                                        <TextBlock Classes="hint" Text="{Binding Description}"/>
+                                                    </StackPanel>
+                                                </Expander.Header>
+                                                <ItemsControl ItemsSource="{Binding Children}">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <StackPanel Spacing="15"/>
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                </ItemsControl>
+                                            </Expander>
+                                        </DataTemplate>
                                     </ItemsControl.DataTemplates>
                                 </ItemsControl>
                             </StackPanel>

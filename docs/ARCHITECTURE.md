@@ -146,7 +146,8 @@ Three steps, cheapest first.
    No authoring at all.
 2. **Tune one field.** Click a field in the form. A side panel shows label, description,
    widget, default, and required. Editing it rewrites that one node in the schema `JsonNode`,
-   then rebuilds that one field view model.
+   then rebuilds that one field view model. Edit mode opens the same panel with the contract
+   settings read only.
 3. **Design mode.** Add, remove, rename, reorder, and nest fields on the form itself.
 
 The mode is app wide, held by the shell, and pushed down to every open document. An editor
@@ -157,6 +158,17 @@ already a `JsonNode`, and the form already rebuilds a subtree on a structural ch
 
 One case is refused: dragging a field across the boundary of a repeated sub-form. The items
 share one template, so crossing it is a migration, not a move. See docs/DESKTOP-PLAN.md.
+
+### Mode boundary
+
+- Edit mode writes data freely. In the schema it writes `title` and `description`, nothing else.
+- Design mode writes either target without restriction.
+- A schema keyword outside that pair changes what the file must hold, so an outside reader of the file can break. That is the risk the boundary removes.
+- `x-widget` and `x-hidden` stay in design mode. A widget change can turn a field into a separator, which drops the data value, and hiding a required field leaves the editor unable to fill it.
+- An object property is shape. Only design mode adds, removes, renames, or reorders one.
+- An array item is data. Both modes add, remove, and reorder rows, because filling a list is the editor's daily job.
+- One gate on `DocumentViewModel` refuses a schema write the mode does not allow. Every settings control and every structural command routes through it, so no view can forget the rule.
+- A refused write returns false rather than throwing. The gate is the rule and a disabled control is only the hint.
 
 ## Validation
 

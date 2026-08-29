@@ -149,6 +149,9 @@ Three steps, cheapest first.
    then rebuilds that one field view model.
 3. **Design mode.** Add, remove, rename, reorder, and nest fields on the form itself.
 
+The mode is app wide, held by the shell, and pushed down to every open document. An editor
+who never opens design mode sees no authoring tool anywhere, on any tab.
+
 Steps 2 and 3 need no new machinery beyond the edit target and the batch. The schema is
 already a `JsonNode`, and the form already rebuilds a subtree on a structural change.
 

@@ -20,6 +20,9 @@ public sealed class FieldSettingsViewModel : ViewModelBase
     /// <summary>The key the field has in its parent object.</summary>
     public string Key { get; }
 
+    /// <summary>True when the mode allows the shape of the field to change.</summary>
+    public bool CanEditShape => _form.IsDesignMode;
+
     /// <summary>
     /// Creates the settings for one field.
     /// </summary>
@@ -66,6 +69,7 @@ public sealed class FieldSettingsViewModel : ViewModelBase
     {
         RaisePropertyChanged(nameof(Label));
         RaisePropertyChanged(nameof(Description));
+        RaisePropertyChanged(nameof(CanEditShape));
     }
 
     // ----------------HELPERS----------------

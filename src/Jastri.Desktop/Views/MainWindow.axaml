@@ -10,7 +10,7 @@
         Title="Jastri"
         Width="1280" Height="800" MinWidth="900" MinHeight="560">
     
-        <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+        <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
                 <!-- ===== Menu bar ===== -->
                 <Border Grid.Row="0" Classes="menuBar">
                         <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
@@ -81,8 +81,91 @@
                     </StackPanel>
                 </Border>
                 
+                <!-- ===== Palette, design mode only ===== -->
+                <Border Grid.Row="3" Classes="palette" IsVisible="{Binding IsDesignMode}">
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                                  VerticalScrollBarVisibility="Disabled">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <TextBlock Classes="palLabel" Text="ADD FIELD"/>
+                            <Button Classes="pal" Tag="text" Click="OnAddField">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <LucideIcon Kind="Type" Size="12"/>
+                                    <TextBlock Text="Text"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="pal" Tag="longText" Click="OnAddField">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <LucideIcon Kind="TextAlignStart" Size="12"/>
+                                    <TextBlock Text="Long text"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="pal" Tag="number" Click="OnAddField">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <LucideIcon Kind="Hash" Size="12"/>
+                                    <TextBlock Text="Number"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="pal" Tag="toggle" Click="OnAddField">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <LucideIcon Kind="ToggleLeft" Size="12"/>
+                                    <TextBlock Text="Toggle"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="pal" Tag="options" Click="OnAddField">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <LucideIcon Kind="List" Size="12"/>
+                                    <TextBlock Text="Options"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="pal" Tag="date" Click="OnAddField">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <LucideIcon Kind="Calendar" Size="12"/>
+                                    <TextBlock Text="Date"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="pal" Tag="colour" Click="OnAddField">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <LucideIcon Kind="Palette" Size="12"/>
+                                    <TextBlock Text="Colour"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="pal" Tag="image" Click="OnAddField">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <LucideIcon Kind="Image" Size="12"/>
+                                    <TextBlock Text="Image"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="pal" Tag="file" Click="OnAddField">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <LucideIcon Kind="File" Size="12"/>
+                                    <TextBlock Text="File"/>
+                                </StackPanel>
+                            </Button>
+                            <Border Classes="divider"/>
+                            <Button Classes="pal" Tag="group" Click="OnAddField">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <LucideIcon Kind="Braces" Size="12"/>
+                                    <TextBlock Text="Group"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="pal" Tag="list" Click="OnAddField">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <LucideIcon Kind="Brackets" Size="12"/>
+                                    <TextBlock Text="List"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="pal" Tag="blockList" Click="OnAddField">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <LucideIcon Kind="LayoutList" Size="12"/>
+                                    <TextBlock Text="Block list"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+
                 <!-- ===== Body ===== -->
-                <Grid Grid.Row="3">
+                <Grid Grid.Row="4">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="240" MinWidth="180" MaxWidth="420"/>
                         <ColumnDefinition Width="4"/>
@@ -189,6 +272,18 @@
                                                                      Text="{Binding Description}"
                                                                      Watermark="No hint"/>
                                                         </StackPanel>
+                                                        <StackPanel Spacing="6" IsVisible="{Binding CanEditShape}">
+                                                            <TextBlock Classes="fieldLabel" Text="Order"/>
+                                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                                <Button Classes="tool" Click="OnMoveFieldUp" ToolTip.Tip="Move up">
+                                                                    <LucideIcon Kind="ChevronUp" Size="13"/>
+                                                                </Button>
+                                                                <Button Classes="tool" Click="OnMoveFieldDown" ToolTip.Tip="Move down">
+                                                                    <LucideIcon Kind="ChevronDown" Size="13"/>
+                                                                </Button>
+                                                            </StackPanel>
+                                                            <Button Classes="removeField" Content="Remove field" Click="OnRemoveField"/>
+                                                        </StackPanel>
                                                     </StackPanel>
                                                 </DataTemplate>
                                             </ContentControl.ContentTemplate>
@@ -230,7 +325,7 @@
                 </Grid>
                 
                 <!-- ===== Status bar ===== -->
-                <Border Grid.Row="4" Classes="statusBar">
+                <Border Grid.Row="5" Classes="statusBar">
                     <Grid ColumnDefinitions="Auto,Auto,*,Auto">
                         <TextBlock Grid.Column="0" Classes="mono"
                                    Text="{Binding ActiveDocument.CurrentPointer, Converter={x:Static fields:FieldConverters.PointerLabel}}"/>

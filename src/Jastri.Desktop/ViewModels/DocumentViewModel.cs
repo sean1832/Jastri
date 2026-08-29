@@ -8,6 +8,11 @@ using Jastri.Core;
 
 namespace Jastri.Desktop.ViewModels;
 
+/// <summary>The shape one palette button writes.</summary>
+/// <param name="SchemaJson">The schema node for the new field.</param>
+/// <param name="DataJson">The data value for the new field, or null when the field holds none.</param>
+internal readonly record struct FieldTemplate(string SchemaJson, string? DataJson);
+
 public sealed class DocumentViewModel: ViewModelBase, IDisposable
 {
     private readonly Document _document;
@@ -25,6 +30,24 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
 
     // Schema keywords that carry no rule, so writing one cannot change what the file must hold.
     private static readonly string[] CosmeticKeywords = ["title", "description"];
+
+    // The palette. A key names the button and is also the key stem a new field takes.
+    // Schema text, not a CLR object, so nothing here needs reflection.
+    private static readonly Dictionary<string, FieldTemplate> Templates = new(StringComparer.Ordinal)
+    {
+        ["text"] = new("""{ "type": "string" }""", """ "" """),
+        ["longText"] = new("""{ "type": "string", "x-widget": "text" }""", """ "" """),
+        ["number"] = new("""{ "type": "number" }""", "0"),
+        ["toggle"] = new("""{ "type": "boolean" }""", "false"),
+        ["options"] = new("""{ "type": "string", "enum": [ "One", "Two" ] }""", """ "One" """),
+        ["date"] = new("""{ "type": "string", "format": "date-time" }""", """ "" """),
+        ["colour"] = new("""{ "type": "string", "x-widget": "colour" }""", """ "#4d9fff" """),
+        ["image"] = new("""{ "type": "string", "x-widget": "image" }""", """ "" """),
+        ["file"] = new("""{ "type": "string", "x-widget": "file" }""", """ "" """),
+        ["group"] = new("""{ "type": "object", "properties": { } }""", "{ }"),
+        ["list"] = new("""{ "type": "array", "items": { "type": "string" } }""", "[ ]"),
+        ["blockList"] = new("""{ "type": "array", "items": { "type": "object", "properties": { } } }""", "[ ]"),
+    };
     
     /// <summary>
     /// The pointer of the row the form is showing. Empty means the whole document.
@@ -126,6 +149,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
             _isDesignMode = value;
             RaisePropertyChanged();
             MarkEyes();
+            _settings?.Refresh();
         }
     }
     
@@ -188,6 +212,77 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         else
             _document.Insert(pointer, value, EditTarget.Schema);
         return true;
+    }
+
+    /// <summary>
+    /// Adds a field to the object the form is showing.
+    /// </summary>
+    /// <param name="templateName">The palette entry to add.</param>
+    /// <returns>True when the field was added.</returns>
+    /// <remarks>One compound edit, so one undo takes back both the schema and the data.</remarks>
+    public bool AddField(string templateName)
+    {
+        if (!_isDesignMode)
+            return false;
+        if (!Templates.TryGetValue(templateName, out FieldTemplate template))
+            return false;
+        if (!TryShownContainer(out string containerSchemaPointer))
+            return false;
+
+        string key = FreeKey(templateName);
+        string propertiesPointer = containerSchemaPointer + "/properties";
+
+        using BatchScope batch = _document.BeginBatch();
+        if (!JsonPointer.TryResolve(_document.SchemaRoot, propertiesPointer, out _))
+            _document.Insert(propertiesPointer, new JsonObject(), EditTarget.Schema);
+        _document.Insert(JsonPointer.Child(propertiesPointer, key), JsonNode.Parse(template.SchemaJson), EditTarget.Schema);
+
+        if (template.DataJson is null)
+            return true;
+
+        foreach (string container in Containers(_currentPointer))
+        {
+            _document.Insert(JsonPointer.Child(container, key), JsonNode.Parse(template.DataJson));
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Takes the picked field out of the schema and out of the file.
+    /// </summary>
+    /// <returns>True when the field was removed.</returns>
+    public bool RemoveField()
+    {
+        if (!_isDesignMode || _settings is null)
+            return false;
+
+        string key = _settings.Key;
+        string containerPointer = ParentPointer(_settings.Pointer);
+
+        using BatchScope batch = _document.BeginBatch();
+        _document.Remove(_settings.SchemaPointer, EditTarget.Schema);
+        foreach (string container in Containers(containerPointer))
+        {
+            string dataPointer = JsonPointer.Child(container, key);
+            if (JsonPointer.TryResolve(_document.Root, dataPointer, out _))
+                _document.Remove(dataPointer);
+        }
+        Settings = null;
+        return true;
+    }
+
+    /// <summary>Moves the picked field one place up among its siblings.</summary>
+    /// <returns>True when the field moved.</returns>
+    public bool MoveFieldUp()
+    {
+        return MoveField(-1);
+    }
+
+    /// <summary>Moves the picked field one place down among its siblings.</summary>
+    /// <returns>True when the field moved.</returns>
+    public bool MoveFieldDown()
+    {
+        return MoveField(1);
     }
 
     /// <summary>Takes back the newest edit.</summary>
@@ -362,10 +457,16 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     // step is the one item schema every row shares.
     private bool TrySchemaPointer(string dataPointer, out string schemaPointer)
     {
+        return TrySchemaPointer(dataPointer, out schemaPointer, out bool endsOnKey) && endsOnKey;
+    }
+
+    // endsOnKey is false when the pointer ends on an array row rather than an object key.
+    private bool TrySchemaPointer(string dataPointer, out string schemaPointer, out bool endsOnKey)
+    {
         schemaPointer = "";
         FieldSchema? schema = _document.Schema;
         string walked = "";
-        bool endsOnKey = false;
+        endsOnKey = false;
 
         foreach (string segment in JsonPointer.Parse(dataPointer))
         {
@@ -391,9 +492,120 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
             schema = _document.FindSchema(walked);
         }
 
-        return schema is not null && endsOnKey;
+        return schema is not null;
     }
     
+    // Field order is key order in properties, so a reorder is a Move on the schema keys.
+    // The data keys follow, so the saved file reads in the order the form shows.
+    private bool MoveField(int offset)
+    {
+        if (!_isDesignMode || _settings is null)
+            return false;
+
+        string propertiesPointer = ParentPointer(_settings.SchemaPointer);
+        if (!JsonPointer.TryResolve(_document.SchemaRoot, propertiesPointer, out JsonNode? node))
+            return false;
+        if (node is not JsonObject properties)
+            return false;
+
+        List<string> keys = [];
+        foreach (KeyValuePair<string, JsonNode?> property in properties)
+        {
+            keys.Add(property.Key);
+        }
+
+        int from = keys.IndexOf(_settings.Key);
+        int to = from + offset;
+        if (from < 0 || to < 0 || to >= keys.Count)
+            return false;
+
+        using BatchScope batch = _document.BeginBatch();
+        _document.Move(
+            JsonPointer.Child(propertiesPointer, keys[from]),
+            JsonPointer.Child(propertiesPointer, keys[to]),
+            EditTarget.Schema);
+
+        foreach (string container in Containers(ParentPointer(_settings.Pointer)))
+        {
+            string dataFrom = JsonPointer.Child(container, keys[from]);
+            string dataTo = JsonPointer.Child(container, keys[to]);
+            if (JsonPointer.TryResolve(_document.Root, dataFrom, out _)
+                && JsonPointer.TryResolve(_document.Root, dataTo, out _))
+            {
+                _document.Move(dataFrom, dataTo);
+            }
+        }
+        return true;
+    }
+
+    // The schema node of the object the form is showing. A block list row resolves to its item template.
+    private bool TryShownContainer(out string schemaPointer)
+    {
+        schemaPointer = "";
+        FieldSchema? shown = _document.FindSchema(_currentPointer);
+        if (shown is null || shown.Kind != FieldKind.Object)
+            return false;
+        if (_currentPointer.Length == 0)
+            return true;
+        return TrySchemaPointer(_currentPointer, out schemaPointer, out _);
+    }
+
+    // A field inside a repeated row exists once per row, so a shape edit must touch every row.
+    private List<string> Containers(string containerPointer)
+    {
+        List<string> pointers = [""];
+        foreach (string segment in JsonPointer.Parse(containerPointer))
+        {
+            List<string> next = [];
+            foreach (string pointer in pointers)
+            {
+                if (!JsonPointer.TryResolve(_document.Root, pointer, out JsonNode? node))
+                    continue;
+                if (node is JsonArray rows)
+                {
+                    for (int index = 0; index < rows.Count; index++)
+                    {
+                        next.Add(JsonPointer.Child(pointer, index.ToString(CultureInfo.InvariantCulture)));
+                    }
+                    continue;
+                }
+                next.Add(JsonPointer.Child(pointer, segment));
+            }
+            pointers = next;
+        }
+        return pointers;
+    }
+
+    // A new field needs a key nobody uses, so the palette never collides with a key already there.
+    private string FreeKey(string stem)
+    {
+        string key = stem;
+        int suffix = 2;
+        while (IsKeyTaken(key))
+        {
+            key = stem + suffix.ToString(CultureInfo.InvariantCulture);
+            suffix++;
+        }
+        return key;
+    }
+
+    private bool IsKeyTaken(string key)
+    {
+        string pointer = JsonPointer.Child(_currentPointer, key);
+        if (_document.FindSchema(pointer) is not null)
+            return true;
+        return JsonPointer.TryResolve(_document.Root, pointer, out _);
+    }
+
+    // The pointer of the container a field sits in. Empty for a field at the root.
+    private static string ParentPointer(string pointer)
+    {
+        int lastSlash = pointer.LastIndexOf('/');
+        if (lastSlash <= 0)
+            return "";
+        return pointer[..lastSlash];
+    }
+
     private void BuildFields()
     {
         if (_building)

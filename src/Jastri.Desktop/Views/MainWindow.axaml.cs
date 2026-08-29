@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -243,6 +243,30 @@ public partial class MainWindow : Window
         Shell?.ActiveDocument?.ToggleHidden(node);
     }
     
+    // The Tag names the palette entry, so the shape table stays in the view model.
+    private void OnAddField(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.Tag is not string templateName)
+            return;
+
+        Shell?.ActiveDocument?.AddField(templateName);
+    }
+
+    private void OnRemoveField(object? sender, RoutedEventArgs e)
+    {
+        Shell?.ActiveDocument?.RemoveField();
+    }
+
+    private void OnMoveFieldUp(object? sender, RoutedEventArgs e)
+    {
+        Shell?.ActiveDocument?.MoveFieldUp();
+    }
+
+    private void OnMoveFieldDown(object? sender, RoutedEventArgs e)
+    {
+        Shell?.ActiveDocument?.MoveFieldDown();
+    }
+
     private void OnEditMode(object? sender, RoutedEventArgs e)
     {
         if (Shell is not null)

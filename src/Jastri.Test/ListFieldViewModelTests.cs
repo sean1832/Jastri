@@ -1,0 +1,477 @@
+using System.Text.Json.Nodes;
+using Jastri.Core;
+using Jastri.Desktop.ViewModels;
+
+namespace Jastri.Test;
+
+public class ListFieldViewModelTests
+{
+    private const string SchemaJson = """
+        {
+          "type": "object",
+          "properties": {
+            "tags": {
+              "type": "array",
+              "title": "Tags",
+              "items": { "type": "string" }
+            },
+            "counts": {
+              "type": "array",
+              "title": "Counts",
+              "items": { "type": "integer", "default": 7 }
+            },
+            "links": {
+              "type": "array",
+              "title": "Links",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "label": { "type": "string", "title": "Label" },
+                  "url": { "type": "string", "title": "URL" }
+                }
+              }
+            },
+            "loose": { "type": "array", "title": "Loose" }
+          }
+        }
+        """;
+
+    private static ListFieldViewModel List(string key, string dataJson, out Document document)
+    {
+        document = Document.Parse(dataJson, SchemaJson);
+        foreach (FieldSchema child in document.Schema.Children)
+        {
+            if (child.Key == key)
+                return new ListFieldViewModel(document, child, "/" + key);
+        }
+        throw new ArgumentException($"No such key: {key}", nameof(key));
+    }
+
+    private static JsonArray Stored(Document document, string key)
+    {
+        return (JsonArray)document.Root[key]!;
+    }
+
+    // --- Rows ---
+
+    [Fact]
+    public void Items_Always_MatchTheData()
+    {
+        ListFieldViewModel list = List("tags", """{ "tags": [ "a", "b", "c" ] }""", out Document _);
+
+        Assert.Equal(3, list.Children.Count);
+        Assert.Equal(3, list.ItemCount);
+        Assert.True(list.HasItems);
+    }
+
+    [Fact]
+    public void Items_Always_GetPositionalPointers()
+    {
+        ListFieldViewModel list = List("tags", """{ "tags": [ "a", "b" ] }""", out Document _);
+
+        Assert.Equal("/tags/0", list.Children[0].Pointer);
+        Assert.Equal("/tags/1", list.Children[1].Pointer);
+    }
+
+    [Fact]
+    public void Items_ScalarElements_GetTheWidgetForTheirKind()
+    {
+        ListFieldViewModel tags = List("tags", """{ "tags": [ "a" ], "counts": [ 1 ] }""", out Document document);
+        var counts = new ListFieldViewModel(document, document.Schema.Children[1], "/counts");
+
+        Assert.IsType<StringFieldViewModel>(tags.Children[0]);
+        Assert.IsType<NumberFieldViewModel>(counts.Children[0]);
+    }
+
+    [Fact]
+    public void Items_ObjectElements_GetGroups()
+    {
+        ListFieldViewModel list = List("links", """{ "links": [ { "label": "Home", "url": "/" } ] }""", out Document _);
+
+        GroupFieldViewModel row = Assert.IsType<GroupFieldViewModel>(list.Children[0]);
+        Assert.Equal("/links/0", row.Pointer);
+        Assert.Equal("/links/0/label", row.Children[0].Pointer);
+    }
+
+    [Fact]
+    public void Items_EmptyArray_HoldsNothing()
+    {
+        ListFieldViewModel list = List("tags", """{ "tags": [] }""", out Document _);
+
+        Assert.Empty(list.Children);
+        Assert.False(list.HasItems);
+        Assert.Equal(0, list.ItemCount);
+    }
+
+    // --- An array the data does not have ---
+
+    [Fact]
+    public void Construct_KeyIsMissing_MakesTheArray()
+    {
+        ListFieldViewModel list = List("tags", """{ }""", out Document document);
+
+        Assert.IsType<JsonArray>(document.Root["tags"]);
+        Assert.Empty(list.Children);
+    }
+
+    [Fact]
+    public void Construct_KeyIsMissing_MarksTheDocumentDirty()
+    {
+        // a known trade-off: a schema array the data lacks is an edit, so the file opens dirty
+        List("tags", """{ }""", out Document document);
+
+        Assert.True(document.CanUndo);
+        Assert.True(document.IsDirty);
+    }
+
+    [Fact]
+    public void Construct_KeyIsThere_WritesNothing()
+    {
+        List("tags", """{ "tags": [ "a" ] }""", out Document document);
+
+        Assert.False(document.CanUndo);
+    }
+
+    // --- Adding ---
+
+    [Fact]
+    public void AddItem_StringItems_AppendsAnEmptyString()
+    {
+        ListFieldViewModel list = List("tags", """{ "tags": [ "a" ] }""", out Document document);
+
+        list.AddItem();
+
+        Assert.Equal(2, Stored(document, "tags").Count);
+        Assert.Equal("", Stored(document, "tags")[1]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void AddItem_ItemsHaveADefault_UsesIt()
+    {
+        Document document = Document.Parse("""{ "counts": [] }""", SchemaJson);
+        var list = new ListFieldViewModel(document, document.Schema.Children[1], "/counts");
+
+        list.AddItem();
+
+        Assert.Equal(7, Stored(document, "counts")[0]!.GetValue<int>());
+    }
+
+    [Fact]
+    public void AddItem_ObjectItems_AppendsAnEmptyObject()
+    {
+        ListFieldViewModel list = List("links", """{ "links": [] }""", out Document document);
+
+        list.AddItem();
+
+        Assert.IsType<JsonObject>(Stored(document, "links")[0]);
+    }
+
+    [Fact]
+    public void AddItem_Always_ShowsTheRowAfterARefresh()
+    {
+        ListFieldViewModel list = List("tags", """{ "tags": [ "a" ] }""", out Document _);
+
+        list.AddItem();
+        list.RefreshValue();
+
+        Assert.Equal(2, list.Children.Count);
+        Assert.Equal("/tags/1", list.Children[1].Pointer);
+    }
+
+    [Fact]
+    public void CanAdd_NoItemsInTheSchema_IsFalse()
+    {
+        ListFieldViewModel list = List("loose", """{ "loose": [] }""", out Document document);
+
+        Assert.False(list.CanAdd);
+
+        list.AddItem();
+
+        Assert.False(document.CanUndo);
+    }
+
+    // --- Removing ---
+
+    [Fact]
+    public void RemoveItem_Always_DropsThatRow()
+    {
+        ListFieldViewModel list = List("tags", """{ "tags": [ "a", "b", "c" ] }""", out Document document);
+
+        list.RemoveItem(list.Children[1]);
+
+        Assert.Equal(2, Stored(document, "tags").Count);
+        Assert.Equal("a", Stored(document, "tags")[0]!.GetValue<string>());
+        Assert.Equal("c", Stored(document, "tags")[1]!.GetValue<string>());
+    }
+
+    // --- Reordering ---
+
+    [Fact]
+    public void MoveItemUp_MiddleRow_SwapsWithTheOneAbove()
+    {
+        ListFieldViewModel list = List("tags", """{ "tags": [ "a", "b", "c" ] }""", out Document document);
+
+        list.MoveItemUp(list.Children[1]);
+
+        Assert.Equal("b", Stored(document, "tags")[0]!.GetValue<string>());
+        Assert.Equal("a", Stored(document, "tags")[1]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void MoveItemDown_MiddleRow_SwapsWithTheOneBelow()
+    {
+        ListFieldViewModel list = List("tags", """{ "tags": [ "a", "b", "c" ] }""", out Document document);
+
+        list.MoveItemDown(list.Children[1]);
+
+        Assert.Equal("c", Stored(document, "tags")[1]!.GetValue<string>());
+        Assert.Equal("b", Stored(document, "tags")[2]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void MoveItemUp_FirstRow_DoesNothing()
+    {
+        ListFieldViewModel list = List("tags", """{ "tags": [ "a", "b" ] }""", out Document document);
+
+        list.MoveItemUp(list.Children[0]);
+
+        Assert.False(document.CanUndo);
+    }
+
+    [Fact]
+    public void MoveItemDown_LastRow_DoesNothing()
+    {
+        ListFieldViewModel list = List("tags", """{ "tags": [ "a", "b" ] }""", out Document document);
+
+        list.MoveItemDown(list.Children[1]);
+
+        Assert.False(document.CanUndo);
+    }
+
+    // --- Object rows and the detail pane ---
+
+    [Fact]
+    public void IsObjectList_ObjectItems_IsTrue()
+    {
+        ListFieldViewModel list = List("links", """{ "links": [] }""", out Document _);
+        Assert.True(list.IsObjectList);
+    }
+
+    [Fact]
+    public void IsObjectList_ScalarItems_IsFalse()
+    {
+        ListFieldViewModel list = List("tags", """{ "tags": [] }""", out Document _);
+        Assert.False(list.IsObjectList);
+    }
+
+    [Fact]
+    public void SelectedItem_NothingOpen_ShowsTheOverview()
+    {
+        ListFieldViewModel list = List("links", """{ "links": [ { "label": "Home" } ] }""", out Document _);
+
+        Assert.Null(list.SelectedItem);
+        Assert.True(list.ShowOverview);
+        Assert.False(list.IsSplit);
+    }
+
+    [Fact]
+    public void SelectedItem_RowIsOpen_ShowsTheSplit()
+    {
+        ListFieldViewModel list = List("links", """{ "links": [ { "label": "Home" } ] }""", out Document _);
+
+        list.SelectedItem = list.Children[0];
+
+        Assert.True(list.IsSplit);
+        Assert.False(list.ShowOverview);
+    }
+
+    [Fact]
+    public void SelectedItem_ScalarList_NeverSplits()
+    {
+        ListFieldViewModel list = List("tags", """{ "tags": [ "a" ] }""", out Document _);
+
+        list.SelectedItem = list.Children[0];
+
+        Assert.False(list.IsSplit);
+        Assert.False(list.ShowOverview);
+    }
+
+    [Fact]
+    public void SelectedItem_AfterARebuild_StaysOnTheSameIndex()
+    {
+        ListFieldViewModel list = List("links", """
+            { "links": [ { "label": "a" }, { "label": "b" }, { "label": "c" } ] }
+            """, out Document _);
+        list.SelectedItem = list.Children[1];
+
+        list.RefreshValue();
+
+        Assert.NotNull(list.SelectedItem);
+        Assert.Equal("/links/1", list.SelectedItem!.Pointer);
+    }
+
+    [Fact]
+    public void SelectedItem_TheOpenRowIsRemoved_FallsBackToTheLast()
+    {
+        ListFieldViewModel list = List("links", """
+            { "links": [ { "label": "a" }, { "label": "b" } ] }
+            """, out Document _);
+        list.SelectedItem = list.Children[1];
+
+        list.RemoveItem(list.Children[1]);
+        list.RefreshValue();
+
+        Assert.Equal("/links/0", list.SelectedItem!.Pointer);
+    }
+
+    [Fact]
+    public void SelectedItem_EveryRowIsRemoved_Clears()
+    {
+        ListFieldViewModel list = List("links", """{ "links": [ { "label": "a" } ] }""", out Document _);
+        list.SelectedItem = list.Children[0];
+
+        list.RemoveItem(list.Children[0]);
+        list.RefreshValue();
+
+        Assert.Null(list.SelectedItem);
+        Assert.True(list.ShowOverview);
+    }
+
+    // --- Errors ---
+
+    [Fact]
+    public void RefreshError_RowIsWrong_LeavesTheHeaderClean()
+    {
+        // Validate on an array returns its rows' errors, and each row already shows its own
+        Document document = Document.Parse(
+            """{ "tags": [ "ab" ] }""",
+            """
+            {
+              "type": "object",
+              "properties": {
+                "tags": {
+                  "type": "array",
+                  "items": { "type": "string", "minLength": 5 }
+                }
+              }
+            }
+            """);
+        var list = new ListFieldViewModel(document, document.Schema.Children[0], "/tags");
+
+        list.RefreshError();
+
+        Assert.False(list.HasError);
+        Assert.True(list.Children[0].HasError);
+    }
+
+    // --- Refresh ---
+
+    [Fact]
+    public void RefreshValue_Always_RebuildsTheRows()
+    {
+        ListFieldViewModel list = List("tags", """{ "tags": [ "a", "b" ] }""", out Document _);
+        FieldViewModel before = list.Children[0];
+
+        list.RefreshValue();
+
+        Assert.NotSame(before, list.Children[0]);
+        Assert.Equal(2, list.Children.Count);
+    }
+
+    // --- Through the form ---
+
+    [Fact]
+    public void Form_ArrayKind_GetsAList()
+    {
+        Document document = Document.Parse("""{ "tags": [ "a" ] }""", SchemaJson);
+        using var form = new DocumentViewModel(document);
+
+        ListFieldViewModel list = Assert.IsType<ListFieldViewModel>(form.Fields[0]);
+        Assert.Equal("/tags", list.Pointer);
+    }
+
+    [Fact]
+    public void Form_AddARow_RebuildsTheList()
+    {
+        Document document = Document.Parse("""{ "tags": [ "a" ] }""", SchemaJson);
+        using var form = new DocumentViewModel(document);
+        var list = (ListFieldViewModel)form.Fields[0];
+
+        list.AddItem();   // Insert reports the parent, so the list rebuilds itself
+
+        Assert.Equal(2, list.ItemCount);
+        Assert.Same(list, form.Fields[0]);
+    }
+
+    [Fact]
+    public void Form_RemoveARow_ShiftsTheRowsAfterIt()
+    {
+        Document document = Document.Parse("""{ "tags": [ "a", "b" ] }""", SchemaJson);
+        using var form = new DocumentViewModel(document);
+        var list = (ListFieldViewModel)form.Fields[0];
+
+        list.RemoveItem(list.Children[0]);
+
+        Assert.Single(list.Children);
+        Assert.Equal("/tags/0", list.Children[0].Pointer);
+        Assert.Equal("b", ((StringFieldViewModel)list.Children[0]).Value);
+    }
+
+    [Fact]
+    public void Form_RemoveARow_TheRemainingRowsStillRoute()
+    {
+        // the rebuild replaced every row, so the pointer map has to be rebuilt too
+        Document document = Document.Parse("""{ "tags": [ "a", "b" ] }""", SchemaJson);
+        using var form = new DocumentViewModel(document);
+        var list = (ListFieldViewModel)form.Fields[0];
+        list.RemoveItem(list.Children[0]);
+        FieldViewModel row = list.Children[0];
+
+        document.Set("/tags/0", "z");
+
+        Assert.Same(row, list.Children[0]);
+        Assert.Equal("z", ((StringFieldViewModel)row).Value);
+    }
+
+    [Fact]
+    public void Form_UndoOfARemove_BringsTheRowBack()
+    {
+        Document document = Document.Parse("""{ "tags": [ "a", "b" ] }""", SchemaJson);
+        using var form = new DocumentViewModel(document);
+        var list = (ListFieldViewModel)form.Fields[0];
+        list.RemoveItem(list.Children[0]);
+
+        document.Undo();
+
+        Assert.Equal(2, list.ItemCount);
+        Assert.Equal("a", ((StringFieldViewModel)list.Children[0]).Value);
+    }
+
+    [Fact]
+    public void Form_ListInsideAGroup_Routes()
+    {
+        Document document = Document.Parse(
+            """{ "seo": { "tags": [ "a" ] } }""",
+            """
+            {
+              "type": "object",
+              "properties": {
+                "seo": {
+                  "type": "object",
+                  "properties": {
+                    "tags": { "type": "array", "items": { "type": "string" } }
+                  }
+                }
+              }
+            }
+            """);
+        using var form = new DocumentViewModel(document);
+        var group = (GroupFieldViewModel)form.Fields[0];
+        var list = (ListFieldViewModel)group.Children[0];
+
+        list.AddItem();
+
+        Assert.Equal("/seo/tags", list.Pointer);
+        Assert.Equal(2, list.ItemCount);
+    }
+}

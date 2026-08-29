@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Text.Json.Nodes;
 using Jastri.Core;
 using Jastri.Desktop.ViewModels;
@@ -52,17 +52,19 @@ public class DocumentViewModelTests: IDisposable
     }
 
     [Fact]
-    public void Fields_ArrayKind_IsSkipped()
+    public void Fields_ContainerKinds_GetTheirWidget()
     {
-        // A list has no widget yet. An object is a group.
         Document document = Document.Parse("""
             { "title": "Hello", "site": { "name": "a" }, "tags": [ "x" ] }
             """);
         using var viewModel = new DocumentViewModel(document);
-        Assert.Equal(2, viewModel.Fields.Count);
+
+        Assert.Equal(3, viewModel.Fields.Count);
         Assert.Equal("/title", viewModel.Fields[0].Pointer);
         Assert.IsType<GroupFieldViewModel>(viewModel.Fields[1]);
         Assert.Equal("/site", viewModel.Fields[1].Pointer);
+        Assert.IsType<ListFieldViewModel>(viewModel.Fields[2]);
+        Assert.Equal("/tags", viewModel.Fields[2].Pointer);
     }
 
     [Fact]
@@ -191,16 +193,17 @@ public class DocumentViewModelTests: IDisposable
     }
 
     [Fact]
-    public void Fields_SkippedKindInTheMiddle_KeepsTheFieldsAfterIt()
+    public void Fields_SkippedFieldInTheMiddle_KeepsTheFieldsAfterIt()
     {
+        // guards the build loop against a return where it needs a continue
         Document document = Document.Parse(
-            """{ "before": "a", "tags": [ "x" ], "after": "b" }""",
+            """{ "before": "a", "secret": "s", "after": "b" }""",
             """
             {
               "type": "object",
               "properties": {
                 "before": { "type": "string" },
-                "tags": { "type": "array", "items": { "type": "string" } },
+                "secret": { "type": "string", "x-hidden": true },
                 "after": { "type": "string" }
               }
             }

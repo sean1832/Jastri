@@ -59,7 +59,7 @@ public class GroupFieldViewModelTests
     }
 
     [Fact]
-    public void Children_HiddenOrNoWidget_AreSkipped()
+    public void Children_Hidden_AreSkipped()
     {
         Document document = Document.Parse(
             """{ "group": { "shown": "a", "secret": "b", "tags": [] } }""",
@@ -80,8 +80,9 @@ public class GroupFieldViewModelTests
             """);
         var group = new GroupFieldViewModel(document, document.Schema.Children[0], "/group");
 
-        Assert.Single(group.Children);
+        Assert.Equal(2, group.Children.Count);
         Assert.Equal("/group/shown", group.Children[0].Pointer);
+        Assert.Equal("/group/tags", group.Children[1].Pointer);
     }
 
     // --- Writing through a child ---

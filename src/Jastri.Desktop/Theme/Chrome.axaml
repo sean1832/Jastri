@@ -113,6 +113,7 @@
         <Setter Property="Margin" Value="0,0,8,0"/>
     </Style>
     <Style Selector="Button.pal">
+        <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
         <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>

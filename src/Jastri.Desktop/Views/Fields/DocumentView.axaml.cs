@@ -21,6 +21,11 @@ public partial class DocumentView : UserControl
     private static readonly DataFormat<string> FieldFormat =
         DataFormat.CreateStringApplicationFormat("jastri-field");
 
+    /// <summary>What a palette drag carries. The name of the shape to make, not a field to move.</summary>
+    /// <remarks>Held here because this view is the drop target, and the palette writes to match.</remarks>
+    internal static readonly DataFormat<string> TemplateFormat =
+        DataFormat.CreateStringApplicationFormat("jastri-template");
+
     // A group folded by hand opens on a hold, so a drag passing over it is left alone.
     private static readonly TimeSpan OpenDelay = TimeSpan.FromMilliseconds(450);
 
@@ -63,6 +68,7 @@ public partial class DocumentView : UserControl
         AddHandler(PointerPressedEvent, OnFieldPressed, RoutingStrategies.Tunnel);
         AddHandler(PointerMovedEvent, OnFieldMoved, RoutingStrategies.Tunnel);
         AddHandler(PointerReleasedEvent, OnFieldReleased, RoutingStrategies.Tunnel);
+        AddHandler(DragDrop.DragEnterEvent, OnDragEnter);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DropEvent, OnDrop);
         AddHandler(DragDrop.DragLeaveEvent, OnDragLeave);
@@ -150,11 +156,20 @@ public partial class DocumentView : UserControl
         }
     }
 
+    // A palette drag starts outside this form, so the slots are read as it arrives.
+    private void OnDragEnter(object? sender, DragEventArgs e)
+    {
+        if (_dragged is null && e.DataTransfer.TryGetValue(TemplateFormat) is not null)
+            CollectSlots();
+    }
+
     private void OnDragOver(object? sender, DragEventArgs e)
     {
-        if (DataContext is not DocumentViewModel form || _dragged is null)
+        if (DataContext is not DocumentViewModel form)
             return;
-        if (e.DataTransfer.TryGetValue(FieldFormat) is null)
+
+        string? template = e.DataTransfer.TryGetValue(TemplateFormat);
+        if (template is null && (_dragged is null || e.DataTransfer.TryGetValue(FieldFormat) is null))
         {
             e.DragEffects = DragDropEffects.None;
             return;
@@ -167,7 +182,9 @@ public partial class DocumentView : UserControl
             return;
         }
 
-        string? refusal = form.DropRefusal(_dragged.Pointer, target.Pointer, edge);
+        string? refusal = template is null
+            ? form.DropRefusal(_dragged!.Pointer, target.Pointer, edge)
+            : form.AddRefusal(target.Pointer, edge);
         if (refusal is not null)
         {
             e.DragEffects = DragDropEffects.None;
@@ -175,7 +192,7 @@ public partial class DocumentView : UserControl
             return;
         }
 
-        e.DragEffects = DragDropEffects.Move;
+        e.DragEffects = template is null ? DragDropEffects.Move : DragDropEffects.Copy;
         Mark(form, new Drop(target, edge, null));
     }
 
@@ -187,9 +204,12 @@ public partial class DocumentView : UserControl
 
     private void OnDrop(object? sender, DragEventArgs e)
     {
-        if (DataContext is not DocumentViewModel form || _dragged is null)
+        if (DataContext is not DocumentViewModel form)
             return;
-        if (e.DataTransfer.TryGetValue(FieldFormat) is not string fromPointer)
+
+        string? template = e.DataTransfer.TryGetValue(TemplateFormat);
+        string? fromPointer = _dragged is null ? null : e.DataTransfer.TryGetValue(FieldFormat);
+        if (template is null && fromPointer is null)
             return;
 
         bool found = Resolve(e.GetPosition(this), out FieldViewModel target, out DropEdge edge);
@@ -198,7 +218,12 @@ public partial class DocumentView : UserControl
             return;
 
         e.Handled = true;
-        form.MoveFieldTo(fromPointer, target.Pointer, edge);
+        if (template is not null)
+        {
+            form.AddFieldAt(template, target.Pointer, edge);
+            return;
+        }
+        form.MoveFieldTo(fromPointer!, target.Pointer, edge);
     }
 
     // ----------------HIT TESTING----------------

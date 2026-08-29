@@ -241,29 +241,76 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     /// <remarks>One compound edit, so one undo takes back both the schema and the data.</remarks>
     public bool AddField(string templateName)
     {
+        return AddInto(templateName, AddContainer(), null, DropEdge.None);
+    }
+
+    /// <summary>
+    /// Adds a field at the slot a palette drag landed on.
+    /// </summary>
+    /// <param name="templateName">The palette entry to add.</param>
+    /// <param name="toPointer">The JSON Pointer of the field it lands beside, or the group it lands in.</param>
+    /// <param name="edge">Which slot it takes.</param>
+    /// <returns>True when the field was added.</returns>
+    public bool AddFieldAt(string templateName, string toPointer, DropEdge edge)
+    {
+        if (edge == DropEdge.None)
+            return false;
+        if (edge == DropEdge.Into)
+            return AddInto(templateName, toPointer, null, edge);
+        return AddInto(templateName, ParentPointer(toPointer), LastSegment(toPointer), edge);
+    }
+
+    /// <summary>
+    /// Names why a new field cannot land on this slot, or null when it can.
+    /// </summary>
+    /// <param name="toPointer">The JSON Pointer of the field it would land beside, or the group it would land in.</param>
+    /// <param name="edge">Which slot it would take.</param>
+    /// <remarks>Reads the shape only, so a palette drag can name the reason before the drop.</remarks>
+    public string? AddRefusal(string toPointer, DropEdge edge)
+    {
+        if (edge == DropEdge.None)
+            return null;
+        string container = edge == DropEdge.Into ? toPointer : ParentPointer(toPointer);
+        if (!TryContainerSchemaPointer(container, out _))
+            return "A new field needs an object to land in.";
+        return null;
+    }
+
+    // The one write both the palette click and the palette drag go through. A target key slots
+    // the new field beside that key, and no target key leaves it last.
+    private bool AddInto(string templateName, string container, string? targetKey, DropEdge edge)
+    {
         if (!_isDesignMode)
             return false;
         if (!Templates.TryGetValue(templateName, out FieldTemplate template))
             return false;
-
-        string container = AddContainer();
         if (!TryContainerSchemaPointer(container, out string containerSchemaPointer))
             return false;
 
         string key = FreeKey(container, templateName);
         string propertiesPointer = containerSchemaPointer + "/properties";
+        List<string> rows = Containers(container);
 
         using BatchScope batch = _document.BeginBatch();
         if (!JsonPointer.TryResolve(_document.SchemaRoot, propertiesPointer, out _))
             _document.Insert(propertiesPointer, new JsonObject(), EditTarget.Schema);
         _document.Insert(JsonPointer.Child(propertiesPointer, key), JsonNode.Parse(template.SchemaJson), EditTarget.Schema);
 
-        if (template.DataJson is null)
+        if (template.DataJson is not null)
+        {
+            foreach (string row in rows)
+            {
+                _document.Insert(JsonPointer.Child(row, key), JsonNode.Parse(template.DataJson));
+            }
+        }
+
+        if (targetKey is null)
             return true;
 
-        foreach (string row in Containers(container))
+        SlotKey(propertiesPointer, key, targetKey, edge, EditTarget.Schema);
+        foreach (string row in rows)
         {
-            _document.Insert(JsonPointer.Child(row, key), JsonNode.Parse(template.DataJson));
+            SlotKey(row, key, targetKey, edge, EditTarget.Data);
         }
         return true;
     }

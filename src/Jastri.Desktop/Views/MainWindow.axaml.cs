@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -10,16 +11,31 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Jastri.Desktop.ViewModels;
+using Jastri.Desktop.Views.Fields;
 
 namespace Jastri.Desktop.Views;
 
 public partial class MainWindow : Window
 {
+    // How far the pointer travels before a press on a palette button becomes a drag.
+    private const double PaletteDragThreshold = 4;
+
+    private string? _paletteTemplate;
+    private Point _palettePressPoint;
+
+    // The press that starts a drag. Avalonia takes the pressed args, not the move that follows.
+    private PointerPressedEventArgs? _palettePressArgs;
+
     public MainWindow()
     {
         InitializeComponent();
         AddHandler(PointerWheelChangedEvent, OnPointerWheelChanged, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
+
+        // Tunnel, or the button would take the press and no drag could ever start.
+        Palette.AddHandler(PointerPressedEvent, OnPalettePressed, RoutingStrategies.Tunnel);
+        Palette.AddHandler(PointerMovedEvent, OnPaletteMoved, RoutingStrategies.Tunnel);
+        Palette.AddHandler(PointerReleasedEvent, OnPaletteReleased, RoutingStrategies.Tunnel);
     }
 
     /// <summary>Opens the full-window picture overlay.</summary>
@@ -250,6 +266,65 @@ public partial class MainWindow : Window
             return;
 
         Shell?.ActiveDocument?.AddField(templateName);
+    }
+
+    // Held, not dragged. A drag started on the press would eat the click, and the button would
+    // stop adding beside the picked field.
+    private void OnPalettePressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (PaletteTemplate(e.Source) is not string templateName)
+            return;
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            return;
+
+        _paletteTemplate = templateName;
+        _palettePressArgs = e;
+        _palettePressPoint = e.GetPosition(this);
+    }
+
+    private void OnPaletteReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        _paletteTemplate = null;
+        _palettePressArgs = null;
+    }
+
+    // The form is the drop target and reads the shape name off the transfer.
+    private async void OnPaletteMoved(object? sender, PointerEventArgs e)
+    {
+        if (_paletteTemplate is null || _palettePressArgs is null)
+            return;
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            _paletteTemplate = null;
+            _palettePressArgs = null;
+            return;
+        }
+
+        Point point = e.GetPosition(this);
+        if (Math.Abs(point.X - _palettePressPoint.X) < PaletteDragThreshold
+            && Math.Abs(point.Y - _palettePressPoint.Y) < PaletteDragThreshold)
+        {
+            return;
+        }
+
+        string templateName = _paletteTemplate;
+        PointerPressedEventArgs press = _palettePressArgs;
+        _paletteTemplate = null;
+        _palettePressArgs = null;
+
+        var transfer = new DataTransfer();
+        transfer.Add(DataTransferItem.Create(DocumentView.TemplateFormat, templateName));
+        await DragDrop.DoDragDropAsync(press, transfer, DragDropEffects.Copy);
+    }
+
+    private static string? PaletteTemplate(object? source)
+    {
+        for (Visual? node = source as Visual; node is not null; node = node.GetVisualParent())
+        {
+            if (node is Button { Tag: string templateName })
+                return templateName;
+        }
+        return null;
     }
 
     private void OnRemoveField(object? sender, RoutedEventArgs e)

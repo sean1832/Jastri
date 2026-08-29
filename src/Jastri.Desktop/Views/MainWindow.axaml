@@ -82,7 +82,7 @@
                 </Border>
                 
                 <!-- ===== Palette, design mode only ===== -->
-                <Border Grid.Row="3" Classes="palette" IsVisible="{Binding IsDesignMode}">
+                <Border Grid.Row="3" x:Name="Palette" Classes="palette" IsVisible="{Binding IsDesignMode}">
                     <ScrollViewer HorizontalScrollBarVisibility="Auto"
                                   VerticalScrollBarVisibility="Disabled">
                         <StackPanel Orientation="Horizontal" Spacing="4">

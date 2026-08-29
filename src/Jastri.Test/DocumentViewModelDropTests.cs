@@ -452,6 +452,113 @@ public class DocumentViewModelDropTests
     }
 
     [Fact]
+    public void AddFieldAt_AboveAField_TakesTheSlotBeforeIt()
+    {
+        using DocumentViewModel form = Design(out Document document);
+
+        Assert.True(form.AddFieldAt("text", "/note", DropEdge.Above));
+
+        Assert.Equal(["title", "count", "text", "note", "site", "empty", "servers"], Keys(document, ""));
+        Assert.Equal(
+            ["title", "count", "text", "note", "site", "empty", "servers"],
+            SchemaKeys(document, "/properties"));
+    }
+
+    [Fact]
+    public void AddFieldAt_BelowAField_TakesTheSlotAfterIt()
+    {
+        using DocumentViewModel form = Design(out Document document);
+
+        Assert.True(form.AddFieldAt("number", "/title", DropEdge.Below));
+
+        Assert.Equal(["title", "number", "count", "note", "site", "empty", "servers"], Keys(document, ""));
+    }
+
+    [Fact]
+    public void AddFieldAt_IntoAGroup_LandsLastInside()
+    {
+        using DocumentViewModel form = Design(out Document document);
+
+        Assert.True(form.AddFieldAt("text", "/site", DropEdge.Into));
+
+        Assert.Equal(["name", "text"], Keys(document, "/site"));
+    }
+
+    [Fact]
+    public void AddFieldAt_IntoAnEmptyGroup_WritesTheFirstKey()
+    {
+        using DocumentViewModel form = Design(out Document document);
+
+        Assert.True(form.AddFieldAt("toggle", "/empty", DropEdge.Into));
+
+        Assert.Equal(["toggle"], Keys(document, "/empty"));
+    }
+
+    [Fact]
+    public void AddFieldAt_InTheRowTemplate_WritesTheKeyIntoEveryRow()
+    {
+        using DocumentViewModel form = Design(out Document document);
+
+        Assert.True(form.AddFieldAt("text", "/servers/0/host", DropEdge.Above));
+
+        Assert.Equal(["text", "host", "port"], Keys(document, "/servers/0"));
+        Assert.Equal(["text", "host", "port"], Keys(document, "/servers/1"));
+    }
+
+    [Fact]
+    public void AddFieldAt_TheSameShapeTwice_TakesAFreeKey()
+    {
+        using DocumentViewModel form = Design(out Document document);
+
+        Assert.True(form.AddFieldAt("text", "/title", DropEdge.Above));
+        Assert.True(form.AddFieldAt("text", "/title", DropEdge.Above));
+
+        Assert.Equal(["text", "text2", "title", "count", "note", "site", "empty", "servers"], Keys(document, ""));
+    }
+
+    [Fact]
+    public void AddFieldAt_OneDrop_UndoesInOneStep()
+    {
+        using DocumentViewModel form = Design(out Document document);
+
+        Assert.True(form.AddFieldAt("text", "/note", DropEdge.Above));
+        form.Undo();
+
+        Assert.Equal(["title", "count", "note", "site", "empty", "servers"], Keys(document, ""));
+        Assert.Equal(
+            ["title", "count", "note", "site", "empty", "servers"],
+            SchemaKeys(document, "/properties"));
+    }
+
+    [Fact]
+    public void AddFieldAt_EditMode_RefusesTheWrite()
+    {
+        Document document = Document.Parse(DataJson, SchemaJson);
+        using var form = new DocumentViewModel(document);
+
+        Assert.False(form.AddFieldAt("text", "/note", DropEdge.Above));
+
+        Assert.Equal(["title", "count", "note", "site", "empty", "servers"], Keys(document, ""));
+    }
+
+    [Fact]
+    public void AddRefusal_AnObjectSlot_AllowsTheDrop()
+    {
+        using DocumentViewModel form = Design(out Document _);
+
+        Assert.Null(form.AddRefusal("/note", DropEdge.Above));
+        Assert.Null(form.AddRefusal("/site", DropEdge.Into));
+    }
+
+    [Fact]
+    public void AddRefusal_ASlotInAList_NamesTheReason()
+    {
+        using DocumentViewModel form = Design(out Document _);
+
+        Assert.NotNull(form.AddRefusal("/servers/0", DropEdge.Above));
+    }
+
+    [Fact]
     public void IsDesignMode_TurnedOn_MarksEveryField()
     {
         Document document = Document.Parse(DataJson, SchemaJson);

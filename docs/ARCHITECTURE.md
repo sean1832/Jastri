@@ -210,6 +210,20 @@ down: groups unfold, an object list opens the row in its detail pane, and a list
 page of its own zooms to the row and the walk starts again from there. A problem row and an
 explorer node both call it, so there is one way to put a field on screen.
 
+### Explorer tree
+
+The tree shows the file, not the schema, so a key no schema describes still gets a row.
+
+- A row is built from the DOM and re-reads its own value, the same way a field does.
+- A scalar edit refreshes one row. Anything that changes the shape rebuilds the tree.
+- Which rows are open is held by pointer, so a rebuild keeps the shape the user left.
+- Picking a row calls `Reveal`, so the tree and the problems panel share one way to navigate.
+- A broken rule marks its row, from the same list the problems panel is built from.
+- The eye writes `x-hidden` in the schema. Only an object key carries one, because an array
+  row shares the item schema and hiding it would hide every row.
+- Showing a field drops the keyword rather than writing `false`, so the author's schema file
+  gains nothing it did not need.
+
 The tree view is also the editor for a file with no schema. One component, two uses.
 
 ## Native AOT

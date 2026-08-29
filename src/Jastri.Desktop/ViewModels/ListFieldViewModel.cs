@@ -14,10 +14,31 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
 {
     private readonly ObservableCollection<FieldViewModel> _items = [];
     private bool _isExpanded;
+    private FieldViewModel? _selectedItem;
 
     /// <inheritdoc/>
     public override IReadOnlyList<FieldViewModel> Children => _items;
+    
+    /// <summary>
+    /// True when the rows are objects, so the list shows bars that open a detail pane.
+    /// </summary>
+    public bool IsObjectList => Schema.Items?.Kind == FieldKind.Object;
+    
+    /// <summary>
+    /// True when an object row is open, so the list shows the split view.
+    /// </summary>
+    public bool IsSplit => IsObjectList && _selectedItem is not null;
 
+    /// <summary>
+    /// True when no object row is open, so the list shows full-width bars.
+    /// </summary>
+    public bool ShowOverview => IsObjectList && _selectedItem is null;
+
+    /// <summary>
+    /// The number of rows.
+    /// </summary>
+    public int ItemCount => _items.Count;
+    
     /// <summary>
     /// Creates a list bound to one pointer and builds a field for every element.
     /// </summary>
@@ -43,6 +64,20 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
                 return;
             _isExpanded = value;
             RaisePropertyChanged();
+        }
+    }
+
+    public FieldViewModel? SelectedItem
+    {
+        get => _selectedItem;
+        set
+        {
+            if (_selectedItem == value)
+                return;
+            _selectedItem = value;
+            RaisePropertyChanged();
+            RaisePropertyChanged(nameof(IsSplit));
+            RaisePropertyChanged(nameof(ShowOverview));
         }
     }
 
@@ -115,6 +150,11 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
 
     private void BuildItems()
     {
+        // the rebuild replaces every row object, so the selection survives as an index
+        int keepIndex = -1;
+        if (_selectedItem is not null)
+            keepIndex = _items.IndexOf(_selectedItem);
+
         DisposeItems();
         _items.Clear();
 
@@ -132,7 +172,19 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
             }
         }
 
+        if (keepIndex >= 0 && _items.Count > 0)
+        {
+            if (keepIndex >= _items.Count)
+                keepIndex = _items.Count - 1;
+            SelectedItem = _items[keepIndex];
+        }
+        else
+        {
+            SelectedItem = null;
+        }
+
         RaisePropertyChanged(nameof(HasItems));
+        RaisePropertyChanged(nameof(ItemCount));
     }
 
     private void DisposeItems()

@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Jastri.Desktop.ViewModels"
+             x:Class="Jastri.Desktop.Views.Fields.DateTimeFieldView"
+             x:DataType="vm:DateTimeFieldViewModel">
+    <StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="7" Margin="0,0,0,6">
+            <TextBlock Classes="fieldLabel" Text="{Binding Label}"/>
+            <TextBlock Classes="required" Text="*" IsVisible="{Binding IsRequired}"/>
+            <TextBlock Classes="hint" Text="{Binding Description}"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <CalendarDatePicker Classes="field"
+                                IsVisible="{Binding ShowDate}"
+                                SelectedDateFormat="Custom"
+                                CustomDateFormatString="yyyy-MM-dd"
+                                PlaceholderText="yyyy-mm-dd"
+                                SelectedDate="{Binding Date, Mode=TwoWay}"/>
+            <TextBox Classes="field clock"
+                     Classes.invalid="{Binding HasTimeError}"
+                     IsVisible="{Binding ShowTime}"
+                     PlaceholderText="hh:mm"
+                     MaxLength="5"
+                     Text="{Binding TimeText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+        </StackPanel>
+        <TextBlock Classes="fieldError" Text="{Binding Error}" IsVisible="{Binding HasError}"/>
+        <TextBlock Classes="fieldError" Text="{Binding TimeError}" IsVisible="{Binding HasTimeError}"/>
+    </StackPanel>
+</UserControl>

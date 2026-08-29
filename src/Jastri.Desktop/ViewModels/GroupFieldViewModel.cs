@@ -45,10 +45,28 @@ public sealed class GroupFieldViewModel : FieldViewModel, IDisposable
         }
     }
     
+    /// <summary>
+    /// The first string child, whose value names this group in a list bar. Null when the group has none.
+    /// </summary>
+    public StringFieldViewModel? SummaryField
+    {
+        get
+        {
+            foreach (FieldViewModel child in _children)
+            {
+                if (child is StringFieldViewModel text)
+                    return text;
+            }
+
+            return null;
+        }
+    }
+    
     /// <inheritdoc/>
     public override void RefreshValue()
     {
         BuildChildren();
+        RaisePropertyChanged(nameof(SummaryField));
     }
     
     /// <summary>

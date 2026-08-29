@@ -55,6 +55,7 @@ public partial class App : Application
             "tags": {
               "type": "array",
               "title": "Tags",
+              "x-widget": "chips",
               "items": { "type": "string" }
             },
             "links": {

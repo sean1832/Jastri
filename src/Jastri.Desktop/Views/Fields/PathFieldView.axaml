@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Jastri.Desktop.ViewModels"
+             x:Class="Jastri.Desktop.Views.Fields.PathFieldView"
+             x:DataType="vm:PathFieldViewModel">
+    <StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="7" Margin="0,0,0,6">
+            <TextBlock Classes="fieldLabel" Text="{Binding Label}"/>
+            <TextBlock Classes="required" Text="*" IsVisible="{Binding IsRequired}"/>
+            <TextBlock Classes="hint" Text="{Binding Description}"/>
+        </StackPanel>
+
+        <Grid ColumnDefinitions="Auto,*,Auto">
+            <Button Grid.Column="0"
+                    Classes="thumbnail"
+                    Margin="0,0,8,0"
+                    IsVisible="{Binding HasImage}"
+                    ToolTip.Tip="Click to see it full size"
+                    Click="OnShowPreview">
+                <Image Source="{Binding Image}" Stretch="UniformToFill"/>
+            </Button>
+            <TextBox Grid.Column="1"
+                     Classes="field"
+                     Classes.invalid="{Binding HasPathError}"
+                     Margin="0,0,8,0"
+                     PlaceholderText="images/hero.png"
+                     Text="{Binding Text, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+            <Button Grid.Column="2" Classes="browse" Content="Browse" Click="OnBrowseFile"/>
+        </Grid>
+
+        <TextBlock Classes="fieldError" Text="{Binding Error}" IsVisible="{Binding HasError}"/>
+        <TextBlock Classes="fieldError" Text="{Binding PathError}" IsVisible="{Binding HasPathError}"/>
+    </StackPanel>
+</UserControl>

@@ -1,5 +1,7 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Jastri.Desktop.ViewModels"
+             xmlns:fields="using:Jastri.Desktop.Views.Fields"
              x:Class="Jastri.Desktop.App"
              RequestedThemeVariant="Dark">
              <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
@@ -10,6 +12,19 @@
              </ResourceDictionary.MergedDictionaries>
          </ResourceDictionary>
      </Application.Resources>
+    
+    <!-- One mapping per field kind, so a nested field inside a group or list resolves the same view. -->
+    <Application.DataTemplates>
+        <DataTemplate DataType="vm:StringFieldViewModel"><fields:StringFieldView/></DataTemplate>
+        <DataTemplate DataType="vm:NumberFieldViewModel"><fields:NumberFieldView/></DataTemplate>
+        <DataTemplate DataType="vm:BooleanFieldViewModel"><fields:BooleanFieldView/></DataTemplate>
+        <DataTemplate DataType="vm:ChoiceFieldViewModel"><fields:ChoiceFieldView/></DataTemplate>
+        <DataTemplate DataType="vm:ColourFieldViewModel"><fields:ColourFieldView/></DataTemplate>
+        <DataTemplate DataType="vm:DateTimeFieldViewModel"><fields:DateTimeFieldView/></DataTemplate>
+        <DataTemplate DataType="vm:PathFieldViewModel"><fields:PathFieldView/></DataTemplate>
+        <DataTemplate DataType="vm:GroupFieldViewModel"><fields:GroupFieldView/></DataTemplate>
+        <DataTemplate DataType="vm:ListFieldViewModel"><fields:ListFieldView/></DataTemplate>
+    </Application.DataTemplates>
              
     <Application.Styles>
         <FluentTheme />

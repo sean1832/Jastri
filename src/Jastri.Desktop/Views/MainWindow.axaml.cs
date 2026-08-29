@@ -1,12 +1,10 @@
-using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Platform.Storage;
+using Avalonia.Media;
 using Avalonia.VisualTree;
-using Jastri.Desktop.ViewModels;
 
 namespace Jastri.Desktop.Views;
 
@@ -19,39 +17,11 @@ public partial class MainWindow : Window
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
     }
 
-    private async void OnBrowseFile(object? sender, RoutedEventArgs e)
+    /// <summary>Opens the full-window picture overlay.</summary>
+    /// <param name="image">The picture to show.</param>
+    public void ShowPreview(IImage image)
     {
-        if (sender is not Button button || button.DataContext is not PathFieldViewModel field)
-            return;
-
-        var options = new FilePickerOpenOptions
-        {
-            Title = "Choose a file",
-            AllowMultiple = false,
-        };
-        if (field.ShowThumbnail)
-            options.FileTypeFilter = [FilePickerFileTypes.ImageAll];
-        if (field.StartFolder is { } folder)
-            options.SuggestedStartLocation = await StorageProvider.TryGetFolderFromPathAsync(folder).ConfigureAwait(false);
-
-        IReadOnlyList<IStorageFile> picked = await StorageProvider.OpenFilePickerAsync(options).ConfigureAwait(false);
-        if (picked.Count == 0)
-            return;
-        string? path = picked[0].TryGetLocalPath();
-        if (path is null)
-            return; // a file from a cloud provider has no path on this machine
-        field.SetPickedFile(path);
-    }
-    
-    // The thumbnail sits in a data template, so its click lands here on the window.
-    private void OnShowPreview(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not Button button || button.DataContext is not PathFieldViewModel field)
-            return;
-        if (field.Image is null)
-            return;
-
-        PreviewImage.Source = field.Image;
+        PreviewImage.Source = image;
         PreviewOverlay.IsVisible = true;
     }
 
@@ -68,53 +38,13 @@ public partial class MainWindow : Window
         ClosePreview();
         e.Handled = true;
     }
-    
-    private void OnAddItem(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not Button button || button.DataContext is not ListFieldViewModel list)
-            return;
-        list.AddItem();
-    }
-
-    private void OnDeleteItem(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not Button button || button.DataContext is not FieldViewModel item)
-            return;
-        FindList(button)?.RemoveItem(item);
-    }
-
-    private void OnMoveItemUp(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not Button button || button.DataContext is not FieldViewModel item)
-            return;
-        FindList(button)?.MoveItemUp(item);
-    }
-
-    private void OnMoveItemDown(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not Button button || button.DataContext is not FieldViewModel item)
-            return;
-        FindList(button)?.MoveItemDown(item);
-    }
-
-    // A row button holds its own field, so the list it belongs to is the nearest ancestor that has one.
-    private static ListFieldViewModel? FindList(Control control)
-    {
-        foreach (Visual ancestor in control.GetVisualAncestors())
-        {
-            if (ancestor is StyledElement styled && styled.DataContext is ListFieldViewModel list)
-                return list;
-        }
-        return null;
-    }
-    
 
     private void ClosePreview()
     {
         PreviewOverlay.IsVisible = false;
         PreviewImage.Source = null;   // the picture belongs to the field, so it is only unhooked here
     }
-    
+
     // A closed ComboBox moves its selection on the wheel. Tunnel runs before the control,
     // so hand the wheel to the page scroller and mark it handled.
     private static void OnPointerWheelChanged(object? sender, PointerWheelEventArgs e)

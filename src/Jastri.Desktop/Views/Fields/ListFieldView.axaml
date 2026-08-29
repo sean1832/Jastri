@@ -1,0 +1,141 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Jastri.Desktop.ViewModels"
+             xmlns:fields="using:Jastri.Desktop.Views.Fields"
+             x:Class="Jastri.Desktop.Views.Fields.ListFieldView"
+             x:DataType="vm:ListFieldViewModel">
+    <Expander Classes="group" IsExpanded="{Binding IsExpanded, Mode=TwoWay}">
+        <Expander.Header>
+            <StackPanel Orientation="Horizontal" Spacing="7">
+                <TextBlock Classes="fieldLabel" Text="{Binding Label}"/>
+                <TextBlock Classes="required" Text="*" IsVisible="{Binding IsRequired}"/>
+                <TextBlock Classes="hint" Text="{Binding ItemCount, StringFormat='{}{0} items'}"/>
+                <TextBlock Classes="hint" Text="{Binding Description}"/>
+            </StackPanel>
+        </Expander.Header>
+        <StackPanel Spacing="10">
+            <TextBlock Classes="hint" Text="Nothing here yet." IsVisible="{Binding !HasItems}"/>
+
+            <!-- Rows of plain values keep the stacked look. -->
+            <StackPanel Spacing="10" IsVisible="{Binding !IsObjectList}">
+                <ItemsControl ItemsSource="{Binding Children}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="10"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:FieldViewModel">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <ContentControl Grid.Column="0" Margin="0,0,8,0" Content="{Binding}"/>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Top">
+                                    <Button Classes="rowAction" Click="OnMoveItemUp" ToolTip.Tip="Move up">
+                                        <LucideIcon Kind="ArrowUp" Size="13"/>
+                                    </Button>
+                                    <Button Classes="rowAction" Click="OnMoveItemDown" ToolTip.Tip="Move down">
+                                        <LucideIcon Kind="ArrowDown" Size="13"/>
+                                    </Button>
+                                    <Button Classes="rowAction danger" Click="OnDeleteItem" ToolTip.Tip="Remove">
+                                        <LucideIcon Kind="Trash2" Size="13"/>
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Classes="browse" HorizontalAlignment="Left" IsVisible="{Binding CanAdd}" Click="OnAddItem">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <LucideIcon Kind="Plus" Size="14"/>
+                        <TextBlock Text="Add"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+
+            <!-- Overview: every object row is one full-width bar. -->
+            <StackPanel Spacing="6" IsVisible="{Binding ShowOverview}">
+                <ItemsControl ItemsSource="{Binding Children}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="6"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:GroupFieldViewModel">
+                            <Button Classes="itemBar" Click="OnSelectItem">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <TextBlock Classes="mono" VerticalAlignment="Center"
+                                               Text="{Binding Pointer, Converter={x:Static fields:FieldConverters.PointerIndex}}"/>
+                                    <TextBlock Grid.Column="1" Margin="10,0" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" Text="{Binding SummaryField.Value}"/>
+                                    <LucideIcon Grid.Column="2" Kind="ChevronRight" Size="14"/>
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Classes="browse" HorizontalAlignment="Left" IsVisible="{Binding CanAdd}" Click="OnAddItem">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <LucideIcon Kind="Plus" Size="14"/>
+                        <TextBlock Text="Add"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+
+            <!-- Split: thin bar list on the left, the open row on the right. -->
+            <Grid ColumnDefinitions="180,14,*" IsVisible="{Binding IsSplit}">
+                <DockPanel Grid.Column="0">
+                    <Button DockPanel.Dock="Bottom" Classes="browse" HorizontalAlignment="Stretch"
+                            IsVisible="{Binding CanAdd}" Click="OnAddItem">
+                        <LucideIcon Kind="Plus" Size="14"/>
+                    </Button>
+                    <ListBox Classes="itemList" Margin="0,0,0,6"
+                             ItemsSource="{Binding Children}"
+                             SelectedItem="{Binding SelectedItem, Mode=TwoWay}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:GroupFieldViewModel">
+                                <Grid ColumnDefinitions="Auto,*">
+                                    <TextBlock Classes="mono" VerticalAlignment="Center"
+                                               Text="{Binding Pointer, Converter={x:Static fields:FieldConverters.PointerIndex}}"/>
+                                    <TextBlock Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" Text="{Binding SummaryField.Value}"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+
+                <Border Grid.Column="2" Classes="detailPane">
+                    <StackPanel Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="mono" VerticalAlignment="Center" Text="{Binding SelectedItem.Pointer}"/>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                                <!-- these three act on the open row, so they borrow its DataContext -->
+                                <StackPanel Orientation="Horizontal" Spacing="4" DataContext="{Binding SelectedItem}">
+                                    <Button Classes="rowAction" Click="OnMoveItemUp" ToolTip.Tip="Move up">
+                                        <LucideIcon Kind="ArrowUp" Size="13"/>
+                                    </Button>
+                                    <Button Classes="rowAction" Click="OnMoveItemDown" ToolTip.Tip="Move down">
+                                        <LucideIcon Kind="ArrowDown" Size="13"/>
+                                    </Button>
+                                    <Button Classes="rowAction danger" Click="OnDeleteItem" ToolTip.Tip="Remove">
+                                        <LucideIcon Kind="Trash2" Size="13"/>
+                                    </Button>
+                                </StackPanel>
+                                <Button Classes="rowAction" Click="OnCloseDetail" ToolTip.Tip="Back to overview">
+                                    <LucideIcon Kind="X" Size="13"/>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding SelectedItem.Children}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Spacing="15"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </Expander>
+</UserControl>

@@ -122,18 +122,16 @@
                                     <ItemsControl ItemsSource="{Binding ActiveDocument.Problems}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vm:ProblemViewModel">
-                                                <Border Classes="problem" ToolTip.Tip="{Binding Detail}">
-                                                    <StackPanel Spacing="2">
+                                                <Button Classes="problem" Click="OnProblemClick"
+                                                        ToolTip.Tip="{Binding Detail}">
+                                                    <StackPanel Spacing="3">
                                                         <TextBlock Classes="problemTrail"
-                                                                   TextTrimming="CharacterEllipsis"
-                                                                   IsVisible="{Binding Trail,
-                                                                       Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                                                    Text="{Binding Trail}"/>
                                                         <TextBlock Classes="problemField" Text="{Binding FieldLabel}"/>
                                                         <TextBlock Classes="problemText" TextWrapping="Wrap"
                                                                    Text="{Binding Message}"/>
                                                     </StackPanel>
-                                                </Border>
+                                                </Button>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
@@ -148,11 +146,16 @@
                     <Grid ColumnDefinitions="Auto,Auto,*,Auto">
                         <TextBlock Grid.Column="0" Classes="mono"
                                    Text="{Binding ActiveDocument.CurrentPointer, Converter={x:Static fields:FieldConverters.PointerLabel}}"/>
-                        <TextBlock Grid.Column="1" Classes="status" Margin="16,0,0,0"
-                                   Classes.bad="{Binding ActiveDocument.Problems.Count,
-                                                 Converter={x:Static fields:FieldConverters.HasAny}}"
-                                   Text="{Binding ActiveDocument.Problems.Count,
-                                          Converter={x:Static fields:FieldConverters.ProblemSummary}}"/>
+                        <Button Grid.Column="1" Classes="statusLink" Margin="16,0,0,0"
+                                Click="OnFirstProblem"
+                                IsEnabled="{Binding ActiveDocument.Problems.Count,
+                                            Converter={x:Static fields:FieldConverters.HasAny}}">
+                            <TextBlock Classes="status"
+                                       Classes.bad="{Binding ActiveDocument.Problems.Count,
+                                                     Converter={x:Static fields:FieldConverters.HasAny}}"
+                                       Text="{Binding ActiveDocument.Problems.Count,
+                                              Converter={x:Static fields:FieldConverters.ProblemSummary}}"/>
+                        </Button>
                         <TextBlock Grid.Column="3" Classes="mono" Text="UTF-8 . Indented"/>
                     </Grid>
                 </Border>

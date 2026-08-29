@@ -170,18 +170,25 @@
     </Style>
     
     <!-- ===== Problems panel ===== -->
-    <Style Selector="Border.problem">
+    <Style Selector="Button.problem">
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Margin" Value="0,0,0,6"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Left"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.problem /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
         <Setter Property="BorderBrush" Value="{StaticResource JastriErrorBrush}"/>
         <Setter Property="BorderThickness" Value="2,0,0,0"/>
         <Setter Property="CornerRadius" Value="3"/>
         <Setter Property="Padding" Value="8,6"/>
-        <Setter Property="Margin" Value="0,0,0,6"/>
     </Style>
-    <Style Selector="TextBlock.problemText">
-        <Setter Property="FontSize" Value="{StaticResource JastriFontSizeSmall}"/>
-        <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
+    <Style Selector="Button.problem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
     </Style>
+    
     <!-- The path of named steps above the field that broke the rule. -->
     <Style Selector="TextBlock.problemTrail">
         <Setter Property="FontFamily" Value="{StaticResource JastriMonoFontFamily}"/>
@@ -258,6 +265,17 @@
     
     <Style Selector="TextBlock.status.bad">
         <Setter Property="Foreground" Value="{StaticResource JastriErrorBrush}"/>
+    </Style>
+    
+    <Style Selector="Button.statusLink">
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.statusLink /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
     </Style>
 
     <!-- ===== Shared text ===== -->

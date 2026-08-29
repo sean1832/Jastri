@@ -147,6 +147,25 @@ public partial class MainWindow : Window
         PreviewOverlay.IsVisible = false;
         PreviewImage.Source = null;   // the picture belongs to the field, so it is only unhooked here
     }
+    
+    // A problem row opens the field that broke the rule.
+    private void OnProblemClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.DataContext is not ProblemViewModel problem)
+            return;
+
+        Shell?.ActiveDocument?.Reveal(problem.Pointer);
+    }
+
+    // The status bar count opens the first problem.
+    private void OnFirstProblem(object? sender, RoutedEventArgs e)
+    {
+        DocumentViewModel? form = Shell?.ActiveDocument;
+        if (form is null || form.Problems.Count == 0)
+            return;
+
+        form.Reveal(form.Problems[0].Pointer);
+    }
 
     // A closed ComboBox moves its selection on the wheel. Tunnel runs before the control,
     // so hand the wheel to the page scroller and mark it handled.

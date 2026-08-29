@@ -141,6 +141,21 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         RaisePropertyChanged(nameof(IsZoomed));
         BuildFields();
     }
+    
+    /// <summary>
+    /// Opens the page, folds and rows needed to put one field on screen.
+    /// </summary>
+    /// <param name="pointer">The JSON Pointer of the field to show.</param>
+    public void Reveal(string pointer)
+    {
+        ZoomTo("");
+
+        // each pass zooms one row deeper, so the walk ends at the pointer at the latest
+        while (!TryOpenPath(pointer, out string zoomTarget))
+        {
+            ZoomTo(zoomTarget);
+        }
+    }
 
     /// <summary>
     /// Stops listening. Call this when the tab closes.
@@ -216,6 +231,60 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         {
             Index(child); // recursive
         }
+    }
+
+    private bool TryOpenPath(string pointer, out string zoomTarget)
+    {
+        zoomTarget = "";
+        if (!pointer.StartsWith(_currentPointer, StringComparison.Ordinal))
+            return true;
+
+        List<string> steps = [];
+        string walked = _currentPointer;
+        foreach (string segment in JsonPointer.Parse(pointer[_currentPointer.Length..]))
+        {
+            walked = walked + "/" + JsonPointer.Escape(segment);
+            steps.Add(walked);
+        }
+
+        for (int index = 0; index < steps.Count; index++)
+        {
+            if (!_fieldsByPointer.TryGetValue(steps[index], out FieldViewModel? field))
+                return true; // no widget for this step, nothing left to open
+            if (field is GroupFieldViewModel group)
+            {
+                group.IsExpanded = true;
+                continue;
+            }
+
+            if (field is not ListFieldViewModel list)
+                continue;
+
+            list.IsExpanded = true;
+            if (index + 1 >= steps.Count)
+                continue;   // the list is the target, so no row opens
+
+            if (list.IsZoomed)
+            {
+                zoomTarget = steps[index + 1];
+                return false;
+            }
+
+            if (list.IsObjectList)
+                list.SelectedItem = Row(list, steps[index + 1]);
+        }
+
+        return true;
+    }
+    
+    private static FieldViewModel? Row(ListFieldViewModel list, string pointer)
+    {
+        foreach (FieldViewModel item in list.Children)
+        {
+            if (item.Pointer == pointer)
+                return item;
+        }
+        return null;
     }
 
     private void OnDocumentChanged(DocumentChange change)

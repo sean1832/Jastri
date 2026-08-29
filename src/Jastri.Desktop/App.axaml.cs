@@ -24,7 +24,8 @@ public partial class App : Application
           "accent": "#fcba03",
           "hero": "image/test.png",
           "manual": "docs/manual.pdf",
-          "seo": { "slug": "my-little-site", "noindex": false }
+          "seo": { "slug": "my-little-site", "noindex": false },
+          "setting": {"links": {"github": "https://github.com/sean1832", "instagram": "https://instagram.com/..."}}
         }
         """;
 
@@ -53,7 +54,21 @@ public partial class App : Application
                     "slug": { "type": "string", "title": "Slug" },
                     "noindex": { "type": "boolean", "title": "Hide from search" }
                 }
+            },
+            "setting": {
+            "type": "object",
+            "title": "Setting",
+            "properties": {
+                "links": {
+                    "type": "object",
+                    "title": "Links",
+                    "properties": {
+                        "github": { "type": "string", "title": "GitHub" },
+                        "instagram": { "type": "string", "title": "Instagram" }
+                    }
+                }
             }
+        }
           }
         }
         """;

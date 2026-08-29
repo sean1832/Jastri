@@ -29,6 +29,10 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     private string _notice = string.Empty;
     private FieldSettingsViewModel? _settings;
 
+    // The field schema a caption write is landing on, or null. An insert and a remove report
+    // the container, so the change alone cannot tell a caption from a shape edit.
+    private string? _captionWrite;
+
     // Schema keywords that carry no rule, so writing one cannot change what the file must hold.
     private static readonly string[] CosmeticKeywords = ["title", "description"];
 
@@ -217,20 +221,29 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
 
         string pointer = JsonPointer.Child(schemaPointer, keyword);
         bool present = JsonPointer.TryResolve(_document.SchemaRoot, pointer, out _);
+        if (Array.IndexOf(CosmeticKeywords, keyword) >= 0)
+            _captionWrite = schemaPointer;
 
-        // an absent keyword is already the default, so dropping it beats writing a value nobody needed
-        if (value is null)
+        try
         {
+            // an absent keyword is already the default, so dropping it beats writing a value nobody needed
+            if (value is null)
+            {
+                if (present)
+                    _document.Remove(pointer, EditTarget.Schema);
+                return true;
+            }
+
             if (present)
-                _document.Remove(pointer, EditTarget.Schema);
+                _document.Set(pointer, value, EditTarget.Schema, step);
+            else
+                _document.Insert(pointer, value, EditTarget.Schema);
             return true;
         }
-
-        if (present)
-            _document.Set(pointer, value, EditTarget.Schema, step);
-        else
-            _document.Insert(pointer, value, EditTarget.Schema);
-        return true;
+        finally
+        {
+            _captionWrite = null;
+        }
     }
 
     /// <summary>
@@ -941,6 +954,17 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     }
 
     // The last step of a pointer, which for a field is its key.
+    // Repaints every field the schema pointer names. A field inside a repeated row exists once
+    // per row, and every one of them reads the same schema.
+    private void RefreshCaptions(string fieldSchemaPointer)
+    {
+        foreach (FieldViewModel field in _fieldsByPointer.Values)
+        {
+            if (TrySchemaPointer(field.Pointer, out string pointer) && pointer == fieldSchemaPointer)
+                field.RefreshCaption();
+        }
+    }
+
     private static string LastSegment(string pointer)
     {
         string[] steps = JsonPointer.Parse(pointer);
@@ -1210,6 +1234,15 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         if (_building)
             return;
         
+        // A caption carries no rule and no shape, so nothing below needs to run for one.
+        // Rebuilding the form on every keystroke stalls the typing and drops every fold state.
+        if (_captionWrite is not null)
+        {
+            RefreshCaptions(_captionWrite);
+            _settings?.Refresh();
+            return;
+        }
+
         RefreshProblems();
         RefreshTree(change);
 

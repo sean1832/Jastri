@@ -306,6 +306,48 @@ public class FieldSettingsViewModelTests
     }
 
     [Fact]
+    public void Label_Typed_KeepsTheFieldsAndTheirFoldState()
+    {
+        using DocumentViewModel form = Sample(out Document _);
+        var group = (GroupFieldViewModel)form.Fields[3];
+        group.IsExpanded = true;
+        FieldViewModel before = group.Children[0];
+        form.SelectField("/site/name");
+
+        form.Settings!.Label = "Site name";
+
+        Assert.Same(group, form.Fields[3]);
+        Assert.Same(before, group.Children[0]);
+        Assert.True(group.IsExpanded);
+        Assert.Equal("Site name", before.Label);
+    }
+
+    [Fact]
+    public void Description_Typed_RepaintsTheHintInPlace()
+    {
+        using DocumentViewModel form = Sample(out Document _);
+        FieldViewModel before = form.Fields[1];
+        form.SelectField("/count");
+
+        form.Settings!.Description = "How many pages";
+
+        Assert.Same(before, form.Fields[1]);
+        Assert.Equal("How many pages", before.Description);
+    }
+
+    [Fact]
+    public void RemoveField_AKeyCalledTitle_StillRebuildsTheForm()
+    {
+        using DocumentViewModel form = Sample(out Document _);
+        form.IsDesignMode = true;
+        form.SelectField("/title");
+
+        Assert.True(form.RemoveField());
+
+        Assert.DoesNotContain(form.Fields, field => field.Pointer == "/title");
+    }
+
+    [Fact]
     public void Label_OnADocumentWithNoSchema_StillWrites()
     {
         Document document = Document.Parse("""{ "count": 3 }""");

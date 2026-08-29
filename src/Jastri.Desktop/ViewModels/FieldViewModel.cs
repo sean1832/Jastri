@@ -25,12 +25,13 @@ public abstract class FieldViewModel: ViewModelBase
     private string? _error;
     private bool _isDesignMode;
     private bool _isDropTarget;
+    private FieldSchema _schema;
     
     /// <summary>The document this field edits.</summary>
     protected Document Document { get; }
 
     /// <summary>The rules for this field.</summary>
-    protected FieldSchema Schema { get; }
+    protected FieldSchema Schema => _schema;
 
     /// <summary>The JSON Pointer of the value this field edits.</summary>
     public string Pointer { get; }
@@ -105,8 +106,19 @@ public abstract class FieldViewModel: ViewModelBase
     protected FieldViewModel(Document document, FieldSchema schema, string pointer)
     {
         Document = document;
-        Schema = schema;
+        _schema = schema;
         Pointer = pointer;
+    }
+
+    /// <summary>Re-reads the caption and the hint from the schema.</summary>
+    /// <remarks>A caption is not a shape, so the field repaints rather than the form rebuilding.</remarks>
+    public void RefreshCaption()
+    {
+        FieldSchema? schema = Document.FindSchema(Pointer);
+        if (schema is not null)
+            _schema = schema;
+        RaisePropertyChanged(nameof(Label));
+        RaisePropertyChanged(nameof(Description));
     }
     
     /// <summary>

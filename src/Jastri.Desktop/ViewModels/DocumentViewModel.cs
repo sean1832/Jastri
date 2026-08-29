@@ -21,11 +21,24 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     /// </summary>
     public string CurrentPointer => _currentPointer;
     
-        
     /// <summary>
     /// True when the form is showing one row rather than the whole document.
     /// </summary>
     public bool IsZoomed => _currentPointer.Length > 0;
+    
+    /// <summary>
+    /// The file the document came from, or null when it was never saved.
+    /// </summary>
+    public string? FilePath => _document.FilePath;
+    
+    /// <summary>True when the document has edits that are not saved.</summary>
+    public bool IsDirty => _document.IsDirty;
+
+    /// <summary>True when there is an edit to take back.</summary>
+    public bool CanUndo => _document.CanUndo;
+
+    /// <summary>True when there is an edit to put back.</summary>
+    public bool CanRedo => _document.CanRedo;
     
     /// <summary>
     /// The steps above the shown row, oldest first. Empty at the root.
@@ -74,6 +87,38 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
             _leafLabel = value;
             RaisePropertyChanged();
         }
+    }
+    
+    /// <summary>Takes back the newest edit.</summary>
+    public void Undo()
+    {
+        _document.Undo();
+    }
+    
+    /// <summary>Puts back the edit that was taken away.</summary>
+    public void Redo()
+    {
+        _document.Redo();
+    }
+    
+    /// <summary>
+    /// Writes the document back to the file it came from.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Thrown when the document has no file path.</exception>
+    public void Save()
+    {
+        _document.Save();
+        RaiseSaveState();
+    }
+    
+    /// <summary>
+    /// Writes the document to a new path and follows it.
+    /// </summary>
+    /// <param name="path">The file to create or overwrite.</param>
+    public void SaveAs(string path)
+    {
+        _document.SaveAs(path);
+        RaiseSaveState();
     }
     
     /// <summary>
@@ -169,6 +214,8 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
 
     private void OnDocumentChanged(DocumentChange change)
     {
+        RaiseHistoryChanged();
+        
         if (change.Target == EditTarget.Schema)
         {
             BuildFields();
@@ -265,6 +312,23 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
 
         ZoomTo(pointer);
         return true;
+    }
+    
+    // Every edit can flip the save state and both history flags.
+    private void RaiseHistoryChanged()
+    {
+        RaisePropertyChanged(nameof(IsDirty));
+        RaisePropertyChanged(nameof(CanUndo));
+        RaisePropertyChanged(nameof(CanRedo));
+    }
+    
+    // Saving raises no Changed, and SaveAs renames the heading at the root.
+    private void RaiseSaveState()
+    {
+        RaisePropertyChanged(nameof(IsDirty));
+        RaisePropertyChanged(nameof(FilePath));
+        RaisePropertyChanged(nameof(FileName));
+        BuildCrumbs();
     }
 
     private static string Parent(string pointer)

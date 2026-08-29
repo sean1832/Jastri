@@ -226,7 +226,12 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
         if (slot < 0 || slot >= array.Count)
             return;
 
+        bool wasOpen = ReferenceEquals(_selectedItem, item);
         Document.Move(item.Pointer, JsonPointer.Child(Pointer, slot.ToString(CultureInfo.InvariantCulture)));
+
+        // a row stays on its slot while the value walks to another one, so the open row follows the value
+        if (wasOpen && slot < _items.Count)
+            SelectedItem = _items[slot];
     }
 
     // The pointer carries the position, so no row has to track an index of its own.

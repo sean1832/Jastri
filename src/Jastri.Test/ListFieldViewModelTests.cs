@@ -444,6 +444,50 @@ public class ListFieldViewModelTests
     }
 
     [Fact]
+    public void Form_MoveTheOpenRowUp_FollowsItToItsNewSlot()
+    {
+        Document document = Document.Parse(
+            """{ "links": [ { "label": "a" }, { "label": "b" }, { "label": "c" } ] }""", SchemaJson);
+        using var form = new DocumentViewModel(document);
+        ListFieldViewModel list = FormList(form, "/links");
+        list.SelectedItem = list.Children[2];
+
+        list.MoveItemUp(list.Children[2]);
+
+        Assert.Same(list.Children[1], list.SelectedItem);
+        Assert.Equal("c", ((StringFieldViewModel)list.Children[1].Children[0]).Value);
+    }
+
+    [Fact]
+    public void Form_MoveTheOpenRowDown_FollowsItToItsNewSlot()
+    {
+        Document document = Document.Parse(
+            """{ "links": [ { "label": "a" }, { "label": "b" }, { "label": "c" } ] }""", SchemaJson);
+        using var form = new DocumentViewModel(document);
+        ListFieldViewModel list = FormList(form, "/links");
+        list.SelectedItem = list.Children[0];
+
+        list.MoveItemDown(list.Children[0]);
+
+        Assert.Same(list.Children[1], list.SelectedItem);
+        Assert.Equal("a", ((StringFieldViewModel)list.Children[1].Children[0]).Value);
+    }
+
+    [Fact]
+    public void Form_MoveARowThatIsNotOpen_LeavesTheOpenRowAlone()
+    {
+        Document document = Document.Parse(
+            """{ "links": [ { "label": "a" }, { "label": "b" }, { "label": "c" } ] }""", SchemaJson);
+        using var form = new DocumentViewModel(document);
+        ListFieldViewModel list = FormList(form, "/links");
+        list.SelectedItem = list.Children[0];
+
+        list.MoveItemUp(list.Children[2]);
+
+        Assert.Same(list.Children[0], list.SelectedItem);
+    }
+
+    [Fact]
     public void Form_AddAnObjectRow_LeavesTheOpenRowOpen()
     {
         Document document = Document.Parse("""{ "links": [ { "label": "a" } ] }""", SchemaJson);

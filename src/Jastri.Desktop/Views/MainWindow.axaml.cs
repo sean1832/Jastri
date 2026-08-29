@@ -20,6 +20,13 @@ public partial class MainWindow : Window
     // How far the pointer travels before a press on a palette button becomes a drag.
     private const double PaletteDragThreshold = 4;
 
+    // What an open panel keeps, so the splitter can never crush one out of reach.
+    private const double MinPanelHeight = 90;
+
+    private static readonly GridLength Fill = new(1, GridUnitType.Star);
+
+    private GridLength _settingsHeight = new(300);
+
     private string? _paletteTemplate;
     private Point _palettePressPoint;
 
@@ -36,6 +43,55 @@ public partial class MainWindow : Window
         Palette.AddHandler(PointerPressedEvent, OnPalettePressed, RoutingStrategies.Tunnel);
         Palette.AddHandler(PointerMovedEvent, OnPaletteMoved, RoutingStrategies.Tunnel);
         Palette.AddHandler(PointerReleasedEvent, OnPaletteReleased, RoutingStrategies.Tunnel);
+
+        LayoutRightDock();
+    }
+
+    private void OnDockHeadClick(object? sender, RoutedEventArgs e)
+    {
+        LayoutRightDock();
+    }
+
+    // The two panels of the right dock. A shut one folds to its header and gives the rest of the
+    // room to the other. The heights are written here rather than bound, because the splitter
+    // writes the same property and a binding would be lost the first time it dragged.
+    private void LayoutRightDock()
+    {
+        RowDefinitions rows = RightDock.RowDefinitions;
+        if (rows[0].Height.IsAbsolute)
+            _settingsHeight = rows[0].Height;
+
+        bool settings = SettingsHead.IsChecked == true;
+        bool problems = ProblemsHead.IsChecked == true;
+
+        SettingsBody.IsVisible = settings;
+        ProblemsBody.IsVisible = problems;
+        DockSplit.IsVisible = settings && problems;
+
+        if (!settings)
+        {
+            rows[0].MinHeight = 0;
+            rows[0].Height = GridLength.Auto;
+        }
+        else if (problems)
+        {
+            rows[0].MinHeight = MinPanelHeight;
+            rows[0].Height = _settingsHeight;
+        }
+        else
+        {
+            rows[0].MinHeight = MinPanelHeight;
+            rows[0].Height = Fill;
+        }
+
+        if (!problems)
+        {
+            rows[2].MinHeight = 0;
+            rows[2].Height = GridLength.Auto;
+            return;
+        }
+        rows[2].MinHeight = MinPanelHeight;
+        rows[2].Height = Fill;
     }
 
     /// <summary>Opens the full-window picture overlay.</summary>

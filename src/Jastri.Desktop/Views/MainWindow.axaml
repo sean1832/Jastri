@@ -242,17 +242,29 @@
 
                     <!-- Right dock -->
                     <Border Grid.Column="4" Classes="dock right">
-                        <DockPanel>
+                        <!-- Two panels. Either folds to its header and gives the rest of the room
+                             to the other, and the splitter sets the share while both are open. -->
+                        <Grid x:Name="RightDock">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="300" MinHeight="90"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*" MinHeight="90"/>
+                            </Grid.RowDefinitions>
+
                             <!-- Field settings, both modes. The mode picks what is writable, not what shows. -->
-                            <DockPanel DockPanel.Dock="Top" Height="300">
-                                <Border DockPanel.Dock="Top" Classes="panelHead">
-                                    <Grid ColumnDefinitions="*,Auto">
-                                        <TextBlock Classes="panelHead" Text="FIELD SETTINGS"/>
-                                        <TextBlock Grid.Column="1" Classes="mono"
+                            <DockPanel Grid.Row="0">
+                                <ToggleButton x:Name="SettingsHead" DockPanel.Dock="Top"
+                                              Classes="panelHead" IsChecked="True" IsThreeState="False"
+                                              Click="OnDockHeadClick">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <Path Classes="caret"/>
+                                        <TextBlock Grid.Column="1" Classes="panelHead" Margin="9,0,0,0"
+                                                   Text="FIELD SETTINGS"/>
+                                        <TextBlock Grid.Column="2" Classes="mono" Margin="9,0,0,0"
                                                    Text="{Binding ActiveDocument.Settings.Pointer}"/>
                                     </Grid>
-                                </Border>
-                                <ScrollViewer Classes="panelBody">
+                                </ToggleButton>
+                                <ScrollViewer x:Name="SettingsBody" Classes="panelBody">
                                     <Panel>
                                         <TextBlock Classes="placeholder" TextWrapping="Wrap"
                                                    Text="Pick a field in the form or the tree"
@@ -299,16 +311,22 @@
                                 </ScrollViewer>
                             </DockPanel>
 
+                            <GridSplitter Grid.Row="1" x:Name="DockSplit" Classes="panelSplit" Height="5"/>
+
                             <!-- Problems -->
-                            <DockPanel>
-                                <Border DockPanel.Dock="Top" Classes="panelHead stacked">
-                                    <Grid ColumnDefinitions="*,Auto">
-                                        <TextBlock Classes="panelHead" Text="PROBLEMS"/>
-                                        <TextBlock Grid.Column="1" Classes="mono"
+                            <DockPanel Grid.Row="2">
+                                <ToggleButton x:Name="ProblemsHead" DockPanel.Dock="Top"
+                                              Classes="panelHead stacked" IsChecked="True" IsThreeState="False"
+                                              Click="OnDockHeadClick">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <Path Classes="caret"/>
+                                        <TextBlock Grid.Column="1" Classes="panelHead" Margin="9,0,0,0"
+                                                   Text="PROBLEMS"/>
+                                        <TextBlock Grid.Column="2" Classes="mono" Margin="9,0,0,0"
                                                    Text="{Binding ActiveDocument.Problems.Count, FallbackValue=0}"/>
                                     </Grid>
-                                </Border>
-                                <ScrollViewer Classes="panelBody">
+                                </ToggleButton>
+                                <ScrollViewer x:Name="ProblemsBody" Classes="panelBody">
                                     <ItemsControl ItemsSource="{Binding ActiveDocument.Problems}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vm:ProblemViewModel">
@@ -327,7 +345,7 @@
                                     </ItemsControl>
                                 </ScrollViewer>
                             </DockPanel>
-                        </DockPanel>
+                        </Grid>
                     </Border>
                 </Grid>
                 

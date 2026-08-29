@@ -234,6 +234,55 @@
     <Style Selector="ScrollViewer.panelBody">
         <Setter Property="Padding" Value="8"/>
     </Style>
+    <!-- A dock panel header. Clicking it folds the panel away and gives its space to the other. -->
+    <Style Selector="ToggleButton.panelHead">
+        <Setter Property="Padding" Value="12,8"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="CornerRadius" Value="0"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineSoftBrush}"/>
+        <Setter Property="BorderThickness" Value="0,0,0,1"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    </Style>
+    <!-- A panel stacked under another needs a rule above it too. -->
+    <Style Selector="ToggleButton.panelHead.stacked">
+        <Setter Property="BorderThickness" Value="0,1,0,1"/>
+    </Style>
+    <!-- Fluent repaints the button on hover, press and check, so the fill is kept flat. -->
+    <Style Selector="ToggleButton.panelHead /template/ ContentPresenter,
+                     ToggleButton.panelHead:checked /template/ ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineSoftBrush}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="ToggleButton.panelHead:pointerover /template/ ContentPresenter,
+                     ToggleButton.panelHead:checked:pointerover /template/ ContentPresenter,
+                     ToggleButton.panelHead:pressed /template/ ContentPresenter,
+                     ToggleButton.panelHead:checked:pressed /template/ ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineSoftBrush}"/>
+    </Style>
+    <!-- The caret turns when the panel opens. -->
+    <Style Selector="ToggleButton.panelHead Path.caret">
+        <Setter Property="Data" Value="M 1 1 L 5 5 L 9 1"/>
+        <Setter Property="Stroke" Value="{StaticResource JastriTextFaintBrush}"/>
+        <Setter Property="StrokeThickness" Value="1.5"/>
+        <Setter Property="Width" Value="10"/>
+        <Setter Property="Height" Value="6"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="RenderTransform" Value="rotate(-90deg)"/>
+        <Setter Property="Transitions">
+            <Transitions>
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.18"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="ToggleButton.panelHead:checked Path.caret">
+        <Setter Property="RenderTransform" Value="rotate(0deg)"/>
+    </Style>
+
     <!-- Uppercase is typed into the view. Avalonia has no text-transform. -->
     <Style Selector="TextBlock.panelHead">
         <Setter Property="FontSize" Value="10.5"/>

@@ -78,7 +78,14 @@
                 </Border>
                 
                 <!-- ===== Body ===== -->
-                <Grid Grid.Row="3" ColumnDefinitions="240,*,280">
+                <Grid Grid.Row="3">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="240" MinWidth="180" MaxWidth="420"/>
+                        <ColumnDefinition Width="4"/>
+                        <ColumnDefinition Width="*" MinWidth="320"/>
+                        <ColumnDefinition Width="4"/>
+                        <ColumnDefinition Width="280" MinWidth="220" MaxWidth="480"/>
+                    </Grid.ColumnDefinitions>
 
                     <Border Grid.Column="0" Classes="dock left">
                         <DockPanel>
@@ -122,13 +129,22 @@
                         </DockPanel>
                     </Border>
 
-                    <ScrollViewer Grid.Column="1" Classes="workspace">
+                    <GridSplitter Grid.Column="1" Classes="dockSplit"/>
+
+                    <ScrollViewer Grid.Column="2" Classes="workspace">
                         <ContentControl Content="{Binding ActiveDocument}"/>
                     </ScrollViewer>
-                    
+
+                    <GridSplitter Grid.Column="3" Classes="dockSplit"/>
+
                     <!-- Right dock -->
-                    <Border Grid.Column="2" Classes="dock right">
-                        <Grid RowDefinitions="*,180">
+                    <Border Grid.Column="4" Classes="dock right">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" MinHeight="120"/>
+                                <RowDefinition Height="4"/>
+                                <RowDefinition Height="180" MinHeight="100" MaxHeight="480"/>
+                            </Grid.RowDefinitions>
                             <!-- Field Settings -->
                             <DockPanel Grid.Row="0">
                                 <Border DockPanel.Dock="Top" Classes="panelHead">
@@ -139,8 +155,10 @@
                                 </ScrollViewer>
                             </DockPanel>
                             
+                            <GridSplitter Grid.Row="1" Classes="panelSplit"/>
+
                             <!-- Problems -->
-                            <DockPanel Grid.Row="1">
+                            <DockPanel Grid.Row="2">
                                 <Border DockPanel.Dock="Top" Classes="panelHead stacked">
                                     <Grid ColumnDefinitions="*,Auto">
                                         <TextBlock Classes="panelHead" Text="PROBLEMS"/>

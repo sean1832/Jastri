@@ -148,6 +148,20 @@
     <Style Selector="Border.dock.right">
         <Setter Property="BorderThickness" Value="1,0,0,0"/>
     </Style>
+    <!-- Transparent is hit-testable in Avalonia, null is not. -->
+    <Style Selector="GridSplitter.dockSplit">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="ResizeDirection" Value="Columns"/>
+        <Setter Property="Cursor" Value="SizeWestEast"/>
+    </Style>
+    <Style Selector="GridSplitter.panelSplit">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="ResizeDirection" Value="Rows"/>
+        <Setter Property="Cursor" Value="SizeNorthSouth"/>
+    </Style>
+    <Style Selector="GridSplitter.dockSplit:pointerover, GridSplitter.panelSplit:pointerover">
+        <Setter Property="Background" Value="{StaticResource JastriAccentSoftBrush}"/>
+    </Style>
     <Style Selector="Border.panelHead">
         <Setter Property="Padding" Value="12,8"/>
         <Setter Property="BorderBrush" Value="{StaticResource JastriLineSoftBrush}"/>

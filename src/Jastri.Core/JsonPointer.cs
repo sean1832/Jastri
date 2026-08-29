@@ -77,9 +77,11 @@ public static class JsonPointer
     }
     
     /// <summary>
-    /// Splits a pointer into unescaped segments.
+    /// Splits a pointer into unescaped segments. An empty pointer gives an empty array.
     /// </summary>
-    internal static string[] Parse(string pointer)
+    /// <param name="pointer">The JSON Pointer to split.</param>
+    /// <exception cref="ArgumentException">Thrown when the pointer does not start with a slash.</exception>
+    public static string[] Parse(string pointer)
     {
         if (pointer.Length == 0)
             return [];

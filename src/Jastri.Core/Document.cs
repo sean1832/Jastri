@@ -147,6 +147,15 @@ public sealed class Document
 
         return Validator.Validate(data, fieldSchema, pointer);
     }
+    
+    /// <summary>
+    /// Returns the schema at a data pointer, or null when the pointer names nothing in the schema.
+    /// </summary>
+    /// <param name="pointer">The JSON Pointer of the value. An empty pointer returns the root schema.</param>
+    public FieldSchema? FindSchema(string pointer)
+    {
+        return Validator.FindSchema(Schema, pointer);
+    }
 
     // ----------------IN-MEMORY-READ/WRITE----------------
 

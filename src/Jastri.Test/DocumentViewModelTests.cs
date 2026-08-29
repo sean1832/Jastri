@@ -52,15 +52,17 @@ public class DocumentViewModelTests: IDisposable
     }
 
     [Fact]
-    public void Fields_ContainerKinds_AreSkipped()
+    public void Fields_ArrayKind_IsSkipped()
     {
-        // Groups and lists have no widget yet. They join later.
+        // A list has no widget yet. An object is a group.
         Document document = Document.Parse("""
             { "title": "Hello", "site": { "name": "a" }, "tags": [ "x" ] }
             """);
         using var viewModel = new DocumentViewModel(document);
-        Assert.Single(viewModel.Fields);
+        Assert.Equal(2, viewModel.Fields.Count);
         Assert.Equal("/title", viewModel.Fields[0].Pointer);
+        Assert.IsType<GroupFieldViewModel>(viewModel.Fields[1]);
+        Assert.Equal("/site", viewModel.Fields[1].Pointer);
     }
 
     [Fact]
@@ -189,16 +191,16 @@ public class DocumentViewModelTests: IDisposable
     }
 
     [Fact]
-    public void Fields_ContainerInTheMiddle_KeepsTheFieldsAfterIt()
+    public void Fields_SkippedKindInTheMiddle_KeepsTheFieldsAfterIt()
     {
         Document document = Document.Parse(
-            """{ "before": "a", "group": { "inner": 1 }, "after": "b" }""",
+            """{ "before": "a", "tags": [ "x" ], "after": "b" }""",
             """
             {
               "type": "object",
               "properties": {
                 "before": { "type": "string" },
-                "group": { "type": "object", "properties": { "inner": { "type": "integer" } } },
+                "tags": { "type": "array", "items": { "type": "string" } },
                 "after": { "type": "string" }
               }
             }
@@ -208,5 +210,112 @@ public class DocumentViewModelTests: IDisposable
         Assert.Equal(2, form.Fields.Count);
         Assert.Equal("/before", form.Fields[0].Pointer);
         Assert.Equal("/after", form.Fields[1].Pointer);
+    }
+
+    // --- Routing into a group ---
+
+    private const string NestedSchemaJson = """
+        {
+          "type": "object",
+          "properties": {
+            "seo": {
+              "type": "object",
+              "properties": {
+                "slug": { "type": "string" },
+                "noindex": { "type": "boolean" }
+              }
+            }
+          }
+        }
+        """;
+
+    private const string NestedDataJson = """{ "seo": { "slug": "a", "noindex": false } }""";
+
+    [Fact]
+    public void Fields_ObjectKind_GetsAGroup()
+    {
+        Document document = Document.Parse(NestedDataJson, NestedSchemaJson);
+        using var form = new DocumentViewModel(document);
+
+        GroupFieldViewModel group = Assert.IsType<GroupFieldViewModel>(form.Fields[0]);
+        Assert.Equal("/seo", group.Pointer);
+        Assert.Equal(2, group.Children.Count);
+    }
+
+    [Fact]
+    public void Changed_NestedValue_RefreshesThatFieldWithoutRebuilding()
+    {
+        Document document = Document.Parse(NestedDataJson, NestedSchemaJson);
+        using var form = new DocumentViewModel(document);
+        var group = (GroupFieldViewModel)form.Fields[0];
+        FieldViewModel slug = group.Children[0];
+
+        document.Set("/seo/slug", "b");
+
+        Assert.Same(slug, group.Children[0]);   // the nested pointer is in the map, so nothing rebuilds
+        Assert.Equal("b", ((StringFieldViewModel)slug).Value);
+    }
+
+    [Fact]
+    public void Changed_StructureInsideAGroup_RebuildsThatGroup()
+    {
+        Document document = Document.Parse(NestedDataJson, NestedSchemaJson);
+        using var form = new DocumentViewModel(document);
+        var group = (GroupFieldViewModel)form.Fields[0];
+        FieldViewModel before = group.Children[0];
+
+        document.Remove("/seo/slug");   // Remove reports the parent, so the group rebuilds
+
+        Assert.Same(group, form.Fields[0]);
+        Assert.NotSame(before, group.Children[0]);
+        Assert.Equal("", ((StringFieldViewModel)group.Children[0]).Value);
+    }
+
+    [Fact]
+    public void Changed_UndoOfAStructuralEdit_BringsTheChildrenBack()
+    {
+        Document document = Document.Parse(NestedDataJson, NestedSchemaJson);
+        using var form = new DocumentViewModel(document);
+        var group = (GroupFieldViewModel)form.Fields[0];
+        document.Remove("/seo/slug");
+
+        document.Undo();
+
+        Assert.Equal(2, group.Children.Count);
+        Assert.Equal("a", ((StringFieldViewModel)group.Children[0]).Value);
+    }
+
+    [Fact]
+    public void Fields_DeepNesting_BuildsAndRoutesEveryLevel()
+    {
+        Document document = Document.Parse(
+            """{ "a": { "b": { "c": "x" } } }""",
+            """
+            {
+              "type": "object",
+              "properties": {
+                "a": {
+                  "type": "object",
+                  "properties": {
+                    "b": {
+                      "type": "object",
+                      "properties": { "c": { "type": "string" } }
+                    }
+                  }
+                }
+              }
+            }
+            """);
+        using var form = new DocumentViewModel(document);
+        var outer = (GroupFieldViewModel)form.Fields[0];
+        var inner = (GroupFieldViewModel)outer.Children[0];
+        FieldViewModel leaf = inner.Children[0];
+
+        Assert.Equal("/a/b/c", leaf.Pointer);
+
+        document.Set("/a/b/c", "y");
+
+        Assert.Same(leaf, inner.Children[0]);
+        Assert.Equal("y", ((StringFieldViewModel)leaf).Value);
     }
 }

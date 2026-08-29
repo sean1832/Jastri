@@ -167,6 +167,7 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
                 if (field is null)
                     continue;
 
+                field.IsInline = Schema.Items.Kind != FieldKind.Object; // object kind cannot be inline
                 field.RefreshError();
                 _items.Add(field);
             }

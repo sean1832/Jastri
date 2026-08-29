@@ -4,16 +4,30 @@
              x:Class="Jastri.Desktop.Views.Fields.StringFieldView"
              x:DataType="vm:StringFieldViewModel">
     <StackPanel>
-        <StackPanel Orientation="Horizontal" Spacing="7" Margin="0,0,0,6">
+        <StackPanel Orientation="Horizontal" Spacing="7" Margin="0,0,0,6"
+                    IsVisible="{Binding !IsInline}">
             <TextBlock Classes="fieldLabel" Text="{Binding Label}"/>
             <TextBlock Classes="required" Text="*" IsVisible="{Binding IsRequired}"/>
+            <ToggleButton Classes="wrapToggle" IsChecked="{Binding IsMultiline}" ToolTip.Tip="Wrap text">
+                <LucideIcon Kind="TextWrap" Size="12"/>
+            </ToggleButton>
             <TextBlock Classes="hint" Text="{Binding Description}"/>
-            <ToggleButton Classes="wrapToggle" Content="wrap" IsChecked="{Binding IsMultiline}"/>
         </StackPanel>
-        <TextBox Classes="field"
-                 Classes.invalid="{Binding HasError}"
-                 Classes.multiline="{Binding IsMultiline}"
-                 Text="{Binding Value}"/>
+        <Grid ColumnDefinitions="*,Auto">
+            <TextBox Classes="field"
+                     Classes.invalid="{Binding HasError}"
+                     Classes.inline="{Binding IsInline}"
+                     Classes.multiline="{Binding IsMultiline}"
+                     Text="{Binding Value}"/>
+            <ToggleButton Grid.Column="1" Classes="rowAction" Margin="2,0,0,0"
+                          VerticalAlignment="Center"
+                          IsChecked="{Binding IsMultiline}"
+                          IsVisible="{Binding IsInline}"
+                          ToolTip.Tip="Wrap text">
+                <LucideIcon Kind="TextWrap" Size="13"/>
+            </ToggleButton>
+        </Grid>
         <TextBlock Classes="fieldError" Text="{Binding Error}" IsVisible="{Binding HasError}"/>
     </StackPanel>
+
 </UserControl>

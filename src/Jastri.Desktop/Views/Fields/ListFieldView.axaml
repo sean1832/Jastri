@@ -16,40 +16,42 @@
         <StackPanel Spacing="10">
             <TextBlock Classes="hint" Text="Nothing here yet." IsVisible="{Binding !HasItems}"/>
 
-            <!-- Rows of plain values keep the stacked look. -->
-            <StackPanel Spacing="10" IsVisible="{Binding !IsObjectList}">
-                <ItemsControl ItemsSource="{Binding Children}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Spacing="10"/>
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:FieldViewModel">
-                            <Grid ColumnDefinitions="*,Auto">
-                                <ContentControl Grid.Column="0" Margin="0,0,8,0" Content="{Binding}"/>
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Top">
-                                    <Button Classes="rowAction" Click="OnMoveItemUp" ToolTip.Tip="Move up">
-                                        <LucideIcon Kind="ArrowUp" Size="13"/>
-                                    </Button>
-                                    <Button Classes="rowAction" Click="OnMoveItemDown" ToolTip.Tip="Move down">
-                                        <LucideIcon Kind="ArrowDown" Size="13"/>
-                                    </Button>
-                                    <Button Classes="rowAction danger" Click="OnDeleteItem" ToolTip.Tip="Remove">
-                                        <LucideIcon Kind="Trash2" Size="13"/>
-                                    </Button>
-                                </StackPanel>
-                            </Grid>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <Button Classes="browse" HorizontalAlignment="Left" IsVisible="{Binding CanAdd}" Click="OnAddItem">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <LucideIcon Kind="Plus" Size="14"/>
-                        <TextBlock Text="Add"/>
-                    </StackPanel>
-                </Button>
-            </StackPanel>
+            <!-- Rows of plain values share one card. -->
+            <Border Classes="listCard" IsVisible="{Binding !IsObjectList}">
+                <StackPanel>
+                    <ItemsControl ItemsSource="{Binding Children}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:FieldViewModel">
+                                <Border Classes="listRow">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <TextBlock Classes="mono" VerticalAlignment="Center" Margin="0,0,8,0"
+                                                   Text="{Binding Pointer, Converter={x:Static fields:FieldConverters.PointerIndex}}"/>
+                                        <ContentControl Grid.Column="1" VerticalAlignment="Center" Content="{Binding}"/>
+                                        <StackPanel Grid.Column="2" Classes="rowActions" Orientation="Horizontal"
+                                                    Spacing="2" VerticalAlignment="Center">
+                                            <Button Classes="rowAction" Click="OnMoveItemUp" ToolTip.Tip="Move up">
+                                                <LucideIcon Kind="ArrowUp" Size="13"/>
+                                            </Button>
+                                            <Button Classes="rowAction" Click="OnMoveItemDown" ToolTip.Tip="Move down">
+                                                <LucideIcon Kind="ArrowDown" Size="13"/>
+                                            </Button>
+                                            <Button Classes="rowAction danger" Click="OnDeleteItem" ToolTip.Tip="Remove">
+                                                <LucideIcon Kind="Trash2" Size="13"/>
+                                            </Button>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Classes="listAdd" IsVisible="{Binding CanAdd}" Click="OnAddItem">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <LucideIcon Kind="Plus" Size="14"/>
+                            <TextBlock Text="Add item"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Border>
 
             <!-- Overview: every object row is one full-width bar. -->
             <StackPanel Spacing="6" IsVisible="{Binding ShowOverview}">

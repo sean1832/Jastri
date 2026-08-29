@@ -19,6 +19,9 @@ public abstract class FieldViewModel: ViewModelBase
 
     /// <summary>The JSON Pointer of the value this field edits.</summary>
     public string Pointer { get; }
+    
+    /// <summary>True when the field sits in a list row, so the view hides its own label.</summary>
+    public bool IsInline { get; internal set; }
 
     /// <summary>The caption shown above the input.</summary>
     public string Label => Schema.Label;

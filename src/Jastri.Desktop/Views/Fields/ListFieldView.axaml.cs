@@ -25,21 +25,21 @@ public partial class ListFieldView : UserControl
     {
         if (sender is not Button button || button.DataContext is not FieldViewModel item)
             return;
-        FindList(button)?.RemoveItem(item);
+        Find<ListFieldViewModel>(button)?.RemoveItem(item);
     }
 
     private void OnMoveItemUp(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button button || button.DataContext is not FieldViewModel item)
             return;
-        FindList(button)?.MoveItemUp(item);
+        Find<ListFieldViewModel>(button)?.MoveItemUp(item);
     }
 
     private void OnMoveItemDown(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button button || button.DataContext is not FieldViewModel item)
             return;
-        FindList(button)?.MoveItemDown(item);
+        Find<ListFieldViewModel>(button)?.MoveItemDown(item);
     }
 
     // The card rows carry their own buttons, so the pressed one has to hand over to the row the value landed on.
@@ -47,7 +47,7 @@ public partial class ListFieldView : UserControl
     {
         if (sender is not Button button || button.DataContext is not FieldViewModel item)
             return;
-        ListFieldViewModel? list = FindList(button);
+        ListFieldViewModel? list = Find<ListFieldViewModel>(button);
         if (list is null)
             return;
         FocusSameButton(button, list.MoveItemUp(item));
@@ -57,7 +57,7 @@ public partial class ListFieldView : UserControl
     {
         if (sender is not Button button || button.DataContext is not FieldViewModel item)
             return;
-        ListFieldViewModel? list = FindList(button);
+        ListFieldViewModel? list = Find<ListFieldViewModel>(button);
         if (list is null)
             return;
         FocusSameButton(button, list.MoveItemDown(item));
@@ -90,7 +90,7 @@ public partial class ListFieldView : UserControl
     {
         if (sender is not Button button || button.DataContext is not FieldViewModel item)
             return;
-        ListFieldViewModel? list = FindList(button);
+        ListFieldViewModel? list = Find<ListFieldViewModel>(button);
         if (list is not null)
             list.SelectedItem = item;
     }
@@ -118,17 +118,6 @@ public partial class ListFieldView : UserControl
         {
             if (ancestor is StyledElement styled && styled.DataContext is T match)
                 return match;
-        }
-        return null;
-    }
-
-    // A row button holds its own field, so the list it belongs to is the nearest ancestor that has one.
-    private static ListFieldViewModel? FindList(Control control)
-    {
-        foreach (Visual ancestor in control.GetVisualAncestors())
-        {
-            if (ancestor is StyledElement styled && styled.DataContext is ListFieldViewModel list)
-                return list;
         }
         return null;
     }

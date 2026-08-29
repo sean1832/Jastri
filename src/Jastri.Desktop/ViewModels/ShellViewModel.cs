@@ -1,0 +1,115 @@
+﻿using System;
+using System.Collections.ObjectModel;
+using System.IO;
+using Jastri.Core;
+
+namespace Jastri.Desktop.ViewModels;
+
+public sealed class ShellViewModel : ViewModelBase, IDisposable
+{
+    // Windows paths ignore case, Unix paths do not.
+    private static readonly StringComparison PathComparison =
+        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+    
+    private DocumentViewModel? _activeDocument;
+
+    /// <summary>
+    /// The open documents, in tab order.
+    /// </summary>
+    public ObservableCollection<DocumentViewModel> Documents { get; } = [];
+    
+    /// <summary>True when at least one document is open.</summary>
+    public bool HasDocument => _activeDocument is not null;
+    
+    /// <summary>
+    /// The document the window shows, or null when every tab is closed.
+    /// </summary>
+    public DocumentViewModel? ActiveDocument
+    {
+        get => _activeDocument;
+        set
+        {
+            if (ReferenceEquals(_activeDocument, value))
+                return;
+            _activeDocument = value;
+            RaisePropertyChanged();
+            RaisePropertyChanged(nameof(HasDocument));
+        }
+    }
+    
+    /// <summary>
+    /// Opens an empty document in a new tab and shows it.
+    /// </summary>
+    public DocumentViewModel NewDocument()
+    {
+        return Add(Document.Parse("{}"));
+    }
+    
+    /// <summary>
+    /// Opens a file in a new tab and shows it. A file already open is shown instead.
+    /// </summary>
+    /// <param name="path">The file to read.</param>
+    public DocumentViewModel OpenFile(string path)
+    {
+        string full = Path.GetFullPath(path);
+        foreach (DocumentViewModel open in Documents)
+        {
+            if (open.FilePath is not null && string.Equals(open.FilePath, full, PathComparison))
+            {
+                ActiveDocument = open;
+                return open;
+            }
+        }
+
+        return Add(Document.Open(full));
+    }
+    
+    /// <summary>
+    /// Closes a tab and shows its neighbour.
+    /// </summary>
+    /// <param name="document">The tab to close.</param>
+    public void CloseDocument(DocumentViewModel document)
+    {
+        int index = Documents.IndexOf(document);
+        if (index < 0)
+            return;
+
+        Documents.RemoveAt(index);
+        bool wasActive = ReferenceEquals(_activeDocument, document);
+        document.Dispose();
+
+        if (!wasActive)
+            return;
+        if (Documents.Count == 0)
+        {
+            ActiveDocument = null;
+            return;
+        }
+
+        ActiveDocument = Documents[Math.Min(index, Documents.Count - 1)];
+    }
+    
+    /// <summary>
+    /// Closes every tab.
+    /// </summary>
+    public void Dispose()
+    {
+        foreach (DocumentViewModel document in Documents)
+        {
+            document.Dispose();
+        }
+
+        Documents.Clear();
+        ActiveDocument = null;
+    }
+    
+    // ----------------HELPERS----------------
+
+    private DocumentViewModel Add(Document document)
+    {
+        var form = new DocumentViewModel(document);
+        Documents.Add(form);
+        ActiveDocument = form;
+        return form;
+    }
+}

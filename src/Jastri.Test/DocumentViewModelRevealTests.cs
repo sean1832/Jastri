@@ -92,29 +92,40 @@ public class DocumentViewModelRevealTests
     }
 
     [Fact]
-    public void Reveal_AFieldInANestedRow_ZoomsToTheRowAbove()
+    public void Reveal_AFieldInANestedRow_ZoomsToThatRow()
     {
         using DocumentViewModel form = Sample();
 
         form.Reveal("/servers/1/ports/0/number");
 
-        // the nested list needs a split pane of its own, so the outer row takes the whole page
-        Assert.Equal("/servers/1", form.CurrentPointer);
-        Assert.Equal("web-02", form.LeafLabel);
+        // a second split pane will not fit, so the nested row takes the whole page
+        Assert.Equal("/servers/1/ports/0", form.CurrentPointer);
+        Assert.Equal("ssh", form.LeafLabel);
     }
 
     [Fact]
-    public void Reveal_AFieldInANestedRow_OpensThatRowOnTheNewPage()
+    public void Reveal_AFieldInANestedRow_PutsThatRowsFieldsOnThePage()
     {
         using DocumentViewModel form = Sample();
 
         form.Reveal("/servers/1/ports/0/number");
 
-        var ports = (ListFieldViewModel)form.Fields[1];
-        Assert.Equal("/servers/1/ports", ports.Pointer);
-        Assert.True(ports.IsExpanded);
-        Assert.True(ports.IsSplit);
-        Assert.Equal("/servers/1/ports/0", ports.SelectedItem?.Pointer);
+        Assert.Equal(2, form.Fields.Count);
+        Assert.Equal("/servers/1/ports/0/label", form.Fields[0].Pointer);
+        Assert.Equal("/servers/1/ports/0/number", form.Fields[1].Pointer);
+    }
+
+    [Fact]
+    public void Reveal_AFieldInANestedRow_LeavesEveryStepAboveInTheTrail()
+    {
+        using DocumentViewModel form = Sample();
+
+        form.Reveal("/servers/1/ports/0/number");
+
+        Assert.Equal(2, form.Crumbs.Count);
+        Assert.Equal("", form.Crumbs[0].Pointer);
+        Assert.Equal("/servers/1", form.Crumbs[1].Pointer);
+        Assert.Equal("web-02", form.Crumbs[1].Label);
     }
 
     [Fact]

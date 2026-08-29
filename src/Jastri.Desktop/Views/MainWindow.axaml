@@ -88,8 +88,36 @@
                                     <TextBlock Grid.Column="1" Classes="mono" Text="{Binding ActiveDocument.FileName, TargetNullValue='No file'}"/>
                                 </Grid>
                             </Border>
+                            
+                            <!-- Tree node panel -->
                             <ScrollViewer Classes="panelBody">
-                                <TextBlock Classes="placeholder" Text="Tree, phase 5"/>
+                                <ItemsControl ItemsSource="{Binding ActiveDocument.Nodes}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:TreeNodeViewModel">
+                                            <Button Classes="node" Click="OnNodeClick"
+                                                    Classes.selected="{Binding IsSelected}"
+                                                    Classes.err="{Binding HasError}"
+                                                    Margin="{Binding Depth,
+                                                             Converter={x:Static fields:FieldConverters.NodeIndent}}">
+                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                    <Panel Width="10">
+                                                        <Button Classes="nodeCaret" Click="OnNodeToggle"
+                                                                IsVisible="{Binding HasChildren}">
+                                                            <Path Classes="nodeChevron"
+                                                                  Classes.open="{Binding IsExpanded}"
+                                                                  Data="M 1 1 L 5 5 L 9 1"
+                                                                  Stroke="{StaticResource JastriTextFaintBrush}"
+                                                                  StrokeThickness="1.5" Width="10" Height="6"/>
+                                                        </Button>
+                                                    </Panel>
+                                                    <TextBlock Classes="nodeKey" Text="{Binding Key}"/>
+                                                    <TextBlock Classes="nodeValue" Text="{Binding Preview}"
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                             </ScrollViewer>
                         </DockPanel>
                     </Border>

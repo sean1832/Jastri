@@ -1,4 +1,5 @@
 using System.Globalization;
+using Avalonia;
 using Avalonia.Data.Converters;
 
 namespace Jastri.Desktop.Views.Fields;
@@ -41,4 +42,8 @@ internal static class FieldConverters
     /// <summary>Takes a count and returns true when it is above zero.</summary>
     public static readonly IValueConverter HasAny =
         new FuncValueConverter<int?, bool>(count => count > 0);
+    
+    /// <summary>Takes a tree depth and returns the left margin for that row.</summary>
+    public static readonly IValueConverter NodeIndent =
+        new FuncValueConverter<int, Thickness>(depth => new Thickness(depth * 14, 0, 0, 0));
 }

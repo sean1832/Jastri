@@ -189,6 +189,61 @@
         <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
     </Style>
     
+    <!-- ===== Explorer tree ===== -->
+    <Style Selector="Button.node">
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Left"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.node /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="CornerRadius" Value="4"/>
+        <Setter Property="Padding" Value="8,3"/>
+    </Style>
+    <Style Selector="Button.node:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
+    </Style>
+    <Style Selector="Button.node.selected /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriAccentSoftBrush}"/>
+    </Style>
+    <Style Selector="Button.node TextBlock.nodeKey">
+        <Setter Property="FontSize" Value="12.5"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.node.selected TextBlock.nodeKey">
+        <Setter Property="Foreground" Value="{StaticResource JastriAccentBrush}"/>
+    </Style>
+    <Style Selector="Button.node.err TextBlock.nodeKey">
+        <Setter Property="Foreground" Value="{StaticResource JastriErrorBrush}"/>
+    </Style>
+    <Style Selector="TextBlock.nodeValue">
+        <Setter Property="FontFamily" Value="{StaticResource JastriMonoFontFamily}"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextFaintBrush}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.nodeCaret">
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.nodeCaret /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <!-- The chevron turns when the row opens, the same shape the group header uses. -->
+    <Style Selector="Path.nodeChevron">
+        <Setter Property="RenderTransform" Value="rotate(-90deg)"/>
+    </Style>
+    <Style Selector="Path.nodeChevron.open">
+        <Setter Property="RenderTransform" Value="rotate(0deg)"/>
+    </Style>
+    
     <!-- The path of named steps above the field that broke the rule. -->
     <Style Selector="TextBlock.problemTrail">
         <Setter Property="FontFamily" Value="{StaticResource JastriMonoFontFamily}"/>

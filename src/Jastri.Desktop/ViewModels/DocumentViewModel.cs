@@ -16,6 +16,11 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     private string _currentPointer = string.Empty;
     private string _leafLabel = string.Empty;
     
+    private readonly Dictionary<string, TreeNodeViewModel> _nodesByPointer = [];
+    private readonly HashSet<string> _openNodes = [];
+    private readonly HashSet<string> _problemPointers = [];
+    private string _selectedNode = string.Empty;
+    
     /// <summary>
     /// The pointer of the row the form is showing. Empty means the whole document.
     /// </summary>
@@ -56,6 +61,11 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     public ObservableCollection<ProblemViewModel> Problems { get; } = [];
     
     /// <summary>
+    /// The explorer rows, in file order, with the children of every open row listed under it.
+    /// </summary>
+    public ObservableCollection<TreeNodeViewModel> Nodes { get; } = [];
+    
+    /// <summary>
     /// Builds the form for a document and starts listening for changes.
     /// </summary>
     /// <param name="document">The document to edit.</param>
@@ -64,6 +74,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         _document = document;
         BuildFields();
         RefreshProblems();
+        BuildNodes();
         _document.Changed += OnDocumentChanged;
     }
     
@@ -155,6 +166,36 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         {
             ZoomTo(zoomTarget);
         }
+    }
+    
+    /// <summary>
+    /// Opens or closes one explorer row.
+    /// </summary>
+    /// <param name="node">The row to open or close.</param>
+    public void ToggleNode(TreeNodeViewModel node)
+    {
+        if (!node.HasChildren)
+            return;
+
+        if (!_openNodes.Remove(node.Pointer))
+            _openNodes.Add(node.Pointer);
+
+        BuildNodes();
+    }
+
+    /// <summary>
+    /// Marks one explorer row and puts its field on screen.
+    /// </summary>
+    /// <param name="node">The row the user picked.</param>
+    public void SelectNode(TreeNodeViewModel node)
+    {
+        _selectedNode = node.Pointer;
+        foreach (TreeNodeViewModel row in Nodes)
+        {
+            row.IsSelected = row.Pointer == _selectedNode;
+        }
+
+        Reveal(node.Pointer);
     }
 
     /// <summary>
@@ -296,6 +337,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
             return;
         
         RefreshProblems();
+        RefreshTree(change);
 
         if (change.Target == EditTarget.Schema)
         {
@@ -407,8 +449,10 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     private void RefreshProblems()
     {
         Problems.Clear();
+        _problemPointers.Clear();
         foreach (ValidationError error in _document.Validate())
         {
+            _problemPointers.Add(error.Pointer);
             List<string> labels = LabelTrail(error.Pointer);
             if (labels.Count == 0)
             {
@@ -474,5 +518,77 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         if (cut < 0)
             return "";
         return pointer[..cut];
+    }
+
+    // ----------------NODE----------------
+    // A scalar edit only changes one preview, so the rows stay put and the scroll with them.
+    // Anything else can change the shape of the tree.
+    private void RefreshTree(DocumentChange change)
+    {
+        if (change.Target == EditTarget.Data
+            && _nodesByPointer.TryGetValue(change.Pointer, out TreeNodeViewModel? node))
+        {
+            bool shapeChanged = node.Refresh();
+            if (!shapeChanged && !node.HasChildren)
+            {
+                MarkErrors();
+                return;
+            }
+        }
+
+        BuildNodes();
+    }
+
+    private void BuildNodes()
+    {
+        Nodes.Clear();
+        _nodesByPointer.Clear();
+        AddNodes(_document.Root, "", 0);
+        MarkErrors();
+    }
+    
+    // The tree shows the file, not the schema, so a key with no widget still gets a row.
+    private void AddNodes(JsonNode? parent, string pointer, int depth)
+    {
+        if (parent is JsonObject group)
+        {
+            foreach (KeyValuePair<string, JsonNode?> pair in group)
+            {
+                AddNode(pair.Key, JsonPointer.Child(pointer, pair.Key), pair.Value, depth);
+            }
+            return;
+        }
+
+        if (parent is not JsonArray list)
+            return;
+
+        for (int index = 0; index < list.Count; index++)
+        {
+            string key = index.ToString(CultureInfo.InvariantCulture);
+            AddNode(key, JsonPointer.Child(pointer, key), list[index], depth);
+        }
+    }
+
+    private void AddNode(string key, string pointer, JsonNode? value, int depth)
+    {
+        var node = new TreeNodeViewModel(_document, pointer, key, depth)
+        {
+            IsExpanded = _openNodes.Contains(pointer),
+            IsSelected = pointer == _selectedNode,
+        };
+
+        Nodes.Add(node);
+        _nodesByPointer[pointer] = node;
+
+        if (node.HasChildren && node.IsExpanded)
+            AddNodes(value, pointer, depth + 1);
+    }
+
+    private void MarkErrors()
+    {
+        foreach (TreeNodeViewModel node in Nodes)
+        {
+            node.HasError = _problemPointers.Contains(node.Pointer);
+        }
     }
 }

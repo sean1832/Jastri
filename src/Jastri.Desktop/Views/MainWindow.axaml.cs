@@ -166,6 +166,25 @@ public partial class MainWindow : Window
 
         form.Reveal(form.Problems[0].Pointer);
     }
+    
+    // A tree row opens its field in the form.
+    private void OnNodeClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.DataContext is not TreeNodeViewModel node)
+            return;
+
+        Shell?.ActiveDocument?.SelectNode(node);
+    }
+
+    // The caret sits inside the row, so a click on it must not also pick the row.
+    private void OnNodeToggle(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.DataContext is not TreeNodeViewModel node)
+            return;
+
+        e.Handled = true;
+        Shell?.ActiveDocument?.ToggleNode(node);
+    }
 
     // A closed ComboBox moves its selection on the wheel. Tunnel runs before the control,
     // so hand the wheel to the page scroller and mark it handled.

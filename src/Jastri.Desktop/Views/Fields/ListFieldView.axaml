@@ -57,8 +57,8 @@
                  The row is a slot holding slots, so a drag reaches the template in place. -->
             <StackPanel Spacing="10" IsVisible="{Binding ShowTemplate}">
                 <TextBlock Classes="hint" Text="Row template. A change here lands on every row."/>
-                <fields:FieldSlot x:DataType="vm:GroupFieldViewModel" DataContext="{Binding TemplateRow}">
-                    <ItemsControl ItemsSource="{Binding Children}">
+                <fields:FieldSlot DataContext="{Binding TemplateRow}">
+                    <ItemsControl x:DataType="vm:GroupFieldViewModel" ItemsSource="{Binding Children}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <StackPanel Spacing="15"/>

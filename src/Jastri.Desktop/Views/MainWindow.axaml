@@ -131,7 +131,7 @@
 
                     <GridSplitter Grid.Column="1" Classes="dockSplit"/>
 
-                    <ScrollViewer Grid.Column="2" Classes="workspace">
+                    <ScrollViewer Grid.Column="2" x:Name="Workspace" Classes="workspace">
                         <ContentControl Content="{Binding ActiveDocument}"/>
                     </ScrollViewer>
 

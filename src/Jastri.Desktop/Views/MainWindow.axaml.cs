@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Jastri.Desktop.ViewModels;
 
@@ -155,6 +156,7 @@ public partial class MainWindow : Window
             return;
 
         Shell?.ActiveDocument?.Reveal(problem.Pointer);
+        ScrollToField(problem.Pointer);
     }
 
     // The status bar count opens the first problem.
@@ -164,16 +166,62 @@ public partial class MainWindow : Window
         if (form is null || form.Problems.Count == 0)
             return;
 
-        form.Reveal(form.Problems[0].Pointer);
+        string pointer = form.Problems[0].Pointer;
+        form.Reveal(pointer);
+        ScrollToField(pointer);
     }
-    
+
     // A tree row opens its field in the form.
     private void OnNodeClick(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button button || button.DataContext is not TreeNodeViewModel node)
             return;
 
-        Shell?.ActiveDocument?.SelectNode(node);
+        DocumentViewModel? form = Shell?.ActiveDocument;
+        if (form is null)
+            return;
+
+        form.SelectNode(node);
+        ScrollToField(node.Pointer);
+    }
+
+    // Breathing room above a field parked at the top of the workspace.
+    private const double FieldTopGap = 12;
+
+    // Reveal rebuilds the form, so the visual for the field only exists after the next layout pass.
+    private void ScrollToField(string pointer)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            Control? target = FindField(pointer);
+            if (target is null)
+            {
+                Workspace.ScrollToHome();   // the form zoomed, so the field is the page itself
+                return;
+            }
+
+            Point? position = target.TranslatePoint(default, Workspace);
+            if (position is null)
+                return;
+
+            // the scroller clamps the value, so a field near the end stops short of the top
+            double top = Workspace.Offset.Y + position.Value.Y - FieldTopGap;
+            Workspace.Offset = new Vector(Workspace.Offset.X, top);
+        }, DispatcherPriority.Loaded);
+    }
+
+    // Data context flows down, so the first match is the outermost visual of the field.
+    private Control? FindField(string pointer)
+    {
+        foreach (Visual visual in Workspace.GetVisualDescendants())
+        {
+            if (visual is not Control control || control.DataContext is not FieldViewModel field)
+                continue;
+            if (field.Pointer == pointer)
+                return control;
+        }
+
+        return null;
     }
 
     // The caret sits inside the row, so a click on it must not also pick the row.

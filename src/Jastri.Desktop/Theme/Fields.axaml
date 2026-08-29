@@ -330,6 +330,7 @@
     <Style Selector="ListBox.itemList">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Padding" Value="0"/>
+        <Setter Property="MaxHeight" Value="420"/>
     </Style>
     <Style Selector="ListBox.itemList ListBoxItem">
         <Setter Property="MinHeight" Value="30"/>

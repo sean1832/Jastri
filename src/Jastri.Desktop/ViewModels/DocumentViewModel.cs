@@ -51,6 +51,11 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     public ObservableCollection<FieldViewModel> Fields { get; } = [];
     
     /// <summary>
+    /// Every broken rule in the document, in document order.
+    /// </summary>
+    public ObservableCollection<ValidationError> Problems { get; } = [];
+    
+    /// <summary>
     /// Builds the form for a document and starts listening for changes.
     /// </summary>
     /// <param name="document">The document to edit.</param>
@@ -58,6 +63,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     {
         _document = document;
         BuildFields();
+        RefreshProblems();
         _document.Changed += OnDocumentChanged;
     }
     
@@ -219,6 +225,8 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         // a field is seeding its own missing keys, so the build in progress already covers it
         if (_building)
             return;
+        
+        RefreshProblems();
 
         if (change.Target == EditTarget.Schema)
         {
@@ -324,6 +332,16 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
 
         ZoomTo(pointer);
         return true;
+    }
+    
+    // A rule can break anywhere, not only where the edit landed, so the whole document is checked.
+    private void RefreshProblems()
+    {
+        Problems.Clear();
+        foreach (ValidationError error in _document.Validate())
+        {
+            Problems.Add(error);
+        }
     }
     
     // Every edit can flip the save state and both history flags.

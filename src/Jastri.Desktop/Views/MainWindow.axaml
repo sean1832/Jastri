@@ -7,6 +7,7 @@
         x:Class="Jastri.Desktop.Views.MainWindow"
         x:DataType="vm:ShellViewModel"
         xmlns:fields="using:Jastri.Desktop.Views.Fields"
+        xmlns:core="using:Jastri.Core"
         Title="Jastri"
         Width="1280" Height="800" MinWidth="900" MinHeight="560">
     
@@ -54,7 +55,6 @@
                 </Border>
                 
                 <!-- ===== Toolbar ===== -->
-                
                 <Border Grid.Row="2" Classes="toolbar">
                     <StackPanel Orientation="Horizontal" Spacing="4">
                         <Button Classes="tool" Content="New" Click="OnNew"/>
@@ -109,16 +109,31 @@
                                     <TextBlock Classes="placeholder" Text="Settings, phase 6"/>
                                 </ScrollViewer>
                             </DockPanel>
-
+                            
+                            <!-- Problems -->
                             <DockPanel Grid.Row="1">
                                 <Border DockPanel.Dock="Top" Classes="panelHead stacked">
                                     <Grid ColumnDefinitions="*,Auto">
                                         <TextBlock Classes="panelHead" Text="PROBLEMS"/>
-                                        <TextBlock Grid.Column="1" Classes="mono" Text="0"/>
+                                        <TextBlock Grid.Column="1" Classes="mono"
+                                                   Text="{Binding ActiveDocument.Problems.Count, FallbackValue=0}"/>
                                     </Grid>
                                 </Border>
                                 <ScrollViewer Classes="panelBody">
-                                    <TextBlock Classes="placeholder" Text="Problems, phase 4"/>
+                                    <ItemsControl ItemsSource="{Binding ActiveDocument.Problems}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="core:ValidationError">
+                                                <Border Classes="problem">
+                                                    <StackPanel Spacing="3">
+                                                        <TextBlock Classes="mono"
+                                                                   Text="{Binding Pointer, Converter={x:Static fields:FieldConverters.PointerLabel}}"/>
+                                                        <TextBlock Classes="problemText" TextWrapping="Wrap"
+                                                                   Text="{Binding Message}"/>
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
                                 </ScrollViewer>
                             </DockPanel>
                         </Grid>
@@ -130,7 +145,11 @@
                     <Grid ColumnDefinitions="Auto,Auto,*,Auto">
                         <TextBlock Grid.Column="0" Classes="mono"
                                    Text="{Binding ActiveDocument.CurrentPointer, Converter={x:Static fields:FieldConverters.PointerLabel}}"/>
-                        <TextBlock Grid.Column="1" Classes="status" Text="No problems" Margin="16,0,0,0"/>
+                        <TextBlock Grid.Column="1" Classes="status" Margin="16,0,0,0"
+                                   Classes.bad="{Binding ActiveDocument.Problems.Count,
+                                                 Converter={x:Static fields:FieldConverters.HasAny}}"
+                                   Text="{Binding ActiveDocument.Problems.Count,
+                                          Converter={x:Static fields:FieldConverters.ProblemSummary}}"/>
                         <TextBlock Grid.Column="3" Classes="mono" Text="UTF-8 . Indented"/>
                     </Grid>
                 </Border>

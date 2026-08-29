@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia.Data.Converters;
 
 namespace Jastri.Desktop.Views.Fields;
@@ -25,4 +26,19 @@ internal static class FieldConverters
                 return "/";
             return pointer;
         });
+    
+    /// <summary>Takes a problem count and returns the status bar wording.</summary>
+    public static readonly IValueConverter ProblemSummary =
+        new FuncValueConverter<int?, string>(count =>
+        {
+            if (count is null || count == 0)
+                return "No problems";
+            if (count == 1)
+                return "1 problem";
+            return count.Value.ToString(CultureInfo.InvariantCulture) + " problems";
+        });
+
+    /// <summary>Takes a count and returns true when it is above zero.</summary>
+    public static readonly IValueConverter HasAny =
+        new FuncValueConverter<int?, bool>(count => count > 0);
 }

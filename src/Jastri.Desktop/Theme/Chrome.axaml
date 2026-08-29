@@ -168,7 +168,21 @@
         <Setter Property="Foreground" Value="{StaticResource JastriTextDimBrush}"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
-
+    
+    <!-- ===== Problems panel ===== -->
+    <Style Selector="Border.problem">
+        <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriErrorBrush}"/>
+        <Setter Property="BorderThickness" Value="2,0,0,0"/>
+        <Setter Property="CornerRadius" Value="3"/>
+        <Setter Property="Padding" Value="8,6"/>
+        <Setter Property="Margin" Value="0,0,0,6"/>
+    </Style>
+    <Style Selector="TextBlock.problemText">
+        <Setter Property="FontSize" Value="{StaticResource JastriFontSizeSmall}"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
+    </Style>
+    
     <!-- ===== Workspace ===== -->
     <Style Selector="ScrollViewer.workspace">
         <Setter Property="Background" Value="{StaticResource JastriChromeBrush}"/>
@@ -229,6 +243,10 @@
         <Setter Property="FontSize" Value="{StaticResource JastriFontSizeSmall}"/>
         <Setter Property="Foreground" Value="{StaticResource JastriTextDimBrush}"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    
+    <Style Selector="TextBlock.status.bad">
+        <Setter Property="Foreground" Value="{StaticResource JastriErrorBrush}"/>
     </Style>
 
     <!-- ===== Shared text ===== -->

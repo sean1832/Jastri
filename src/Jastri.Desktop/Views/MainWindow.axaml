@@ -164,10 +164,37 @@
                             <DockPanel DockPanel.Dock="Top" Height="300"
                                        IsVisible="{Binding IsDesignMode}">
                                 <Border DockPanel.Dock="Top" Classes="panelHead">
-                                    <TextBlock Classes="panelHead" Text="FIELD SETTINGS"/>
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Classes="panelHead" Text="FIELD SETTINGS"/>
+                                        <TextBlock Grid.Column="1" Classes="mono"
+                                                   Text="{Binding ActiveDocument.Settings.Pointer}"/>
+                                    </Grid>
                                 </Border>
                                 <ScrollViewer Classes="panelBody">
-                                    <TextBlock Classes="placeholder" Text="Settings, phase 6"/>
+                                    <Panel>
+                                        <TextBlock Classes="placeholder" TextWrapping="Wrap"
+                                                   Text="Pick a field in the form or the tree"
+                                                   IsVisible="{Binding !ActiveDocument.HasSettings, FallbackValue=True}"/>
+                                        <ContentControl Content="{Binding ActiveDocument.Settings}">
+                                            <ContentControl.ContentTemplate>
+                                                <DataTemplate x:DataType="vm:FieldSettingsViewModel">
+                                                    <StackPanel Spacing="14">
+                                                        <StackPanel Spacing="6">
+                                                            <TextBlock Classes="fieldLabel" Text="Label"/>
+                                                            <TextBox Classes="field" Text="{Binding Label}"
+                                                                     Watermark="{Binding Key}"/>
+                                                        </StackPanel>
+                                                        <StackPanel Spacing="6">
+                                                            <TextBlock Classes="fieldLabel" Text="Description"/>
+                                                            <TextBox Classes="field multiline"
+                                                                     Text="{Binding Description}"
+                                                                     Watermark="No hint"/>
+                                                        </StackPanel>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ContentControl.ContentTemplate>
+                                        </ContentControl>
+                                    </Panel>
                                 </ScrollViewer>
                             </DockPanel>
 

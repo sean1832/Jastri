@@ -21,6 +21,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     private readonly HashSet<string> _problemPointers = [];
     private string _selectedNode = string.Empty;
     private bool _isDesignMode;
+    private FieldSettingsViewModel? _settings;
     
     /// <summary>
     /// The pointer of the row the form is showing. Empty means the whole document.
@@ -45,6 +46,9 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
 
     /// <summary>True when there is an edit to put back.</summary>
     public bool CanRedo => _document.CanRedo;
+    
+    /// <summary>True when a field is picked, so the settings panel has something to show.</summary>
+    public bool HasSettings => _settings is not null;
     
     /// <summary>
     /// The steps above the shown row, oldest first. Empty at the root.
@@ -119,6 +123,20 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
             _isDesignMode = value;
             RaisePropertyChanged();
             MarkEyes();
+        }
+    }
+    
+    /// <summary>The authoring settings for the picked field, or null when none is picked.</summary>
+    public FieldSettingsViewModel? Settings
+    {
+        get => _settings;
+        private set
+        {
+            if (ReferenceEquals(_settings, value))
+                return;
+            _settings = value;
+            RaisePropertyChanged();
+            RaisePropertyChanged(nameof(HasSettings));
         }
     }
     
@@ -207,6 +225,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     public void SelectNode(TreeNodeViewModel node)
     {
         _selectedNode = node.Pointer;
+        SelectField(node.Pointer);
 
         if (node.HasChildren && _openNodes.Add(node.Pointer))
         {
@@ -221,6 +240,22 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         }
 
         Reveal(node.Pointer);
+    }
+    
+    /// <summary>
+    /// Shows the authoring settings for one field.
+    /// </summary>
+    /// <param name="pointer">The JSON Pointer of the field. A pointer with no schema clears the panel.</param>
+    public void SelectField(string pointer)
+    {
+        if (!TrySchemaPointer(pointer, out string schemaPointer))
+        {
+            Settings = null;
+            return;
+        }
+
+        string[] steps = JsonPointer.Parse(pointer);
+        Settings = new FieldSettingsViewModel(_document, pointer, schemaPointer, steps[^1]);
     }
 
     public void ToggleHidden(TreeNodeViewModel node)
@@ -280,9 +315,10 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     // step is the one item schema every row shares.
     private bool TrySchemaPointer(string dataPointer, out string schemaPointer)
     {
-        schemaPointer = string.Empty;
+        schemaPointer = "";
         FieldSchema? schema = _document.Schema;
-        string walked = string.Empty;
+        string walked = "";
+        bool endsOnKey = false;
 
         foreach (string segment in JsonPointer.Parse(dataPointer))
         {
@@ -290,17 +326,25 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
                 return false;
 
             if (schema.Kind == FieldKind.Object)
+            {
                 schemaPointer = JsonPointer.Child(schemaPointer + "/properties", segment);
+                endsOnKey = true;
+            }
             else if (schema.Kind == FieldKind.Array)
+            {
                 schemaPointer = schemaPointer + "/items";
+                endsOnKey = false;
+            }
             else
+            {
                 return false;
+            }
 
             walked = JsonPointer.Child(walked, segment);
             schema = _document.FindSchema(walked);
         }
 
-        return schema is not null;
+        return schema is not null && endsOnKey;
     }
     
     private void BuildFields()
@@ -425,6 +469,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
 
         if (change.Target == EditTarget.Schema)
         {
+            _settings?.Refresh();
             BuildFields();
             return;
         }

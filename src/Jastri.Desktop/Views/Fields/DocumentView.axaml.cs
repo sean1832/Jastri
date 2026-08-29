@@ -1,5 +1,8 @@
-﻿using Avalonia.Controls;
+﻿using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Jastri.Desktop.ViewModels;
 
 
@@ -10,6 +13,7 @@ public partial class DocumentView : UserControl
     public DocumentView()
     {
         InitializeComponent();
+        AddHandler(PointerPressedEvent, OnFieldPressed, RoutingStrategies.Tunnel);
     }
     
     // A crumb jumps the form back up the path.
@@ -19,5 +23,21 @@ public partial class DocumentView : UserControl
             return;
         if (DataContext is DocumentViewModel form)
             form.ZoomTo(crumb.Pointer);
+    }
+    
+    // Tunnel, so a click that lands on an input still names the field that input belongs to.
+    private void OnFieldPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (DataContext is not DocumentViewModel form || !form.IsDesignMode)
+            return;
+
+        for (Visual? node = e.Source as Visual; node is not null; node = node.GetVisualParent())
+        {
+            if (node is StyledElement { DataContext: FieldViewModel field })
+            {
+                form.SelectField(field.Pointer);
+                return;
+            }
+        }
     }
 }

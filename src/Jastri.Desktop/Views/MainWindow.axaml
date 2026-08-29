@@ -68,10 +68,14 @@
                         <Button Classes="tool" Content="Redo" Click="OnRedo"
                                 IsEnabled="{Binding ActiveDocument.CanRedo, TargetNullValue=False, FallbackValue=False}"/>
                         <Border Classes="divider"/>
+                        
+                        <!-- Edit / Design (segment group) -->
                         <Border Classes="segmentGroup">
                             <StackPanel Orientation="Horizontal" Spacing="2">
-                                <Button Classes="segment on" Content="Edit"/>
-                                <Button Classes="segment" Content="Design"/>
+                                <Button Classes="segment" Classes.on="{Binding IsEditMode}"
+                                        Content="Edit" Click="OnEditMode"/>
+                                <Button Classes="segment" Classes.on="{Binding IsDesignMode}"
+                                        Content="Design" Click="OnDesignMode"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -110,7 +114,7 @@
                                                 <DockPanel LastChildFill="True">
                                                     <Button Classes="nodeEye" DockPanel.Dock="Right"
                                                             Click="OnNodeHide"
-                                                            IsVisible="{Binding CanHide}"
+                                                            IsVisible="{Binding ShowEye}"
                                                             ToolTip.Tip="Show or hide this field in the form">
                                                         <Panel Width="14" Height="14">
                                                             <Path Classes="eyeMark" Width="14" Height="14"
@@ -155,14 +159,10 @@
 
                     <!-- Right dock -->
                     <Border Grid.Column="4" Classes="dock right">
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="*" MinHeight="120"/>
-                                <RowDefinition Height="4"/>
-                                <RowDefinition Height="180" MinHeight="100" MaxHeight="480"/>
-                            </Grid.RowDefinitions>
-                            <!-- Field Settings -->
-                            <DockPanel Grid.Row="0">
+                        <DockPanel>
+                            <!-- Field settings, design mode only -->
+                            <DockPanel DockPanel.Dock="Top" Height="300"
+                                       IsVisible="{Binding IsDesignMode}">
                                 <Border DockPanel.Dock="Top" Classes="panelHead">
                                     <TextBlock Classes="panelHead" Text="FIELD SETTINGS"/>
                                 </Border>
@@ -170,11 +170,9 @@
                                     <TextBlock Classes="placeholder" Text="Settings, phase 6"/>
                                 </ScrollViewer>
                             </DockPanel>
-                            
-                            <GridSplitter Grid.Row="1" Classes="panelSplit"/>
 
                             <!-- Problems -->
-                            <DockPanel Grid.Row="2">
+                            <DockPanel>
                                 <Border DockPanel.Dock="Top" Classes="panelHead stacked">
                                     <Grid ColumnDefinitions="*,Auto">
                                         <TextBlock Classes="panelHead" Text="PROBLEMS"/>
@@ -201,7 +199,7 @@
                                     </ItemsControl>
                                 </ScrollViewer>
                             </DockPanel>
-                        </Grid>
+                        </DockPanel>
                     </Border>
                 </Grid>
                 

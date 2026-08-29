@@ -12,6 +12,7 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
     
     private DocumentViewModel? _activeDocument;
+    private bool _isDesignMode;
 
     /// <summary>
     /// The open documents, in tab order.
@@ -20,6 +21,9 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
     
     /// <summary>True when at least one document is open.</summary>
     public bool HasDocument => _activeDocument is not null;
+    
+    /// <summary>True when the form is the only thing on screen.</summary>
+    public bool IsEditMode => !_isDesignMode;
     
     /// <summary>
     /// The document the window shows, or null when every tab is closed.
@@ -36,7 +40,25 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
             RaisePropertyChanged(nameof(HasDocument));
         }
     }
-    
+
+    public bool IsDesignMode
+    {
+        get => _isDesignMode;
+        set
+        {
+            if (_isDesignMode == value)
+                return;
+            _isDesignMode = value;
+            RaisePropertyChanged();
+            RaisePropertyChanged(nameof(IsEditMode));
+            
+            foreach (DocumentViewModel document in Documents)
+            {
+                document.IsDesignMode = value;
+            }
+        }
+    }
+
     /// <summary>
     /// Opens an empty document in a new tab and shows it.
     /// </summary>
@@ -105,7 +127,7 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
     
     public DocumentViewModel AddDocument(Document document)
     {
-        var form = new DocumentViewModel(document);
+        var form = new DocumentViewModel(document) { IsDesignMode = _isDesignMode };
         Documents.Add(form);
         ActiveDocument = form;
         return form;

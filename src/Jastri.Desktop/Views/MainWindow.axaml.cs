@@ -242,6 +242,18 @@ public partial class MainWindow : Window
         e.Handled = true;
         Shell?.ActiveDocument?.ToggleHidden(node);
     }
+    
+    private void OnEditMode(object? sender, RoutedEventArgs e)
+    {
+        if (Shell is not null)
+            Shell.IsDesignMode = false;
+    }
+
+    private void OnDesignMode(object? sender, RoutedEventArgs e)
+    {
+        if (Shell is not null)
+            Shell.IsDesignMode = true;
+    }
 
     // A closed ComboBox moves its selection on the wheel. Tunnel runs before the control,
     // so hand the wheel to the page scroller and mark it handled.

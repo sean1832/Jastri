@@ -20,6 +20,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     private readonly HashSet<string> _openNodes = [];
     private readonly HashSet<string> _problemPointers = [];
     private string _selectedNode = string.Empty;
+    private bool _isDesignMode;
     
     /// <summary>
     /// The pointer of the row the form is showing. Empty means the whole document.
@@ -103,6 +104,21 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
                 return;
             _leafLabel = value;
             RaisePropertyChanged();
+        }
+    }
+    
+    /// <summary>True when the authoring tools are on screen.</summary>
+    /// <remarks>App wide, so the mode does not change when the user picks another tab.</remarks>
+    public bool IsDesignMode
+    {
+        get => _isDesignMode;
+        set
+        {
+            if (_isDesignMode == value)
+                return;
+            _isDesignMode = value;
+            RaisePropertyChanged();
+            MarkEyes();
         }
     }
     
@@ -249,6 +265,14 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         {
             if (field is IDisposable disposable)
                 disposable.Dispose();
+        }
+    }
+    
+    private void MarkEyes()
+    {
+        foreach (TreeNodeViewModel node in Nodes)
+        {
+            node.ShowEye = _isDesignMode && node.CanHide;
         }
     }
     
@@ -605,6 +629,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         _nodesByPointer.Clear();
         AddNodes(_document.Root, "", 0);
         MarkErrors();
+        MarkEyes();
     }
     
     private void AddNodes(JsonNode? parent, string pointer, int depth)

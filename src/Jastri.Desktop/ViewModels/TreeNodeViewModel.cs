@@ -15,6 +15,7 @@ public sealed class TreeNodeViewModel : ViewModelBase
     private bool _isSelected;
     private bool _hasError;
     private bool _isHidden;
+    private bool _showEye;
     
     /// <summary>The JSON Pointer of the value this row shows.</summary>
     public string Pointer { get; }
@@ -123,6 +124,19 @@ public sealed class TreeNodeViewModel : ViewModelBase
             if (_hasError == value)
                 return;
             _hasError = value;
+            RaisePropertyChanged();
+        }
+    }
+    
+    /// <summary>True when the row offers the hide toggle.</summary>
+    public bool ShowEye
+    {
+        get => _showEye;
+        set
+        {
+            if (_showEye == value)
+                return;
+            _showEye = value;
             RaisePropertyChanged();
         }
     }

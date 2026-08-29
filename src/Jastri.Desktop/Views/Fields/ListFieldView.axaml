@@ -83,7 +83,7 @@
 
             <!-- Split: thin bar list on the left, the open row on the right. -->
             <Grid ColumnDefinitions="180,14,*" IsVisible="{Binding IsSplit}">
-                <DockPanel Grid.Column="0">
+                <DockPanel Grid.Column="0" VerticalAlignment="Top">
                     <Button DockPanel.Dock="Bottom" Classes="browse" HorizontalAlignment="Stretch"
                             IsVisible="{Binding CanAdd}" Click="OnAddItem">
                         <LucideIcon Kind="Plus" Size="14"/>

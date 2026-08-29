@@ -270,6 +270,43 @@
         <Setter Property="RenderTransform" Value="rotate(0deg)"/>
     </Style>
     
+    <!-- The eye stays out of the way until the row is under the pointer, or the field is off. -->
+    <Style Selector="Button.nodeEye">
+        <Setter Property="Width" Value="18"/>
+        <Setter Property="Height" Value="18"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Margin" Value="4,0,2,0"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Opacity" Value="0"/>
+    </Style>
+    <Style Selector="Button.nodeEye /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="CornerRadius" Value="3"/>
+    </Style>
+    <Style Selector="Button.nodeEye:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriLineBrush}"/>
+    </Style>
+    <Style Selector="Button.node:pointerover Button.nodeEye">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="Button.node.off Button.nodeEye">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="Path.eyeMark">
+        <Setter Property="Stroke" Value="{StaticResource JastriTextFaintBrush}"/>
+        <Setter Property="StrokeThickness" Value="1.2"/>
+    </Style>
+    <Style Selector="Button.node.off StackPanel.nodeText">
+        <Setter Property="Opacity" Value="0.4"/>
+    </Style>
+    
     <!-- The path of named steps above the field that broke the rule. -->
     <Style Selector="TextBlock.problemTrail">
         <Setter Property="FontFamily" Value="{StaticResource JastriMonoFontFamily}"/>

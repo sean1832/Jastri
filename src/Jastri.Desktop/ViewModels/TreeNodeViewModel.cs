@@ -14,6 +14,7 @@ public sealed class TreeNodeViewModel : ViewModelBase
     private bool _isExpanded;
     private bool _isSelected;
     private bool _hasError;
+    private bool _isHidden;
     
     /// <summary>The JSON Pointer of the value this row shows.</summary>
     public string Pointer { get; }
@@ -24,6 +25,10 @@ public sealed class TreeNodeViewModel : ViewModelBase
     /// <summary>How many steps below the root this row sits.</summary>
     public int Depth { get; }
     
+    /// <summary>True when the row names an object key, so the form can drop it.</summary>
+    /// <remarks>An array row shares one item schema, so hiding it would hide every row.</remarks>
+    public bool CanHide { get; }
+    
     /// <summary>
     /// Creates one row and reads its value.
     /// </summary>
@@ -31,12 +36,14 @@ public sealed class TreeNodeViewModel : ViewModelBase
     /// <param name="pointer">The JSON Pointer of the value.</param>
     /// <param name="key">The key, or the index when the parent is an array.</param>
     /// <param name="depth">How many steps below the root the row sits.</param>
-    public TreeNodeViewModel(Document document, string pointer, string key, int depth)
+    /// <param name="canHide">True when the parent is an object.</param>
+    public TreeNodeViewModel(Document document, string pointer, string key, int depth, bool canHide)
     {
         _document = document;
         Pointer = pointer;
         Key = key;
         Depth = depth;
+        CanHide = canHide;
         Refresh();
     }
     
@@ -91,6 +98,21 @@ public sealed class TreeNodeViewModel : ViewModelBase
             RaisePropertyChanged();
         }
     }
+    
+    /// <summary>
+    /// True when the schema keeps this field out of the form.
+    /// </summary>
+    public bool IsHidden
+    {
+        get => _isHidden;
+        private set
+        {
+            if (_isHidden == value)
+                return;
+            _isHidden = value;
+            RaisePropertyChanged();
+        }
+    }
 
     /// <summary>True when a rule is broken at this pointer.</summary>
     public bool HasError
@@ -116,6 +138,7 @@ public sealed class TreeNodeViewModel : ViewModelBase
 
         HasChildren = value is JsonObject or JsonArray;
         Preview = Describe(value);
+        IsHidden = CanHide && _document.FindSchema(Pointer)?.Hidden == true;
 
         return HasChildren != had;
     }

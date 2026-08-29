@@ -207,6 +207,30 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         Reveal(node.Pointer);
     }
 
+    public void ToggleHidden(TreeNodeViewModel node)
+    {
+        if (!node.CanHide)
+            return;
+        if (!TrySchemaPointer(node.Pointer, out string schemaPointer))
+            return;
+        
+        string flag = JsonPointer.Child(schemaPointer, "x-hidden");
+        bool present = JsonPointer.TryResolve(_document.SchemaRoot, flag, out _);
+
+        // absent means shown, so showing a field drops the key rather than writing false
+        if (node.IsHidden)
+        {
+            if (present)
+                _document.Remove(flag, EditTarget.Schema);
+            return;
+        }
+
+        if (present)
+            _document.Set(flag, JsonValue.Create(true), EditTarget.Schema);
+        else
+            _document.Insert(flag, JsonValue.Create(true), EditTarget.Schema);
+    }
+
     /// <summary>
     /// Stops listening. Call this when the tab closes.
     /// </summary>
@@ -226,6 +250,33 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
             if (field is IDisposable disposable)
                 disposable.Dispose();
         }
+    }
+    
+    // Names the schema node behind a data pointer. An object step is a property, an array
+    // step is the one item schema every row shares.
+    private bool TrySchemaPointer(string dataPointer, out string schemaPointer)
+    {
+        schemaPointer = string.Empty;
+        FieldSchema? schema = _document.Schema;
+        string walked = string.Empty;
+
+        foreach (string segment in JsonPointer.Parse(dataPointer))
+        {
+            if (schema is null)
+                return false;
+
+            if (schema.Kind == FieldKind.Object)
+                schemaPointer = JsonPointer.Child(schemaPointer + "/properties", segment);
+            else if (schema.Kind == FieldKind.Array)
+                schemaPointer = schemaPointer + "/items";
+            else
+                return false;
+
+            walked = JsonPointer.Child(walked, segment);
+            schema = _document.FindSchema(walked);
+        }
+
+        return schema is not null;
     }
     
     private void BuildFields()
@@ -556,14 +607,13 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         MarkErrors();
     }
     
-    // The tree shows the file, not the schema, so a key with no widget still gets a row.
     private void AddNodes(JsonNode? parent, string pointer, int depth)
     {
         if (parent is JsonObject group)
         {
             foreach (KeyValuePair<string, JsonNode?> pair in group)
             {
-                AddNode(pair.Key, JsonPointer.Child(pointer, pair.Key), pair.Value, depth);
+                AddNode(pair.Key, JsonPointer.Child(pointer, pair.Key), pair.Value, depth, canHide: true);
             }
             return;
         }
@@ -574,13 +624,13 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         for (int index = 0; index < list.Count; index++)
         {
             string key = index.ToString(CultureInfo.InvariantCulture);
-            AddNode(key, JsonPointer.Child(pointer, key), list[index], depth);
+            AddNode(key, JsonPointer.Child(pointer, key), list[index], depth, canHide: false);
         }
     }
 
-    private void AddNode(string key, string pointer, JsonNode? value, int depth)
+    private void AddNode(string key, string pointer, JsonNode? value, int depth, bool canHide)
     {
-        var node = new TreeNodeViewModel(_document, pointer, key, depth)
+        var node = new TreeNodeViewModel(_document, pointer, key, depth, canHide)
         {
             IsExpanded = _openNodes.Contains(pointer),
             IsSelected = pointer == _selectedNode,

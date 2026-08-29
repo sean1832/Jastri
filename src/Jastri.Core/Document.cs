@@ -91,6 +91,19 @@ public sealed class Document
     /// Gets the root node of the JSON document.
     /// </summary>
     public JsonNode Root => _root;
+    
+    /// <summary>
+    /// Gets the root node of the schema, inferring one when the document has none.
+    /// </summary>
+    /// <remarks>Read only. Write through the four mutators with the schema target.</remarks>
+    public JsonNode SchemaRoot
+    {
+        get
+        {
+            _schemaRoot ??= SchemaInference.Infer(_root);
+            return _schemaRoot;
+        }
+    }
 
     /// <summary>
     /// Gets a value indicating whether an undo operation is available.

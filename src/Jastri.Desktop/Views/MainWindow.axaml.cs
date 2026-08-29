@@ -233,6 +233,15 @@ public partial class MainWindow : Window
         e.Handled = true;
         Shell?.ActiveDocument?.ToggleNode(node);
     }
+    
+    private void OnNodeHide(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.DataContext is not TreeNodeViewModel node)
+            return;
+
+        e.Handled = true;
+        Shell?.ActiveDocument?.ToggleHidden(node);
+    }
 
     // A closed ComboBox moves its selection on the wheel. Tunnel runs before the control,
     // so hand the wheel to the page scroller and mark it handled.

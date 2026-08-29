@@ -104,23 +104,41 @@
                                             <Button Classes="node" Click="OnNodeClick"
                                                     Classes.selected="{Binding IsSelected}"
                                                     Classes.err="{Binding HasError}"
+                                                    Classes.off="{Binding IsHidden}"
                                                     Margin="{Binding Depth,
                                                              Converter={x:Static fields:FieldConverters.NodeIndent}}">
-                                                <StackPanel Orientation="Horizontal" Spacing="4">
-                                                    <Panel Width="18">
-                                                        <Button Classes="nodeCaret" Click="OnNodeToggle"
-                                                                IsVisible="{Binding HasChildren}">
-                                                            <Path Classes="nodeChevron"
-                                                                  Classes.open="{Binding IsExpanded}"
-                                                                  Data="M 1 1 L 5 5 L 9 1"
-                                                                  Stroke="{StaticResource JastriTextFaintBrush}"
-                                                                  StrokeThickness="1.5" Width="10" Height="6"/>
-                                                        </Button>
-                                                    </Panel>
-                                                    <TextBlock Classes="nodeKey" Text="{Binding Key}"/>
-                                                    <TextBlock Classes="nodeValue" Text="{Binding Preview}"
-                                                               TextTrimming="CharacterEllipsis"/>
-                                                </StackPanel>
+                                                <DockPanel LastChildFill="True">
+                                                    <Button Classes="nodeEye" DockPanel.Dock="Right"
+                                                            Click="OnNodeHide"
+                                                            IsVisible="{Binding CanHide}"
+                                                            ToolTip.Tip="Show or hide this field in the form">
+                                                        <Panel Width="14" Height="14">
+                                                            <Path Classes="eyeMark" Width="14" Height="14"
+                                                                  Data="M 1 7 C 3.5 3, 10.5 3, 13 7 C 10.5 11, 3.5 11, 1 7 Z"/>
+                                                            <Ellipse Width="3.4" Height="3.4"
+                                                                     HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                     Fill="{StaticResource JastriTextFaintBrush}"/>
+                                                            <Path Classes="eyeMark" Width="14" Height="14"
+                                                                  Data="M 2.5 11.5 L 11.5 2.5"
+                                                                  IsVisible="{Binding IsHidden}"/>
+                                                        </Panel>
+                                                    </Button>
+                                                    <StackPanel Classes="nodeText" Orientation="Horizontal" Spacing="4">
+                                                        <Panel Width="18">
+                                                            <Button Classes="nodeCaret" Click="OnNodeToggle"
+                                                                    IsVisible="{Binding HasChildren}">
+                                                                <Path Classes="nodeChevron"
+                                                                      Classes.open="{Binding IsExpanded}"
+                                                                      Data="M 1 1 L 5 5 L 9 1"
+                                                                      Stroke="{StaticResource JastriTextFaintBrush}"
+                                                                      StrokeThickness="1.5" Width="10" Height="6"/>
+                                                            </Button>
+                                                        </Panel>
+                                                        <TextBlock Classes="nodeKey" Text="{Binding Key}"/>
+                                                        <TextBlock Classes="nodeValue" Text="{Binding Preview}"
+                                                                   TextTrimming="CharacterEllipsis"/>
+                                                    </StackPanel>
+                                                </DockPanel>
                                             </Button>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>

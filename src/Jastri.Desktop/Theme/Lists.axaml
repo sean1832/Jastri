@@ -1,0 +1,225 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Design.PreviewWith>
+        <Border Padding="20" Background="{StaticResource JastriPanelBrush}">
+            <Border Classes="listCard" Width="240">
+                <StackPanel>
+                    <Border Classes="listRow">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBox Classes="field inline" Text="First item"/>
+                            <StackPanel Grid.Column="1" Classes="rowActions" Orientation="Horizontal" Spacing="2">
+                                <Button Classes="rowAction" Content="X"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    <Button Classes="listAdd" Content="+ Add item"/>
+                </StackPanel>
+            </Border>
+        </Border>
+    </Design.PreviewWith>
+
+    <!-- A folding group of nested fields. -->
+    <Style Selector="Expander.group">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
+    </Style>
+    <Style Selector="Expander.group /template/ ToggleButton#ExpanderHeader">
+        <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="MinHeight" Value="34"/>
+        <Setter Property="Padding" Value="12,0"/>
+    </Style>
+    <Style Selector="Expander.group /template/ Border#ExpanderContent">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="14,14,14,16"/>
+    </Style>
+
+    <!-- The small buttons beside a list row. -->
+    <Style Selector="Button.rowAction">
+        <Setter Property="Width" Value="26"/>
+        <Setter Property="Height" Value="26"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
+    </Style>
+    <Style Selector="Button.rowAction /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextDimBrush}"/>
+    </Style>
+    <Style Selector="Button.rowAction:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
+    </Style>
+    <Style Selector="Button.rowAction.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="BorderBrush" Value="{StaticResource JastriErrorBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriErrorBrush}"/>
+    </Style>
+
+    <!-- The wrap switch inside a list row. Looks like the other row buttons. -->
+    <Style Selector="ToggleButton.rowAction">
+        <Setter Property="Width" Value="26"/>
+        <Setter Property="Height" Value="26"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
+    </Style>
+    <Style Selector="ToggleButton.rowAction /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextDimBrush}"/>
+    </Style>
+    <Style Selector="ToggleButton.rowAction:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
+    </Style>
+    <Style Selector="ToggleButton.rowAction:checked /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriAccentBrush}"/>
+    </Style>
+
+    <Style Selector="Border.listRow ToggleButton.rowAction">
+        <Setter Property="Opacity" Value="0"/>
+    </Style>
+    <Style Selector="Border.listRow:pointerover ToggleButton.rowAction">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="Border.listRow:focus-within ToggleButton.rowAction">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="Border.listRow ToggleButton.rowAction:checked">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+
+    <!-- The full-width bar of one object row in the list overview. -->
+    <Style Selector="Button.itemBar">
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="MinHeight" Value="32"/>
+        <Setter Property="Padding" Value="10,0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
+    </Style>
+    <Style Selector="Button.itemBar /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
+    </Style>
+    <Style Selector="Button.itemBar:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
+    </Style>
+
+    <!-- The thin bar list on the left of a list's split view. -->
+    <Style Selector="ListBox.itemList">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="MaxHeight" Value="420"/>
+    </Style>
+    <Style Selector="ListBox.itemList ListBoxItem">
+        <Setter Property="MinHeight" Value="30"/>
+        <Setter Property="Padding" Value="8,4"/>
+        <Setter Property="Margin" Value="0,0,0,4"/>
+        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="ListBox.itemList ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
+    </Style>
+    <Style Selector="ListBox.itemList ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
+    </Style>
+
+    <!-- The open row on the right of a list's split view. -->
+    <Style Selector="Border.detailPane">
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
+        <Setter Property="BorderThickness" Value="1,0,0,0"/>
+        <Setter Property="Padding" Value="14,0,0,0"/>
+    </Style>
+
+    <!-- The card that holds a primitive list. -->
+    <Style Selector="Border.listCard">
+        <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
+        <Setter Property="ClipToBounds" Value="True"/>
+    </Style>
+
+    <!-- One row in the card. A thin line under each row divides it from the next. -->
+    <Style Selector="Border.listRow">
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineSoftBrush}"/>
+        <Setter Property="BorderThickness" Value="0,0,0,1"/>
+        <Setter Property="Padding" Value="10,1,6,1"/>
+        <Setter Property="MinHeight" Value="34"/>
+    </Style>
+    <Style Selector="Border.listRow:focus-within">
+        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
+    </Style>
+
+    <!-- Row buttons hide until the pointer or focus is on the row. -->
+    <Style Selector="Border.listRow StackPanel.rowActions">
+        <Setter Property="Opacity" Value="0"/>
+    </Style>
+    <Style Selector="Border.listRow:pointerover StackPanel.rowActions">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="Border.listRow:focus-within StackPanel.rowActions">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+
+    <!-- An input inside a row draws no box of its own. -->
+    <Style Selector="TextBox.field.inline">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="CornerRadius" Value="0"/>
+    </Style>
+    <Style Selector="TextBox.field.inline /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+    </Style>
+    <Style Selector="TextBox.field.inline:pointerover /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+    </Style>
+    <Style Selector="TextBox.field.inline:focus /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+    </Style>
+    <Style Selector="NumericUpDown.field.inline">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+
+    <!-- The Add row at the bottom of the card. -->
+    <Style Selector="Button.listAdd">
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Left"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="MinHeight" Value="30"/>
+        <Setter Property="Padding" Value="10,0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.listAdd /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextFaintBrush}"/>
+    </Style>
+    <Style Selector="Button.listAdd:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriAccentBrush}"/>
+    </Style>
+</Styles>

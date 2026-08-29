@@ -1,10 +1,13 @@
 ﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Jastri.Desktop.ViewModels"
+             xmlns:fields="using:Jastri.Desktop.Views.Fields"
              x:Class="Jastri.Desktop.Views.Fields.DocumentView"
              x:DataType="vm:DocumentViewModel">
     <Grid ColumnDefinitions="*,Auto">
-        <StackPanel Grid.Column="0" Classes="stack">
+      <!-- The drop line rides above the form, so showing it never moves a field. -->
+      <Panel Grid.Column="0">
+        <StackPanel Classes="stack">
             <StackPanel Spacing="4">
                 <!-- The trail of rows above. The open row is the heading. -->
                 <ItemsControl ItemsSource="{Binding Crumbs}" IsVisible="{Binding IsZoomed}">
@@ -40,20 +43,34 @@
                         <StackPanel Spacing="15"/>
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
-                <!-- The shield takes the pointer in design mode, so an input never eats a drag. -->
+                <!-- The frame shows the shape. The shield takes the pointer, so an input never eats a drag. -->
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:FieldViewModel">
-                        <Panel>
-                            <ContentControl Content="{Binding}"/>
-                            <Border Classes="shield"
-                                    Classes.dropAbove="{Binding IsDropAbove}"
-                                    Classes.dropBelow="{Binding IsDropBelow}"
-                                    Classes.dropInto="{Binding IsDropInto}"
-                                    IsVisible="{Binding ShowShield}"/>
-                        </Panel>
+                        <fields:FieldSlot>
+                            <Border Classes="designFrame"
+                                    Classes.on="{Binding IsDesignMode}"
+                                    Classes.leaf="{Binding IsDesignLeaf}"
+                                    Classes.dropInto="{Binding IsDropTarget}">
+                                <ContentControl Content="{Binding}"/>
+                            </Border>
+                            <Rectangle Classes="designEdge"
+                                       Classes.dropInto="{Binding IsDropTarget}"
+                                       IsVisible="{Binding IsDesignMode}"/>
+                            <Border Classes="shield" IsVisible="{Binding IsDesignLeaf}"/>
+                            <TextBlock Classes="grip" Text="&#x22EE;&#x22EE;" IsVisible="{Binding IsDesignMode}"/>
+                        </fields:FieldSlot>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
         </StackPanel>
+        <Canvas IsHitTestVisible="False">
+            <Panel x:Name="DropMark" Classes="dropMark" IsVisible="False">
+                <Border Classes="dropLine" VerticalAlignment="Center"/>
+                <Border Classes="dropPill" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBlock x:Name="DropPillText"/>
+                </Border>
+            </Panel>
+        </Canvas>
+      </Panel>
     </Grid>
 </UserControl>

@@ -1,12 +1,9 @@
 ﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Jastri.Desktop.ViewModels"
+             xmlns:fields="using:Jastri.Desktop.Views.Fields"
              x:Class="Jastri.Desktop.Views.Fields.GroupFieldView"
              x:DataType="vm:GroupFieldViewModel">
-    <Border Classes="groupDrop"
-            Classes.dropAbove="{Binding IsDropAbove}"
-            Classes.dropBelow="{Binding IsDropBelow}"
-            Classes.dropInto="{Binding IsDropInto}">
     <Expander Classes="group" IsExpanded="{Binding IsExpanded, Mode=TwoWay}">
         <Expander.Header>
             <StackPanel Orientation="Horizontal" Spacing="9">
@@ -22,20 +19,24 @@
                     <StackPanel Spacing="15"/>
                 </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
-            <!-- The shield takes the pointer in design mode, so an input never eats a drag. -->
+                <!-- The frame shows the shape. The shield takes the pointer, so an input never eats a drag. -->
             <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:FieldViewModel">
-                    <Panel>
+                <fields:FieldSlot>
+                    <Border Classes="designFrame"
+                            Classes.on="{Binding IsDesignMode}"
+                            Classes.leaf="{Binding IsDesignLeaf}"
+                            Classes.dropInto="{Binding IsDropTarget}">
                         <ContentControl Content="{Binding}"/>
-                        <Border Classes="shield"
-                                Classes.dropAbove="{Binding IsDropAbove}"
-                                Classes.dropBelow="{Binding IsDropBelow}"
-                                Classes.dropInto="{Binding IsDropInto}"
-                                IsVisible="{Binding ShowShield}"/>
-                    </Panel>
+                    </Border>
+                    <Rectangle Classes="designEdge"
+                               Classes.dropInto="{Binding IsDropTarget}"
+                               IsVisible="{Binding IsDesignMode}"/>
+                    <Border Classes="shield" IsVisible="{Binding IsDesignLeaf}"/>
+                    <TextBlock Classes="grip" Text="&#x22EE;&#x22EE;" IsVisible="{Binding IsDesignMode}"/>
+                </fields:FieldSlot>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
     </Expander>
-    </Border>
 </UserControl>

@@ -32,6 +32,10 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     // Schema keywords that carry no rule, so writing one cannot change what the file must hold.
     private static readonly string[] CosmeticKeywords = ["title", "description"];
 
+    // Named once, because the drag shows it before the drop and MoveFieldTo shows it after.
+    private const string RowBoundaryMessage =
+        "A field cannot cross a block list boundary. Every row shares one template.";
+
     // The palette. A key names the button and is also the key stem a new field takes.
     // Schema text, not a CLR object, so nothing here needs reflection.
     private static readonly Dictionary<string, FieldTemplate> Templates = new(StringComparer.Ordinal)
@@ -331,16 +335,46 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     }
 
     /// <summary>
-    /// Marks where a drag in flight would drop.
+    /// Marks the group a drag in flight would drop into.
     /// </summary>
-    /// <param name="pointer">The JSON Pointer of the field under the drag, empty to clear the mark.</param>
-    /// <param name="edge">Which slot the drop would take.</param>
-    public void MarkDrop(string pointer, DropEdge edge)
+    /// <param name="pointer">The JSON Pointer of the group under the drag, empty to clear the mark.</param>
+    /// <remarks>A drop beside a field is drawn by the view, which owns the geometry.</remarks>
+    public void MarkDropTarget(string pointer)
     {
         foreach (FieldViewModel field in Fields)
         {
-            MarkDrop(field, pointer, edge);
+            MarkDropTarget(field, pointer);
         }
+    }
+
+    /// <summary>
+    /// Puts a message in the status bar.
+    /// </summary>
+    /// <param name="message">Why the action was refused, empty to clear.</param>
+    public void ShowNotice(string message)
+    {
+        Notice = message;
+    }
+
+    /// <summary>
+    /// Names why a drop would be refused, or null when it would go through.
+    /// </summary>
+    /// <param name="fromPointer">The JSON Pointer of the field being dragged.</param>
+    /// <param name="toPointer">The JSON Pointer of the field it lands beside, or the group it lands in.</param>
+    /// <param name="edge">Which slot it would take.</param>
+    /// <remarks>Reads the shape only, so a drag can name the reason before the drop.</remarks>
+    public string? DropRefusal(string fromPointer, string toPointer, DropEdge edge)
+    {
+        if (edge == DropEdge.None || fromPointer.Length == 0)
+            return null;
+
+        string fromContainer = ParentPointer(fromPointer);
+        string toContainer = edge == DropEdge.Into ? toPointer : ParentPointer(toPointer);
+        if (fromContainer == toContainer)
+            return null;
+        if (!string.Equals(RowPrefix(fromContainer), RowPrefix(toContainer), StringComparison.Ordinal))
+            return RowBoundaryMessage;
+        return null;
     }
 
     /// <summary>
@@ -381,7 +415,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
 
         // The rows must line up, or the drop is a migration rather than a move.
         if (!string.Equals(RowPrefix(fromContainer), RowPrefix(toContainer), StringComparison.Ordinal))
-            return Refuse("A field cannot cross a block list boundary. Every row shares one template.");
+            return Refuse(RowBoundaryMessage);
 
         List<string> fromContainers = Containers(fromContainer);
         List<string> toContainers = Containers(toContainer);
@@ -589,20 +623,12 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         }
     }
     
-    private static void MarkDrop(FieldViewModel field, string pointer, DropEdge edge)
+    private static void MarkDropTarget(FieldViewModel field, string pointer)
     {
-        if (field.Pointer == pointer)
-        {
-            field.DropEdge = edge;
-        }
-        else
-        {
-            field.DropEdge = DropEdge.None;
-        }
-
+        field.IsDropTarget = field.Pointer == pointer;
         foreach (FieldViewModel child in field.Children)
         {
-            MarkDrop(child, pointer, edge);
+            MarkDropTarget(child, pointer);
         }
     }
 
@@ -611,6 +637,19 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         foreach (FieldViewModel field in Fields)
         {
             field.IsDesignMode = _isDesignMode;
+            if (_isDesignMode)
+                ExpandGroups(field);
+        }
+    }
+
+    // Design mode is about the layout, so every group opens to show it.
+    private static void ExpandGroups(FieldViewModel field)
+    {
+        if (field is GroupFieldViewModel group)
+            group.IsExpanded = true;
+        foreach (FieldViewModel child in field.Children)
+        {
+            ExpandGroups(child);
         }
     }
 
@@ -998,6 +1037,8 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
                         continue; // no widget yet, skip. form still show what it can edit
                     field.RefreshError();
                     field.IsDesignMode = _isDesignMode;
+                    if (_isDesignMode)
+                        ExpandGroups(field);
                     Fields.Add(field);
                 }
             }

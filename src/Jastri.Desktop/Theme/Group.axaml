@@ -25,7 +25,7 @@
                         <ToggleButton Name="GroupHeader"
                                       DockPanel.Dock="Top"
                                       HorizontalAlignment="Stretch"
-                                      IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}"
+                                      IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
                                       Content="{TemplateBinding Header}"
                                       ContentTemplate="{TemplateBinding HeaderTemplate}"
                                       Cursor="Hand">

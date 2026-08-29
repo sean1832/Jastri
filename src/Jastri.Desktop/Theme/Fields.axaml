@@ -298,31 +298,84 @@
     <Style Selector="ToggleButton.wrapToggle:checked">
         <Setter Property="Foreground" Value="{StaticResource JastriAccentBrush}"/>
     </Style>
-    <!-- Design mode shield. Takes the pointer so an input never eats a drag, and carries the drop line. -->
+    <!-- Design mode frame. Holds the field, tints when a drop would land inside it. -->
+    <Style Selector="Border.designFrame">
+        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
+    </Style>
+    <!-- The padding is what the dashed edge draws around, so the edge needs no negative margin. -->
+    <Style Selector="Border.designFrame.on">
+        <Setter Property="Padding" Value="5"/>
+    </Style>
+    <!-- The Into drop lights the whole group, because a line cannot say inside. -->
+    <Style Selector="Border.designFrame.dropInto">
+        <Setter Property="Background" Value="{StaticResource JastriAccentSoftBrush}"/>
+    </Style>
+    <!-- A dashed edge on every draggable unit says the shape is what you edit now. -->
+    <Style Selector="Rectangle.designEdge">
+        <Setter Property="Stroke" Value="{StaticResource JastriLineBrush}"/>
+        <Setter Property="StrokeThickness" Value="1"/>
+        <Setter Property="StrokeDashArray" Value="3,3"/>
+        <Setter Property="RadiusX" Value="6"/>
+        <Setter Property="RadiusY" Value="6"/>
+        <Setter Property="IsHitTestVisible" Value="False"/>
+    </Style>
+    <Style Selector="Rectangle.designEdge.dropInto">
+        <Setter Property="Stroke" Value="{StaticResource JastriAccentBrush}"/>
+        <Setter Property="StrokeThickness" Value="1.5"/>
+    </Style>
+    <!-- Values are read only while arranging. Only a leaf dims, so nested opacity cannot stack. -->
+    <Style Selector="Border.designFrame.leaf TextBox">
+        <Setter Property="Opacity" Value="0.45"/>
+    </Style>
+    <Style Selector="Border.designFrame.leaf ComboBox">
+        <Setter Property="Opacity" Value="0.45"/>
+    </Style>
+    <Style Selector="Border.designFrame.leaf ToggleSwitch">
+        <Setter Property="Opacity" Value="0.45"/>
+    </Style>
+    <Style Selector="Border.designFrame.leaf CheckBox">
+        <Setter Property="Opacity" Value="0.45"/>
+    </Style>
+    <Style Selector="Border.designFrame.leaf Button">
+        <Setter Property="Opacity" Value="0.45"/>
+    </Style>
+    <Style Selector="Border.designFrame.leaf CalendarDatePicker">
+        <Setter Property="Opacity" Value="0.45"/>
+    </Style>
+    <!-- The shield takes the pointer, so an input never eats a drag. -->
     <Style Selector="Border.shield">
         <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
-        <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
-        <Setter Property="Margin" Value="-4"/>
         <Setter Property="Cursor" Value="Hand"/>
     </Style>
-    <!-- A group carries the drop line on a wrapper, because its shield would cover its children. -->
-    <Style Selector="Border.groupDrop">
-        <Setter Property="BorderBrush" Value="Transparent"/>
-        <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
+    <!-- The grab handle, in the margin beside the frame. -->
+    <Style Selector="TextBlock.grip">
+        <Setter Property="Text" Value="&#x22EE;&#x22EE;"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextFaintBrush}"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Margin" Value="-16,0,0,0"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="IsHitTestVisible" Value="False"/>
     </Style>
-    <Style Selector="Border.shield.dropAbove, Border.groupDrop.dropAbove">
-        <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
-        <Setter Property="BorderThickness" Value="0,2,0,0"/>
+    <!-- One mark for the whole form, placed by the view. Nothing reflows to show it.
+         The height is what the view centres on the gap, so it lives here alone. -->
+    <Style Selector="Panel.dropMark">
+        <Setter Property="Height" Value="18"/>
     </Style>
-    <Style Selector="Border.shield.dropBelow, Border.groupDrop.dropBelow">
-        <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
-        <Setter Property="BorderThickness" Value="0,0,0,2"/>
+    <Style Selector="Border.dropLine">
+        <Setter Property="Height" Value="2"/>
+        <Setter Property="CornerRadius" Value="1"/>
+        <Setter Property="Background" Value="{StaticResource JastriAccentBrush}"/>
     </Style>
-    <Style Selector="Border.shield.dropInto, Border.groupDrop.dropInto">
-        <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
-        <Setter Property="BorderThickness" Value="2"/>
+    <!-- The pill names the object the drop lands in, because a line alone cannot say where. -->
+    <Style Selector="Border.dropPill">
+        <Setter Property="Background" Value="{StaticResource JastriAccentBrush}"/>
+        <Setter Property="CornerRadius" Value="999"/>
+        <Setter Property="Padding" Value="9,1"/>
+    </Style>
+    <Style Selector="Border.dropPill > TextBlock">
+        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="FontFamily" Value="{StaticResource JastriMonoFontFamily}"/>
+        <Setter Property="FontSize" Value="10"/>
     </Style>
 </Styles>

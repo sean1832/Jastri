@@ -304,14 +304,49 @@ public class DocumentViewModelDropTests
     }
 
     [Fact]
-    public void MarkDrop_APointer_MarksOnlyThatField()
+    public void MarkDropTarget_APointer_MarksOnlyThatField()
     {
         using DocumentViewModel form = Design(out Document _);
 
-        form.MarkDrop("/count", DropEdge.Above);
+        form.MarkDropTarget("/site");
 
-        Assert.True(form.Fields[1].IsDropAbove);
-        Assert.Equal(DropEdge.None, form.Fields[0].DropEdge);
+        Assert.True(form.Fields[3].IsDropTarget);
+        Assert.False(form.Fields[0].IsDropTarget);
+    }
+
+    [Fact]
+    public void DropRefusal_OutOfABlockListRow_NamesTheBoundary()
+    {
+        using DocumentViewModel form = Design(out Document _);
+        form.ZoomTo("/servers/0");
+
+        string? refusal = form.DropRefusal("/servers/0/host", "/title", DropEdge.Above);
+
+        Assert.NotNull(refusal);
+        Assert.Contains("block list", refusal, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DropRefusal_AReorder_AllowsTheDrop()
+    {
+        using DocumentViewModel form = Design(out Document _);
+
+        Assert.Null(form.DropRefusal("/title", "/note", DropEdge.Below));
+    }
+
+    [Fact]
+    public void IsDesignMode_TurnedOn_OpensEveryGroup()
+    {
+        Document document = Document.Parse(DataJson, SchemaJson);
+        using var form = new DocumentViewModel(document);
+
+        form.IsDesignMode = true;
+
+        Assert.All(form.Fields, field =>
+        {
+            if (field is GroupFieldViewModel group)
+                Assert.True(group.IsExpanded);
+        });
     }
 
     [Fact]

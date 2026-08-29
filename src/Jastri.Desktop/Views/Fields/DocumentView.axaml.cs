@@ -1,18 +1,53 @@
+using System;
+using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Jastri.Desktop.ViewModels;
 
-
 namespace Jastri.Desktop.Views.Fields;
 
+/// <summary>The form for one document, and the drag that rearranges it in design mode.</summary>
+/// <remarks>
+/// A drag reads the form as a flat list of field bounds and answers by geometry, so every
+/// point resolves to a slot. The drop line is one overlay, so showing it never moves the form.
+/// </remarks>
 public partial class DocumentView : UserControl
 {
     // An application format, so nothing outside Jastri can drop a field pointer on us.
     private static readonly DataFormat<string> FieldFormat =
         DataFormat.CreateStringApplicationFormat("jastri-field");
+
+    // A group folded by hand opens on a hold, so a drag passing over it is left alone.
+    private static readonly TimeSpan OpenDelay = TimeSpan.FromMilliseconds(450);
+
+    // The gap the form leaves between fields. Half of it puts the line midway.
+    private const double SlotGap = 15;
+
+    // A group keeps its outer band for the parent, so a drop beside a group stays easy.
+    private const double GroupBand = 8;
+
+    // A group body reaches past its last child, so its padding still drops at the end.
+    private const double BodyReach = 8;
+
+    // A stack reaches beside its column, so a drop left or right of a field still lands.
+    private const double ColumnReach = 14;
+
+    // One field on the form and where it sits, in this view's coordinates.
+    private readonly record struct Slot(FieldViewModel Field, FieldViewModel? Parent, Rect Bounds, int Depth);
+
+    // What the drag points at. Held so a mouse move that changes nothing redraws nothing.
+    private readonly record struct Drop(FieldViewModel? Target, DropEdge Edge, string? Refusal);
+
+    private readonly List<Slot> _slots = [];
+    private readonly List<Slot> _deepestFirst = [];
+    private readonly DispatcherTimer _openTimer;
+    private FieldViewModel? _dragged;
+    private GroupFieldViewModel? _hovered;
+    private Drop _marked;
 
     public DocumentView()
     {
@@ -22,6 +57,9 @@ public partial class DocumentView : UserControl
         AddHandler(DragDrop.DropEvent, OnDrop);
         AddHandler(DragDrop.DragLeaveEvent, OnDragLeave);
         DragDrop.SetAllowDrop(this, true);
+
+        _openTimer = new DispatcherTimer { Interval = OpenDelay };
+        _openTimer.Tick += OnOpenTick;
     }
 
     // A crumb jumps the form back up the path.
@@ -49,12 +87,24 @@ public partial class DocumentView : UserControl
 
         var transfer = new DataTransfer();
         transfer.Add(DataTransferItem.Create(FieldFormat, field.Pointer));
-        await DragDrop.DoDragDropAsync(e, transfer, DragDropEffects.Move);
+        _dragged = field;
+        // Read once. Nothing on the form moves during a drag except a group opening, and a
+        // reading per mouse move would answer from a layout the drag itself had not settled.
+        CollectSlots();
+        try
+        {
+            await DragDrop.DoDragDropAsync(e, transfer, DragDropEffects.Move);
+        }
+        finally
+        {
+            _dragged = null;
+            ClearMarks(form);
+        }
     }
 
     private void OnDragOver(object? sender, DragEventArgs e)
     {
-        if (DataContext is not DocumentViewModel form || !form.IsDesignMode)
+        if (DataContext is not DocumentViewModel form || _dragged is null)
             return;
         if (e.DataTransfer.TryGetValue(FieldFormat) is null)
         {
@@ -62,64 +112,290 @@ public partial class DocumentView : UserControl
             return;
         }
 
-        e.DragEffects = DragDropEffects.Move;
-        Visual? visual = FieldVisual(e.Source);
-        if (visual?.DataContext is not FieldViewModel target)
+        if (!Resolve(e.GetPosition(this), out FieldViewModel target, out DropEdge edge))
         {
-            form.MarkDrop("", DropEdge.None);
+            e.DragEffects = DragDropEffects.None;
+            Mark(form, default);
             return;
         }
 
-        DropEdge edge = EdgeFor(target, e, visual);
-        form.MarkDrop(target.Pointer, edge);
+        string? refusal = form.DropRefusal(_dragged.Pointer, target.Pointer, edge);
+        if (refusal is not null)
+        {
+            e.DragEffects = DragDropEffects.None;
+            Mark(form, new Drop(null, DropEdge.None, refusal));
+            return;
+        }
 
-        // A drag hovering a folded group opens it, so its children become drop targets.
-        if (edge == DropEdge.Into && target is GroupFieldViewModel group)
-            group.IsExpanded = true;
+        e.DragEffects = DragDropEffects.Move;
+        Mark(form, new Drop(target, edge, null));
     }
 
     private void OnDragLeave(object? sender, RoutedEventArgs e)
     {
         if (DataContext is DocumentViewModel form)
-            form.MarkDrop("", DropEdge.None);
+            ClearMarks(form);
     }
 
     private void OnDrop(object? sender, DragEventArgs e)
     {
-        if (DataContext is not DocumentViewModel form)
+        if (DataContext is not DocumentViewModel form || _dragged is null)
             return;
         if (e.DataTransfer.TryGetValue(FieldFormat) is not string fromPointer)
             return;
 
-        Visual? visual = FieldVisual(e.Source);
-        form.MarkDrop("", DropEdge.None);
-        if (visual?.DataContext is not FieldViewModel target)
+        bool found = Resolve(e.GetPosition(this), out FieldViewModel target, out DropEdge edge);
+        ClearMarks(form);
+        if (!found)
             return;
 
         e.Handled = true;
-        form.MoveFieldTo(fromPointer, target.Pointer, EdgeFor(target, e, visual));
+        form.MoveFieldTo(fromPointer, target.Pointer, edge);
     }
 
-    // A group takes a drop in its middle band, so a field can land inside it as well as beside it.
-    private static DropEdge EdgeFor(FieldViewModel target, DragEventArgs e, Visual visual)
-    {
-        double height = visual.Bounds.Height;
-        if (height <= 0)
-            return DropEdge.Above;
+    // ----------------HIT TESTING----------------
 
-        double ratio = e.GetPosition(visual).Y / height;
-        if (target is GroupFieldViewModel)
+    // Every point in the form resolves to a slot, so a drag never finds a dead zone.
+    private bool Resolve(Point point, out FieldViewModel target, out DropEdge edge)
+    {
+        target = null!;
+        edge = DropEdge.None;
+
+        foreach (Slot slot in _deepestFirst)
         {
-            if (ratio < 0.25)
-                return DropEdge.Above;
-            if (ratio > 0.75)
-                return DropEdge.Below;
-            return DropEdge.Into;
+            if (slot.Field is not GroupFieldViewModel group || InsideDragged(group))
+                continue;
+
+            List<Slot> children = ChildrenOf(group);
+            if (children.Count > 0 && Body(children).Contains(point))
+                return SlotIn(children, point.Y, out target, out edge);
+            if (!slot.Bounds.Deflate(new Thickness(0, GroupBand)).Contains(point))
+                continue;
+            // a field already last in this group is where an Into drop would put it
+            if (children.Count > 0 && ReferenceEquals(children[^1].Field, _dragged))
+                return false;
+
+            target = group;
+            edge = DropEdge.Into;
+            return true;
         }
 
-        if (ratio < 0.5)
-            return DropEdge.Above;
-        return DropEdge.Below;
+        // the root form is the floor, so a point outside every group still lands
+        return SlotIn(ChildrenOf(null), point.Y, out target, out edge);
+    }
+
+    // The gap nearest the pointer. The slot the dragged field already holds is not a drop.
+    private bool SlotIn(List<Slot> children, double y, out FieldViewModel target, out DropEdge edge)
+    {
+        target = null!;
+        edge = DropEdge.None;
+        if (children.Count == 0)
+            return false;
+
+        int gap = children.Count;
+        for (int index = 0; index < children.Count; index++)
+        {
+            if (y >= children[index].Bounds.Center.Y)
+                continue;
+            gap = index;
+            break;
+        }
+
+        int held = IndexOf(children, _dragged);
+        if (held >= 0 && (gap == held || gap == held + 1))
+            return false;
+
+        if (gap == children.Count)
+        {
+            target = children[^1].Field;
+            edge = DropEdge.Below;
+            return true;
+        }
+        target = children[gap].Field;
+        edge = DropEdge.Above;
+        return true;
+    }
+
+    // ----------------MARKS----------------
+
+    private void Mark(DocumentViewModel form, Drop drop)
+    {
+        if (drop == _marked)
+            return;
+        _marked = drop;
+        form.ShowNotice(drop.Refusal ?? "");
+
+        if (drop.Target is null)
+        {
+            DropMark.IsVisible = false;
+            form.MarkDropTarget("");
+            Hover(null);
+            return;
+        }
+
+        if (drop.Edge == DropEdge.Into)
+        {
+            DropMark.IsVisible = false;
+            form.MarkDropTarget(drop.Target.Pointer);
+            Hover(drop.Target as GroupFieldViewModel);
+            return;
+        }
+
+        form.MarkDropTarget("");
+        Hover(null);
+        ShowLine(drop.Target, drop.Edge);
+    }
+
+    private void ShowLine(FieldViewModel target, DropEdge edge)
+    {
+        FieldViewModel? parent = ParentOf(target);
+        List<Slot> siblings = ChildrenOf(parent);
+        int index = IndexOf(siblings, target);
+        if (index < 0)
+            return;
+
+        Rect bounds = siblings[index].Bounds;
+        double y = edge == DropEdge.Above ? bounds.Top - SlotGap / 2 : bounds.Bottom + SlotGap / 2;
+        Rect extent = Extent(siblings);
+
+        // The mark carries the line and the pill together, so the gap it names moves in one write.
+        // Width and left rarely change, and Avalonia drops a write of the value already held.
+        DropPillText.Text = parent is null ? "/" : parent.Pointer;
+        DropMark.Width = extent.Width;
+        Canvas.SetLeft(DropMark, extent.Left);
+        Canvas.SetTop(DropMark, y - DropMark.Height / 2);
+        DropMark.IsVisible = true;
+    }
+
+    private void ClearMarks(DocumentViewModel form)
+    {
+        Mark(form, default);
+    }
+
+    private void Hover(GroupFieldViewModel? group)
+    {
+        if (ReferenceEquals(_hovered, group))
+            return;
+        _hovered = group;
+        _openTimer.Stop();
+        if (group is not null && !group.IsExpanded)
+            _openTimer.Start();
+    }
+
+    private void OnOpenTick(object? sender, EventArgs e)
+    {
+        _openTimer.Stop();
+        if (_hovered is null)
+            return;
+        _hovered.IsExpanded = true;
+        // The children of the group only have bounds once the form has laid out around them.
+        Dispatcher.UIThread.Post(CollectSlots, DispatcherPriority.Loaded);
+    }
+
+    // ----------------THE FORM AS SLOTS----------------
+
+    private void CollectSlots()
+    {
+        _slots.Clear();
+        Collect(this, null, 0);
+
+        // Deepest first, so an inner group answers before the group holding it.
+        _deepestFirst.Clear();
+        for (int depth = MaxDepth(); depth >= 0; depth--)
+        {
+            foreach (Slot slot in _slots)
+            {
+                if (slot.Depth == depth)
+                    _deepestFirst.Add(slot);
+            }
+        }
+    }
+
+    private void Collect(Visual node, FieldViewModel? parent, int depth)
+    {
+        foreach (Visual child in node.GetVisualChildren())
+        {
+            if (child is not FieldSlot { DataContext: FieldViewModel field } slot || !slot.IsEffectivelyVisible)
+            {
+                Collect(child, parent, depth);
+                continue;
+            }
+
+            Point origin = slot.TranslatePoint(new Point(0, 0), this) ?? new Point(0, 0);
+            _slots.Add(new Slot(field, parent, new Rect(origin, slot.Bounds.Size), depth));
+            Collect(child, field, depth + 1);
+        }
+    }
+
+    private int MaxDepth()
+    {
+        int max = 0;
+        foreach (Slot slot in _slots)
+        {
+            if (slot.Depth > max)
+                max = slot.Depth;
+        }
+        return max;
+    }
+
+    private List<Slot> ChildrenOf(FieldViewModel? parent)
+    {
+        List<Slot> children = [];
+        foreach (Slot slot in _slots)
+        {
+            if (ReferenceEquals(slot.Parent, parent))
+                children.Add(slot);
+        }
+        return children;
+    }
+
+    private FieldViewModel? ParentOf(FieldViewModel field)
+    {
+        foreach (Slot slot in _slots)
+        {
+            if (ReferenceEquals(slot.Field, field))
+                return slot.Parent;
+        }
+        return null;
+    }
+
+    // A group cannot take a drop from inside the unit being dragged.
+    private bool InsideDragged(FieldViewModel field)
+    {
+        if (_dragged is null)
+            return false;
+        for (FieldViewModel? node = field; node is not null; node = ParentOf(node))
+        {
+            if (ReferenceEquals(node, _dragged))
+                return true;
+        }
+        return false;
+    }
+
+    private static int IndexOf(List<Slot> slots, FieldViewModel? field)
+    {
+        for (int index = 0; index < slots.Count; index++)
+        {
+            if (ReferenceEquals(slots[index].Field, field))
+                return index;
+        }
+        return -1;
+    }
+
+    private static Rect Extent(List<Slot> slots)
+    {
+        Rect extent = slots[0].Bounds;
+        for (int index = 1; index < slots.Count; index++)
+        {
+            extent = extent.Union(slots[index].Bounds);
+        }
+        return extent;
+    }
+
+    // The area a group's children answer for. Generous, so the padding around them still lands.
+    private static Rect Body(List<Slot> children)
+    {
+        return Extent(children).Inflate(new Thickness(ColumnReach, 0, ColumnReach, BodyReach));
     }
 
     private static Visual? FieldVisual(object? source)

@@ -17,6 +17,9 @@ public sealed class GroupFieldViewModel : FieldViewModel, IDisposable
     private readonly bool _insideRow;
 
     public override IReadOnlyList<FieldViewModel> Children => _children;
+
+    /// <inheritdoc/>
+    protected override bool HostsFields => true;
     
     /// <summary>
     /// Creates a group bound to one pointer and builds the fields inside it.

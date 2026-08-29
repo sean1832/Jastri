@@ -5,7 +5,8 @@
         xmlns:vm="using:Jastri.Desktop.ViewModels"
         mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="800"
         x:Class="Jastri.Desktop.Views.MainWindow"
-        x:DataType="vm:DocumentViewModel"
+        x:DataType="vm:ShellViewModel"
+        xmlns:fields="using:Jastri.Desktop.Views.Fields"
         Title="Jastri"
         Width="1280" Height="800" MinWidth="900" MinHeight="560">
     
@@ -30,33 +31,51 @@
                 
                 <!-- ===== Tab strip ===== -->
                 <Border Grid.Row="1" Classes="tabStrip">
-                        <StackPanel Orientation="Horizontal" Spacing="2">
-                                <Border Classes="tab">
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                                <Ellipse Classes="dirtyDot"/>
-                                                <TextBlock Text="content.json" FontSize="12.5"/>
-                                                <TextBlock Classes="mono" Text="x"/>
-                                        </StackPanel>
-                                </Border>
-                        </StackPanel>
+                    <ListBox Classes="tabs"
+                             ItemsSource="{Binding Documents}"
+                             SelectedItem="{Binding ActiveDocument, Mode=TwoWay}">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" Spacing="2"/>
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:DocumentViewModel">
+                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <Ellipse Classes="dirtyDot" IsVisible="{Binding IsDirty}"/>
+                                    <TextBlock Text="{Binding FileName}" FontSize="12.5"/>
+                                    <Button Classes="tabClose" Click="OnCloseTab" ToolTip.Tip="Close">
+                                        <LucideIcon Kind="X" Size="11"/>
+                                    </Button>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
                 </Border>
                 
                 <!-- ===== Toolbar ===== -->
+                
                 <Border Grid.Row="2" Classes="toolbar">
-                        <StackPanel Orientation="Horizontal" Spacing="4">
-                                <Button Classes="tool" Content="Open"/>
-                                <Button Classes="tool" Content="Save"/>
-                                <Border Classes="divider"/>
-                                <Button Classes="tool" Content="Undo"/>
-                                <Button Classes="tool" Content="Redo"/>
-                                <Border Classes="divider"/>
-                                <Border Classes="segmentGroup">
-                                        <StackPanel Orientation="Horizontal" Spacing="2">
-                                                <Button Classes="segment on" Content="Edit"/>
-                                                <Button Classes="segment" Content="Design"/>
-                                        </StackPanel>
-                                </Border>
-                        </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <Button Classes="tool" Content="New" Click="OnNew"/>
+                        <Button Classes="tool" Content="Open" Click="OnOpen"/>
+                        <Button Classes="tool" Content="Save" Click="OnSave"
+                                IsEnabled="{Binding HasDocument}"/>
+                        <Button Classes="tool" Content="Save as" Click="OnSaveAs"
+                                IsEnabled="{Binding HasDocument}"/>
+                        <Border Classes="divider"/>
+                        <Button Classes="tool" Content="Undo" Click="OnUndo"
+                                IsEnabled="{Binding ActiveDocument.CanUndo, TargetNullValue=False, FallbackValue=False}"/>
+                        <Button Classes="tool" Content="Redo" Click="OnRedo"
+                                IsEnabled="{Binding ActiveDocument.CanRedo, TargetNullValue=False, FallbackValue=False}"/>
+                        <Border Classes="divider"/>
+                        <Border Classes="segmentGroup">
+                            <StackPanel Orientation="Horizontal" Spacing="2">
+                                <Button Classes="segment on" Content="Edit"/>
+                                <Button Classes="segment" Content="Design"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
                 </Border>
                 
                 <!-- ===== Body ===== -->
@@ -67,7 +86,7 @@
                             <Border DockPanel.Dock="Top" Classes="panelHead">
                                 <Grid ColumnDefinitions="*,Auto">
                                     <TextBlock Classes="panelHead" Text="EXPLORER"/>
-                                    <TextBlock Grid.Column="1" Classes="mono" Text="content.json"/>
+                                    <TextBlock Grid.Column="1" Classes="mono" Text="{Binding ActiveDocument.FileName, TargetNullValue='No file'}"/>
                                 </Grid>
                             </Border>
                             <ScrollViewer Classes="panelBody">
@@ -77,46 +96,7 @@
                     </Border>
 
                     <ScrollViewer Grid.Column="1" Classes="workspace">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <StackPanel Grid.Column="0" Classes="stack">
-                                <StackPanel Spacing="4">
-                                    <!-- The trail of rows above. The open row is the heading. -->
-                                    <ItemsControl ItemsSource="{Binding Crumbs}" IsVisible="{Binding IsZoomed}">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <StackPanel Orientation="Horizontal" Spacing="1"/>
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:CrumbViewModel">
-                                                <StackPanel Orientation="Horizontal" Spacing="1">
-                                                    <Button Classes="crumb" Content="{Binding Label}" Click="OnCrumbClick"/>
-                                                    <TextBlock Classes="crumbSep" Text="/" IsVisible="{Binding HasNext}"/>
-                                                </StackPanel>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-
-                                    <StackPanel Orientation="Horizontal" Spacing="12">
-                                        <TextBlock Classes="docTitle" Text="{Binding LeafLabel}"/>
-                                        <Border Classes="pointerChip" IsVisible="{Binding IsZoomed}">
-                                            <TextBlock Classes="mono" Text="{Binding CurrentPointer}"/>
-                                        </Border>
-                                        <TextBlock Classes="mono" VerticalAlignment="Bottom"
-                                                   Text="{Binding FileName}" IsVisible="{Binding !IsZoomed}"/>
-                                    </StackPanel>
-                                </StackPanel>
-
-                                <!-- Each field kind resolves through the App-level DataTemplates, keyed on view model type. -->
-                                <ItemsControl ItemsSource="{Binding Fields}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <StackPanel Spacing="15"/>
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                </ItemsControl>
-                            </StackPanel>
-                        </Grid>
+                        <ContentControl Content="{Binding ActiveDocument}"/>
                     </ScrollViewer>
 
                     <Border Grid.Column="2" Classes="dock right">
@@ -148,7 +128,8 @@
                 <!-- ===== Status bar ===== -->
                 <Border Grid.Row="4" Classes="statusBar">
                     <Grid ColumnDefinitions="Auto,Auto,*,Auto">
-                        <TextBlock Grid.Column="0" Classes="mono" Text="/"/>
+                        <TextBlock Grid.Column="0" Classes="mono"
+                                   Text="{Binding ActiveDocument.CurrentPointer, Converter={x:Static fields:FieldConverters.PointerLabel}}"/>
                         <TextBlock Grid.Column="1" Classes="status" Text="No problems" Margin="16,0,0,0"/>
                         <TextBlock Grid.Column="3" Classes="mono" Text="UTF-8 . Indented"/>
                     </Grid>

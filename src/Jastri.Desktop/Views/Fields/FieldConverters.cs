@@ -16,4 +16,13 @@ internal static class FieldConverters
                 return pointer;
             return pointer[(cut + 1)..];
         });
+    
+    /// <summary>Takes a JSON Pointer and returns it as text, a slash for the whole document.</summary>
+    public static readonly IValueConverter PointerLabel =
+        new FuncValueConverter<string?, string>(pointer =>
+        {
+            if (string.IsNullOrEmpty(pointer))
+                return "/";
+            return pointer;
+        });
 }

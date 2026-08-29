@@ -176,10 +176,12 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new MainWindow
-            {
-                DataContext = new DocumentViewModel(Document.Parse(SampleJson, SampleSchemaJson))
-            };
+          var shell = new ShellViewModel();
+          shell.AddDocument(Document.Parse(SampleJson, SampleSchemaJson));
+          desktop.MainWindow = new MainWindow
+          {
+            DataContext = shell
+          };
         }
 
         base.OnFrameworkInitializationCompleted();

@@ -1,9 +1,12 @@
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using Jastri.Desktop.ViewModels;
 
@@ -40,13 +43,103 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
     
-    // A crumb jumps the form back up the path.
-    private void OnCrumbClick(object? sender, RoutedEventArgs e)
+    private static readonly FilePickerFileType JsonFiles = new("JSON files")
     {
-        if (sender is not Button button || button.DataContext is not CrumbViewModel crumb)
+        Patterns = ["*.json"],
+    };
+
+    private ShellViewModel? Shell => DataContext as ShellViewModel;
+
+    private void OnNew(object? sender, RoutedEventArgs e)
+    {
+        Shell?.NewDocument();
+    }
+
+    private async void OnOpen(object? sender, RoutedEventArgs e)
+    {
+        ShellViewModel? shell = Shell;
+        if (shell is null)
             return;
-        if (DataContext is DocumentViewModel form)
-            form.ZoomTo(crumb.Pointer);
+
+        IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Open",
+            AllowMultiple = false,
+            FileTypeFilter = [JsonFiles],
+        });
+
+        if (files.Count == 0)
+            return;
+
+        string? path = files[0].TryGetLocalPath();
+        if (path is null)
+            return;
+
+        shell.OpenFile(path);
+    }
+
+    private async void OnSave(object? sender, RoutedEventArgs e)
+    {
+        DocumentViewModel? form = Shell?.ActiveDocument;
+        if (form is null)
+            return;
+        if (form.FilePath is null)
+        {
+            await PickAndSave(form);
+            return;
+        }
+
+        form.Save();
+    }
+
+    private async void OnSaveAs(object? sender, RoutedEventArgs e)
+    {
+        DocumentViewModel? form = Shell?.ActiveDocument;
+        if (form is null)
+            return;
+
+        await PickAndSave(form);
+    }
+
+    private void OnUndo(object? sender, RoutedEventArgs e)
+    {
+        Shell?.ActiveDocument?.Undo();
+    }
+
+    private void OnRedo(object? sender, RoutedEventArgs e)
+    {
+        Shell?.ActiveDocument?.Redo();
+    }
+
+    // The close button sits inside the tab, so a click must not also select the tab.
+    private void OnCloseTab(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.DataContext is not DocumentViewModel form)
+            return;
+
+        e.Handled = true;
+        Shell?.CloseDocument(form);
+    }
+
+    private async Task PickAndSave(DocumentViewModel form)
+    {
+        string suggested = "content.json";
+        if (form.FilePath is not null)
+            suggested = form.FileName;
+
+        IStorageFile? file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Save as",
+            SuggestedFileName = suggested,
+            DefaultExtension = "json",
+            FileTypeChoices = [JsonFiles],
+        });
+
+        string? path = file?.TryGetLocalPath();
+        if (path is null)
+            return;
+
+        form.SaveAs(path);
     }
 
     private void ClosePreview()

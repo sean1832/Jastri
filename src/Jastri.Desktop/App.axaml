@@ -15,6 +15,7 @@
     
     <!-- One mapping per field kind, so a nested field inside a group or list resolves the same view. -->
     <Application.DataTemplates>
+        <DataTemplate DataType="vm:DocumentViewModel"><fields:DocumentView/></DataTemplate>
         <DataTemplate DataType="vm:StringFieldViewModel"><fields:StringFieldView/></DataTemplate>
         <DataTemplate DataType="vm:NumberFieldViewModel"><fields:NumberFieldView/></DataTemplate>
         <DataTemplate DataType="vm:BooleanFieldViewModel"><fields:BooleanFieldView/></DataTemplate>

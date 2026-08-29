@@ -11,6 +11,10 @@ dotnet_diagnostic.MA0046.severity = none
 # MA0006: == on string is already an ordinal compare. The rule only adds noise.
 dotnet_diagnostic.MA0006.severity = none
 
+# MA0004: application code keeps the UI SynchronizationContext, so ConfigureAwait is not used.
+# The rule targets library code.
+dotnet_diagnostic.MA0004.severity = none
+
 [src/Jastri.Test/**.cs]
 
 # MA0074: xUnit asserts have no StringComparison overload, so this is unfixable here.

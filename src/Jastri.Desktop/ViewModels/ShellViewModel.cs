@@ -42,7 +42,7 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
     /// </summary>
     public DocumentViewModel NewDocument()
     {
-        return Add(Document.Parse("{}"));
+        return AddDocument(Document.Parse("{}"));
     }
     
     /// <summary>
@@ -61,7 +61,7 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
             }
         }
 
-        return Add(Document.Open(full));
+        return AddDocument(Document.Open(full));
     }
     
     /// <summary>
@@ -103,9 +103,7 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
         ActiveDocument = null;
     }
     
-    // ----------------HELPERS----------------
-
-    private DocumentViewModel Add(Document document)
+    public DocumentViewModel AddDocument(Document document)
     {
         var form = new DocumentViewModel(document);
         Documents.Add(form);

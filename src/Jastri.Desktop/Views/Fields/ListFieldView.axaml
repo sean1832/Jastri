@@ -82,6 +82,36 @@
                     </StackPanel>
                 </Button>
             </StackPanel>
+            
+            <!-- Zoomed in: a second split pane will not fit, so a bar opens its row on its own page. -->
+            <StackPanel Spacing="6" IsVisible="{Binding IsZoomed}">
+                <ItemsControl ItemsSource="{Binding Children}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="6"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:GroupFieldViewModel">
+                            <Button Classes="itemBar" Click="OnZoomItem">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <TextBlock Classes="mono" VerticalAlignment="Center"
+                                               Text="{Binding Pointer, Converter={x:Static fields:FieldConverters.PointerIndex}}"/>
+                                    <TextBlock Grid.Column="1" Margin="10,0" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" Text="{Binding SummaryField.Value}"/>
+                                    <LucideIcon Grid.Column="2" Kind="ArrowRight" Size="14"/>
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Classes="browse" HorizontalAlignment="Left" IsVisible="{Binding CanAdd}" Click="OnAddItem">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <LucideIcon Kind="Plus" Size="14"/>
+                        <TextBlock Text="Add"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
 
             <!-- Split: thin bar list on the left, the open row on the right. -->
             <Grid ColumnDefinitions="180,14,*" IsVisible="{Binding IsSplit}">

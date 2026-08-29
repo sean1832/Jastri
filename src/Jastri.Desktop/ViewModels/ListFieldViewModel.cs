@@ -15,6 +15,7 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
     private readonly ObservableCollection<FieldViewModel> _items = [];
     private bool _isExpanded;
     private FieldViewModel? _selectedItem;
+    private readonly bool _insideRow;
 
     /// <inheritdoc/>
     public override IReadOnlyList<FieldViewModel> Children => _items;
@@ -23,16 +24,21 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
     /// True when the rows are objects, so the list shows bars that open a detail pane.
     /// </summary>
     public bool IsObjectList => Schema.Items?.Kind == FieldKind.Object;
-    
+
+    /// <summary>
+    /// True when a row opens on its own page, because a second split pane will not fit.
+    /// </summary>
+    public bool IsZoomed => IsObjectList && _insideRow;
+
     /// <summary>
     /// True when an object row is open, so the list shows the split view.
     /// </summary>
-    public bool IsSplit => IsObjectList && _selectedItem is not null;
+    public bool IsSplit => IsObjectList && !_insideRow && _selectedItem is not null;
 
     /// <summary>
     /// True when no object row is open, so the list shows full-width bars.
     /// </summary>
-    public bool ShowOverview => IsObjectList && _selectedItem is null;
+    public bool ShowOverview => IsObjectList && !_insideRow && _selectedItem is null;
 
     /// <summary>
     /// The number of rows.
@@ -45,9 +51,11 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
     /// <param name="document">The document the list reads and writes.</param>
     /// <param name="schema">The rules for the list.</param>
     /// <param name="pointer">The JSON Pointer of the array.</param>
-    public ListFieldViewModel(Document document, FieldSchema schema, string pointer)
+    /// <param name="insideRow">True when the field sits inside a repeated row on this page.</param>
+    public ListFieldViewModel(Document document, FieldSchema schema, string pointer, bool insideRow)
         : base(document, schema, pointer)
     {
+        _insideRow = insideRow;
         if (!JsonPointer.TryResolve(document.Root, pointer, out _))
             Write(new JsonArray());
 
@@ -163,7 +171,7 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
             for (int index = 0; index < array.Count; index++)
             {
                 string pointer = JsonPointer.Child(Pointer, index.ToString(CultureInfo.InvariantCulture));
-                FieldViewModel? field = FieldFactory.Create(Document, Schema.Items, pointer);
+                FieldViewModel? field = FieldFactory.Create(Document, Schema.Items, pointer, IsObjectList || _insideRow);
                 if (field is null)
                     continue;
 

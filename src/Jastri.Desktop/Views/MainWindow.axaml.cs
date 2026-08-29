@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using Jastri.Desktop.ViewModels;
 
 namespace Jastri.Desktop.Views;
 
@@ -37,6 +38,15 @@ public partial class MainWindow : Window
             return;
         ClosePreview();
         e.Handled = true;
+    }
+    
+    // A crumb jumps the form back up the path.
+    private void OnCrumbClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.DataContext is not CrumbViewModel crumb)
+            return;
+        if (DataContext is DocumentViewModel form)
+            form.ZoomTo(crumb.Pointer);
     }
 
     private void ClosePreview()

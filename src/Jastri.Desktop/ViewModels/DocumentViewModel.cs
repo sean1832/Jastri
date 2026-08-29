@@ -1,7 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.IO;
+using System.Text.Json.Nodes;
 using Jastri.Core;
 
 namespace Jastri.Desktop.ViewModels;
@@ -11,6 +13,29 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     private readonly Document _document;
     private readonly Dictionary<string, FieldViewModel> _fieldsByPointer = [];
     private bool _building;
+    private string _currentPointer = string.Empty;
+    private string _leafLabel = string.Empty;
+    
+    /// <summary>
+    /// The pointer of the row the form is showing. Empty means the whole document.
+    /// </summary>
+    public string CurrentPointer => _currentPointer;
+    
+        
+    /// <summary>
+    /// True when the form is showing one row rather than the whole document.
+    /// </summary>
+    public bool IsZoomed => _currentPointer.Length > 0;
+    
+    /// <summary>
+    /// The steps above the shown row, oldest first. Empty at the root.
+    /// </summary>
+    public ObservableCollection<CrumbViewModel> Crumbs { get; } = [];
+    
+    /// <summary>
+    /// The fields shown in the form, in schema order.
+    /// </summary>
+    public ObservableCollection<FieldViewModel> Fields { get; } = [];
     
     /// <summary>
     /// Builds the form for a document and starts listening for changes.
@@ -24,11 +49,6 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     }
     
     /// <summary>
-    /// The fields shown in the form, in schema order.
-    /// </summary>
-    public ObservableCollection<FieldViewModel> Fields { get; } = [];
-    
-    /// <summary>
     /// The file name shown above the form.
     /// </summary>
     public string FileName
@@ -40,7 +60,37 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
             return Path.GetFileName(_document.FilePath);
         }
     }
+
+    /// <summary>
+    /// The name of the shown row, used as the heading. The file name at the root.
+    /// </summary>
+    public string LeafLabel
+    {
+        get => _leafLabel;
+        private set
+        {
+            if (_leafLabel == value)
+                return;
+            _leafLabel = value;
+            RaisePropertyChanged();
+        }
+    }
     
+    /// <summary>
+    /// Shows the form for one row, or the whole document when the pointer is empty.
+    /// </summary>
+    /// <param name="pointer">The JSON Pointer of the row to open.</param>
+    public void ZoomTo(string pointer)
+    {
+        if (_currentPointer == pointer)
+            return;
+
+        _currentPointer = pointer;
+        RaisePropertyChanged(nameof(CurrentPointer));
+        RaisePropertyChanged(nameof(IsZoomed));
+        BuildFields();
+    }
+
     /// <summary>
     /// Stops listening. Call this when the tab closes.
     /// </summary>
@@ -73,19 +123,25 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
             DisposeFields();
             Fields.Clear();
 
-            foreach (FieldSchema child in _document.Schema.Children)
+            FieldSchema? shown = _document.FindSchema(_currentPointer);
+            if (shown is not null)
             {
-                if (child.Hidden || child.IsSeparator)
-                    continue;
+                foreach (FieldSchema child in shown.Children)
+                {
+                    if (child.Hidden || child.IsSeparator)
+                        continue;
 
-                string pointer = JsonPointer.Child("", child.Key);
-                FieldViewModel? field = FieldFactory.Create(_document, child, pointer);
-                if (field is null)
-                    continue; // no widget yet, skip. form still show what it can edit
-                field.RefreshError();
-                Fields.Add(field);
+                    string pointer = JsonPointer.Child(_currentPointer, child.Key);
+                    FieldViewModel? field = FieldFactory.Create(_document, child, pointer);
+                    if (field is null)
+                        continue; // no widget yet, skip. form still show what it can edit
+                    field.RefreshError();
+                    Fields.Add(field);
+                }
             }
+
             IndexFields();
+            BuildCrumbs();
         }
         finally
         {
@@ -119,6 +175,9 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
             return;
         }
 
+        if (ReanchorIfGone())
+            return; // the move already rebuilt the form
+
         if (!_fieldsByPointer.TryGetValue(change.Pointer, out FieldViewModel? field))
         {
             BuildFields();
@@ -127,11 +186,92 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
 
         field.RefreshValue();
         field.RefreshError();
-        
+
         // a container just rebuilt its children, so the map points at fields that are gone
         if (field is GroupFieldViewModel or ListFieldViewModel)
-        {
             IndexFields();
+
+        // a crumb is named by a value inside its row, so an edit up the path renames it
+        if (IsZoomed)
+            BuildCrumbs();
+    }
+    
+    private void BuildCrumbs()
+    {
+        Crumbs.Clear();
+        if (_currentPointer.Length == 0)
+        {
+            LeafLabel = FileName;
+            return;
         }
+
+        List<(string Label, string Pointer)> trail = [(FileName, "")];
+        FieldSchema? schema = _document.Schema;
+        string walked = "";
+
+        foreach (string segment in JsonPointer.Parse(_currentPointer))
+        {
+            bool isRow = schema?.Kind == FieldKind.Array;
+            walked = walked + "/" + JsonPointer.Escape(segment);
+            schema = _document.FindSchema(walked);
+            if (!isRow)
+                continue;
+
+            int.TryParse(segment, NumberStyles.None, CultureInfo.InvariantCulture, out int index);
+            trail.Add((RowLabel(walked, index), walked));
+        }
+
+        // the deepest step is this page, so it leaves the trail and becomes the heading
+        LeafLabel = trail[^1].Label;
+        trail.RemoveAt(trail.Count - 1);
+
+        for (int index = 0; index < trail.Count; index++)
+        {
+            Crumbs.Add(new CrumbViewModel(trail[index].Label, trail[index].Pointer, index < trail.Count - 1));
+        }
+    }
+    
+    // A row is named by its first text value, the same rule the list bars use.
+    private string RowLabel(string pointer, int index)
+    {
+        FieldSchema? schema = _document.FindSchema(pointer);
+        if (schema is not null && JsonPointer.Resolve(_document.Root, pointer) is JsonObject row)
+        {
+            foreach (FieldSchema child in schema.Children)
+            {
+                if (child.Kind != FieldKind.String)
+                    continue;
+                if (row[child.Key] is JsonValue value && value.TryGetValue(out string? text) && text.Length > 0)
+                    return text;
+                break;   // only the first text field names a row
+            }
+        }
+        return "#" + index.ToString(CultureInfo.InvariantCulture);
+    }
+    
+    // Falls back to the nearest row that is still there. Returns true when the form moved.
+    private bool ReanchorIfGone()
+    {
+        if (_currentPointer.Length == 0)
+            return false;
+        if (JsonPointer.TryResolve(_document.Root, _currentPointer, out _))
+            return false;
+
+        string pointer = _currentPointer;
+        while (pointer.Length > 0 && !JsonPointer.TryResolve(_document.Root, pointer, out _))
+        {
+            pointer = Parent(Parent(pointer));   // drop the index, then the list key
+        }
+
+        ZoomTo(pointer);
+        return true;
+    }
+
+    private static string Parent(string pointer)
+    {
+        int cut = pointer.LastIndexOf('/');
+        if (cut < 0)
+            return "";
+        return pointer[..cut];
     }
 }

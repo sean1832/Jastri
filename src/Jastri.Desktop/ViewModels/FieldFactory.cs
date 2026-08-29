@@ -14,7 +14,8 @@ internal static class FieldFactory
     /// <param name="document">The document the field reads and writes.</param>
     /// <param name="schema">The rules for the field.</param>
     /// <param name="pointer">The JSON Pointer of the value.</param>
-    public static FieldViewModel? Create(Document document, FieldSchema schema, string pointer)
+    /// <param name="insideRow">True when the field sits inside a repeated row on this page.</param>
+    public static FieldViewModel? Create(Document document, FieldSchema schema, string pointer, bool insideRow = false)
     {
         switch (schema.Kind)
         {
@@ -34,9 +35,9 @@ internal static class FieldFactory
             case FieldKind.Boolean:
                 return new BooleanFieldViewModel(document, schema, pointer);
             case FieldKind.Object:
-                return new GroupFieldViewModel(document, schema, pointer);
+                return new GroupFieldViewModel(document, schema, pointer, insideRow);
             case FieldKind.Array:
-                return new ListFieldViewModel(document, schema, pointer);
+                return new ListFieldViewModel(document, schema, pointer, insideRow);
             default:
                 throw new InvalidOperationException($"Unknown field kind: {schema.Kind}");
         }

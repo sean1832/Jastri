@@ -30,7 +30,43 @@ public partial class App : Application
               { "label": "Mastodon", "url": "https://example.social/@sean1832" }
             ],
           "seo": { "slug": "my-little-site", "noindex": false },
-          "setting": {"links": {"github": "https://github.com/sean1832", "instagram": "https://instagram.com/..."}}
+          "setting": {"links": {"github": "https://github.com/sean1832", "instagram": "https://instagram.com/..."}},
+          "products": [
+              {
+                "name": "Blue Tee",
+                "price": 39,
+                "variants": [
+                  {
+                    "size": "Small",
+                    "sku": "BT-S",
+                    "stock": [
+                      { "store": "Sydney", "on_hand": 14 },
+                      { "store": "Melbourne", "on_hand": 2 }
+                    ]
+                  },
+                  {
+                    "size": "Large",
+                    "sku": "BT-L",
+                    "stock": [
+                      { "store": "Sydney", "on_hand": 3 }
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "Grey Hoodie",
+                "price": 89,
+                "variants": [
+                  {
+                    "size": "Medium",
+                    "sku": "GH-M",
+                    "stock": [
+                      { "store": "Perth", "on_hand": 7 }
+                    ]
+                  }
+                ]
+              }
+            ]
         }
         """;
 
@@ -78,19 +114,52 @@ public partial class App : Application
                 }
             },
             "setting": {
-            "type": "object",
-            "title": "Setting",
-            "properties": {
-                "links": {
-                    "type": "object",
-                    "title": "Links",
-                    "properties": {
-                        "github": { "type": "string", "title": "GitHub" },
-                        "instagram": { "type": "string", "title": "Instagram" }
+                "type": "object",
+                "title": "Setting",
+                "properties": {
+                    "links": {
+                        "type": "object",
+                        "title": "Links",
+                        "properties": {
+                            "github": { "type": "string", "title": "GitHub" },
+                            "instagram": { "type": "string", "title": "Instagram" }
+                        }
                     }
                 }
+            },
+            "products": {
+              "type": "array",
+              "title": "Products",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string", "title": "Name" },
+                  "price": { "type": "number", "title": "Price", "minimum": 0 },
+                  "variants": {
+                    "type": "array",
+                    "title": "Variants",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "size": { "type": "string", "title": "Size" },
+                        "sku": { "type": "string", "title": "SKU" },
+                        "stock": {
+                          "type": "array",
+                          "title": "Stock by store",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "store": { "type": "string", "title": "Store" },
+                              "on_hand": { "type": "integer", "title": "On hand", "minimum": 0 }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
             }
-        }
           }
         }
         """;

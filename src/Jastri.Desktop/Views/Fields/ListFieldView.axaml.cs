@@ -59,6 +59,25 @@ public partial class ListFieldView : UserControl
             return;
         list.SelectedItem = null;
     }
+    
+    // Zooming replaces the whole form, so the document view model owns the move.
+    private void OnZoomItem(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.DataContext is not FieldViewModel item)
+            return;
+        Find<DocumentViewModel>(button)?.ZoomTo(item.Pointer);
+    }
+
+    // A row button holds its own field, so the owner is the nearest ancestor that has one.
+    private static T? Find<T>(Control control) where T : class
+    {
+        foreach (Visual ancestor in control.GetVisualAncestors())
+        {
+            if (ancestor is StyledElement styled && styled.DataContext is T match)
+                return match;
+        }
+        return null;
+    }
 
     // A row button holds its own field, so the list it belongs to is the nearest ancestor that has one.
     private static ListFieldViewModel? FindList(Control control)

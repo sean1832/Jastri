@@ -13,6 +13,8 @@ public sealed class GroupFieldViewModel : FieldViewModel, IDisposable
 {
     private readonly ObservableCollection<FieldViewModel> _children = [];
     private bool _isExpanded;
+    
+    private readonly bool _insideRow;
 
     public override IReadOnlyList<FieldViewModel> Children => _children;
     
@@ -22,9 +24,11 @@ public sealed class GroupFieldViewModel : FieldViewModel, IDisposable
     /// <param name="document">The document the group reads and writes.</param>
     /// <param name="schema">The rules for the group.</param>
     /// <param name="pointer">The JSON Pointer of the object.</param>
-    public GroupFieldViewModel(Document document, FieldSchema schema, string pointer)
+    /// <param name="insideRow">True when the field sits inside a repeated row on this page.</param>
+    public GroupFieldViewModel(Document document, FieldSchema schema, string pointer, bool insideRow)
         : base(document, schema, pointer)
     {
+        _insideRow = insideRow;
         if (!JsonPointer.TryResolve(document.Root, pointer, out _))
             Write(new JsonObject()); // write an empty `{}`
         BuildChildren();
@@ -96,7 +100,7 @@ public sealed class GroupFieldViewModel : FieldViewModel, IDisposable
                 continue;
 
             string pointer = JsonPointer.Child(Pointer, child.Key);
-            FieldViewModel? field = FieldFactory.Create(Document, child, pointer);
+            FieldViewModel? field = FieldFactory.Create(Document, child, pointer, _insideRow);
             if (field == null)
                 continue;
             

@@ -53,6 +53,45 @@
                 </StackPanel>
             </Border>
 
+            <!-- Design mode: every row shares one shape, so the list shows the shape and no data.
+                 The row is a slot holding slots, so a drag reaches the template in place. -->
+            <StackPanel Spacing="10" IsVisible="{Binding ShowTemplate}">
+                <TextBlock Classes="hint" Text="Row template. A change here lands on every row."/>
+                <fields:FieldSlot x:DataType="vm:GroupFieldViewModel" DataContext="{Binding TemplateRow}">
+                    <ItemsControl ItemsSource="{Binding Children}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Spacing="15"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:FieldViewModel">
+                                <fields:FieldSlot>
+                                    <Border Classes="designFrame"
+                                            Classes.on="{Binding IsDesignMode}"
+                                            Classes.leaf="{Binding IsDesignLeaf}"
+                                            Classes.dropInto="{Binding IsDropTarget}">
+                                        <ContentControl Content="{Binding}"/>
+                                    </Border>
+                                    <Rectangle Classes="designEdge"
+                                               Classes.dropInto="{Binding IsDropTarget}"
+                                               IsVisible="{Binding IsDesignMode}"/>
+                                    <Border Classes="shield" IsVisible="{Binding IsDesignLeaf}"/>
+                                    <TextBlock Classes="grip" IsVisible="{Binding IsDesignMode}"/>
+                                </fields:FieldSlot>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </fields:FieldSlot>
+                <Button Classes="browse" HorizontalAlignment="Left"
+                        IsVisible="{Binding NeedsRow}" Click="OnAddItem">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <LucideIcon Kind="Plus" Size="14"/>
+                        <TextBlock Text="Add a row to shape"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+
             <!-- Overview: every object row is one full-width bar. -->
             <StackPanel Spacing="6" IsVisible="{Binding ShowOverview}">
                 <ItemsControl ItemsSource="{Binding Children}">
@@ -84,7 +123,7 @@
             </StackPanel>
             
             <!-- Zoomed in: a second split pane will not fit, so a bar opens its row on its own page. -->
-            <StackPanel Spacing="6" IsVisible="{Binding IsZoomed}">
+            <StackPanel Spacing="6" IsVisible="{Binding ShowZoomBars}">
                 <ItemsControl ItemsSource="{Binding Children}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>

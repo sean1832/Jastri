@@ -92,7 +92,9 @@ public partial class DocumentView : UserControl
             return;
 
         form.SelectField(field.Pointer);
-        if (!form.IsDesignMode || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        if (!form.IsDesignMode || !form.CanDragField(field.Pointer))
+            return;
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             return;
 
         // Held, not dragged. A drag started on the press would eat the click, and a row bar,

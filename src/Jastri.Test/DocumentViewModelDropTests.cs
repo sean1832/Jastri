@@ -50,6 +50,20 @@ public class DocumentViewModelDropTests
         }
         """;
 
+    private const string EmptyListDataJson = """{ "servers": [ ] }""";
+
+    private const string EmptyListSchemaJson = """
+        {
+          "type": "object",
+          "properties": {
+            "servers": {
+              "type": "array",
+              "items": { "type": "object", "properties": { "host": { "type": "string" } } }
+            }
+          }
+        }
+        """;
+
     private static DocumentViewModel Design(out Document document)
     {
         document = Document.Parse(DataJson, SchemaJson);
@@ -350,18 +364,69 @@ public class DocumentViewModelDropTests
     }
 
     [Fact]
-    public void IsDesignMode_TurnedOn_OpensABlockListRowAsAPage()
+    public void ShowTemplate_DesignMode_ShowsTheShapeInsteadOfTheRows()
     {
         Document document = Document.Parse(DataJson, SchemaJson);
         using var form = new DocumentViewModel(document);
         var list = (ListFieldViewModel)form.Fields[5];
-        Assert.False(list.IsZoomed);
+        Assert.True(list.ShowOverview);
+        Assert.False(list.ShowTemplate);
 
         form.IsDesignMode = true;
 
-        Assert.True(list.IsZoomed);
-        Assert.False(list.IsSplit);
+        Assert.True(list.ShowTemplate);
         Assert.False(list.ShowOverview);
+        Assert.False(list.IsSplit);
+        Assert.False(list.ShowZoomBars);
+        Assert.Equal("/servers/0", list.TemplateRow!.Pointer);
+        Assert.False(list.NeedsRow);
+    }
+
+    [Fact]
+    public void NeedsRow_AnEmptyBlockList_AsksForARow()
+    {
+        Document document = Document.Parse(
+            EmptyListDataJson,
+            EmptyListSchemaJson);
+        using var form = new DocumentViewModel(document) { IsDesignMode = true };
+        var list = (ListFieldViewModel)form.Fields[0];
+
+        Assert.True(list.ShowTemplate);
+        Assert.Null(list.TemplateRow);
+        Assert.True(list.NeedsRow);
+    }
+
+    [Fact]
+    public void AddField_InTheRowTemplate_LeavesTheListOpen()
+    {
+        using DocumentViewModel form = Design(out Document _);
+        var list = (ListFieldViewModel)form.Fields[5];
+        Assert.True(list.IsExpanded);
+        form.SelectField("/servers");
+
+        form.AddField("text");
+
+        var rebuilt = (ListFieldViewModel)form.Fields[5];
+        Assert.True(rebuilt.IsExpanded);
+        Assert.True(rebuilt.ShowTemplate);
+    }
+
+    [Fact]
+    public void CanDragField_AKeyInAnObject_AllowsTheDrag()
+    {
+        using DocumentViewModel form = Design(out Document _);
+
+        Assert.True(form.CanDragField("/title"));
+        Assert.True(form.CanDragField("/site/name"));
+        Assert.True(form.CanDragField("/servers/0/host"));
+    }
+
+    [Fact]
+    public void CanDragField_AListRow_RefusesTheDrag()
+    {
+        using DocumentViewModel form = Design(out Document _);
+
+        Assert.False(form.CanDragField("/servers/0"));
     }
 
     [Fact]

@@ -29,23 +29,48 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
     public bool IsObjectList => Schema.Items?.Kind == FieldKind.Object;
 
     /// <summary>
-    /// True when a row opens on its own page rather than in a split pane beside the list.
+    /// True when a row opens on its own page, because a second split pane will not fit.
     /// </summary>
-    /// <remarks>
-    /// A list inside a row has no space for a second split pane. Design mode edits the row
-    /// template, and the shape tools act on the open page, so it opens the row as a page too.
-    /// </remarks>
-    public bool IsZoomed => IsObjectList && (_insideRow || IsDesignMode);
+    public bool IsZoomed => IsObjectList && _insideRow;
+
+    /// <summary>
+    /// True when the list shows one row template instead of its rows.
+    /// </summary>
+    /// <remarks>Every row shares one shape, so design mode shows the shape once and no data.</remarks>
+    public bool ShowTemplate => IsObjectList && IsDesignMode;
+
+    /// <summary>
+    /// The row whose fields stand for the shape every row shares, or null when there is none.
+    /// </summary>
+    public GroupFieldViewModel? TemplateRow
+    {
+        get
+        {
+            if (!ShowTemplate || _items.Count == 0)
+                return null;
+            return _items[0] as GroupFieldViewModel;
+        }
+    }
+
+    /// <summary>
+    /// True when the list has no row for its shape to be read from.
+    /// </summary>
+    public bool NeedsRow => ShowTemplate && TemplateRow is null;
+
+    /// <summary>
+    /// True when the list shows bars that open a row on its own page.
+    /// </summary>
+    public bool ShowZoomBars => IsZoomed && !ShowTemplate;
 
     /// <summary>
     /// True when an object row is open, so the list shows the split view.
     /// </summary>
-    public bool IsSplit => IsObjectList && !IsZoomed && _selectedItem is not null;
+    public bool IsSplit => IsObjectList && !IsZoomed && !ShowTemplate && _selectedItem is not null;
 
     /// <summary>
     /// True when no object row is open, so the list shows full-width bars.
     /// </summary>
-    public bool ShowOverview => IsObjectList && !IsZoomed && _selectedItem is null;
+    public bool ShowOverview => IsObjectList && !IsZoomed && !ShowTemplate && _selectedItem is null;
 
     /// <summary>
     /// The number of rows.
@@ -72,7 +97,10 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
     /// <inheritdoc/>
     protected override void OnDesignModeChanged()
     {
-        RaisePropertyChanged(nameof(IsZoomed));
+        RaisePropertyChanged(nameof(ShowTemplate));
+        RaisePropertyChanged(nameof(TemplateRow));
+        RaisePropertyChanged(nameof(NeedsRow));
+        RaisePropertyChanged(nameof(ShowZoomBars));
         RaisePropertyChanged(nameof(IsSplit));
         RaisePropertyChanged(nameof(ShowOverview));
     }
@@ -221,6 +249,8 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
 
         RaisePropertyChanged(nameof(HasItems));
         RaisePropertyChanged(nameof(ItemCount));
+        RaisePropertyChanged(nameof(TemplateRow));
+        RaisePropertyChanged(nameof(NeedsRow));
     }
 
     private void DisposeItems()

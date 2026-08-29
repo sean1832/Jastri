@@ -70,7 +70,7 @@ public abstract class FieldViewModel: ViewModelBase
         }
     }
 
-    /// <summary>Called when the mode changes, for a field whose layout follows it.</summary>
+    /// <summary>Called when the mode changes, for a field the mode redraws.</summary>
     protected virtual void OnDesignModeChanged()
     {
     }

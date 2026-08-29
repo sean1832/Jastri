@@ -148,6 +148,68 @@ public class DocumentViewModelShapeTests
     }
 
     [Fact]
+    public void AddField_APickedFieldInABlockListRow_WritesTheKeyIntoEveryRow()
+    {
+        using DocumentViewModel form = Design(out Document document);
+        form.SelectField("/servers/0/host");
+
+        Assert.True(form.AddField("text"));
+
+        Assert.NotNull(JsonPointer.Resolve(document.SchemaRoot, "/properties/servers/items/properties/text"));
+        Assert.NotNull(JsonPointer.Resolve(document.Root, "/servers/0/text"));
+        Assert.NotNull(JsonPointer.Resolve(document.Root, "/servers/1/text"));
+        Assert.Null(JsonPointer.Resolve(document.Root, "/text"));
+    }
+
+    [Fact]
+    public void AddField_APickedBlockList_WritesTheKeyIntoTheRowTemplate()
+    {
+        using DocumentViewModel form = Design(out Document document);
+        form.SelectField("/servers");
+
+        Assert.True(form.AddField("text"));
+
+        Assert.NotNull(JsonPointer.Resolve(document.SchemaRoot, "/properties/servers/items/properties/text"));
+        Assert.NotNull(JsonPointer.Resolve(document.Root, "/servers/0/text"));
+        Assert.NotNull(JsonPointer.Resolve(document.Root, "/servers/1/text"));
+    }
+
+    [Fact]
+    public void AddField_APickedGroup_WritesTheKeyInsideIt()
+    {
+        using DocumentViewModel form = Design(out Document document);
+        form.SelectField("/site");
+
+        Assert.True(form.AddField("text"));
+
+        Assert.NotNull(JsonPointer.Resolve(document.Root, "/site/text"));
+        Assert.Null(JsonPointer.Resolve(document.Root, "/text"));
+    }
+
+    [Fact]
+    public void AddField_APickedFieldInAGroup_WritesTheKeyBesideIt()
+    {
+        using DocumentViewModel form = Design(out Document document);
+        form.SelectField("/site/name");
+
+        Assert.True(form.AddField("text"));
+
+        Assert.NotNull(JsonPointer.Resolve(document.Root, "/site/text"));
+    }
+
+    [Fact]
+    public void AddField_ANewBlockList_TakesFieldsIntoItsEmptyTemplate()
+    {
+        using DocumentViewModel form = Design(out Document document);
+        form.AddField("blockList");
+        form.SelectField("/blockList");
+
+        Assert.True(form.AddField("text"));
+
+        Assert.NotNull(JsonPointer.Resolve(document.SchemaRoot, "/properties/blockList/items/properties/text"));
+    }
+
+    [Fact]
     public void RemoveField_APickedField_DropsTheSchemaAndTheData()
     {
         using DocumentViewModel form = Design(out Document document);

@@ -245,10 +245,12 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
             return false;
         if (!Templates.TryGetValue(templateName, out FieldTemplate template))
             return false;
-        if (!TryContainerSchemaPointer(_currentPointer, out string containerSchemaPointer))
+
+        string container = AddContainer();
+        if (!TryContainerSchemaPointer(container, out string containerSchemaPointer))
             return false;
 
-        string key = FreeKey(templateName);
+        string key = FreeKey(container, templateName);
         string propertiesPointer = containerSchemaPointer + "/properties";
 
         using BatchScope batch = _document.BeginBatch();
@@ -259,9 +261,9 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         if (template.DataJson is null)
             return true;
 
-        foreach (string container in Containers(_currentPointer))
+        foreach (string row in Containers(container))
         {
-            _document.Insert(JsonPointer.Child(container, key), JsonNode.Parse(template.DataJson));
+            _document.Insert(JsonPointer.Child(row, key), JsonNode.Parse(template.DataJson));
         }
         return true;
     }
@@ -354,6 +356,16 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     public void ShowNotice(string message)
     {
         Notice = message;
+    }
+
+    /// <summary>
+    /// True when a drag can pick this field up.
+    /// </summary>
+    /// <param name="pointer">The JSON Pointer of the field.</param>
+    /// <remarks>A list row is data, so it moves with the row controls rather than with a drag.</remarks>
+    public bool CanDragField(string pointer)
+    {
+        return TrySchemaPointer(pointer, out _);
     }
 
     /// <summary>
@@ -638,18 +650,21 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         {
             field.IsDesignMode = _isDesignMode;
             if (_isDesignMode)
-                ExpandGroups(field);
+                ExpandContainers(field);
         }
     }
 
-    // Design mode is about the layout, so every group opens to show it.
-    private static void ExpandGroups(FieldViewModel field)
+    // Design mode is about the layout, so every container opens to show it. A shape edit
+    // rebuilds the form, and a container left shut would hide the change that just landed.
+    private static void ExpandContainers(FieldViewModel field)
     {
         if (field is GroupFieldViewModel group)
             group.IsExpanded = true;
+        if (field is ListFieldViewModel list)
+            list.IsExpanded = true;
         foreach (FieldViewModel child in field.Children)
         {
-            ExpandGroups(child);
+            ExpandContainers(child);
         }
     }
 
@@ -983,11 +998,27 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     }
 
     // A new field needs a key nobody uses, so the palette never collides with a key already there.
-    private string FreeKey(string stem)
+    // Where the palette writes. Beside the picked field, inside it when it holds other fields,
+    // and into the row template when it is a block list. Nothing picked means the open page.
+    private string AddContainer()
+    {
+        if (_settings is null)
+            return _currentPointer;
+        if (!_fieldsByPointer.TryGetValue(_settings.Pointer, out FieldViewModel? field))
+            return ParentPointer(_settings.Pointer);
+        if (field is GroupFieldViewModel)
+            return field.Pointer;
+        // every row shares one template, so a field added to a block list lands in the template
+        if (field is ListFieldViewModel { IsObjectList: true })
+            return JsonPointer.Child(field.Pointer, "0");
+        return ParentPointer(field.Pointer);
+    }
+
+    private string FreeKey(string container, string stem)
     {
         string key = stem;
         int suffix = 2;
-        while (IsKeyTaken(key))
+        while (IsKeyTaken(container, key))
         {
             key = stem + suffix.ToString(CultureInfo.InvariantCulture);
             suffix++;
@@ -995,9 +1026,9 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         return key;
     }
 
-    private bool IsKeyTaken(string key)
+    private bool IsKeyTaken(string container, string key)
     {
-        string pointer = JsonPointer.Child(_currentPointer, key);
+        string pointer = JsonPointer.Child(container, key);
         if (_document.FindSchema(pointer) is not null)
             return true;
         return JsonPointer.TryResolve(_document.Root, pointer, out _);
@@ -1038,7 +1069,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
                     field.RefreshError();
                     field.IsDesignMode = _isDesignMode;
                     if (_isDesignMode)
-                        ExpandGroups(field);
+                        ExpandContainers(field);
                     Fields.Add(field);
                 }
             }

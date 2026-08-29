@@ -69,7 +69,13 @@ public sealed class GroupFieldViewModel : FieldViewModel, IDisposable
     /// <inheritdoc/>
     public override void RefreshValue()
     {
-        BuildChildren();
+        // the schema fixes the child set, so an edit only moves values. rebuilding here would
+        // throw away every nested fold state and reset the scroll.
+        foreach (FieldViewModel child in _children)
+        {
+            child.RefreshValue();
+            child.RefreshError();
+        }
         RaisePropertyChanged(nameof(SummaryField));
     }
     

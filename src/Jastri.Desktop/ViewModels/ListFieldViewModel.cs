@@ -156,40 +156,50 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
 
     // ----------------HELPERS----------------
 
+    // A row's pointer is its index, so a kept row stays correct as long as its index does. Trimming
+    // and appending at the tail leaves every other row untouched, which keeps its fold state and
+    // keeps the scroll where the user left it.
     private void BuildItems()
     {
-        // the rebuild replaces every row object, so the selection survives as an index
-        int keepIndex = -1;
-        if (_selectedItem is not null)
-            keepIndex = _items.IndexOf(_selectedItem);
+        FieldSchema? items = Schema.Items;
+        int count = 0;
+        if (items is not null && JsonPointer.Resolve(Document.Root, Pointer) is JsonArray array)
+            count = array.Count;
 
-        DisposeItems();
-        _items.Clear();
-
-        if (Schema.Items is not null && JsonPointer.Resolve(Document.Root, Pointer) is JsonArray array)
+        while (_items.Count > count)
         {
-            for (int index = 0; index < array.Count; index++)
+            FieldViewModel last = _items[^1];
+            _items.RemoveAt(_items.Count - 1);
+            if (last is IDisposable disposable)
+                disposable.Dispose();
+        }
+
+        for (int index = 0; index < count && items is not null; index++)
+        {
+            if (index < _items.Count)
             {
-                string pointer = JsonPointer.Child(Pointer, index.ToString(CultureInfo.InvariantCulture));
-                FieldViewModel? field = FieldFactory.Create(Document, Schema.Items, pointer, IsObjectList || _insideRow);
-                if (field is null)
-                    continue;
-
-                field.IsInline = Schema.Items.Kind != FieldKind.Object; // object kind cannot be inline
-                field.RefreshError();
-                _items.Add(field);
+                _items[index].RefreshValue();
+                _items[index].RefreshError();
+                continue;
             }
+
+            string pointer = JsonPointer.Child(Pointer, index.ToString(CultureInfo.InvariantCulture));
+            FieldViewModel? field = FieldFactory.Create(Document, items, pointer, IsObjectList || _insideRow);
+            if (field is null)
+                continue;
+
+            field.IsInline = items.Kind != FieldKind.Object; // object kind cannot be inline
+            field.RefreshError();
+            _items.Add(field);
         }
 
-        if (keepIndex >= 0 && _items.Count > 0)
+        // the open row only closes when it is gone, and then the last row takes its place
+        if (_selectedItem is not null && !_items.Contains(_selectedItem))
         {
-            if (keepIndex >= _items.Count)
-                keepIndex = _items.Count - 1;
-            SelectedItem = _items[keepIndex];
-        }
-        else
-        {
-            SelectedItem = null;
+            if (_items.Count > 0)
+                SelectedItem = _items[^1];
+            else
+                SelectedItem = null;
         }
 
         RaisePropertyChanged(nameof(HasItems));

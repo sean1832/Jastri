@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Text.Json.Nodes;
 using Jastri.Core;
 using Jastri.Desktop.ViewModels;
@@ -260,17 +260,17 @@ public class DocumentViewModelTests: IDisposable
     }
 
     [Fact]
-    public void Changed_StructureInsideAGroup_RebuildsThatGroup()
+    public void Changed_StructureInsideAGroup_RefreshesThatGroup()
     {
         Document document = Document.Parse(NestedDataJson, NestedSchemaJson);
         using var form = new DocumentViewModel(document);
         var group = (GroupFieldViewModel)form.Fields[0];
         FieldViewModel before = group.Children[0];
 
-        document.Remove("/seo/slug");   // Remove reports the parent, so the group rebuilds
+        document.Remove("/seo/slug");   // Remove reports the parent, so the group refreshes
 
         Assert.Same(group, form.Fields[0]);
-        Assert.NotSame(before, group.Children[0]);
+        Assert.Same(before, group.Children[0]);   // the schema fixes the child set, so nothing is replaced
         Assert.Equal("", ((StringFieldViewModel)group.Children[0]).Value);
     }
 

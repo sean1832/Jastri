@@ -1,4 +1,4 @@
-using System.Text.Json.Nodes;
+﻿using System.Text.Json.Nodes;
 using Jastri.Core;
 using Jastri.Desktop.ViewModels;
 
@@ -50,6 +50,16 @@ public class ListFieldViewModelTests
     private static JsonArray Stored(Document document, string key)
     {
         return (JsonArray)document.Root[key]!;
+    }
+
+    private static ListFieldViewModel FormList(DocumentViewModel form, string pointer)
+    {
+        foreach (FieldViewModel field in form.Fields)
+        {
+            if (field.Pointer == pointer)
+                return (ListFieldViewModel)field;
+        }
+        throw new ArgumentException($"No such list: {pointer}", nameof(pointer));
     }
 
     // --- Rows ---
@@ -367,14 +377,14 @@ public class ListFieldViewModelTests
     // --- Refresh ---
 
     [Fact]
-    public void RefreshValue_Always_RebuildsTheRows()
+    public void RefreshValue_SameCount_KeepsTheRows()
     {
         ListFieldViewModel list = List("tags", """{ "tags": [ "a", "b" ] }""", out Document _);
         FieldViewModel before = list.Children[0];
 
         list.RefreshValue();
 
-        Assert.NotSame(before, list.Children[0]);
+        Assert.Same(before, list.Children[0]);
         Assert.Equal(2, list.Children.Count);
     }
 
@@ -391,16 +401,61 @@ public class ListFieldViewModelTests
     }
 
     [Fact]
-    public void Form_AddARow_RebuildsTheList()
+    public void Form_AddARow_GrowsTheList()
     {
         Document document = Document.Parse("""{ "tags": [ "a" ] }""", SchemaJson);
         using var form = new DocumentViewModel(document);
         var list = (ListFieldViewModel)form.Fields[0];
 
-        list.AddItem();   // Insert reports the parent, so the list rebuilds itself
+        list.AddItem();   // Insert reports the parent, so the list refreshes itself
 
         Assert.Equal(2, list.ItemCount);
         Assert.Same(list, form.Fields[0]);
+    }
+
+    [Fact]
+    public void Form_AddARow_KeepsTheRowsAlreadyThere()
+    {
+        Document document = Document.Parse("""{ "tags": [ "a", "b" ] }""", SchemaJson);
+        using var form = new DocumentViewModel(document);
+        var list = (ListFieldViewModel)form.Fields[0];
+        FieldViewModel first = list.Children[0];
+        FieldViewModel second = list.Children[1];
+
+        list.AddItem();
+
+        Assert.Equal(3, list.ItemCount);
+        Assert.Same(first, list.Children[0]);
+        Assert.Same(second, list.Children[1]);
+    }
+
+    [Fact]
+    public void Form_RemoveARow_KeepsTheRowsAboveIt()
+    {
+        Document document = Document.Parse("""{ "tags": [ "a", "b", "c" ] }""", SchemaJson);
+        using var form = new DocumentViewModel(document);
+        var list = (ListFieldViewModel)form.Fields[0];
+        FieldViewModel first = list.Children[0];
+
+        list.RemoveItem(list.Children[2]);
+
+        Assert.Equal(2, list.ItemCount);
+        Assert.Same(first, list.Children[0]);
+    }
+
+    [Fact]
+    public void Form_AddAnObjectRow_LeavesTheOpenRowOpen()
+    {
+        Document document = Document.Parse("""{ "links": [ { "label": "a" } ] }""", SchemaJson);
+        using var form = new DocumentViewModel(document);
+        ListFieldViewModel list = FormList(form, "/links");
+        list.SelectedItem = list.Children[0];
+        FieldViewModel open = list.Children[0];
+
+        list.AddItem();
+
+        Assert.Same(open, list.SelectedItem);
+        Assert.True(list.IsSplit);
     }
 
     [Fact]
@@ -420,7 +475,6 @@ public class ListFieldViewModelTests
     [Fact]
     public void Form_RemoveARow_TheRemainingRowsStillRoute()
     {
-        // the rebuild replaced every row, so the pointer map has to be rebuilt too
         Document document = Document.Parse("""{ "tags": [ "a", "b" ] }""", SchemaJson);
         using var form = new DocumentViewModel(document);
         var list = (ListFieldViewModel)form.Fields[0];

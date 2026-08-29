@@ -1,4 +1,4 @@
-using Jastri.Core;
+﻿using Jastri.Core;
 using Jastri.Desktop.ViewModels;
 
 namespace Jastri.Test;
@@ -188,14 +188,27 @@ public class GroupFieldViewModelTests
     // --- Refresh ---
 
     [Fact]
-    public void RefreshValue_Always_RebuildsTheChildren()
+    public void RefreshValue_Always_KeepsTheChildren()
     {
         GroupFieldViewModel group = Group("""{ "seo": { "slug": "a", "noindex": false } }""", out Document _);
         FieldViewModel before = group.Children[0];
 
         group.RefreshValue();
 
-        Assert.NotSame(before, group.Children[0]);
+        Assert.Same(before, group.Children[0]);
         Assert.Equal(2, group.Children.Count);
+    }
+
+    [Fact]
+    public void RefreshValue_AfterAnEdit_ShowsTheNewValue()
+    {
+        GroupFieldViewModel group = Group("""{ "seo": { "slug": "a", "noindex": false } }""", out Document document);
+        var slug = (StringFieldViewModel)group.Children[0];
+
+        document.Set("/seo/slug", "b");
+        group.RefreshValue();
+
+        Assert.Same(slug, group.Children[0]);
+        Assert.Equal("b", slug.Value);
     }
 }

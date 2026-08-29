@@ -98,7 +98,6 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         _fieldsByPointer.Clear();
         foreach (FieldViewModel field in Fields)
         {
-            _fieldsByPointer[field.Pointer] = field;
             Index(field); // recursive indexing 
         }
     }
@@ -108,7 +107,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         _fieldsByPointer[field.Pointer] = field;
         foreach (FieldViewModel child in field.Children)
         {
-            Index(child);
+            Index(child); // recursive
         }
     }
 

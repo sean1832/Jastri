@@ -159,14 +159,26 @@ share one template, so crossing it is a migration, not a move. See docs/DESKTOP-
 
 A pure function. Data plus schema in, an error list out. No observers and no framework.
 
-- One field on each edit, for the inline message.
-- The whole document on save and on load.
+- One field on each edit, for the inline message under that field.
+- The whole document on load and on every change, for the problems panel.
+- A rule can break away from the edit, so the panel is rebuilt, never patched.
+- Typing is debounced, so a walk of the document costs one pause, not one keystroke.
+
+### Problem naming
+
+A raw pointer does not say which field broke. Every problem carries a name instead.
+
+- The field is named by its schema label, falling back to its key.
+- Above it sits the trail of named steps, rooted at the file name.
+- A list step is named by its row, the same rule the breadcrumb uses.
+- The pointer stays on the row as a tooltip, for anyone editing the file by hand.
+- A hidden field leaves the form but still validates and still lists in the panel.
 
 ## UI layer
 
 The form is built at run time, but no binding is dynamic.
 
-- One view model type per editor, about eleven in total.
+- One view model type per editor.
 - An `ItemsControl` holds them. Avalonia matches the template by view model type.
 - Every template sets `x:DataType`. All bindings compile. No `ReflectionBinding`.
 

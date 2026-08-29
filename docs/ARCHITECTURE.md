@@ -205,6 +205,11 @@ cannot produce a form nobody can read, so no arbitrary level cap is needed.
 above the form walks back up. The explorer tree sets the same pointer, so navigation needs
 no second mechanism.
 
+`Reveal` drives that rule from a pointer instead of a click. It returns to the root and walks
+down: groups unfold, an object list opens the row in its detail pane, and a list that needs a
+page of its own zooms to the row and the walk starts again from there. A problem row and an
+explorer node both call it, so there is one way to put a field on screen.
+
 The tree view is also the editor for a file with no schema. One component, two uses.
 
 ## Native AOT

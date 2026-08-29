@@ -346,6 +346,9 @@
                                        Text="{Binding ActiveDocument.Problems.Count,
                                               Converter={x:Static fields:FieldConverters.ProblemSummary}}"/>
                         </Button>
+                        <TextBlock Grid.Column="2" Classes="notice" Margin="16,0,0,0"
+                                   TextTrimming="CharacterEllipsis"
+                                   Text="{Binding ActiveDocument.Notice}"/>
                         <TextBlock Grid.Column="3" Classes="mono" Text="UTF-8 . Indented"/>
                     </Grid>
                 </Border>

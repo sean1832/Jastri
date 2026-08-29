@@ -298,4 +298,31 @@
     <Style Selector="ToggleButton.wrapToggle:checked">
         <Setter Property="Foreground" Value="{StaticResource JastriAccentBrush}"/>
     </Style>
+    <!-- Design mode shield. Takes the pointer so an input never eats a drag, and carries the drop line. -->
+    <Style Selector="Border.shield">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
+        <Setter Property="Margin" Value="-4"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <!-- A group carries the drop line on a wrapper, because its shield would cover its children. -->
+    <Style Selector="Border.groupDrop">
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
+    </Style>
+    <Style Selector="Border.shield.dropAbove, Border.groupDrop.dropAbove">
+        <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
+        <Setter Property="BorderThickness" Value="0,2,0,0"/>
+    </Style>
+    <Style Selector="Border.shield.dropBelow, Border.groupDrop.dropBelow">
+        <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
+        <Setter Property="BorderThickness" Value="0,0,0,2"/>
+    </Style>
+    <Style Selector="Border.shield.dropInto, Border.groupDrop.dropInto">
+        <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
+        <Setter Property="BorderThickness" Value="2"/>
+    </Style>
 </Styles>

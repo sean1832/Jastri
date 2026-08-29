@@ -1,0 +1,327 @@
+﻿using System;
+using System.Text.Json.Nodes;
+using Jastri.Core;
+using Jastri.Desktop.ViewModels;
+
+namespace Jastri.Test;
+
+public class DocumentViewModelDropTests
+{
+    private const string SchemaJson = """
+        {
+          "type": "object",
+          "required": [ "title" ],
+          "properties": {
+            "title": { "type": "string" },
+            "count": { "type": "integer" },
+            "note": { "type": "string" },
+            "site": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string" }
+              }
+            },
+            "empty": {
+              "type": "object",
+              "properties": { }
+            },
+            "servers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "host": { "type": "string" },
+                  "port": { "type": "integer" }
+                }
+              }
+            }
+          }
+        }
+        """;
+
+    private const string DataJson = """
+        {
+          "title": "Hello",
+          "count": 3,
+          "note": "hi",
+          "site": { "name": "Home" },
+          "empty": { },
+          "servers": [ { "host": "web-01", "port": 80 }, { "host": "web-02", "port": 81 } ]
+        }
+        """;
+
+    private static DocumentViewModel Design(out Document document)
+    {
+        document = Document.Parse(DataJson, SchemaJson);
+        return new DocumentViewModel(document) { IsDesignMode = true };
+    }
+
+    private static string[] Keys(Document document, string pointer)
+    {
+        JsonNode? node = JsonPointer.Resolve(document.Root, pointer);
+        var keys = new List<string>();
+        foreach (KeyValuePair<string, JsonNode?> property in (JsonObject)node!)
+        {
+            keys.Add(property.Key);
+        }
+        return keys.ToArray();
+    }
+
+    private static string[] SchemaKeys(Document document, string pointer)
+    {
+        JsonNode? node = JsonPointer.Resolve(document.SchemaRoot, pointer);
+        var keys = new List<string>();
+        foreach (KeyValuePair<string, JsonNode?> property in (JsonObject)node!)
+        {
+            keys.Add(property.Key);
+        }
+        return keys.ToArray();
+    }
+
+    [Fact]
+    public void MoveFieldTo_DownAboveALaterField_TakesTheSlotBeforeIt()
+    {
+        using DocumentViewModel form = Design(out Document document);
+
+        Assert.True(form.MoveFieldTo("/title", "/note", DropEdge.Above));
+
+        Assert.Equal(["count", "title", "note", "site", "empty", "servers"], Keys(document, ""));
+    }
+
+    [Fact]
+    public void MoveFieldTo_DownBelowALaterField_TakesTheSlotAfterIt()
+    {
+        using DocumentViewModel form = Design(out Document document);
+
+        Assert.True(form.MoveFieldTo("/title", "/note", DropEdge.Below));
+
+        Assert.Equal(["count", "note", "title", "site", "empty", "servers"], Keys(document, ""));
+    }
+
+    [Fact]
+    public void MoveFieldTo_UpAboveAnEarlierField_TakesTheSlotBeforeIt()
+    {
+        using DocumentViewModel form = Design(out Document document);
+
+        Assert.True(form.MoveFieldTo("/note", "/title", DropEdge.Above));
+
+        Assert.Equal(["note", "title", "count", "site", "empty", "servers"], Keys(document, ""));
+    }
+
+    [Fact]
+    public void MoveFieldTo_UpBelowAnEarlierField_TakesTheSlotAfterIt()
+    {
+        using DocumentViewModel form = Design(out Document document);
+
+        Assert.True(form.MoveFieldTo("/note", "/title", DropEdge.Below));
+
+        Assert.Equal(["title", "note", "count", "site", "empty", "servers"], Keys(document, ""));
+    }
+
+    [Fact]
+    public void MoveFieldTo_AReorder_MovesTheSchemaKeyWithTheDataKey()
+    {
+        using DocumentViewModel form = Design(out Document document);
+
+        form.MoveFieldTo("/title", "/note", DropEdge.Below);
+
+        Assert.Equal(["count", "note", "title", "site", "empty", "servers"], SchemaKeys(document, "/properties"));
+    }
+
+    [Fact]
+    public void MoveFieldTo_TheSlotItAlreadyHolds_DoesNothing()
+    {
+        using DocumentViewModel form = Design(out Document document);
+
+        Assert.False(form.MoveFieldTo("/title", "/count", DropEdge.Above));
+
+        Assert.False(document.IsDirty);
+    }
+
+    [Fact]
+    public void MoveFieldTo_EditMode_ChangesNothing()
+    {
+        using DocumentViewModel form = Design(out Document document);
+        form.IsDesignMode = false;
+
+        Assert.False(form.MoveFieldTo("/title", "/note", DropEdge.Below));
+
+        Assert.False(document.IsDirty);
+    }
+
+    [Fact]
+    public void MoveFieldTo_IntoAGroup_MovesTheSchemaAndTheData()
+    {
+        using DocumentViewModel form = Design(out Document document);
+
+        Assert.True(form.MoveFieldTo("/count", "/site", DropEdge.Into));
+
+        Assert.Equal(["name", "count"], Keys(document, "/site"));
+        Assert.Null(JsonPointer.Resolve(document.Root, "/count"));
+        Assert.NotNull(JsonPointer.Resolve(document.SchemaRoot, "/properties/site/properties/count"));
+        Assert.Null(JsonPointer.Resolve(document.SchemaRoot, "/properties/count"));
+    }
+
+    [Fact]
+    public void MoveFieldTo_IntoAnEmptyGroup_MovesTheField()
+    {
+        using DocumentViewModel form = Design(out Document document);
+
+        Assert.True(form.MoveFieldTo("/count", "/empty", DropEdge.Into));
+
+        Assert.Equal(["count"], Keys(document, "/empty"));
+    }
+
+    [Fact]
+    public void MoveFieldTo_AboveAFieldInAGroup_TakesTheSlot()
+    {
+        using DocumentViewModel form = Design(out Document document);
+
+        Assert.True(form.MoveFieldTo("/count", "/site/name", DropEdge.Above));
+
+        Assert.Equal(["count", "name"], Keys(document, "/site"));
+    }
+
+    [Fact]
+    public void MoveFieldTo_OutOfAGroup_MovesTheField()
+    {
+        using DocumentViewModel form = Design(out Document document);
+
+        Assert.True(form.MoveFieldTo("/site/name", "/title", DropEdge.Above));
+
+        Assert.Equal(["name", "title", "count", "note", "site", "empty", "servers"], Keys(document, ""));
+        Assert.Empty(Keys(document, "/site"));
+    }
+
+    [Fact]
+    public void MoveFieldTo_AKeyAlreadyInTheDestination_ChangesNothing()
+    {
+        Document document = Document.Parse(
+            """{ "name": "one", "site": { "name": "two" } }""",
+            """
+            {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string" },
+                "site": { "type": "object", "properties": { "name": { "type": "string" } } }
+              }
+            }
+            """);
+        using var form = new DocumentViewModel(document) { IsDesignMode = true };
+
+        Assert.False(form.MoveFieldTo("/name", "/site", DropEdge.Into));
+
+        Assert.False(document.IsDirty);
+    }
+
+    [Fact]
+    public void MoveFieldTo_ARequiredField_TakesTheRuleWithIt()
+    {
+        using DocumentViewModel form = Design(out Document document);
+
+        form.MoveFieldTo("/title", "/site", DropEdge.Into);
+
+        Assert.Empty((JsonArray)JsonPointer.Resolve(document.SchemaRoot, "/required")!);
+        JsonNode? moved = JsonPointer.Resolve(document.SchemaRoot, "/properties/site/required/0");
+        Assert.Equal("title", moved!.GetValue<string>());
+    }
+
+    [Fact]
+    public void MoveFieldTo_OutOfABlockListRow_RefusesTheDrop()
+    {
+        using DocumentViewModel form = Design(out Document document);
+        form.ZoomTo("/servers/0");
+
+        Assert.False(form.MoveFieldTo("/servers/0/host", "/title", DropEdge.Above));
+
+        Assert.False(document.IsDirty);
+    }
+
+    [Fact]
+    public void MoveFieldTo_IntoABlockListRow_RefusesTheDrop()
+    {
+        using DocumentViewModel form = Design(out Document document);
+
+        Assert.False(form.MoveFieldTo("/title", "/servers/0/host", DropEdge.Above));
+
+        Assert.False(document.IsDirty);
+    }
+
+    [Fact]
+    public void MoveFieldTo_InsideABlockListRow_ReordersEveryRow()
+    {
+        using DocumentViewModel form = Design(out Document document);
+        form.ZoomTo("/servers/0");
+
+        Assert.True(form.MoveFieldTo("/servers/0/host", "/servers/0/port", DropEdge.Below));
+
+        Assert.Equal(["port", "host"], Keys(document, "/servers/0"));
+        Assert.Equal(["port", "host"], Keys(document, "/servers/1"));
+    }
+
+    [Fact]
+    public void MoveFieldTo_AGroupIntoItself_RefusesTheDrop()
+    {
+        using DocumentViewModel form = Design(out Document document);
+
+        Assert.False(form.MoveFieldTo("/site", "/site/name", DropEdge.Above));
+
+        Assert.False(document.IsDirty);
+    }
+
+    [Fact]
+    public void MoveFieldTo_AcrossGroups_UndoesAsOneStep()
+    {
+        using DocumentViewModel form = Design(out Document document);
+
+        form.MoveFieldTo("/count", "/site", DropEdge.Into);
+        document.Undo();
+
+        Assert.Equal(["title", "count", "note", "site", "empty", "servers"], Keys(document, ""));
+        Assert.Equal(["name"], Keys(document, "/site"));
+    }
+
+    [Fact]
+    public void MoveFieldTo_ARefusedDrop_SaysWhy()
+    {
+        using DocumentViewModel form = Design(out Document _);
+        form.ZoomTo("/servers/0");
+
+        form.MoveFieldTo("/servers/0/host", "/title", DropEdge.Above);
+
+        Assert.Contains("block list", form.Notice, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MoveFieldTo_AGoodDrop_ClearsTheNotice()
+    {
+        using DocumentViewModel form = Design(out Document _);
+        form.MoveFieldTo("/title", "/servers/0/host", DropEdge.Above);
+
+        form.MoveFieldTo("/title", "/note", DropEdge.Below);
+
+        Assert.Equal("", form.Notice);
+    }
+
+    [Fact]
+    public void MarkDrop_APointer_MarksOnlyThatField()
+    {
+        using DocumentViewModel form = Design(out Document _);
+
+        form.MarkDrop("/count", DropEdge.Above);
+
+        Assert.True(form.Fields[1].IsDropAbove);
+        Assert.Equal(DropEdge.None, form.Fields[0].DropEdge);
+    }
+
+    [Fact]
+    public void IsDesignMode_TurnedOn_MarksEveryField()
+    {
+        Document document = Document.Parse(DataJson, SchemaJson);
+        using var form = new DocumentViewModel(document);
+
+        form.IsDesignMode = true;
+
+        Assert.All(form.Fields, field => Assert.True(field.IsDesignMode));
+    }
+}

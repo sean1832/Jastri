@@ -26,6 +26,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     private readonly HashSet<string> _problemPointers = [];
     private string _selectedNode = string.Empty;
     private bool _isDesignMode;
+    private string _notice = string.Empty;
     private FieldSettingsViewModel? _settings;
 
     // Schema keywords that carry no rule, so writing one cannot change what the file must hold.
@@ -75,6 +76,19 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     
     /// <summary>True when a field is picked, so the settings panel has something to show.</summary>
     public bool HasSettings => _settings is not null;
+
+    /// <summary>Why the last action was refused, empty when nothing was refused.</summary>
+    public string Notice
+    {
+        get => _notice;
+        private set
+        {
+            if (_notice == value)
+                return;
+            _notice = value;
+            RaisePropertyChanged();
+        }
+    }
     
     /// <summary>
     /// The steps above the shown row, oldest first. Empty at the root.
@@ -149,6 +163,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
             _isDesignMode = value;
             RaisePropertyChanged();
             MarkEyes();
+            MarkFields();
             _settings?.Refresh();
         }
     }
@@ -226,7 +241,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
             return false;
         if (!Templates.TryGetValue(templateName, out FieldTemplate template))
             return false;
-        if (!TryShownContainer(out string containerSchemaPointer))
+        if (!TryContainerSchemaPointer(_currentPointer, out string containerSchemaPointer))
             return false;
 
         string key = FreeKey(templateName);
@@ -312,6 +327,91 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         }
 
         SelectField(JsonPointer.Child(containerPointer, newKey));
+        return true;
+    }
+
+    /// <summary>
+    /// Marks where a drag in flight would drop.
+    /// </summary>
+    /// <param name="pointer">The JSON Pointer of the field under the drag, empty to clear the mark.</param>
+    /// <param name="edge">Which slot the drop would take.</param>
+    public void MarkDrop(string pointer, DropEdge edge)
+    {
+        foreach (FieldViewModel field in Fields)
+        {
+            MarkDrop(field, pointer, edge);
+        }
+    }
+
+    /// <summary>
+    /// Moves a field to the slot beside another field, or into a group.
+    /// </summary>
+    /// <param name="fromPointer">The JSON Pointer of the field being dragged.</param>
+    /// <param name="toPointer">The JSON Pointer of the field it lands beside, or the group it lands in.</param>
+    /// <param name="edge">Which slot it takes.</param>
+    /// <returns>True when the field moved.</returns>
+    /// <remarks>
+    /// One compound edit on the schema and the data. A key already in the destination refuses
+    /// the drop, and so does a drop that crosses a block list boundary.
+    /// </remarks>
+    public bool MoveFieldTo(string fromPointer, string toPointer, DropEdge edge)
+    {
+        if (!_isDesignMode || edge == DropEdge.None)
+            return false;
+        if (fromPointer.Length == 0 || fromPointer == toPointer)
+            return false;
+
+        string key = LastSegment(fromPointer);
+        string fromContainer = ParentPointer(fromPointer);
+        string toContainer = edge == DropEdge.Into ? toPointer : ParentPointer(toPointer);
+
+        // A group cannot land inside itself.
+        if (toContainer.StartsWith(fromPointer + "/", StringComparison.Ordinal) || toContainer == fromPointer)
+            return false;
+        if (!TrySchemaPointer(fromPointer, out string fromSchemaPointer))
+            return false;
+        if (!TryContainerSchemaPointer(toContainer, out string toContainerSchemaPointer))
+            return false;
+
+        string fromProperties = ParentPointer(fromSchemaPointer);
+        string toProperties = toContainerSchemaPointer + "/properties";
+
+        if (fromContainer == toContainer)
+            return ReorderField(fromProperties, fromContainer, key, LastSegment(toPointer), edge);
+
+        // The rows must line up, or the drop is a migration rather than a move.
+        if (!string.Equals(RowPrefix(fromContainer), RowPrefix(toContainer), StringComparison.Ordinal))
+            return Refuse("A field cannot cross a block list boundary. Every row shares one template.");
+
+        List<string> fromContainers = Containers(fromContainer);
+        List<string> toContainers = Containers(toContainer);
+        if (fromContainers.Count != toContainers.Count)
+            return false;
+        if (!IsKeyFree(toProperties, toContainers, key))
+            return Refuse("That key is already in the group you dropped on.");
+
+        using (_document.BeginBatch())
+        {
+            MoveKey(fromProperties, toProperties, key, EditTarget.Schema);
+            MoveRequired(ParentPointer(fromProperties), toContainerSchemaPointer, key);
+            for (int index = 0; index < fromContainers.Count; index++)
+            {
+                MoveKey(fromContainers[index], toContainers[index], key, EditTarget.Data);
+            }
+
+            if (edge != DropEdge.Into)
+            {
+                string targetKey = LastSegment(toPointer);
+                SlotKey(toProperties, key, targetKey, edge, EditTarget.Schema);
+                foreach (string container in toContainers)
+                {
+                    SlotKey(container, key, targetKey, edge, EditTarget.Data);
+                }
+            }
+        }
+
+        Notice = string.Empty;
+        SelectField(JsonPointer.Child(toContainer, key));
         return true;
     }
 
@@ -489,6 +589,31 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         }
     }
     
+    private static void MarkDrop(FieldViewModel field, string pointer, DropEdge edge)
+    {
+        if (field.Pointer == pointer)
+        {
+            field.DropEdge = edge;
+        }
+        else
+        {
+            field.DropEdge = DropEdge.None;
+        }
+
+        foreach (FieldViewModel child in field.Children)
+        {
+            MarkDrop(child, pointer, edge);
+        }
+    }
+
+    private void MarkFields()
+    {
+        foreach (FieldViewModel field in Fields)
+        {
+            field.IsDesignMode = _isDesignMode;
+        }
+    }
+
     private void MarkEyes()
     {
         foreach (TreeNodeViewModel node in Nodes)
@@ -582,6 +707,147 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         return true;
     }
 
+    // A refused drop says why, because a silent refusal reads as a broken drag.
+    private bool Refuse(string message)
+    {
+        Notice = message;
+        return false;
+    }
+
+    // A key already in the destination refuses the drop, in the schema or in any row of the data.
+    private bool IsKeyFree(string toProperties, List<string> toContainers, string key)
+    {
+        if (JsonPointer.TryResolve(_document.SchemaRoot, JsonPointer.Child(toProperties, key), out _))
+            return false;
+        foreach (string container in toContainers)
+        {
+            if (JsonPointer.TryResolve(_document.Root, JsonPointer.Child(container, key), out _))
+                return false;
+        }
+        return true;
+    }
+
+    private bool ReorderField(string properties, string container, string key, string targetKey, DropEdge edge)
+    {
+        if (edge == DropEdge.Into)
+            return false;
+
+        using (_document.BeginBatch())
+        {
+            if (!SlotKey(properties, key, targetKey, edge, EditTarget.Schema))
+                return false;
+            foreach (string row in Containers(container))
+            {
+                SlotKey(row, key, targetKey, edge, EditTarget.Data);
+            }
+        }
+        Notice = string.Empty;
+        return true;
+    }
+
+    // Move takes the key out then puts it back at the slot index, so the slot key differs by direction.
+    private bool SlotKey(string containerPointer, string key, string targetKey, DropEdge edge, EditTarget target)
+    {
+        JsonNode root = target == EditTarget.Schema ? _document.SchemaRoot : _document.Root;
+        if (!JsonPointer.TryResolve(root, containerPointer, out JsonNode? node))
+            return false;
+        if (node is not JsonObject container)
+            return false;
+
+        List<string> keys = [];
+        foreach (KeyValuePair<string, JsonNode?> property in container)
+        {
+            keys.Add(property.Key);
+        }
+
+        int fromIndex = keys.IndexOf(key);
+        int targetIndex = keys.IndexOf(targetKey);
+        if (fromIndex < 0 || targetIndex < 0)
+            return false;
+
+        int slot;
+        if (edge == DropEdge.Above)
+            slot = fromIndex > targetIndex ? targetIndex : targetIndex - 1;
+        else
+            slot = fromIndex < targetIndex ? targetIndex : targetIndex + 1;
+
+        if (slot < 0 || slot >= keys.Count || keys[slot] == key)
+            return false;
+
+        _document.Move(
+            JsonPointer.Child(containerPointer, key),
+            JsonPointer.Child(containerPointer, keys[slot]),
+            target);
+        return true;
+    }
+
+    // Across containers there is no Move, so the key leaves one object and joins the end of the other.
+    private void MoveKey(string fromContainerPointer, string toContainerPointer, string key, EditTarget target)
+    {
+        JsonNode root = target == EditTarget.Schema ? _document.SchemaRoot : _document.Root;
+        if (!JsonPointer.TryResolve(root, JsonPointer.Child(fromContainerPointer, key), out JsonNode? value))
+            return;
+
+        JsonNode? moved = value?.DeepClone();
+        _document.Remove(JsonPointer.Child(fromContainerPointer, key), target);
+        _document.Insert(JsonPointer.Child(toContainerPointer, key), moved, target);
+    }
+
+    // A field that leaves an object takes its required rule with it, or the rule would name a key nobody has.
+    private void MoveRequired(string fromObjectPointer, string toObjectPointer, string key)
+    {
+        string fromRequired = fromObjectPointer + "/required";
+        if (!JsonPointer.TryResolve(_document.SchemaRoot, fromRequired, out JsonNode? node))
+            return;
+        if (node is not JsonArray required)
+            return;
+
+        int found = -1;
+        for (int index = 0; index < required.Count; index++)
+        {
+            if (required[index] is JsonValue name && name.TryGetValue(out string? text) && text == key)
+            {
+                found = index;
+                break;
+            }
+        }
+        if (found < 0)
+            return;
+
+        _document.Remove(
+            JsonPointer.Child(fromRequired, found.ToString(CultureInfo.InvariantCulture)),
+            EditTarget.Schema);
+
+        string toRequired = toObjectPointer + "/required";
+        if (!JsonPointer.TryResolve(_document.SchemaRoot, toRequired, out _))
+            _document.Insert(toRequired, new JsonArray(), EditTarget.Schema);
+        _document.Insert(toRequired + "/-", JsonValue.Create(key), EditTarget.Schema);
+    }
+
+    // The row a container sits in, empty when no list is above it. A drop that changes it
+    // crosses a block list boundary, which is a migration rather than a move.
+    private string RowPrefix(string containerPointer)
+    {
+        string prefix = "";
+        string walked = "";
+        foreach (string segment in JsonPointer.Parse(containerPointer))
+        {
+            if (JsonPointer.TryResolve(_document.Root, walked, out JsonNode? node) && node is JsonArray)
+                prefix = JsonPointer.Child(walked, segment);
+            walked = JsonPointer.Child(walked, segment);
+        }
+        return prefix;
+    }
+
+    // The last step of a pointer, which for a field is its key.
+    private static string LastSegment(string pointer)
+    {
+        string[] steps = JsonPointer.Parse(pointer);
+        if (steps.Length == 0)
+            return "";
+        return steps[^1];
+    }
+
     // There is no rename mutator, so a rename is remove, insert, then move back into the old slot.
     private void RenameKey(string containerPointer, string oldKey, string newKey, EditTarget target)
     {
@@ -639,16 +905,16 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         return null;
     }
 
-    // The schema node of the object the form is showing. A block list row resolves to its item template.
-    private bool TryShownContainer(out string schemaPointer)
+    // The schema node of one object in the data. A block list row resolves to its item template.
+    private bool TryContainerSchemaPointer(string dataPointer, out string schemaPointer)
     {
         schemaPointer = "";
-        FieldSchema? shown = _document.FindSchema(_currentPointer);
-        if (shown is null || shown.Kind != FieldKind.Object)
+        FieldSchema? container = _document.FindSchema(dataPointer);
+        if (container is null || container.Kind != FieldKind.Object)
             return false;
-        if (_currentPointer.Length == 0)
+        if (dataPointer.Length == 0)
             return true;
-        return TrySchemaPointer(_currentPointer, out schemaPointer, out _);
+        return TrySchemaPointer(dataPointer, out schemaPointer, out _);
     }
 
     // A field inside a repeated row exists once per row, so a shape edit must touch every row.
@@ -731,6 +997,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
                     if (field is null)
                         continue; // no widget yet, skip. form still show what it can edit
                     field.RefreshError();
+                    field.IsDesignMode = _isDesignMode;
                     Fields.Add(field);
                 }
             }

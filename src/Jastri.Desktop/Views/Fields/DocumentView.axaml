@@ -40,6 +40,19 @@
                         <StackPanel Spacing="15"/>
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
+                <!-- The shield takes the pointer in design mode, so an input never eats a drag. -->
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:FieldViewModel">
+                        <Panel>
+                            <ContentControl Content="{Binding}"/>
+                            <Border Classes="shield"
+                                    Classes.dropAbove="{Binding IsDropAbove}"
+                                    Classes.dropBelow="{Binding IsDropBelow}"
+                                    Classes.dropInto="{Binding IsDropInto}"
+                                    IsVisible="{Binding ShowShield}"/>
+                        </Panel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
             </ItemsControl>
         </StackPanel>
     </Grid>

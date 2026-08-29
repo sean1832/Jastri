@@ -4,12 +4,27 @@ using Jastri.Core;
 
 namespace Jastri.Desktop.ViewModels;
 
+/// <summary>Where a dragged field lands beside the field under the pointer.</summary>
+public enum DropEdge
+{
+    /// <summary>No drop is over this field.</summary>
+    None,
+    /// <summary>The field lands in the slot above.</summary>
+    Above,
+    /// <summary>The field lands in the slot below.</summary>
+    Below,
+    /// <summary>The field lands inside this group, last.</summary>
+    Into,
+}
+
 /// <summary>
 /// One editable field in the form. Holds its pointer and reads the document through it.
 /// </summary>
 public abstract class FieldViewModel: ViewModelBase
 {
     private string? _error;
+    private bool _isDesignMode;
+    private DropEdge _dropEdge;
     
     /// <summary>The document this field edits.</summary>
     protected Document Document { get; }
@@ -34,6 +49,54 @@ public abstract class FieldViewModel: ViewModelBase
     
     /// <summary>The fields nested inside this one. Empty for a field that holds a value.</summary>
     public virtual IReadOnlyList<FieldViewModel> Children => [];
+
+    /// <summary>True when the shape tools are on, so the view shields the input and allows a drag.</summary>
+    /// <remarks>Pushed down by the form, because a DataTemplate cannot reach the shell.</remarks>
+    public bool IsDesignMode
+    {
+        get => _isDesignMode;
+        internal set
+        {
+            if (_isDesignMode == value)
+                return;
+            _isDesignMode = value;
+            RaisePropertyChanged();
+            RaisePropertyChanged(nameof(ShowShield));
+            foreach (FieldViewModel child in Children)
+            {
+                child.IsDesignMode = value;
+            }
+        }
+    }
+
+    /// <summary>True when the view covers this field with a shield.</summary>
+    /// <remarks>A shield over a group would cover its children, so only a leaf gets one.</remarks>
+    public bool ShowShield => _isDesignMode && Children.Count == 0;
+
+    /// <summary>Where a drag in flight would drop, for the line the view draws.</summary>
+    public DropEdge DropEdge
+    {
+        get => _dropEdge;
+        internal set
+        {
+            if (_dropEdge == value)
+                return;
+            _dropEdge = value;
+            RaisePropertyChanged();
+            RaisePropertyChanged(nameof(IsDropAbove));
+            RaisePropertyChanged(nameof(IsDropBelow));
+            RaisePropertyChanged(nameof(IsDropInto));
+        }
+    }
+
+    /// <summary>True when a drop would land above this field.</summary>
+    public bool IsDropAbove => _dropEdge == DropEdge.Above;
+
+    /// <summary>True when a drop would land below this field.</summary>
+    public bool IsDropBelow => _dropEdge == DropEdge.Below;
+
+    /// <summary>True when a drop would land inside this group.</summary>
+    public bool IsDropInto => _dropEdge == DropEdge.Into;
     
     /// <summary>
     /// Creates a field bound to one pointer in one document.

@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
@@ -40,6 +40,49 @@ public partial class ListFieldView : UserControl
         if (sender is not Button button || button.DataContext is not FieldViewModel item)
             return;
         FindList(button)?.MoveItemDown(item);
+    }
+
+    // The card rows carry their own buttons, so the pressed one has to hand over to the row the value landed on.
+    private void OnMoveRowUp(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.DataContext is not FieldViewModel item)
+            return;
+        ListFieldViewModel? list = FindList(button);
+        if (list is null)
+            return;
+        FocusSameButton(button, list.MoveItemUp(item));
+    }
+
+    private void OnMoveRowDown(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.DataContext is not FieldViewModel item)
+            return;
+        ListFieldViewModel? list = FindList(button);
+        if (list is null)
+            return;
+        FocusSameButton(button, list.MoveItemDown(item));
+    }
+
+    // A row keeps its slot while the value walks to another one, so focus follows the value. That puts the
+    // buttons on the row the eye is on, and lets a repeated press carry one value along the list.
+    private static void FocusSameButton(Button button, int slot)
+    {
+        if (slot < 0 || button.Parent is not Panel actions)
+            return;
+        if (button.FindAncestorOfType<ItemsControl>() is not { } rows)
+            return;
+        if (rows.ContainerFromIndex(slot) is not { } row)
+            return;
+
+        int place = actions.Children.IndexOf(button);
+        foreach (Visual descendant in row.GetVisualDescendants())
+        {
+            if (descendant is not Panel panel || !panel.Classes.Contains("rowActions"))
+                continue;
+            if (place < panel.Children.Count && panel.Children[place] is Button same)
+                same.Focus();
+            return;   // a row holds one action group, so the search ends either way
+        }
     }
 
     // An overview bar opens its row in the detail pane.

@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Jastri.Desktop.ViewModels"
              xmlns:fields="using:Jastri.Desktop.Views.Fields"
@@ -29,10 +29,10 @@
                                         <ContentControl Grid.Column="1" VerticalAlignment="Center" Content="{Binding}"/>
                                         <StackPanel Grid.Column="2" Classes="rowActions" Orientation="Horizontal"
                                                     Spacing="2" VerticalAlignment="Center">
-                                            <Button Classes="rowAction" Click="OnMoveItemUp" ToolTip.Tip="Move up">
+                                            <Button Classes="rowAction" Click="OnMoveRowUp" ToolTip.Tip="Move up">
                                                 <LucideIcon Kind="ArrowUp" Size="13"/>
                                             </Button>
-                                            <Button Classes="rowAction" Click="OnMoveItemDown" ToolTip.Tip="Move down">
+                                            <Button Classes="rowAction" Click="OnMoveRowDown" ToolTip.Tip="Move down">
                                                 <LucideIcon Kind="ArrowDown" Size="13"/>
                                             </Button>
                                             <Button Classes="rowAction danger" Click="OnDeleteItem" ToolTip.Tip="Remove">

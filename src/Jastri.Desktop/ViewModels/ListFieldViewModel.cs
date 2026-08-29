@@ -119,18 +119,20 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
     /// Swaps a row with the one above it.
     /// </summary>
     /// <param name="item">The field shown in the row.</param>
-    public void MoveItemUp(FieldViewModel item)
+    /// <returns>The slot the value landed on, or -1 when it could not move.</returns>
+    public int MoveItemUp(FieldViewModel item)
     {
-        MoveItem(item, -1);
+        return MoveItem(item, -1);
     }
 
     /// <summary>
     /// Swaps a row with the one below it.
     /// </summary>
     /// <param name="item">The field shown in the row.</param>
-    public void MoveItemDown(FieldViewModel item)
+    /// <returns>The slot the value landed on, or -1 when it could not move.</returns>
+    public int MoveItemDown(FieldViewModel item)
     {
-        MoveItem(item, 1);
+        return MoveItem(item, 1);
     }
 
     /// <inheritdoc/>
@@ -215,16 +217,16 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
         }
     }
 
-    private void MoveItem(FieldViewModel item, int offset)
+    private int MoveItem(FieldViewModel item, int offset)
     {
         if (!TryReadIndex(item.Pointer, out int index))
-            return;
+            return -1;
         if (JsonPointer.Resolve(Document.Root, Pointer) is not JsonArray array)
-            return;
+            return -1;
 
         int slot = index + offset;
         if (slot < 0 || slot >= array.Count)
-            return;
+            return -1;
 
         bool wasOpen = ReferenceEquals(_selectedItem, item);
         Document.Move(item.Pointer, JsonPointer.Child(Pointer, slot.ToString(CultureInfo.InvariantCulture)));
@@ -232,6 +234,8 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
         // a row stays on its slot while the value walks to another one, so the open row follows the value
         if (wasOpen && slot < _items.Count)
             SelectedItem = _items[slot];
+
+        return slot;
     }
 
     // The pointer carries the position, so no row has to track an index of its own.

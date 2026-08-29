@@ -221,8 +221,9 @@ public class ListFieldViewModelTests
     {
         ListFieldViewModel list = List("tags", """{ "tags": [ "a", "b", "c" ] }""", out Document document);
 
-        list.MoveItemUp(list.Children[1]);
+        int slot = list.MoveItemUp(list.Children[1]);
 
+        Assert.Equal(0, slot);
         Assert.Equal("b", Stored(document, "tags")[0]!.GetValue<string>());
         Assert.Equal("a", Stored(document, "tags")[1]!.GetValue<string>());
     }
@@ -232,8 +233,9 @@ public class ListFieldViewModelTests
     {
         ListFieldViewModel list = List("tags", """{ "tags": [ "a", "b", "c" ] }""", out Document document);
 
-        list.MoveItemDown(list.Children[1]);
+        int slot = list.MoveItemDown(list.Children[1]);
 
+        Assert.Equal(2, slot);
         Assert.Equal("c", Stored(document, "tags")[1]!.GetValue<string>());
         Assert.Equal("b", Stored(document, "tags")[2]!.GetValue<string>());
     }
@@ -243,8 +245,9 @@ public class ListFieldViewModelTests
     {
         ListFieldViewModel list = List("tags", """{ "tags": [ "a", "b" ] }""", out Document document);
 
-        list.MoveItemUp(list.Children[0]);
+        int slot = list.MoveItemUp(list.Children[0]);
 
+        Assert.Equal(-1, slot);
         Assert.False(document.CanUndo);
     }
 
@@ -253,8 +256,9 @@ public class ListFieldViewModelTests
     {
         ListFieldViewModel list = List("tags", """{ "tags": [ "a", "b" ] }""", out Document document);
 
-        list.MoveItemDown(list.Children[1]);
+        int slot = list.MoveItemDown(list.Children[1]);
 
+        Assert.Equal(-1, slot);
         Assert.False(document.CanUndo);
     }
 

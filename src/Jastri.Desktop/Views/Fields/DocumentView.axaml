@@ -4,7 +4,7 @@
              xmlns:fields="using:Jastri.Desktop.Views.Fields"
              x:Class="Jastri.Desktop.Views.Fields.DocumentView"
              x:DataType="vm:DocumentViewModel">
-    <Grid ColumnDefinitions="*,Auto">
+    <Grid ColumnDefinitions="*,Auto" Background="Transparent">
       <!-- The drop line rides above the form, so showing it never moves a field. -->
       <Panel Grid.Column="0">
         <StackPanel Classes="stack">

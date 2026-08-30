@@ -23,7 +23,7 @@
                             <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="14"
                                         VerticalAlignment="Center">
                                         <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
-                                                <!-- LOGO -->
+                                                <!-- logo -->
                                                 <Border Classes="logoMark">
                                                         <TextBlock Classes="mono" Text="J" Foreground="White"
                                                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -87,7 +87,7 @@
                             <Border Grid.Column="1" Background="Transparent"
                                     WindowDecorationProperties.ElementRole="TitleBar"/>
                             
-                            <!-- Caption buttons. (minimize, maximize, close) -->
+                            <!-- caption buttons, minimise maximise close -->
                             <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="10,0,-10,0">
                                 <Button Classes="caption" Click="OnMinimizeWindow" ToolTip.Tip="Minimise"
                                         WindowDecorationProperties.ElementRole="MinimizeButton">
@@ -104,7 +104,7 @@
                             </StackPanel>
                         </Grid>
                         
-                        <!-- Mode switch. It drives the whole shell, not one document, so it rides the chrome row. -->
+                        <!-- mode switch, centred on the window -->
                         <Border Classes="segmentGroup" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,5,0,5">
                             <StackPanel Orientation="Horizontal" Spacing="2">
                                 <Button Classes="segment" Classes.on="{Binding IsEditMode}"
@@ -127,6 +127,7 @@
                         <ColumnDefinition Width="280" MinWidth="220" MaxWidth="480"/>
                     </Grid.ColumnDefinitions>
 
+                    <!-- ===== Left dock: explorer ===== -->
                     <Border Grid.Column="0" Classes="dock left">
                         <DockPanel>
                             <Border DockPanel.Dock="Top" Classes="panelHead">
@@ -136,7 +137,7 @@
                                 </Grid>
                             </Border>
                             
-                            <!-- Tree node panel -->
+                            <!-- node tree -->
                             <ScrollViewer Classes="panelBody">
                                 <ItemsControl ItemsSource="{Binding ActiveDocument.Nodes}">
                                     <ItemsControl.ItemTemplate>
@@ -188,8 +189,9 @@
                     </Border>
 
                     <GridSplitter Grid.Column="1" Classes="dockSplit"/>
+                    <!-- ===== Workspace ===== -->
                     <Grid Grid.Column="2" RowDefinitions="Auto,*">
-                        <!-- ===== Tab strip ===== -->
+                        <!-- tab strip -->
                         <Border Grid.Row="0" Classes="tabStrip" IsVisible="{Binding HasDocument}">
                             <ListBox Classes="tabs"
                                      ItemsSource="{Binding Documents}"
@@ -212,13 +214,14 @@
                                 </ListBox.ItemTemplate>
                             </ListBox>
                         </Border>
+                        <!-- document canvas -->
                         <ScrollViewer Grid.Row="1" x:Name="Workspace" Classes="workspace">
                             <ContentControl Content="{Binding ActiveDocument}"/>
                         </ScrollViewer>
                     </Grid>
                     <GridSplitter Grid.Column="3" Classes="dockSplit"/>
 
-                    <!-- ===== Palette. Floats at the foot of the canvas so switching mode never moves the body. ===== -->
+                    <!-- ===== Palette, design mode ===== -->
                     <Border Grid.Column="2" x:Name="Palette" Classes="palette" IsVisible="{Binding IsDesignMode}">
                         <ScrollViewer HorizontalScrollBarVisibility="Auto"
                                       VerticalScrollBarVisibility="Disabled"
@@ -295,10 +298,9 @@
                         </ScrollViewer>
                     </Border>
 
-                    <!-- Right dock -->
+                    <!-- ===== Right dock ===== -->
                     <Border Grid.Column="4" Classes="dock right">
-                        <!-- Two panels. Either folds to its header and gives the rest of the room
-                             to the other, and the splitter sets the share while both are open. -->
+                        <!-- settings and problems panels, splitter between -->
                         <Grid x:Name="RightDock">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="*" MinHeight="90"/>
@@ -306,7 +308,7 @@
                                 <RowDefinition Height="300" MinHeight="90"/>
                             </Grid.RowDefinitions>
 
-                            <!-- Field settings, both modes. The mode picks what is writable, not what shows. -->
+                            <!-- field settings panel -->
                             <DockPanel Grid.Row="0">
                                 <ToggleButton x:Name="SettingsHead" DockPanel.Dock="Top"
                                               Classes="panelHead" IsChecked="True" IsThreeState="False"
@@ -346,7 +348,7 @@
                                                                      Text="{Binding Description}"
                                                                      Watermark="No hint"/>
                                                         </StackPanel>
-                                                        <!-- Shape. Edit mode drops the lot, so the panel stays short. -->
+                                                        <!-- shape settings, design mode only -->
                                                         <StackPanel Spacing="14" IsVisible="{Binding CanEditShape}">
                                                             <StackPanel Spacing="6" IsVisible="{Binding ShowWidget}">
                                                                 <TextBlock Classes="fieldLabel" Text="Widget"/>
@@ -388,7 +390,7 @@
 
                             <GridSplitter Grid.Row="1" x:Name="DockSplit" Classes="panelSplit" Height="5"/>
 
-                            <!-- Problems -->
+                            <!-- problems panel -->
                             <DockPanel Grid.Row="2">
                                 <ToggleButton x:Name="ProblemsHead" DockPanel.Dock="Top"
                                               Classes="panelHead stacked" IsChecked="False" IsThreeState="False"
@@ -446,7 +448,7 @@
                     </Grid>
                 </Border>
                 
-                <!-- ===== Full size picture ===== -->
+                <!-- ===== Image preview overlay ===== -->
                 <Border Grid.Row="0" Grid.RowSpan="2"
                         x:Name="PreviewOverlay"
                         Classes="previewOverlay"

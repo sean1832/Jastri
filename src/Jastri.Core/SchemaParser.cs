@@ -127,8 +127,12 @@ internal static class SchemaParser
 
     private static double? ReadDouble(JsonObject node, string key)
     {
-        if (node[key] is JsonValue value && value.TryGetValue(out double number))
+        if (node[key] is not JsonValue value)
+            return null;
+        if (value.TryGetValue(out double number))
             return number;
+        if (value.TryGetValue(out long whole))
+            return whole;
         return null;
     }
 

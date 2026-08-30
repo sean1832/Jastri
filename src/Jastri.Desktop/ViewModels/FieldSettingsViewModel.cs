@@ -19,6 +19,11 @@ public sealed class FieldSettingsViewModel : ViewModelBase
     // no keyword, so its slot is null. The separator waits until the form draws one.
     private static readonly string[] Widgets = ["Single line", "Multi-line", "Colour", "Path"];
     private static readonly string?[] WidgetKeywords = [null, "text", "colour", "path"];
+    
+    /// <summary>
+    /// True when the field holds a number, so bounds can be set.
+    /// </summary>
+    public bool ShowBounds => Read("type") is "number" or "integer";
 
     /// <summary>The JSON Pointer of the field in the data.</summary>
     public string Pointer { get; }
@@ -148,6 +153,47 @@ public sealed class FieldSettingsViewModel : ViewModelBase
                 RaisePropertyChanged();
         }
     }
+    
+    /// <summary>The smallest value the field allows. Empty means no bound.</summary>
+    public string Minimum
+    {
+        get => ReadBoundText("minimum");
+        set
+        {
+            if (Minimum == value)
+                return;
+
+            // A refused bound puts the old text back in the box.
+            if (!TryWriteBound("minimum", value))
+                RaisePropertyChanged();
+        }
+    }
+
+    /// <summary>The largest value the field allows. Empty means no bound.</summary>
+    public string Maximum
+    {
+        get => ReadBoundText("maximum");
+        set
+        {
+            if (Maximum == value)
+                return;
+            if (!TryWriteBound("maximum", value))
+                RaisePropertyChanged();
+        }
+    }
+    
+    /// <summary>The amount one spinner click adds. Empty means one.</summary>
+    public string MultipleOf
+    {
+        get => ReadBoundText("multipleOf");
+        set
+        {
+            if (MultipleOf == value)
+                return;
+            if (!TryWriteBound("multipleOf", value))
+                RaisePropertyChanged();
+        }
+    }
 
     /// <summary>True when the file must hold this key.</summary>
     public bool IsRequired
@@ -187,6 +233,10 @@ public sealed class FieldSettingsViewModel : ViewModelBase
         RaisePropertyChanged(nameof(WidgetIndex));
         RaisePropertyChanged(nameof(ShowDefault));
         RaisePropertyChanged(nameof(Default));
+        RaisePropertyChanged(nameof(ShowBounds));
+        RaisePropertyChanged(nameof(Minimum));
+        RaisePropertyChanged(nameof(Maximum));
+        RaisePropertyChanged(nameof(MultipleOf));
         RaisePropertyChanged(nameof(IsRequired));
     }
 
@@ -236,6 +286,77 @@ public sealed class FieldSettingsViewModel : ViewModelBase
                 written = JsonValue.Create(text);
                 return true;
         }
+    }
+    
+    // A bound loaded from a file is backed by a JsonElement, and one this panel wrote is
+    // backed by a long, so both are tried.
+    private double? ReadBound(string keyword)
+    {
+        string pointer = JsonPointer.Child(SchemaPointer, keyword);
+        if (!JsonPointer.TryResolve(_form.SchemaRoot, pointer, out JsonNode? node))
+            return null;
+        if (node is not JsonValue value)
+            return null;
+        if (value.TryGetValue(out double number))
+            return number;
+        if (value.TryGetValue(out long whole))
+            return whole;
+        return null;
+    }
+    
+    private string ReadBoundText(string keyword)
+    {
+        if (ReadBound(keyword) is not { } number)
+            return "";
+        return number.ToString(CultureInfo.InvariantCulture);
+    }
+    
+    // An empty box drops the keyword. Text the type cannot read, and a pair that cannot both
+    // hold, are refused.
+    private bool TryWriteBound(string keyword, string text)
+    {
+        JsonNode? written = null;
+        double? bound = null;
+
+        if (text.Length > 0)
+        {
+            if (Read("type") == "integer")
+            {
+                if (!long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out long whole))
+                    return Refuse("Type a whole number, or leave the box empty.");
+                written = JsonValue.Create(whole);
+                bound = whole;
+            }
+            else
+            {
+                if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double number))
+                    return Refuse("Type a number, or leave the box empty.");
+                written = JsonValue.Create(number);
+                bound = number;
+            }
+        }
+
+        if (keyword == "multipleOf" && bound is { } step && step <= 0)
+            return Refuse("A step must be above zero.");
+
+        if (keyword == "minimum" && bound is { } low && ReadBound("maximum") is { } ceiling && low > ceiling)
+            return Refuse("The minimum cannot be above the maximum.");
+
+        if (keyword == "maximum" && bound is { } high && ReadBound("minimum") is { } floor && high < floor)
+            return Refuse("The maximum cannot be below the minimum.");
+
+        if (!_form.TryWriteSchema(SchemaPointer, keyword, written))
+            return false;
+
+        _form.ShowNotice("");
+        return true;
+    }
+
+    // A refused bound says why, because a box that silently snaps back reads as broken.
+    private bool Refuse(string message)
+    {
+        _form.ShowNotice(message);
+        return false;
     }
 
     // An empty box drops the keyword, so the author's schema file gains nothing it did not need.

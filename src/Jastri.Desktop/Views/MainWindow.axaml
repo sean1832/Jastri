@@ -330,6 +330,7 @@
                                             <ContentControl.ContentTemplate>
                                                 <DataTemplate x:DataType="vm:FieldSettingsViewModel">
                                                     <StackPanel Spacing="14">
+                                                        <!-- key, design mode only -->
                                                         <StackPanel Spacing="6" IsVisible="{Binding CanEditShape}">
                                                             <TextBlock Classes="fieldLabel" Text="Key"/>
                                                             <TextBox Classes="field"
@@ -337,36 +338,58 @@
                                                             <TextBlock Classes="keyWarn" TextWrapping="Wrap"
                                                                        Text="A rename rewrites the file. Readers outside Jastri depend on the key."/>
                                                         </StackPanel>
+                                                        <!-- label, always editable -->
                                                         <StackPanel Spacing="6">
                                                             <TextBlock Classes="fieldLabel" Text="Label"/>
                                                             <TextBox Classes="field" Text="{Binding Label}"
-                                                                     Watermark="{Binding Key}"/>
+                                                                     PlaceholderText="{Binding Key}"/>
                                                         </StackPanel>
+                                                        <!-- description, optional -->
                                                         <StackPanel Spacing="6">
                                                             <TextBlock Classes="fieldLabel" Text="Description"/>
                                                             <TextBox Classes="field multiline"
                                                                      Text="{Binding Description}"
-                                                                     Watermark="No hint"/>
+                                                                     PlaceholderText="No hint"/>
                                                         </StackPanel>
                                                         <!-- shape settings, design mode only -->
                                                         <StackPanel Spacing="14" IsVisible="{Binding CanEditShape}">
+                                                            <!-- widget choice -->
                                                             <StackPanel Spacing="6" IsVisible="{Binding ShowWidget}">
                                                                 <TextBlock Classes="fieldLabel" Text="Widget"/>
                                                                 <ComboBox Classes="field" HorizontalAlignment="Stretch"
                                                                           ItemsSource="{Binding WidgetChoices}"
                                                                           SelectedIndex="{Binding WidgetIndex}"/>
                                                             </StackPanel>
+                                                            <!-- default value -->
                                                             <StackPanel Spacing="6" IsVisible="{Binding ShowDefault}">
                                                                 <TextBlock Classes="fieldLabel" Text="Default"/>
-                                                                <TextBox Classes="field" Watermark="No default"
+                                                                <TextBox Classes="field" PlaceholderText="No default"
                                                                          Text="{Binding Default, UpdateSourceTrigger=LostFocus}"/>
                                                             </StackPanel>
+                                                            <!-- number bounds -->
+                                                            <StackPanel Spacing="6" IsVisible="{Binding ShowBounds}">
+                                                                <TextBlock Classes="fieldLabel" Text="Bounds"/>
+                                                                <Grid ColumnDefinitions="*,6,*">
+                                                                    <TextBox Classes="field" PlaceholderText="No min"
+                                                                             Text="{Binding Minimum, UpdateSourceTrigger=LostFocus}"/>
+                                                                    <TextBox Grid.Column="2" Classes="field" PlaceholderText="No max"
+                                                                             Text="{Binding Maximum, UpdateSourceTrigger=LostFocus}"/>
+                                                                </Grid>
+                                                            </StackPanel>
+                                                            <!-- steps -->
+                                                            <StackPanel Spacing="6" IsVisible="{Binding ShowBounds}">
+                                                                <TextBlock Classes="fieldLabel" Text="Step"/>
+                                                                <TextBox Classes="field" PlaceholderText="1"
+                                                                         Text="{Binding MultipleOf, UpdateSourceTrigger=LostFocus}"/>
+                                                            </StackPanel>
+                                                            <!-- required toggle -->
                                                             <StackPanel Orientation="Horizontal" Spacing="9">
                                                                 <ToggleButton Classes="toggle" VerticalAlignment="Center"
                                                                               IsChecked="{Binding IsRequired}"/>
                                                                 <TextBlock Classes="fieldLabel" VerticalAlignment="Center"
                                                                            Text="Required"/>
                                                             </StackPanel>
+                                                            <!-- up/down/delete -->
                                                             <StackPanel Spacing="6">
                                                                 <TextBlock Classes="fieldLabel" Text="Order"/>
                                                                 <StackPanel Orientation="Horizontal" Spacing="6">

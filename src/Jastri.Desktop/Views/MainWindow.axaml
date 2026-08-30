@@ -362,7 +362,7 @@
                                                             </StackPanel>
                                                             <!-- value list, empty means a plain text field -->
                                                             <StackPanel Spacing="6" IsVisible="{Binding ShowChoices}">
-                                                                <TextBlock Classes="fieldLabel" Text="Values"/>
+                                                                <TextBlock Classes="fieldLabel" Text="Choices"/>
                                                                 <Border Classes="listCard">
                                                                     <StackPanel>
                                                                         <ItemsControl ItemsSource="{Binding Choices}">

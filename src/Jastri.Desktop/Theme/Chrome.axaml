@@ -4,7 +4,7 @@
         <Border Padding="20" Background="{StaticResource JastriPanelBrush}">
             <StackPanel Spacing="14" Width="320">
 
-                <!-- Full bar, so the 42px height and the bottom rule are visible -->
+                <!-- menu bar -->
                 <Border Classes="menuBar" Margin="-20,-20,-20,0">
                     <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
                         <Border Classes="logoMark"/>
@@ -146,8 +146,7 @@
         <Setter Property="Stroke" Value="White"/>
     </Style>
     
-    <!-- The four dropdowns. Only the top level items are styled here. Fluent draws the popup
-         from the MenuFlyout keys in Tokens.axaml. -->
+    <!-- App menu top level items. Popup styling lives in Tokens.axaml. -->
     <Style Selector="Menu.appMenu">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Padding" Value="0"/>
@@ -158,7 +157,7 @@
         <Setter Property="Padding" Value="9,4"/>
         <Setter Property="CornerRadius" Value="4"/>
     </Style>
-    <!-- Fluent paints the item state on the inner border, so the selector must reach it. -->
+    <!-- menu item hover and open states -->
     <Style Selector="Menu.appMenu > MenuItem /template/ Border#PART_LayoutRoot">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="CornerRadius" Value="4"/>
@@ -183,7 +182,7 @@
         <Setter Property="BorderThickness" Value="0,0,0,1"/>
     </Style>
     
-    <!-- The strip is a ListBox, so selection tracks the shown document. -->
+    <!-- open document tabs -->
     <Style Selector="ListBox.tabs">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="0"/>
@@ -231,6 +230,7 @@
         <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
     </Style>
     
+    <!-- unsaved marker on a tab -->
     <Style Selector="Ellipse.dirtyDot">
         <Setter Property="Width" Value="6"/>
         <Setter Property="Height" Value="6"/>
@@ -238,7 +238,7 @@
         <Setter Property="Fill" Value="{StaticResource JastriAccentBrush}"/>
     </Style>
 
-    <!-- Palette bar. Design mode only. It floats at the foot of the canvas, so the body never shifts. -->
+    <!-- palette bar, design mode only -->
     <Style Selector="Border.palette">
         <Setter Property="Padding" Value="6"/>
         <Setter Property="Margin" Value="10,0,10,16"/>
@@ -276,6 +276,7 @@
         <Setter Property="TextBlock.Foreground" Value="{StaticResource JastriTextBrush}"/>
     </Style>
 
+    <!-- inline warning text -->
     <Style Selector="TextBlock.notice">
         <Setter Property="FontSize" Value="{StaticResource JastriFontSizeSmall}"/>
         <Setter Property="Foreground" Value="{StaticResource JastriWarningBrush}"/>
@@ -286,7 +287,7 @@
         <Setter Property="Foreground" Value="{StaticResource JastriWarningBrush}"/>
     </Style>
 
-    <!-- Remove field. Lives in the field settings panel, not on the canvas. -->
+    <!-- remove field button, in the field settings panel -->
     <Style Selector="Button.removeField">
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
         <Setter Property="HorizontalContentAlignment" Value="Center"/>
@@ -303,6 +304,7 @@
         <Setter Property="TextBlock.Foreground" Value="{StaticResource JastriErrorBrush}"/>
     </Style>
 
+    <!-- toolbar divider and toolbar buttons -->
     <Style Selector="Border.divider">
         <Setter Property="Width" Value="1"/>
         <Setter Property="Height" Value="16"/>
@@ -318,12 +320,14 @@
         <Setter Property="MinHeight" Value="0"/>
         <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
     </Style>
-    <!-- Fluent paints the button state on the inner presenter, so the selector must reach it. -->
+    
+    <!-- toolbar button hover -->
     <Style Selector="Button.tool:pointerover /template/ ContentPresenter">
         <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
         <Setter Property="TextBlock.Foreground" Value="{StaticResource JastriTextBrush}"/>
     </Style>
-    <!-- Mode switch. It sits on the menu bar, so it carries a border to read against the chrome. -->
+    
+    <!-- mode switch, Edit and Design -->
     <Style Selector="Border.segmentGroup">
         <Setter Property="Padding" Value="2"/>
         <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
@@ -341,7 +345,7 @@
         <Setter Property="CornerRadius" Value="4"/>
     </Style>
     <Style Selector="Button.segment.on">
-        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
+        <Setter Property="Background" Value="{StaticResource JastriAccentBrush}"/>
         <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
     </Style>
 
@@ -356,7 +360,7 @@
     <Style Selector="Border.dock.right">
         <Setter Property="BorderThickness" Value="1,0,0,0"/>
     </Style>
-    <!-- Transparent is hit-testable in Avalonia, null is not. -->
+    <!-- dock splitters. Transparent so they stay hit-testable. -->
     <Style Selector="GridSplitter.dockSplit">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="ResizeDirection" Value="Columns"/>
@@ -375,14 +379,14 @@
         <Setter Property="BorderBrush" Value="{StaticResource JastriLineSoftBrush}"/>
         <Setter Property="BorderThickness" Value="0,0,0,1"/>
     </Style>
-    <!-- A panel stacked under another needs a rule above it too. -->
+    <!-- lower panel head, rule above and below -->
     <Style Selector="Border.panelHead.stacked">
         <Setter Property="BorderThickness" Value="0,1,0,1"/>
     </Style>
     <Style Selector="ScrollViewer.panelBody">
         <Setter Property="Padding" Value="8"/>
     </Style>
-    <!-- A dock panel header. Clicking it folds the panel away and gives its space to the other. -->
+    <!-- panel head, click to fold the panel -->
     <Style Selector="ToggleButton.panelHead">
         <Setter Property="Padding" Value="12,8"/>
         <Setter Property="MinHeight" Value="0"/>
@@ -394,11 +398,11 @@
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
     </Style>
-    <!-- A panel stacked under another needs a rule above it too. -->
+    <!-- lower panel head, rule above and below -->
     <Style Selector="ToggleButton.panelHead.stacked">
         <Setter Property="BorderThickness" Value="0,1,0,1"/>
     </Style>
-    <!-- Fluent repaints the button on hover, press and check, so the fill is kept flat. -->
+    <!-- panel head fill states -->
     <Style Selector="ToggleButton.panelHead /template/ ContentPresenter,
                      ToggleButton.panelHead:checked /template/ ContentPresenter">
         <Setter Property="Background" Value="Transparent"/>
@@ -412,7 +416,7 @@
         <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
         <Setter Property="BorderBrush" Value="{StaticResource JastriLineSoftBrush}"/>
     </Style>
-    <!-- The caret turns when the panel opens. -->
+    <!-- panel head caret -->
     <Style Selector="ToggleButton.panelHead Path.caret">
         <Setter Property="Data" Value="M 1 1 L 5 5 L 9 1"/>
         <Setter Property="Stroke" Value="{StaticResource JastriTextFaintBrush}"/>
@@ -431,7 +435,7 @@
         <Setter Property="RenderTransform" Value="rotate(0deg)"/>
     </Style>
 
-    <!-- Uppercase is typed into the view. Avalonia has no text-transform. -->
+    <!-- panel head label -->
     <Style Selector="TextBlock.panelHead">
         <Setter Property="FontSize" Value="10.5"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
@@ -498,7 +502,7 @@
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
     
-    <!-- chevron -->
+    <!-- node chevron button -->
     <Style Selector="Button.nodeCaret">
         <Setter Property="Width" Value="18"/>
         <Setter Property="Height" Value="18"/>
@@ -519,7 +523,7 @@
     <Style Selector="Button.nodeCaret:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{StaticResource JastriLineBrush}"/>
     </Style>
-    <!-- The chevron turns when the row opens, the same shape the group header uses. -->
+    <!-- node chevron rotation -->
     <Style Selector="Path.nodeChevron">
         <Setter Property="RenderTransform" Value="rotate(-90deg)"/>
     </Style>
@@ -527,7 +531,7 @@
         <Setter Property="RenderTransform" Value="rotate(0deg)"/>
     </Style>
     
-    <!-- The eye stays out of the way until the row is under the pointer, or the field is off. -->
+    <!-- node visibility eye -->
     <Style Selector="Button.nodeEye">
         <Setter Property="Width" Value="18"/>
         <Setter Property="Height" Value="18"/>
@@ -564,7 +568,7 @@
         <Setter Property="Opacity" Value="0.4"/>
     </Style>
     
-    <!-- The path of named steps above the field that broke the rule. -->
+    <!-- problem row text, trail and field name -->
     <Style Selector="TextBlock.problemTrail">
         <Setter Property="FontFamily" Value="{StaticResource JastriMonoFontFamily}"/>
         <Setter Property="FontSize" Value="10.5"/>
@@ -591,7 +595,7 @@
         <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
     
-    <!-- Breadcrumb: the trail of rows above the heading. -->
+    <!-- breadcrumb -->
     <Style Selector="Button.crumb">
         <Setter Property="Padding" Value="5,2"/>
         <Setter Property="MinHeight" Value="0"/>
@@ -614,6 +618,7 @@
         <Setter Property="Opacity" Value="0.55"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
+    <!-- pointer path chip -->
     <Style Selector="Border.pointerChip">
         <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
         <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
@@ -664,7 +669,7 @@
         <Setter Property="Foreground" Value="{StaticResource JastriTextFaintBrush}"/>
     </Style>
     
-    <!-- The full size picture that covers the window. -->
+    <!-- image preview overlay -->
     <Style Selector="Border.previewOverlay">
         <Setter Property="Background" Value="#E60F1013"/>
         <Setter Property="Cursor" Value="Hand"/>

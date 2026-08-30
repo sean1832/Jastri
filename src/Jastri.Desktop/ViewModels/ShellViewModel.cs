@@ -133,6 +133,21 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
     }
     
     /// <summary>
+    /// Moves a tab to another place in the strip.
+    /// </summary>
+    /// <param name="document">The tab to move.</param>
+    /// <param name="toIndex">Where it lands.</param>
+    /// <remarks>Strip order is view state and is never written to a file.</remarks>
+    public void MoveDocument(DocumentViewModel document, int toIndex)
+    {
+        int from = Documents.IndexOf(document);
+        if (from < 0 || toIndex < 0 || toIndex >= Documents.Count || from == toIndex)
+            return;
+
+        Documents.Move(from, toIndex);
+    }
+
+    /// <summary>
     /// Closes every tab.
     /// </summary>
     public void Dispose()

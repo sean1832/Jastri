@@ -21,6 +21,12 @@ public partial class MainWindow : Window
     // How far the pointer travels before a press on a palette button becomes a drag.
     private const double PaletteDragThreshold = 4;
 
+    // How far the pointer travels before a press on a tab becomes a drag.
+    private const double TabDragThreshold = 4;
+
+    // How far one press of a step button moves the tab strip.
+    private const double TabStep = 120;
+
     // What an open panel keeps, so the splitter can never crush one out of reach.
     private const double MinPanelHeight = 90;
     private const string RepositoryUrl = "https://github.com/sean1832/Jastri";
@@ -30,6 +36,14 @@ public partial class MainWindow : Window
     private string? _paletteTemplate;
     private Point _palettePressPoint;
     private GridLength _problemsHeight = new(300);
+
+    // The tab under a held press, and whether that press has become a drag.
+    private DocumentViewModel? _pressedTab;
+    private Point _tabPressPoint;
+    private bool _draggingTab;
+
+    // Where inside the tab the press landed, so the lifted tab keeps its grip on the pointer.
+    private double _tabGrab;
 
     // The press that starts a drag. Avalonia takes the pressed args, not the move that follows.
     private PointerPressedEventArgs? _palettePressArgs;
@@ -47,6 +61,14 @@ public partial class MainWindow : Window
         Palette.AddHandler(PointerPressedEvent, OnPalettePressed, RoutingStrategies.Tunnel);
         Palette.AddHandler(PointerMovedEvent, OnPaletteMoved, RoutingStrategies.Tunnel);
         Palette.AddHandler(PointerReleasedEvent, OnPaletteReleased, RoutingStrategies.Tunnel);
+
+        // Tunnel, or the item would take the press and no drag could ever start.
+        Tabs.AddHandler(PointerPressedEvent, OnTabPressed, RoutingStrategies.Tunnel);
+        Tabs.AddHandler(PointerMovedEvent, OnTabMoved, RoutingStrategies.Tunnel);
+        Tabs.AddHandler(PointerReleasedEvent, OnTabReleased, RoutingStrategies.Tunnel);
+        Tabs.PointerCaptureLost += OnTabCaptureLost;
+        TabScroll.ScrollChanged += OnTabStripSized;
+        TabScroll.SizeChanged += OnTabStripSized;
 
         LayoutRightDock();
     }
@@ -285,6 +307,223 @@ public partial class MainWindow : Window
             return;
 
         shell.CloseDocument(form);
+    }
+
+    // ===== Tab strip =====
+
+    // Held, not dragged. A press that never travels is a click, and a click picks the tab.
+    private void OnTabPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (InsideButton(e.Source) || TabDocument(e.Source) is not DocumentViewModel form)
+            return;
+        if (Shell is not ShellViewModel shell)
+            return;
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            return;
+
+        _pressedTab = form;
+        _tabPressPoint = e.GetPosition(Tabs);
+        _tabGrab = TabBounds(shell.Documents.IndexOf(form)) is Rect bounds
+            ? _tabPressPoint.X - bounds.X
+            : 0;
+        _draggingTab = false;
+    }
+
+    // The strip is one row, so only travel across it counts.
+    private void OnTabMoved(object? sender, PointerEventArgs e)
+    {
+        if (_pressedTab is null)
+            return;
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            EndTabDrag(e.Pointer);
+            return;
+        }
+
+        Point point = e.GetPosition(Tabs);
+        if (!_draggingTab)
+        {
+            if (Math.Abs(point.X - _tabPressPoint.X) < TabDragThreshold)
+                return;
+
+            _draggingTab = true;
+            // Taken from the item, so a pointer that leaves the strip still moves the tab.
+            e.Pointer.Capture(Tabs);
+        }
+
+        DragTabTo(point);
+        LiftTab(point);
+    }
+
+    private void OnTabReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        EndTabDrag(e.Pointer);
+    }
+
+    private void OnTabCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+    {
+        _pressedTab = null;
+        _draggingTab = false;
+    }
+
+    private void EndTabDrag(IPointer pointer)
+    {
+        if (_draggingTab)
+            pointer.Capture(null);
+
+        DropTabs();
+        _pressedTab = null;
+        _draggingTab = false;
+    }
+
+    // The held tab rides the pointer. Without it the tab jumps between slots and the user
+    // cannot tell which one they are carrying.
+    private void LiftTab(Point point)
+    {
+        if (Shell is not ShellViewModel shell || _pressedTab is null)
+            return;
+
+        int index = shell.Documents.IndexOf(_pressedTab);
+        if (index < 0 || TabBounds(index) is not Rect bounds)
+            return;
+        if (Tabs.ContainerFromIndex(index) is not Control container)
+            return;
+
+        // The slot the tab belongs to, against where the pointer wants it.
+        container.RenderTransform = new TranslateTransform(point.X - _tabGrab - bounds.X, 0);
+        container.ZIndex = 1;
+        container.Classes.Set("dragging", true);
+    }
+
+    // Every tab is put back down, because a released tab is not always the one that was lifted.
+    private void DropTabs()
+    {
+        for (int index = 0; index < Tabs.ItemCount; index++)
+        {
+            if (Tabs.ContainerFromIndex(index) is not Control container)
+                continue;
+
+            container.RenderTransform = null;
+            container.ZIndex = 0;
+            container.Classes.Set("dragging", false);
+        }
+    }
+
+    // The tab lands where the pointer is, once the pointer passes the middle of the tab it is
+    // over. A tab that swapped on the near edge would swap straight back and flicker.
+    private void DragTabTo(Point point)
+    {
+        if (Shell is not ShellViewModel shell || _pressedTab is null)
+            return;
+
+        int from = shell.Documents.IndexOf(_pressedTab);
+        if (from < 0)
+            return;
+
+        for (int index = 0; index < shell.Documents.Count; index++)
+        {
+            if (index == from || TabBounds(index) is not Rect bounds)
+                continue;
+            if (point.X < bounds.X || point.X > bounds.Right)
+                continue;
+
+            double middle = bounds.X + bounds.Width / 2;
+            bool passed = index > from ? point.X > middle : point.X < middle;
+            if (!passed)
+                return;
+
+            shell.MoveDocument(_pressedTab, index);
+            // The strip drops its pick when a row moves under it, so the pick is written back.
+            Tabs.SelectedItem = shell.ActiveDocument;
+            return;
+        }
+    }
+
+    private void OnTabStepLeft(object? sender, RoutedEventArgs e)
+    {
+        StepTabs(-TabStep);
+    }
+
+    private void OnTabStepRight(object? sender, RoutedEventArgs e)
+    {
+        StepTabs(TabStep);
+    }
+
+    private void StepTabs(double delta)
+    {
+        ScrollTabsTo(TabScroll.Offset.X + delta);
+    }
+
+    // Both steps leave when every tab fits.
+    private void OnTabStripSized(object? sender, EventArgs e)
+    {
+        // Rounding, or the steps flicker at the exact fit.
+        bool overflows = TabScroll.Extent.Width > TabScroll.Viewport.Width + 0.5;
+        TabStepLeft.IsVisible = overflows;
+        TabStepRight.IsVisible = overflows;
+    }
+
+    // The strip carries the pick to the shell rather than binding it back. A move empties the
+    // pick for an instant, and an empty ActiveDocument would clear the workspace mid drag.
+    private void OnTabSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (Tabs.SelectedItem is not DocumentViewModel form || Shell is not ShellViewModel shell)
+            return;
+
+        shell.ActiveDocument = form;
+        // Posted, because a tab added this frame has no row to scroll to yet.
+        Dispatcher.UIThread.Post(ShowActiveTab);
+    }
+
+    private void ShowActiveTab()
+    {
+        if (TabBounds(Tabs.SelectedIndex) is not Rect bounds)
+            return;
+
+        double offset = TabScroll.Offset.X;
+        if (bounds.X < offset)
+            ScrollTabsTo(bounds.X);
+        else if (bounds.Right > offset + TabScroll.Viewport.Width)
+            ScrollTabsTo(bounds.Right - TabScroll.Viewport.Width);
+    }
+
+    private void ScrollTabsTo(double offset)
+    {
+        double limit = Math.Max(0, TabScroll.Extent.Width - TabScroll.Viewport.Width);
+        TabScroll.Offset = new Vector(Math.Clamp(offset, 0, limit), TabScroll.Offset.Y);
+    }
+
+    // The slot a tab sits in. Read off the panel, so a lifted tab still reports the slot it
+    // belongs to rather than where the pointer has carried it.
+    private Rect? TabBounds(int index)
+    {
+        if (index < 0 || Tabs.ContainerFromIndex(index) is not Control container)
+            return null;
+        if (Tabs.ItemsPanelRoot is not Panel panel || panel.TranslatePoint(default, Tabs) is not Point origin)
+            return null;
+
+        return container.Bounds.Translate(origin - default(Point));
+    }
+
+    // The close X is not a drag handle.
+    private static bool InsideButton(object? source)
+    {
+        for (Visual? node = source as Visual; node is not null and not ListBoxItem; node = node.GetVisualParent())
+        {
+            if (node is Button)
+                return true;
+        }
+        return false;
+    }
+
+    private static DocumentViewModel? TabDocument(object? source)
+    {
+        for (Visual? node = source as Visual; node is not null; node = node.GetVisualParent())
+        {
+            if (node is ListBoxItem { DataContext: DocumentViewModel form })
+                return form;
+        }
+        return null;
     }
 
     private void OnExit(object? sender, RoutedEventArgs e)

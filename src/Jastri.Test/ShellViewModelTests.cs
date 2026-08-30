@@ -217,6 +217,71 @@ public class ShellViewModelTests : IDisposable
     }
 
     [Fact]
+    public void MoveDocument_ToALaterPlace_ReordersTheStrip()
+    {
+        using var shell = new ShellViewModel();
+        DocumentViewModel one = shell.OpenFile(WriteFile("one.json"));
+        DocumentViewModel two = shell.OpenFile(WriteFile("two.json"));
+        DocumentViewModel three = shell.OpenFile(WriteFile("three.json"));
+
+        shell.MoveDocument(one, 2);
+
+        Assert.Equal([two, three, one], shell.Documents);
+    }
+
+    [Fact]
+    public void MoveDocument_ToAnEarlierPlace_ReordersTheStrip()
+    {
+        using var shell = new ShellViewModel();
+        DocumentViewModel one = shell.OpenFile(WriteFile("one.json"));
+        DocumentViewModel two = shell.OpenFile(WriteFile("two.json"));
+        DocumentViewModel three = shell.OpenFile(WriteFile("three.json"));
+
+        shell.MoveDocument(three, 0);
+
+        Assert.Equal([three, one, two], shell.Documents);
+    }
+
+    [Fact]
+    public void MoveDocument_ATabThatIsNotShown_KeepsTheShownOne()
+    {
+        using var shell = new ShellViewModel();
+        DocumentViewModel one = shell.OpenFile(WriteFile("one.json"));
+        DocumentViewModel two = shell.OpenFile(WriteFile("two.json"));
+
+        shell.MoveDocument(one, 1);
+
+        Assert.Same(two, shell.ActiveDocument);
+    }
+
+    [Fact]
+    public void MoveDocument_PastTheEnd_DoesNothing()
+    {
+        using var shell = new ShellViewModel();
+        DocumentViewModel one = shell.OpenFile(WriteFile("one.json"));
+        DocumentViewModel two = shell.OpenFile(WriteFile("two.json"));
+
+        shell.MoveDocument(one, 2);
+        shell.MoveDocument(one, -1);
+
+        Assert.Equal([one, two], shell.Documents);
+    }
+
+    [Fact]
+    public void MoveDocument_ATabThatIsNotOpen_DoesNothing()
+    {
+        using var shell = new ShellViewModel();
+        DocumentViewModel one = shell.OpenFile(WriteFile("one.json"));
+        DocumentViewModel two = shell.OpenFile(WriteFile("two.json"));
+        using var other = new ShellViewModel();
+        DocumentViewModel stranger = other.NewDocument();
+
+        shell.MoveDocument(stranger, 0);
+
+        Assert.Equal([one, two], shell.Documents);
+    }
+
+    [Fact]
     public void Dispose_TheShell_ClosesEveryTab()
     {
         var shell = new ShellViewModel();

@@ -200,9 +200,25 @@
                     <Grid Grid.Column="2" RowDefinitions="Auto,*">
                         <!-- tab strip -->
                         <Border Grid.Row="0" Classes="tabStrip" IsVisible="{Binding HasDocument}">
-                            <ListBox Classes="tabs"
+                          <DockPanel>
+                            <!-- both hidden until the tabs stop fitting -->
+                            <Button x:Name="TabStepLeft" DockPanel.Dock="Left" Classes="tabStep"
+                                    IsVisible="False" Click="OnTabStepLeft" ToolTip.Tip="Scroll left">
+                                <LucideIcon Kind="ChevronLeft" Size="13"/>
+                            </Button>
+                            <Button x:Name="TabStepRight" DockPanel.Dock="Right" Classes="tabStep"
+                                    IsVisible="False" Click="OnTabStepRight" ToolTip.Tip="Scroll right">
+                                <LucideIcon Kind="ChevronRight" Size="13"/>
+                            </Button>
+                            <ScrollViewer x:Name="TabScroll"
+                                          HorizontalScrollBarVisibility="Hidden"
+                                          VerticalScrollBarVisibility="Disabled">
+                            <ListBox x:Name="Tabs" Classes="tabs"
                                      ItemsSource="{Binding Documents}"
-                                     SelectedItem="{Binding ActiveDocument, Mode=TwoWay}">
+                                     SelectedItem="{Binding ActiveDocument, Mode=OneWay}"
+                                     SelectionChanged="OnTabSelectionChanged"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     ScrollViewer.VerticalScrollBarVisibility="Disabled">
                                 <ListBox.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <StackPanel Orientation="Horizontal" Spacing="2"/>
@@ -220,6 +236,8 @@
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
+                            </ScrollViewer>
+                          </DockPanel>
                         </Border>
                         <!-- document canvas -->
                         <ScrollViewer Grid.Row="1" x:Name="Workspace" Classes="workspace">

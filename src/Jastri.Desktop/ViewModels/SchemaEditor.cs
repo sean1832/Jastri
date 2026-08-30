@@ -24,7 +24,53 @@ internal sealed class SchemaEditor
     {
         _document = document;
     }
+    
+    /// <summary>
+    /// Adds or drops a key in the required list of an object.
+    /// </summary>
+    /// <param name="objectSchemaPointer">The JSON Pointer of the object in the schema.</param>
+    /// <param name="key">The key the rule names.</param>
+    /// <param name="required">True to add the rule, false to drop it.</param>
+    /// <remarks>The last key out takes the list with it, so the schema keeps no empty keyword.</remarks>
+    public void SetRequired(string objectSchemaPointer, string key, bool required)
+    {
+        string requiredPointer = objectSchemaPointer + "/required";
+        JsonPointer.TryResolve(_document.SchemaRoot, requiredPointer, out JsonNode? node);
+        JsonArray? list = node as JsonArray;
 
+        int found = -1;
+        if (list is not null)
+        {
+            for (int index = 0; index < list.Count; index++)
+            {
+                if (list[index] is JsonValue name && name.TryGetValue(out string? text) && text == key)
+                {
+                    found = index;
+                    break;
+                }
+            }
+        }
+        
+        if (required)
+        {
+            if (found >= 0)
+                return;
+            if (list is null)
+                _document.Insert(requiredPointer, new JsonArray(), EditTarget.Schema);
+            _document.Insert(requiredPointer + "/-", JsonValue.Create(key), EditTarget.Schema);
+            return;
+        }
+
+        if (found < 0)
+            return;
+        bool wasTheOnlyOne = list!.Count == 1;
+        _document.Remove(
+            JsonPointer.Child(requiredPointer, found.ToString(CultureInfo.InvariantCulture)),
+            EditTarget.Schema);
+        if (wasTheOnlyOne)
+            _document.Remove(requiredPointer, EditTarget.Schema);
+    }
+    
     /// <summary>
     /// Names the schema node behind a data pointer.
     /// </summary>

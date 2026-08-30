@@ -291,17 +291,37 @@
                                                                      Text="{Binding Description}"
                                                                      Watermark="No hint"/>
                                                         </StackPanel>
-                                                        <StackPanel Spacing="6" IsVisible="{Binding CanEditShape}">
-                                                            <TextBlock Classes="fieldLabel" Text="Order"/>
-                                                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                                                <Button Classes="tool" Click="OnMoveFieldUp" ToolTip.Tip="Move up">
-                                                                    <LucideIcon Kind="ChevronUp" Size="13"/>
-                                                                </Button>
-                                                                <Button Classes="tool" Click="OnMoveFieldDown" ToolTip.Tip="Move down">
-                                                                    <LucideIcon Kind="ChevronDown" Size="13"/>
-                                                                </Button>
+                                                        <!-- Shape. Edit mode drops the lot, so the panel stays short. -->
+                                                        <StackPanel Spacing="14" IsVisible="{Binding CanEditShape}">
+                                                            <StackPanel Spacing="6" IsVisible="{Binding ShowWidget}">
+                                                                <TextBlock Classes="fieldLabel" Text="Widget"/>
+                                                                <ComboBox Classes="field" HorizontalAlignment="Stretch"
+                                                                          ItemsSource="{Binding WidgetChoices}"
+                                                                          SelectedIndex="{Binding WidgetIndex}"/>
                                                             </StackPanel>
-                                                            <Button Classes="removeField" Content="Remove field" Click="OnRemoveField"/>
+                                                            <StackPanel Spacing="6" IsVisible="{Binding ShowDefault}">
+                                                                <TextBlock Classes="fieldLabel" Text="Default"/>
+                                                                <TextBox Classes="field" Watermark="No default"
+                                                                         Text="{Binding Default, UpdateSourceTrigger=LostFocus}"/>
+                                                            </StackPanel>
+                                                            <StackPanel Orientation="Horizontal" Spacing="9">
+                                                                <ToggleButton Classes="toggle" VerticalAlignment="Center"
+                                                                              IsChecked="{Binding IsRequired}"/>
+                                                                <TextBlock Classes="fieldLabel" VerticalAlignment="Center"
+                                                                           Text="Required"/>
+                                                            </StackPanel>
+                                                            <StackPanel Spacing="6">
+                                                                <TextBlock Classes="fieldLabel" Text="Order"/>
+                                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                                    <Button Classes="tool" Click="OnMoveFieldUp" ToolTip.Tip="Move up">
+                                                                        <LucideIcon Kind="ChevronUp" Size="13"/>
+                                                                    </Button>
+                                                                    <Button Classes="tool" Click="OnMoveFieldDown" ToolTip.Tip="Move down">
+                                                                        <LucideIcon Kind="ChevronDown" Size="13"/>
+                                                                    </Button>
+                                                                </StackPanel>
+                                                                <Button Classes="removeField" Content="Remove field" Click="OnRemoveField"/>
+                                                            </StackPanel>
                                                         </StackPanel>
                                                     </StackPanel>
                                                 </DataTemplate>

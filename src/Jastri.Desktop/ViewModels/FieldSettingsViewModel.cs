@@ -1,4 +1,7 @@
-﻿using System.Text.Json.Nodes;
+﻿using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text.Json.Nodes;
 using Jastri.Core;
 
 namespace Jastri.Desktop.ViewModels;
@@ -11,6 +14,11 @@ public sealed class FieldSettingsViewModel : ViewModelBase
     private readonly DocumentViewModel _form;
     private readonly string _key;
     private bool _continueUndoStep;
+
+    // The dropdown, and the x-widget value each entry writes. A single line field carries
+    // no keyword, so its slot is null. The separator waits until the form draws one.
+    private static readonly string[] Widgets = ["Single line", "Multi-line", "Colour", "Image", "File"];
+    private static readonly string?[] WidgetKeywords = [null, "text", "colour", "image", "file"];
 
     /// <summary>The JSON Pointer of the field in the data.</summary>
     public string Pointer { get; }
@@ -77,6 +85,95 @@ public sealed class FieldSettingsViewModel : ViewModelBase
         }
     }
 
+    /// <summary>The widget names the dropdown offers.</summary>
+    public IReadOnlyList<string> WidgetChoices => Widgets;
+
+    /// <summary>True when the kind of the field has more than one widget.</summary>
+    public bool ShowWidget => Read("type") == "string";
+
+    /// <summary>The picked widget, as a slot in WidgetChoices.</summary>
+    public int WidgetIndex
+    {
+        get
+        {
+            int found = Array.IndexOf(WidgetKeywords, ReadOrNull("x-widget"));
+            if (found < 0)
+                return 0;
+            return found;
+        }
+        set
+        {
+            if (value < 0 || value >= WidgetKeywords.Length || value == WidgetIndex)
+                return;
+
+            string? keyword = WidgetKeywords[value];
+            JsonNode? written = null;
+            if (keyword is not null)
+                written = JsonValue.Create(keyword);
+
+            // A refused write puts the old pick back in the box.
+            if (!_form.TryWriteSchema(SchemaPointer, "x-widget", written))
+                RaisePropertyChanged();
+        }
+    }
+
+    /// <summary>True when the field holds one value, so a default can be typed.</summary>
+    public bool ShowDefault => Read("type") is "string" or "number" or "integer" or "boolean";
+
+    /// <summary>The value the field starts with. Empty means no default.</summary>
+    public string Default
+    {
+        get
+        {
+            string pointer = JsonPointer.Child(SchemaPointer, "default");
+            if (!JsonPointer.TryResolve(_form.SchemaRoot, pointer, out JsonNode? node))
+                return "";
+            if (node is not JsonValue value)
+                return "";
+            if (value.TryGetValue(out string? text))
+                return text;
+            return value.ToJsonString();
+        }
+        set
+        {
+            if (Default == value)
+                return;
+            if (!TryParseDefault(value, out JsonNode? written))
+            {
+                RaisePropertyChanged();
+                return;
+            }
+            if (!_form.TryWriteSchema(SchemaPointer, "default", written))
+                RaisePropertyChanged();
+        }
+    }
+
+    /// <summary>True when the file must hold this key.</summary>
+    public bool IsRequired
+    {
+        get
+        {
+            string pointer = JsonPointer.Parent(JsonPointer.Parent(SchemaPointer)) + "/required";
+            if (!JsonPointer.TryResolve(_form.SchemaRoot, pointer, out JsonNode? node))
+                return false;
+            if (node is not JsonArray list)
+                return false;
+            foreach (JsonNode? entry in list)
+            {
+                if (entry is JsonValue name && name.TryGetValue(out string? text) && text == _key)
+                    return true;
+            }
+            return false;
+        }
+        set
+        {
+            if (IsRequired == value)
+                return;
+            if (!_form.TrySetRequired(SchemaPointer, _key, value))
+                RaisePropertyChanged();
+        }
+    }
+
     /// <summary>
     /// Re-reads the schema. Called when the document changes.
     /// </summary>
@@ -85,18 +182,59 @@ public sealed class FieldSettingsViewModel : ViewModelBase
         RaisePropertyChanged(nameof(Label));
         RaisePropertyChanged(nameof(Description));
         RaisePropertyChanged(nameof(CanEditShape));
+        RaisePropertyChanged(nameof(ShowWidget));
+        RaisePropertyChanged(nameof(WidgetIndex));
+        RaisePropertyChanged(nameof(ShowDefault));
+        RaisePropertyChanged(nameof(Default));
+        RaisePropertyChanged(nameof(IsRequired));
     }
 
     // ----------------HELPERS----------------
 
     private string Read(string keyword)
     {
+        return ReadOrNull(keyword) ?? "";
+    }
+
+    // An absent keyword and an empty one differ, so the widget box can tell them apart.
+    private string? ReadOrNull(string keyword)
+    {
         string pointer = JsonPointer.Child(SchemaPointer, keyword);
         if (!JsonPointer.TryResolve(_form.SchemaRoot, pointer, out JsonNode? node))
-            return "";
+            return null;
         if (node is JsonValue value && value.TryGetValue(out string? text))
             return text;
-        return "";
+        return null;
+    }
+
+    // A default must read back as the type the field holds, or every new file starts broken.
+    private bool TryParseDefault(string text, out JsonNode? written)
+    {
+        written = null;
+        if (text.Length == 0)
+            return true;
+
+        switch (Read("type"))
+        {
+            case "number":
+                if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double number))
+                    return false;
+                written = JsonValue.Create(number);
+                return true;
+            case "integer":
+                if (!long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out long whole))
+                    return false;
+                written = JsonValue.Create(whole);
+                return true;
+            case "boolean":
+                if (!bool.TryParse(text, out bool flag))
+                    return false;
+                written = JsonValue.Create(flag);
+                return true;
+            default:
+                written = JsonValue.Create(text);
+                return true;
+        }
     }
 
     // An empty box drops the keyword, so the author's schema file gains nothing it did not need.

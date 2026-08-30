@@ -1,0 +1,311 @@
+using System.Text.Json.Nodes;
+using Jastri.Core;
+using Jastri.Desktop.ViewModels;
+
+namespace Jastri.Test;
+
+public class FieldSettingsModeTests
+{
+    private const string SchemaJson = """
+        {
+          "type": "object",
+          "required": [ "title" ],
+          "properties": {
+            "title": { "type": "string" },
+            "count": { "type": "integer" },
+            "flag": { "type": "boolean" },
+            "site": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string" }
+              }
+            }
+          }
+        }
+        """;
+
+    private const string DataJson = """
+        {
+          "title": "Hello",
+          "count": 3,
+          "flag": true,
+          "site": { "name": "Home" }
+        }
+        """;
+
+    private static DocumentViewModel Sample(bool designMode)
+    {
+        return Sample(designMode, out _);
+    }
+
+    private static DocumentViewModel Sample(bool designMode, out Document document)
+    {
+        document = Document.Parse(DataJson, SchemaJson);
+        return new DocumentViewModel(document) { IsDesignMode = designMode };
+    }
+
+    private static JsonNode? Schema(Document document, string pointer)
+    {
+        JsonPointer.TryResolve(document.SchemaRoot, pointer, out JsonNode? node);
+        return node;
+    }
+
+    // ----------------THE GATE----------------
+
+    [Theory]
+    [InlineData("title")]
+    [InlineData("description")]
+    public void CanWriteSchema_ACosmeticKeyword_IsAllowedInEditMode(string keyword)
+    {
+        using DocumentViewModel form = Sample(designMode: false);
+
+        Assert.True(form.CanWriteSchema(keyword));
+    }
+
+    [Theory]
+    [InlineData("x-widget")]
+    [InlineData("x-hidden")]
+    [InlineData("default")]
+    [InlineData("required")]
+    [InlineData("type")]
+    [InlineData("enum")]
+    public void CanWriteSchema_AShapeKeyword_IsRefusedInEditMode(string keyword)
+    {
+        using DocumentViewModel form = Sample(designMode: false);
+
+        Assert.False(form.CanWriteSchema(keyword));
+    }
+
+    [Theory]
+    [InlineData("x-widget")]
+    [InlineData("default")]
+    [InlineData("required")]
+    [InlineData("type")]
+    public void CanWriteSchema_AShapeKeyword_IsAllowedInDesignMode(string keyword)
+    {
+        using DocumentViewModel form = Sample(designMode: true);
+
+        Assert.True(form.CanWriteSchema(keyword));
+    }
+
+    [Fact]
+    public void TryWriteSchema_AShapeKeywordInEditMode_LeavesTheSchemaAlone()
+    {
+        using DocumentViewModel form = Sample(designMode: false, out Document document);
+
+        Assert.False(form.TryWriteSchema("/properties/title", "x-widget", JsonValue.Create("text")));
+
+        Assert.Null(Schema(document, "/properties/title/x-widget"));
+    }
+
+    // ----------------WIDGET----------------
+
+    [Fact]
+    public void WidgetIndex_InDesignMode_WritesTheKeyword()
+    {
+        using DocumentViewModel form = Sample(designMode: true, out Document document);
+        form.SelectField("/title");
+
+        form.Settings!.WidgetIndex = 2;
+
+        Assert.Equal("colour", Schema(document, "/properties/title/x-widget")?.GetValue<string>());
+    }
+
+    [Fact]
+    public void WidgetIndex_BackToSingleLine_DropsTheKeyword()
+    {
+        using DocumentViewModel form = Sample(designMode: true, out Document document);
+        form.SelectField("/title");
+        form.Settings!.WidgetIndex = 1;
+
+        form.Settings!.WidgetIndex = 0;
+
+        Assert.Null(Schema(document, "/properties/title/x-widget"));
+    }
+
+    [Fact]
+    public void WidgetIndex_InEditMode_IsRefused()
+    {
+        using DocumentViewModel form = Sample(designMode: false, out Document document);
+        form.SelectField("/title");
+
+        form.Settings!.WidgetIndex = 2;
+
+        Assert.Null(Schema(document, "/properties/title/x-widget"));
+        Assert.Equal(0, form.Settings!.WidgetIndex);
+    }
+
+    [Fact]
+    public void ShowWidget_ANumberField_IsOff()
+    {
+        using DocumentViewModel form = Sample(designMode: true, out Document document);
+        form.SelectField("/count");
+
+        Assert.False(form.Settings!.ShowWidget);
+    }
+
+    // ----------------DEFAULT----------------
+
+    [Fact]
+    public void Default_OnAStringField_WritesText()
+    {
+        using DocumentViewModel form = Sample(designMode: true, out Document document);
+        form.SelectField("/title");
+
+        form.Settings!.Default = "Untitled";
+
+        Assert.Equal("Untitled", Schema(document, "/properties/title/default")?.GetValue<string>());
+    }
+
+    [Fact]
+    public void Default_OnAnIntegerField_WritesANumber()
+    {
+        using DocumentViewModel form = Sample(designMode: true, out Document document);
+        form.SelectField("/count");
+
+        form.Settings!.Default = "7";
+
+        Assert.Equal(7, Schema(document, "/properties/count/default")?.GetValue<long>());
+    }
+
+    [Fact]
+    public void Default_OnAnIntegerFieldGivenWords_IsRefused()
+    {
+        using DocumentViewModel form = Sample(designMode: true, out Document document);
+        form.SelectField("/count");
+
+        form.Settings!.Default = "seven";
+
+        Assert.Null(Schema(document, "/properties/count/default"));
+    }
+
+    [Fact]
+    public void Default_Cleared_DropsTheKeyword()
+    {
+        using DocumentViewModel form = Sample(designMode: true, out Document document);
+        form.SelectField("/title");
+        form.Settings!.Default = "Untitled";
+
+        form.Settings!.Default = "";
+
+        Assert.Null(Schema(document, "/properties/title/default"));
+    }
+
+    [Fact]
+    public void Default_InEditMode_IsRefused()
+    {
+        using DocumentViewModel form = Sample(designMode: false, out Document document);
+        form.SelectField("/title");
+
+        form.Settings!.Default = "Untitled";
+
+        Assert.Null(Schema(document, "/properties/title/default"));
+        Assert.Equal("", form.Settings!.Default);
+    }
+
+    [Fact]
+    public void ShowDefault_AGroup_IsOff()
+    {
+        using DocumentViewModel form = Sample(designMode: true, out Document document);
+        form.SelectField("/site");
+
+        Assert.False(form.Settings!.ShowDefault);
+    }
+
+    // ----------------REQUIRED----------------
+
+    [Fact]
+    public void IsRequired_AKeyInTheList_ReadsTrue()
+    {
+        using DocumentViewModel form = Sample(designMode: true, out Document document);
+        form.SelectField("/title");
+
+        Assert.True(form.Settings!.IsRequired);
+    }
+
+    [Fact]
+    public void IsRequired_AKeyOutsideTheList_ReadsFalse()
+    {
+        using DocumentViewModel form = Sample(designMode: true, out Document document);
+        form.SelectField("/count");
+
+        Assert.False(form.Settings!.IsRequired);
+    }
+
+    [Fact]
+    public void IsRequired_TurnedOn_JoinsTheList()
+    {
+        using DocumentViewModel form = Sample(designMode: true, out Document document);
+        form.SelectField("/count");
+
+        form.Settings!.IsRequired = true;
+
+        Assert.Equal("""["title","count"]""", Schema(document, "/required")?.ToJsonString());
+    }
+
+    [Fact]
+    public void IsRequired_TurnedOnInsideAGroup_MakesTheListThere()
+    {
+        using DocumentViewModel form = Sample(designMode: true, out Document document);
+        form.SelectField("/site/name");
+
+        form.Settings!.IsRequired = true;
+
+        Assert.Equal("""["name"]""", Schema(document, "/properties/site/required")?.ToJsonString());
+    }
+
+    [Fact]
+    public void IsRequired_TheLastKeyTurnedOff_DropsTheList()
+    {
+        using DocumentViewModel form = Sample(designMode: true, out Document document);
+        form.SelectField("/title");
+
+        form.Settings!.IsRequired = false;
+
+        Assert.Null(Schema(document, "/required"));
+    }
+
+    [Fact]
+    public void IsRequired_TurnedOn_ThenUndo_PutsTheOldListBack()
+    {
+        using DocumentViewModel form = Sample(designMode: true, out Document document);
+        form.SelectField("/count");
+        form.Settings!.IsRequired = true;
+
+        form.Undo();
+
+        Assert.Equal("""["title"]""", Schema(document, "/required")?.ToJsonString());
+    }
+
+    [Fact]
+    public void IsRequired_InEditMode_IsRefused()
+    {
+        using DocumentViewModel form = Sample(designMode: false, out Document document);
+        form.SelectField("/count");
+
+        form.Settings!.IsRequired = true;
+
+        Assert.Equal("""["title"]""", Schema(document, "/required")?.ToJsonString());
+        Assert.False(form.Settings!.IsRequired);
+    }
+
+    [Fact]
+    public void CanEditShape_InEditMode_IsOff()
+    {
+        using DocumentViewModel form = Sample(designMode: false, out Document document);
+        form.SelectField("/title");
+
+        Assert.False(form.Settings!.CanEditShape);
+    }
+
+    [Fact]
+    public void CanEditShape_AfterTheModeFlips_FollowsIt()
+    {
+        using DocumentViewModel form = Sample(designMode: false, out Document document);
+        form.SelectField("/title");
+
+        form.IsDesignMode = true;
+
+        Assert.True(form.Settings!.CanEditShape);
+    }
+}

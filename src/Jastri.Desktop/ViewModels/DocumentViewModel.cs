@@ -181,6 +181,28 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
             return true;
         return Array.IndexOf(CosmeticKeywords, keyword) >= 0;
     }
+    
+    /// <summary>
+    /// Adds or drops the required rule of a field.
+    /// </summary>
+    /// <param name="schemaPointer">The JSON Pointer of the field in the schema.</param>
+    /// <param name="key">The key the field has in its parent object.</param>
+    /// <param name="required">True to make the field required.</param>
+    /// <returns>True when write happened, false when the mode refused it.</returns>
+    /// <remarks>The rule sits on the parent object, so it cannot ride on TryWriteSchema.</remarks>
+    public bool TrySetRequired(string schemaPointer, string key, bool required)
+    {
+        if (!CanWriteSchema("required"))
+            return false;
+
+        string propertiesPointer = JsonPointer.Parent(schemaPointer);
+        if (JsonPointer.LastSegment(propertiesPointer) != "properties")
+            return false;
+        
+        using (_document.BeginBatch())
+            _editor.SetRequired(JsonPointer.Parent(propertiesPointer), key, required);
+        return true;
+    }
 
     /// <summary>
     /// Writes one schema keyword of a field.

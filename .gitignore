@@ -5,4 +5,9 @@ artifacts/
 riderModule.iml
 /_ReSharper.Caches/
 
+docs/mockup/
+.idea/
+
 *.DotSettings.user
+
+tmp/

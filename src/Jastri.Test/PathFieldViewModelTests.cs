@@ -1,4 +1,4 @@
-using Jastri.Core;
+﻿using Jastri.Core;
 using Jastri.Desktop.ViewModels;
 using Jastri.Desktop.ViewModels.Fields;
 
@@ -12,8 +12,8 @@ public sealed class PathFieldViewModelTests : IDisposable
         {
           "type": "object",
           "properties": {
-            "hero": { "type": "string", "title": "Hero", "x-widget": "image" },
-            "manual": { "type": "string", "title": "Manual", "x-widget": "file" }
+            "hero": { "type": "string", "title": "Hero", "x-widget": "path" },
+            "manual": { "type": "string", "title": "Manual", "x-widget": "path" }
           }
         }
         """;
@@ -55,22 +55,6 @@ public sealed class PathFieldViewModelTests : IDisposable
     private static string Stored(Document document, string key)
     {
         return document.Root[key]?.GetValue<string>() ?? "";
-    }
-
-    // --- The widget hint ---
-
-    [Fact]
-    public void ShowThumbnail_ImageWidget_IsTrue()
-    {
-        PathFieldViewModel field = Field("hero", """{ "hero": "" }""", saved: false, out Document _);
-        Assert.True(field.ShowThumbnail);
-    }
-
-    [Fact]
-    public void ShowThumbnail_FileWidget_IsFalse()
-    {
-        PathFieldViewModel field = Field("manual", """{ "manual": "" }""", saved: false, out Document _);
-        Assert.False(field.ShowThumbnail);
     }
 
     // --- Reading and writing text ---
@@ -153,21 +137,38 @@ public sealed class PathFieldViewModelTests : IDisposable
     }
 
     [Fact]
-    public void PathError_FileWidgetWithARealFile_IsNone()
+    public void PathError_ARealFileTheExtensionCallsPlain_IsNone()
     {
         WriteFile("manual.pdf", "not really a pdf");
         PathFieldViewModel field = Field("manual", """{ "manual": "manual.pdf" }""", saved: true, out Document _);
         Assert.False(field.HasPathError);
-        Assert.False(field.HasImage);   // a plain file field never decodes
+        Assert.False(field.HasImage);   // a .pdf is a plain path
     }
 
     [Fact]
-    public void PathError_ImageWidgetWithSomethingElse_SaysItCannotBeShown()
+    public void PathError_ATextFile_IsNoneAndShowsNoPicture()
     {
         WriteFile("notes.txt", "this is not a picture");
         PathFieldViewModel field = Field("hero", """{ "hero": "notes.txt" }""", saved: true, out Document _);
+        Assert.False(field.HasPathError);
+        Assert.False(field.HasImage);
+    }
+
+    [Fact]
+    public void PathError_AnImageExtensionThatWillNotDecode_SaysItCannotBeShown()
+    {
+        WriteFile("broken.png", "this is not a picture");
+        PathFieldViewModel field = Field("hero", """{ "hero": "broken.png" }""", saved: true, out Document _);
         Assert.Equal("Not an image we can show.", field.PathError);
         Assert.False(field.HasImage);
+    }
+
+    [Fact]
+    public void PathError_AnImageExtensionInCapitals_IsStillTreatedAsAPicture()
+    {
+        WriteFile("BROKEN.PNG", "this is not a picture");
+        PathFieldViewModel field = Field("hero", """{ "hero": "BROKEN.PNG" }""", saved: true, out Document _);
+        Assert.Equal("Not an image we can show.", field.PathError);
     }
 
     [Fact]

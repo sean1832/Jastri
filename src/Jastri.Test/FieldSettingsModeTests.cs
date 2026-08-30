@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Jastri.Core;
 using Jastri.Desktop.ViewModels;
+using Jastri.Desktop.ViewModels.Fields;
 
 namespace Jastri.Test;
 
@@ -42,6 +43,16 @@ public class FieldSettingsModeTests
     {
         document = Document.Parse(DataJson, SchemaJson);
         return new DocumentViewModel(document) { IsDesignMode = designMode };
+    }
+
+    private static FieldViewModel Field(DocumentViewModel form, string pointer)
+    {
+        foreach (FieldViewModel field in form.Fields)
+        {
+            if (field.Pointer == pointer)
+                return field;
+        }
+        throw new InvalidOperationException("No field for " + pointer);
     }
 
     private static JsonNode? Schema(Document document, string pointer)
@@ -133,6 +144,55 @@ public class FieldSettingsModeTests
 
         Assert.Null(Schema(document, "/properties/title/x-widget"));
         Assert.Equal(0, form.Settings!.WidgetIndex);
+    }
+
+    // Every label must have a keyword behind it, or picking that entry writes nothing.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void WidgetIndex_EveryChoice_ReadsBackAsItself(int choice)
+    {
+        using DocumentViewModel form = Sample(designMode: true);
+        form.SelectField("/title");
+
+        form.Settings!.WidgetIndex = choice;
+
+        Assert.Equal(choice, form.Settings!.WidgetIndex);
+    }
+
+    [Fact]
+    public void WidgetChoices_AreAllReachable()
+    {
+        using DocumentViewModel form = Sample(designMode: true);
+        form.SelectField("/title");
+
+        Assert.Equal(4, form.Settings!.WidgetChoices.Count);
+    }
+
+    // The dropdown writes a keyword, and the form reads it back to pick the widget.
+    // A name only one side knows leaves the field as a plain box.
+    [Fact]
+    public void WidgetIndex_ThePathChoice_BuildsAPathField()
+    {
+        using DocumentViewModel form = Sample(designMode: true, out Document _);
+        form.SelectField("/title");
+
+        form.Settings!.WidgetIndex = 3;
+
+        Assert.IsType<PathFieldViewModel>(Field(form, "/title"));
+    }
+
+    [Fact]
+    public void WidgetIndex_TheMultiLineChoice_KeepsAStringField()
+    {
+        using DocumentViewModel form = Sample(designMode: true, out Document _);
+        form.SelectField("/title");
+
+        form.Settings!.WidgetIndex = 1;
+
+        Assert.IsType<StringFieldViewModel>(Field(form, "/title"));
     }
 
     [Fact]

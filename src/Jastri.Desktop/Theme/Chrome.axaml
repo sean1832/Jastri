@@ -98,11 +98,12 @@
         <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
         <Setter Property="BorderThickness" Value="0,0,0,1"/>
     </Style>
-    <!-- Palette strip. Design mode only. It floats over the canvas, so the body never shifts. -->
+    <!-- Palette bar. Design mode only. It floats at the foot of the canvas, so the body never shifts. -->
     <Style Selector="Border.palette">
-        <Setter Property="Padding" Value="8,6"/>
-        <Setter Property="Margin" Value="10,10,10,0"/>
-        <Setter Property="VerticalAlignment" Value="Top"/>
+        <Setter Property="Padding" Value="6"/>
+        <Setter Property="Margin" Value="10,0,10,16"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Bottom"/>
         <Setter Property="Background" Value="{StaticResource JastriPanelBrush}"/>
         <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>

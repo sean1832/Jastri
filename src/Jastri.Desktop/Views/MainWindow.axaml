@@ -157,7 +157,7 @@
                         </ScrollViewer>
                     <GridSplitter Grid.Column="3" Classes="dockSplit"/>
 
-                    <!-- ===== Palette. Floats over the canvas so switching mode never moves the body. ===== -->
+                    <!-- ===== Palette. Floats at the foot of the canvas so switching mode never moves the body. ===== -->
                     <Border Grid.Column="2" x:Name="Palette" Classes="palette" IsVisible="{Binding IsDesignMode}">
                         <ScrollViewer HorizontalScrollBarVisibility="Auto"
                                       VerticalScrollBarVisibility="Disabled"

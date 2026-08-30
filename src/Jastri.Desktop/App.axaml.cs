@@ -86,8 +86,8 @@ public partial class App : Application
             "day": { "type": "string", "title": "Launch day", "format": "date" },
             "start": { "type": "string", "title": "Opening time", "format": "time" },
             "accent": { "type": "string", "title": "Accent colour", "x-widget": "colour" },
-            "hero": { "type": "string", "title": "Hero image", "x-widget": "image" },
-            "manual": { "type": "string", "title": "Manual", "x-widget": "file" },
+            "hero": { "type": "string", "title": "Hero image", "x-widget": "path" },
+            "manual": { "type": "string", "title": "Manual", "x-widget": "path" },
             "tags": {
               "type": "array",
               "title": "Tags",

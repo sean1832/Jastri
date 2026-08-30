@@ -13,7 +13,8 @@ public sealed class PathFieldViewModel: FieldViewModel, IDisposable
 {
     // One decode serves both the thumbnail and the full size preview.
     private const int DecodeWidth = 1024;
-
+    private static readonly string[] ImageExtensions = [".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp"];
+    
     private Bitmap? _image;
     private string? _decodedFrom;
     private string? _pathError;
@@ -32,11 +33,6 @@ public sealed class PathFieldViewModel: FieldViewModel, IDisposable
     public bool HasPathError => _pathError is not null;
     
     /// <summary>
-    /// True when the field shows a picture of the file.
-    /// </summary>
-    public bool ShowThumbnail { get; }
-    
-    /// <summary>
     /// Creates a path field bound to one pointer.
     /// </summary>
     /// <param name="document">The document the field reads and writes.</param>
@@ -45,7 +41,6 @@ public sealed class PathFieldViewModel: FieldViewModel, IDisposable
     public PathFieldViewModel(Document document, FieldSchema schema, string pointer)
         : base(document, schema, pointer)
     {
-        ShowThumbnail = schema.Widget == "image";
         Reload();
     }
 
@@ -131,7 +126,7 @@ public sealed class PathFieldViewModel: FieldViewModel, IDisposable
     private void Reload()
     {
         string text = Text;
-        string? full = ResolveFullPath(text);
+        string? fullPath = ResolveFullPath(text);
         string? error = null;
         Bitmap? image = null;
         string? decodedFrom = null;
@@ -144,19 +139,19 @@ public sealed class PathFieldViewModel: FieldViewModel, IDisposable
         {
             error = "Save the document first, so a relative path has a folder to start from.";
         }
-        else if (full is null)
+        else if (fullPath is null)
         {
             error = "That is not a usable path.";
         }
-        else if (!File.Exists(full))
+        else if (!File.Exists(fullPath))
         {
             error = "File not found.";
         }
-        else if (!ShowThumbnail)
+        else if (!LooksLikeImage(fullPath))
         {
             // a plain file field never decodes
         }
-        else if (_decodedFrom == full)
+        else if (_decodedFrom == fullPath)
         {
             image = _image;               // same file, keep the picture already decoded
             decodedFrom = _decodedFrom;
@@ -165,9 +160,9 @@ public sealed class PathFieldViewModel: FieldViewModel, IDisposable
         {
             try
             {
-                using FileStream stream = File.OpenRead(full);
+                using FileStream stream = File.OpenRead(fullPath);
                 image = Bitmap.DecodeToWidth(stream, DecodeWidth);
-                decodedFrom = full;
+                decodedFrom = fullPath;
             }
             catch (Exception)
             {
@@ -185,6 +180,17 @@ public sealed class PathFieldViewModel: FieldViewModel, IDisposable
             RaisePropertyChanged(nameof(HasImage));
         }
         PathError = error;
+    }
+    
+    private static bool LooksLikeImage(string filepath)
+    {
+        string extension = Path.GetExtension(filepath);
+        foreach (string known in ImageExtensions)
+        {
+            if (string.Equals(extension, known, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
     }
     
     // The stored path is relative to the document, so the JSON survives being moved or shared.

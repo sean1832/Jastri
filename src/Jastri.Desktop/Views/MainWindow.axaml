@@ -205,17 +205,11 @@
                                     </StackPanel>
                                     <ToolTip.Tip>Colour</ToolTip.Tip>
                                 </Button>
-                                <Button Classes="pal" Tag="image" Click="OnAddField">
-                                    <StackPanel Orientation="Horizontal" Spacing="7">
-                                        <LucideIcon Kind="Image" Size="12"/>
-                                    </StackPanel>
-                                    <ToolTip.Tip>Image</ToolTip.Tip>
-                                </Button>
-                                <Button Classes="pal" Tag="file" Click="OnAddField">
+                                <Button Classes="pal" Tag="path" Click="OnAddField">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="File" Size="12"/>
                                     </StackPanel>
-                                    <ToolTip.Tip>File</ToolTip.Tip>
+                                    <ToolTip.Tip>Path</ToolTip.Tip>
                                 </Button>
                                 <Border Classes="divider"/>
                                 <Button Classes="pal" Tag="group" Click="OnAddField">

@@ -16,18 +16,17 @@ internal static class FieldTemplates
 {
     private static readonly Dictionary<string, FieldTemplate> Entries = new(StringComparer.Ordinal)
     {
-        ["text"] = new("""{ "type": "string" }""", """ "" """),
-        ["longText"] = new("""{ "type": "string", "x-widget": "text" }""", """ "" """),
-        ["number"] = new("""{ "type": "number" }""", "0"),
-        ["toggle"] = new("""{ "type": "boolean" }""", "false"),
-        ["options"] = new("""{ "type": "string", "enum": [ "One", "Two" ] }""", """ "One" """),
-        ["date"] = new("""{ "type": "string", "format": "date-time" }""", """ "" """),
-        ["colour"] = new("""{ "type": "string", "x-widget": "colour" }""", """ "#4d9fff" """),
-        ["image"] = new("""{ "type": "string", "x-widget": "image" }""", """ "" """),
-        ["file"] = new("""{ "type": "string", "x-widget": "file" }""", """ "" """),
-        ["group"] = new("""{ "type": "object", "properties": { } }""", "{ }"),
-        ["list"] = new("""{ "type": "array", "items": { "type": "string" } }""", "[ ]"),
-        ["blockList"] = new("""{ "type": "array", "items": { "type": "object", "properties": { } } }""", "[ ]"),
+        ["text"] = new FieldTemplate("""{ "type": "string" }""", """ "" """),
+        ["longText"] = new FieldTemplate("""{ "type": "string", "x-widget": "text" }""", """ "" """),
+        ["number"] = new FieldTemplate("""{ "type": "number" }""", "0"),
+        ["toggle"] = new FieldTemplate("""{ "type": "boolean" }""", "false"),
+        ["options"] = new FieldTemplate("""{ "type": "string", "enum": [ "One", "Two" ] }""", """ "One" """),
+        ["date"] = new FieldTemplate("""{ "type": "string", "format": "date-time" }""", """ "" """),
+        ["colour"] = new FieldTemplate("""{ "type": "string", "x-widget": "colour" }""", """ "#4d9fff" """),
+        ["path"] = new FieldTemplate("""{ "type": "string", "x-widget": "path" }""", """ "" """),
+        ["group"] = new FieldTemplate("""{ "type": "object", "properties": { } }""", "{ }"),
+        ["list"] = new FieldTemplate("""{ "type": "array", "items": { "type": "string" } }""", "[ ]"),
+        ["blockList"] = new FieldTemplate("""{ "type": "array", "items": { "type": "object", "properties": { } } }""", "[ ]"),
     };
 
     /// <summary>

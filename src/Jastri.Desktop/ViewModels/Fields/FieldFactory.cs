@@ -26,7 +26,7 @@ internal static class FieldFactory
                     return new DateTimeFieldViewModel(document, schema, pointer);
                 if (schema.Widget is "colour" or "color" || schema.Format is "colour" or "color")
                     return new ColourFieldViewModel(document, schema, pointer);
-                if (schema.Widget is "image" or "file")
+                if (schema.Widget is "path")
                     return new PathFieldViewModel(document, schema, pointer);
                 return new StringFieldViewModel(document, schema, pointer);
             case FieldKind.Integer:

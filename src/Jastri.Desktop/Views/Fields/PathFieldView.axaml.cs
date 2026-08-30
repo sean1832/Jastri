@@ -28,8 +28,6 @@ public partial class PathFieldView : UserControl
             Title = "Choose a file",
             AllowMultiple = false,
         };
-        if (field.ShowThumbnail)
-            options.FileTypeFilter = [FilePickerFileTypes.ImageAll];
         if (field.StartFolder is { } folder)
             options.SuggestedStartLocation = await topLevel.StorageProvider.TryGetFolderFromPathAsync(folder).ConfigureAwait(false);
 

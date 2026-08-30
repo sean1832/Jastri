@@ -327,7 +327,7 @@
                                     </Grid>
                                 </ToggleButton>
                                 <ScrollViewer x:Name="ProblemsBody" Classes="panelBody">
-                                    <ItemsControl ItemsSource="{Binding ActiveDocument.Problems}">
+                                    <ItemsControl ItemsSource="{Binding ActiveDocument.Problems, FallbackValue=''}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vm:ProblemViewModel">
                                                 <Button Classes="problem" Click="OnProblemClick"

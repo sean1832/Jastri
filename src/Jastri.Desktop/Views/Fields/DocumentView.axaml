@@ -6,11 +6,11 @@
              x:Class="Jastri.Desktop.Views.Fields.DocumentView"
              x:DataType="vm:DocumentViewModel">
     <Grid ColumnDefinitions="*,Auto" Background="Transparent">
-      <!-- The drop line rides above the form, so showing it never moves a field. -->
+      <!-- ===== Form and drop mark ===== -->
       <Panel Grid.Column="0">
         <StackPanel Classes="stack">
             <StackPanel Spacing="4">
-                <!-- The trail of rows above. The open row is the heading. -->
+                <!-- breadcrumb -->
                 <ItemsControl ItemsSource="{Binding Crumbs}" IsVisible="{Binding IsZoomed}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
@@ -27,6 +27,7 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
+                <!-- heading, pointer chip and file name -->
                 <StackPanel Orientation="Horizontal" Spacing="12">
                     <TextBlock Classes="docTitle" Text="{Binding LeafLabel}"/>
                     <Border Classes="pointerChip" IsVisible="{Binding IsZoomed}">
@@ -37,14 +38,14 @@
                 </StackPanel>
             </StackPanel>
 
-            <!-- Each field kind resolves through the App-level DataTemplates, keyed on view model type. -->
+            <!-- field list. Field kinds resolve from the App-level DataTemplates. -->
             <ItemsControl x:Name="FieldList" ItemsSource="{Binding Fields}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <StackPanel Spacing="15"/>
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
-                <!-- The frame shows the shape. The shield takes the pointer, so an input never eats a drag. -->
+                <!-- one field slot: frame, dashed edge, drag shield, grab handle -->
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vmf:FieldViewModel">
                         <fields:FieldSlot>
@@ -64,6 +65,7 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
         </StackPanel>
+        <!-- drop mark, floats above the form -->
         <Canvas IsHitTestVisible="False">
             <Panel x:Name="DropMark" Classes="dropMark" IsVisible="False">
                 <Border Classes="dropLine" VerticalAlignment="Center"/>

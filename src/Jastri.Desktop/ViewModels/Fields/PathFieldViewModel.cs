@@ -150,7 +150,7 @@ public sealed class PathFieldViewModel: FieldViewModel, IDisposable
         }
         else if (!LooksLikeImage(fullPath))
         {
-            // a plain file field never decodes
+            // an extension we cannot decode is a plain path, not a mistake
         }
         else if (_decodedFrom == fullPath)
         {

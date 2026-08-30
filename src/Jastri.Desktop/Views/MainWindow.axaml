@@ -37,9 +37,9 @@
                                                         <MenuItem Header="Open..." InputGesture="Ctrl+O" Click="OnOpen"/>
                                                         <Separator/>
                                                         <MenuItem Header="Save" InputGesture="Ctrl+S" Click="OnSave"
-                                                                  IsEnabled="{Binding HasDocument}"/>
+                                                                  IsEnabled="{Binding ActiveDocument.CanSave, FallbackValue=False}"/>
                                                         <MenuItem Header="Save as..." InputGesture="Ctrl+Shift+S" Click="OnSaveAs"
-                                                                  IsEnabled="{Binding HasDocument}"/>
+                                                                  IsEnabled="{Binding ActiveDocument.CanSave, FallbackValue=False}"/>
                                                         <Separator/>
                                                         <MenuItem Header="Close tab" InputGesture="Ctrl+W" Click="OnCloseActiveTab"
                                                                   IsEnabled="{Binding HasDocument}"/>
@@ -461,6 +461,23 @@
                                StretchDirection="DownOnly"/>
                         <TextBlock Classes="previewHint" Text="Click anywhere or press Esc to close"/>
                     </Grid>
+                </Border>
+                
+                <!-- ===== Confirm overlay ===== -->
+                <Border Grid.Row="0" Grid.RowSpan="2"
+                        x:Name="ConfirmOverlay"
+                        Classes="modalOverlay"
+                        IsVisible="False">
+                    <Border Classes="confirmCard">
+                        <StackPanel Spacing="12">
+                            <TextBlock x:Name="ConfirmTitle" Classes="confirmTitle"/>
+                            <TextBlock x:Name="ConfirmBody" Classes="confirmBody" TextWrapping="Wrap"/>
+                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                                <Button Classes="tool" Content="Cancel" Click="OnConfirmCancel"/>
+                                <Button x:Name="ConfirmAccept" Classes="tool accent" Click="OnConfirmAccept"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
                 </Border>
         </Grid>
 </Window>

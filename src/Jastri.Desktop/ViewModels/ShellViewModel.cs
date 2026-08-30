@@ -13,6 +13,7 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
     
     private DocumentViewModel? _activeDocument;
     private bool _isDesignMode;
+    private SaveGuard _saveGuard = SaveGuard.Block;   // settings phase writes this
 
     /// <summary>
     /// The open documents, in tab order.
@@ -55,6 +56,26 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
             foreach (DocumentViewModel document in Documents)
             {
                 document.IsDesignMode = value;
+            }
+        }
+    }
+    
+    /// <summary>
+    /// What a broken rule does to a save, for every open document.
+    /// </summary>
+    public SaveGuard SaveGuard
+    {
+        get => _saveGuard;
+        set
+        {
+            if (_saveGuard == value)
+                return;
+            _saveGuard = value;
+            RaisePropertyChanged();
+
+            foreach (DocumentViewModel document in Documents)
+            {
+                document.SaveGuard = value;
             }
         }
     }
@@ -127,7 +148,7 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
     
     public DocumentViewModel AddDocument(Document document)
     {
-        var form = new DocumentViewModel(document) { IsDesignMode = _isDesignMode };
+        var form = new DocumentViewModel(document) { IsDesignMode = _isDesignMode, SaveGuard = _saveGuard };
         Documents.Add(form);
         ActiveDocument = form;
         return form;

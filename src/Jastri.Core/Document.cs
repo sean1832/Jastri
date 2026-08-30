@@ -157,6 +157,8 @@ public sealed class Document
                 return [new ValidationError(pointer, "This field is required")];
             return [];
         }
+        if (fieldSchema.Required && Validator.IsBlank(data))
+            return [new ValidationError(pointer, "This field is required")];
 
         return Validator.Validate(data, fieldSchema, pointer);
     }

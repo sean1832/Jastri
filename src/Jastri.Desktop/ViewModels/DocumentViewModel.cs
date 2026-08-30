@@ -23,6 +23,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     private bool _isDesignMode;
     private string _notice = string.Empty;
     private FieldSettingsViewModel? _settings;
+    private SaveGuard _saveGuard = SaveGuard.Block;
 
     // The field schema a caption write is landing on, or null. An insert and a remove report
     // the container, so the change alone cannot tell a caption from a shape edit.
@@ -85,6 +86,31 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     /// Every broken rule in the document, in document order.
     /// </summary>
     public ObservableCollection<ProblemViewModel> Problems { get; } = [];
+
+    /// <summary>What a broken rule does to a save. Pushed down by the shell.</summary>
+    public SaveGuard SaveGuard
+    {
+        get => _saveGuard;
+        internal set
+        {
+            if (_saveGuard == value)
+                return;
+            _saveGuard = value;
+            RaisePropertyChanged();
+            RaisePropertyChanged(nameof(CanSave));
+            RaisePropertyChanged(nameof(NeedsSaveConfirm));
+        }
+    }
+    
+    /// <summary>True when the save doors are live. Only Block ever closes them.</summary>
+    public bool CanSave => _saveGuard != SaveGuard.Block || Problems.Count == 0;
+
+    /// <summary>True when the user has to agree before the file is written.</summary>
+    /// <remarks>Asking needs a window, so the view answers this one. Save only holds the Block door.</remarks>
+    public bool NeedsSaveConfirm => _saveGuard == SaveGuard.Warn && Problems.Count > 0;
+    
+    // The problems panel already names every broken rule, so the status bar only points at it.
+    internal const string SaveRefusal = "Fix the problems before saving.";
     
     /// <summary>
     /// The explorer rows, in file order, with the children of every open row listed under it.
@@ -410,21 +436,31 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     /// <summary>
     /// Writes the document back to the file it came from.
     /// </summary>
+    /// <returns>True when the file was written, false when a broken rule refused it.</returns>
     /// <exception cref="InvalidOperationException">Thrown when the document has no file path.</exception>
-    public void Save()
+    public bool Save()
     {
+        if (!CanSave)
+            return Refuse(SaveRefusal);
+
         _document.Save();
         RaiseSaveState();
+        return true;
     }
-    
+
     /// <summary>
     /// Writes the document to a new path and follows it.
     /// </summary>
     /// <param name="path">The file to create or overwrite.</param>
-    public void SaveAs(string path)
+    /// <returns>True when the file was written, false when a broken rule refused it.</returns>
+    public bool SaveAs(string path)
     {
+        if (!CanSave)
+            return Refuse(SaveRefusal);
+
         _document.SaveAs(path);
         RaiseSaveState();
+        return true;
     }
     
     /// <summary>
@@ -835,6 +871,10 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
             Problems.Add(new ProblemViewModel(error.Pointer, field, string.Join(" > ", labels), error.Message));
         }
         _tree.Problems = broken;
+        RaisePropertyChanged(nameof(CanSave));
+        RaisePropertyChanged(nameof(NeedsSaveConfirm));
+        if (CanSave && Notice == SaveRefusal)
+            Notice = string.Empty;
     }
 
     // Every edit can flip the save state and both history flags.

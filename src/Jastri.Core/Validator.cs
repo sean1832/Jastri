@@ -177,6 +177,11 @@ internal sealed class Validator
                     errors.Add(new ValidationError(childPointer, "This field is required"));
                 continue;
             }
+            if (child.Required && IsBlank(childData))
+            {
+                errors.Add(new ValidationError(childPointer, "This field is required"));
+                continue;
+            }
             ValidateNode(childData, child, childPointer, errors);
         }
         // Data keys the schema does not know are kept and ignored, per the architecture.
@@ -194,6 +199,22 @@ internal sealed class Validator
             ValidateNode(jsonArray[index], schema.Items, $"{pointer}/{index}", errors);
     }
     
+    /// <summary>
+    /// Tells whether a value reads the same as a key nobody wrote.
+    /// </summary>
+    /// <param name="data">The value at the field, or null for a JSON null.</param>
+    /// <remarks>An empty object is not blank, because its own required children report themselves.</remarks>
+    public static bool IsBlank(JsonNode? data)
+    {
+        if (data is null)
+            return true;
+        if (data is JsonArray array)
+            return array.Count == 0;
+        if (data is JsonValue value && value.TryGetValue(out string? text))
+            return text.Length == 0;
+        return false;
+    }
+
     // A JsonValue answers TryGetValue only for the CLR type behind it, so an int or a decimal
     // refuses a double. The JSON text is the one form every backing agrees on.
     private static bool TryReadNumber(JsonNode data, out double number)

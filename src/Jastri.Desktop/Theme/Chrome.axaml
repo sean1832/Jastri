@@ -118,6 +118,29 @@
         <Setter Property="Background" Value="{StaticResource JastriAccentBrush}"/>
     </Style>
     
+    <!-- Confirm dialogue overlay and card -->
+    <Style Selector="Border.modalOverlay">
+        <Setter Property="Background" Value="#E60F1013"/>
+    </Style>
+    <Style Selector="Border.confirmCard">
+        <Setter Property="Width" Value="360"/>
+        <Setter Property="Padding" Value="20"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Background" Value="{StaticResource JastriPanelBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
+    </Style>
+    <Style Selector="TextBlock.confirmTitle">
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
+    </Style>
+    <Style Selector="TextBlock.confirmBody">
+        <Setter Property="Foreground" Value="{StaticResource JastriTextDimBrush}"/>
+    </Style>
+
     <!-- caption buttons, minimise maximise close -->
     <Style Selector="Button.caption">
         <Setter Property="Width" Value="44"/>
@@ -326,7 +349,16 @@
         <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
         <Setter Property="TextBlock.Foreground" Value="{StaticResource JastriTextBrush}"/>
     </Style>
-    
+
+    <!-- the accepting button of the confirm card. After the hover above, or hover would grey it out -->
+    <Style Selector="Button.tool.accent">
+        <Setter Property="Background" Value="{StaticResource JastriAccentBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
+    </Style>
+    <Style Selector="Button.tool.accent:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriAccentBrush}"/>
+    </Style>
+
     <!-- mode switch, Edit and Design -->
     <Style Selector="Border.segmentGroup">
         <Setter Property="Padding" Value="2"/>

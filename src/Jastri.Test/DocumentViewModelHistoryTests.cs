@@ -147,7 +147,7 @@ public class DocumentViewModelHistoryTests : IDisposable
     {
         using DocumentViewModel form = Sample(out _);
 
-        Assert.Throws<InvalidOperationException>(form.Save);
+        Assert.Throws<InvalidOperationException>(() => form.Save());
     }
 
     [Fact]

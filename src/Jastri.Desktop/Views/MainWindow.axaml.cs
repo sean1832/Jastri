@@ -123,7 +123,15 @@ public partial class MainWindow : Window
     // Tunnel, so Escape closes the picture even while a text box has the focus.
     private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Escape || !PreviewOverlay.IsVisible)
+        if (e.Key != Key.Escape)
+            return;
+        if (ConfirmOverlay.IsVisible)
+        {
+            CloseConfirm(false);
+            e.Handled = true;
+            return;
+        }
+        if (!PreviewOverlay.IsVisible)
             return;
         ClosePreview();
         e.Handled = true;
@@ -164,10 +172,14 @@ public partial class MainWindow : Window
         shell.OpenFile(path);
     }
 
+    // ----------------SAVE----------------
+    
     private async void OnSave(object? sender, RoutedEventArgs e)
     {
         DocumentViewModel? form = Shell?.ActiveDocument;
         if (form is null)
+            return;
+        if (!await AgreeToSave(form))
             return;
         if (form.FilePath is null)
         {
@@ -183,10 +195,69 @@ public partial class MainWindow : Window
         DocumentViewModel? form = Shell?.ActiveDocument;
         if (form is null)
             return;
+        if (!await AgreeToSave(form))
+            return;
 
         await PickAndSave(form);
     }
+    
+    // The key gesture skips the greyed-out menu, so the refusal is named here as well as shown there.
+    private async Task<bool> AgreeToSave(DocumentViewModel form)
+    {
+        if (!form.CanSave)
+        {
+            form.ShowNotice(DocumentViewModel.SaveRefusal);
+            return false;
+        }
+        if (!form.NeedsSaveConfirm)
+            return true;
 
+        return await Confirm(
+            "Save with problems?",
+            "Some rules are still broken. The file is written as it stands.",
+            "Save anyway");
+    }
+
+    // ----------------CONFIRM----------------
+    
+    private TaskCompletionSource<bool>? _confirm;
+
+    // Avalonia has no in-window modal, so the overlay hands its answer back through a task.
+    private Task<bool> Confirm(string title, string body, string acceptText)
+    {
+        if (_confirm is not null)
+            return Task.FromResult(false);   // the key gesture reaches past the overlay, so one question at a time
+
+        ConfirmTitle.Text = title;
+        ConfirmBody.Text = body;
+        ConfirmAccept.Content = acceptText;
+        ConfirmOverlay.IsVisible = true;
+        ConfirmAccept.Focus();
+
+        _confirm = new TaskCompletionSource<bool>();
+        return _confirm.Task;
+    }
+
+    private void OnConfirmAccept(object? sender, RoutedEventArgs e)
+    {
+        CloseConfirm(true);
+    }
+
+    private void OnConfirmCancel(object? sender, RoutedEventArgs e)
+    {
+        CloseConfirm(false);
+    }
+
+    private void CloseConfirm(bool answer)
+    {
+        ConfirmOverlay.IsVisible = false;
+        TaskCompletionSource<bool>? pending = _confirm;
+        _confirm = null;
+        pending?.SetResult(answer);   // cleared first, so a second click cannot answer twice
+    }
+    
+    // ----------------UNDO/REDO----------------
+    
     private void OnUndo(object? sender, RoutedEventArgs e)
     {
         Shell?.ActiveDocument?.Undo();

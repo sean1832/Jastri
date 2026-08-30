@@ -506,6 +506,39 @@ public class DocumentViewModelDropTests
     }
 
     [Fact]
+    public void AddRefusal_IntoABlockList_AllowsTheDrop()
+    {
+        using DocumentViewModel form = Design(out Document _);
+
+        Assert.Null(form.AddRefusal("/servers", DropEdge.Into));
+    }
+
+    [Fact]
+    public void AddFieldAt_IntoABlockList_LandsInTheRowTemplate()
+    {
+        using DocumentViewModel form = Design(out Document document);
+
+        Assert.True(form.AddFieldAt("text", "/servers", DropEdge.Into));
+
+        Assert.Equal(["host", "port", "text"], Keys(document, "/servers/0"));
+        Assert.Equal(["host", "port", "text"], Keys(document, "/servers/1"));
+        Assert.Equal(
+            ["host", "port", "text"],
+            SchemaKeys(document, "/properties/servers/items/properties"));
+    }
+
+    [Fact]
+    public void AddFieldAt_IntoAnEmptyBlockList_MakesTheFirstRow()
+    {
+        Document document = Document.Parse(EmptyListDataJson, EmptyListSchemaJson);
+        using var form = new DocumentViewModel(document) { IsDesignMode = true };
+
+        Assert.True(form.AddFieldAt("text", "/servers", DropEdge.Into));
+
+        Assert.Equal(["text"], Keys(document, "/servers/0"));
+    }
+
+    [Fact]
     public void AddFieldAt_TheSameShapeTwice_TakesAFreeKey()
     {
         using DocumentViewModel form = Design(out Document document);

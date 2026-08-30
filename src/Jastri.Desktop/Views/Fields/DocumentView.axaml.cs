@@ -251,6 +251,15 @@ public partial class DocumentView : UserControl
 
         foreach (Slot slot in _deepestFirst)
         {
+            // a palette drop anywhere on a block list lands in its row template
+            if (_dragged is null && slot.Field is ListFieldViewModel { IsObjectList: true } list
+                                 && slot.Bounds.Deflate(new Thickness(0, GroupBand)).Contains(point))
+            {
+                target = list;
+                edge = DropEdge.Into;
+                return true;
+            }
+            
             if (slot.Field is not GroupFieldViewModel group || InsideDragged(group))
                 continue;
 

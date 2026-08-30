@@ -269,7 +269,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         if (edge == DropEdge.None)
             return false;
         if (edge == DropEdge.Into)
-            return AddInto(templateName, toPointer, null, edge);
+            return AddInto(templateName, IntoContainer(toPointer), null, edge);
         return AddInto(templateName, ParentPointer(toPointer), LastSegment(toPointer), edge);
     }
 
@@ -283,7 +283,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     {
         if (edge == DropEdge.None)
             return null;
-        string container = edge == DropEdge.Into ? toPointer : ParentPointer(toPointer);
+        string container = edge == DropEdge.Into ? IntoContainer(toPointer) : ParentPointer(toPointer);
         if (!TryContainerSchemaPointer(container, out _))
             return "A new field needs an object to land in.";
         return null;
@@ -305,6 +305,17 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         List<string> rows = Containers(container);
 
         using BatchScope batch = _document.BeginBatch();
+        // a block list with no rows gets one, so the new field has a row to show in
+        if (rows.Count == 0)
+        {
+            string listPointer = ParentPointer(container);
+            if (JsonPointer.TryResolve(_document.Root, listPointer, out JsonNode? listNode) && listNode is JsonArray { Count: 0 })
+            {
+                _document.Insert(JsonPointer.Child(listPointer, "-"), new JsonObject());
+                rows = Containers(container);
+            }
+        }
+        
         if (!JsonPointer.TryResolve(_document.SchemaRoot, propertiesPointer, out _))
             _document.Insert(propertiesPointer, new JsonObject(), EditTarget.Schema);
         _document.Insert(JsonPointer.Child(propertiesPointer, key), JsonNode.Parse(template.SchemaJson), EditTarget.Schema);
@@ -684,7 +695,6 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         // dispose all fields when disposable
         DisposeFields();
     }
-
     // ----------------HELPERS----------------
     private void DisposeFields()
     {
@@ -1426,6 +1436,15 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         if (cut < 0)
             return "";
         return pointer[..cut];
+    }
+    
+    // every row shares one template, so a drop into a block list lands in the row template
+    private string IntoContainer(string toPointer)
+    {
+        FieldSchema? schema = _document.FindSchema(toPointer);
+        if (schema?.Kind == FieldKind.Array && schema.Items?.Kind == FieldKind.Object)
+            return JsonPointer.Child(toPointer, "0");
+        return toPointer;
     }
 
     // ----------------NODE----------------

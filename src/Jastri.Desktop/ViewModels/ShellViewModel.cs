@@ -164,8 +164,14 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
     public DocumentViewModel AddDocument(Document document)
     {
         var form = new DocumentViewModel(document) { IsDesignMode = _isDesignMode, SaveGuard = _saveGuard };
+        bool isFirstTab = Documents.Count == 0;
         Documents.Add(form);
         ActiveDocument = form;
+        
+        // switch to design mode when the first tab is empty.
+        if (isFirstTab)
+            IsDesignMode = form.Fields.Count == 0;
+        
         return form;
     }
 }

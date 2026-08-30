@@ -2,6 +2,7 @@
 
 ## Rules
 - DO NOT directly edit any source code (except Tests, you are allowed to write, add, modify tests). Aim to guide user on the implementation. Show user the code in the chat.
+- DO NOT directly control the computer (other than edit. e.g. taking screenshot, opening files). Consider these as extremely dangerous actions and need explicit permission from the user even when user given permission to edit.
 - Keep your response concise, clear and direct.
 - If unsure, search for documentation, or ask user, do not hallucinate
 - Forbid wall of text in any part of the repo. Clearly state "what".

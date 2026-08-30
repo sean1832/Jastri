@@ -14,7 +14,7 @@
         Win32Properties.WindowCornerPreference="Round"
         Width="1280" Height="800" MinWidth="900" MinHeight="560">
     
-        <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="{Binding #Root.OffScreenMargin}">
+        <Grid RowDefinitions="Auto,*,Auto" Margin="{Binding #Root.OffScreenMargin}">
                 <!-- ===== Menu bar ===== -->
                 <Border Grid.Row="0" Classes="menuBar" PointerPressed="OnTitleBarPressed">
                         <Grid ColumnDefinitions="Auto,*,Auto,Auto" >
@@ -109,32 +109,8 @@
                         </Grid>
                 </Border>
 
-                <!-- ===== Tab strip ===== -->
-                <Border Grid.Row="1" Classes="tabStrip">
-                    <ListBox Classes="tabs"
-                             ItemsSource="{Binding Documents}"
-                             SelectedItem="{Binding ActiveDocument, Mode=TwoWay}">
-                        <ListBox.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal" Spacing="2"/>
-                            </ItemsPanelTemplate>
-                        </ListBox.ItemsPanel>
-                        <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="vm:DocumentViewModel">
-                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                    <Ellipse Classes="dirtyDot" IsVisible="{Binding IsDirty}"/>
-                                    <TextBlock Text="{Binding FileName}" FontSize="12.5"/>
-                                    <Button Classes="tabClose" Click="OnCloseTab" ToolTip.Tip="Close">
-                                        <LucideIcon Kind="X" Size="11"/>
-                                    </Button>
-                                </StackPanel>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                </Border>
-                
                 <!-- ===== Body ===== -->
-                <Grid Grid.Row="2">
+                <Grid Grid.Row="1">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="240" MinWidth="180" MaxWidth="420"/>
                         <ColumnDefinition Width="4"/>
@@ -204,9 +180,34 @@
                     </Border>
 
                     <GridSplitter Grid.Column="1" Classes="dockSplit"/>
-                        <ScrollViewer Grid.Column="2" x:Name="Workspace" Classes="workspace">
+                    <Grid Grid.Column="2" RowDefinitions="Auto,*">
+                        <!-- ===== Tab strip ===== -->
+                        <Border Grid.Row="0" Classes="tabStrip">
+                            <ListBox Classes="tabs"
+                                     ItemsSource="{Binding Documents}"
+                                     SelectedItem="{Binding ActiveDocument, Mode=TwoWay}">
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" Spacing="2"/>
+                                    </ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:DocumentViewModel">
+                                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                            <Ellipse Classes="dirtyDot" IsVisible="{Binding IsDirty}"/>
+                                            <TextBlock Text="{Binding FileName}" FontSize="12.5"/>
+                                            <Button Classes="tabClose" Click="OnCloseTab" ToolTip.Tip="Close">
+                                                <LucideIcon Kind="X" Size="11"/>
+                                            </Button>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Border>
+                        <ScrollViewer Grid.Row="1" x:Name="Workspace" Classes="workspace">
                             <ContentControl Content="{Binding ActiveDocument}"/>
                         </ScrollViewer>
+                    </Grid>
                     <GridSplitter Grid.Column="3" Classes="dockSplit"/>
 
                     <!-- ===== Palette. Floats at the foot of the canvas so switching mode never moves the body. ===== -->
@@ -416,7 +417,7 @@
                 </Grid>
                 
                 <!-- ===== Status bar ===== -->
-                <Border Grid.Row="3" Classes="statusBar">
+                <Border Grid.Row="2" Classes="statusBar">
                     <Grid ColumnDefinitions="Auto,Auto,*,Auto">
                         <TextBlock Grid.Column="0" Classes="mono"
                                    Text="{Binding ActiveDocument.CurrentPointer, Converter={x:Static fields:FieldConverters.PointerLabel}}"/>
@@ -438,7 +439,7 @@
                 </Border>
                 
                 <!-- ===== Full size picture ===== -->
-                <Border Grid.Row="0" Grid.RowSpan="3"
+                <Border Grid.Row="0" Grid.RowSpan="2"
                         x:Name="PreviewOverlay"
                         Classes="previewOverlay"
                         IsVisible="False"

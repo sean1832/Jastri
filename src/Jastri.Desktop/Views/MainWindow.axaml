@@ -160,81 +160,81 @@
                     <!-- ===== Palette. Floats over the canvas so switching mode never moves the body. ===== -->
                     <Border Grid.Column="2" x:Name="Palette" Classes="palette" IsVisible="{Binding IsDesignMode}">
                         <ScrollViewer HorizontalScrollBarVisibility="Auto"
-                                      VerticalScrollBarVisibility="Disabled">
+                                      VerticalScrollBarVisibility="Disabled"
+                                      HorizontalAlignment="Center">
                             <StackPanel Orientation="Horizontal" Spacing="4">
-                                <TextBlock Classes="palLabel" Text="ADD FIELD"/>
                                 <Button Classes="pal" Tag="text" Click="OnAddField">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="Type" Size="12"/>
-                                        <TextBlock Text="Text"/>
                                     </StackPanel>
+                                    <ToolTip.Tip>Text</ToolTip.Tip>
                                 </Button>
                                 <Button Classes="pal" Tag="longText" Click="OnAddField">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="TextAlignStart" Size="12"/>
-                                        <TextBlock Text="Long text"/>
                                     </StackPanel>
+                                    <ToolTip.Tip>Text Block</ToolTip.Tip>
                                 </Button>
                                 <Button Classes="pal" Tag="number" Click="OnAddField">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="Hash" Size="12"/>
-                                        <TextBlock Text="Number"/>
                                     </StackPanel>
+                                    <ToolTip.Tip>Number</ToolTip.Tip>
                                 </Button>
                                 <Button Classes="pal" Tag="toggle" Click="OnAddField">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="ToggleLeft" Size="12"/>
-                                        <TextBlock Text="Toggle"/>
                                     </StackPanel>
+                                    <ToolTip.Tip>Toggle</ToolTip.Tip>
                                 </Button>
                                 <Button Classes="pal" Tag="options" Click="OnAddField">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="List" Size="12"/>
-                                        <TextBlock Text="Options"/>
                                     </StackPanel>
+                                    <ToolTip.Tip>Options</ToolTip.Tip>
                                 </Button>
                                 <Button Classes="pal" Tag="date" Click="OnAddField">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="Calendar" Size="12"/>
-                                        <TextBlock Text="Date"/>
                                     </StackPanel>
+                                    <ToolTip.Tip>Date</ToolTip.Tip>
                                 </Button>
                                 <Button Classes="pal" Tag="colour" Click="OnAddField">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="Palette" Size="12"/>
-                                        <TextBlock Text="Colour"/>
                                     </StackPanel>
+                                    <ToolTip.Tip>Colour</ToolTip.Tip>
                                 </Button>
                                 <Button Classes="pal" Tag="image" Click="OnAddField">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="Image" Size="12"/>
-                                        <TextBlock Text="Image"/>
                                     </StackPanel>
+                                    <ToolTip.Tip>Image</ToolTip.Tip>
                                 </Button>
                                 <Button Classes="pal" Tag="file" Click="OnAddField">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="File" Size="12"/>
-                                        <TextBlock Text="File"/>
                                     </StackPanel>
+                                    <ToolTip.Tip>File</ToolTip.Tip>
                                 </Button>
                                 <Border Classes="divider"/>
                                 <Button Classes="pal" Tag="group" Click="OnAddField">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="Braces" Size="12"/>
-                                        <TextBlock Text="Group"/>
                                     </StackPanel>
+                                    <ToolTip.Tip>Group</ToolTip.Tip>
                                 </Button>
                                 <Button Classes="pal" Tag="list" Click="OnAddField">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="Brackets" Size="12"/>
-                                        <TextBlock Text="List"/>
                                     </StackPanel>
+                                    <ToolTip.Tip>List</ToolTip.Tip>
                                 </Button>
                                 <Button Classes="pal" Tag="blockList" Click="OnAddField">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="LayoutList" Size="12"/>
-                                        <TextBlock Text="Block list"/>
                                     </StackPanel>
+                                    <ToolTip.Tip>Block List</ToolTip.Tip>
                                 </Button>
                             </StackPanel>
                         </ScrollViewer>

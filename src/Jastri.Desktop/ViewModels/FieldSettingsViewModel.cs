@@ -18,7 +18,7 @@ public sealed class FieldSettingsViewModel : ViewModelBase
     // The dropdown, and the x-widget value each entry writes. A single line field carries
     // no keyword, so its slot is null. The separator waits until the form draws one.
     private static readonly string[] Widgets = ["Single line", "Multi-line", "Colour", "Path"];
-    private static readonly string?[] WidgetKeywords = [null, "text", "colour", "file"];
+    private static readonly string?[] WidgetKeywords = [null, "text", "colour", "path"];
 
     /// <summary>The JSON Pointer of the field in the data.</summary>
     public string Pointer { get; }

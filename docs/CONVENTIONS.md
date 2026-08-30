@@ -16,6 +16,9 @@ docs/                design docs
   genuinely separate concern, never to sort files by kind.
 - Desktop groups by role: view models under `ViewModels/`, XAML under `Views/`.
   Namespace follows folder: `Jastri.Desktop.ViewModels`.
+- A field widget lives under `Fields/` in both `ViewModels/` and `Views/`, so a
+  widget and its view sit at matching paths. A type either half shares stays in
+  the parent folder, which the child namespace already sees.
 - `Theme/` holds tokens and styles. `Tokens.axaml` is a `ResourceDictionary` of
   colours and sizes. A styles file has a `Styles` root and is loaded with
   `StyleInclude`. Mixing the two roots is the most common paste error.

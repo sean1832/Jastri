@@ -19,6 +19,35 @@
         <Setter Property="CornerRadius" Value="4"/>
         <Setter Property="Background" Value="{StaticResource JastriAccentBrush}"/>
     </Style>
+    
+    <!-- Caption buttons (minimize, maximize, close)-->
+    <Style Selector="Button.caption">
+        <Setter Property="Width" Value="44"/>
+        <Setter Property="Height" Value="34"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="CornerRadius" Value="0"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.caption:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
+    </Style>
+    <Style Selector="Button.caption.close:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriErrorBrush}"/>
+    </Style>
+    <Style Selector="Button.caption Path">
+        <Setter Property="Stroke" Value="{StaticResource JastriTextDimBrush}"/>
+        <Setter Property="StrokeThickness" Value="1"/>
+    </Style>
+    <Style Selector="Button.caption:pointerover Path">
+        <Setter Property="Stroke" Value="{StaticResource JastriTextBrush}"/>
+    </Style>
+    <Style Selector="Button.caption.close:pointerover Path">
+        <Setter Property="Stroke" Value="White"/>
+    </Style>
+    
     <!-- The four dropdowns. Only the top level items are styled here. Fluent draws the popup
          from the MenuFlyout keys in Tokens.axaml. -->
     <Style Selector="Menu.appMenu">

@@ -220,6 +220,39 @@ public partial class MainWindow : Window
     {
         Close();
     }
+    
+    // ===== Caption buttons =====
+
+    // A square when the window can grow, two offset squares when it can only shrink back.
+    private static readonly Geometry MaximizeGlyph = Geometry.Parse("M 0.5,0.5 H 9.5 V 9.5 H 0.5 Z");
+    private static readonly Geometry RestoreGlyph = Geometry.Parse("M 2.5,0.5 H 9.5 V 7.5 M 0.5,2.5 H 7.5 V 9.5 H 0.5 Z");
+
+    private void OnMinimizeWindow(object? sender, RoutedEventArgs e)
+    {
+        WindowState = WindowState.Minimized;
+    }
+
+    private void OnMaximizeWindow(object? sender, RoutedEventArgs e)
+    {
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    }
+
+    private void OnCloseWindow(object? sender, RoutedEventArgs e)
+    {
+        Close();
+    }
+
+    // The state also changes from a drag to the screen top or a snap, so the glyph is driven
+    // by the property rather than by the click.
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property != WindowStateProperty || MaxGlyph is null)
+            return;
+
+        MaxGlyph.Data = WindowState == WindowState.Maximized ? RestoreGlyph : MaximizeGlyph;
+    }
+
 
     private async Task PickAndSave(DocumentViewModel form)
     {

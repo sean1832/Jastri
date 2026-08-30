@@ -390,6 +390,10 @@
                                                                 <TextBlock Classes="fieldLabel" VerticalAlignment="Center"
                                                                            Text="Integer"/>
                                                             </StackPanel>
+                                                            <!-- refused setting -->
+                                                            <TextBlock Classes="fieldError" TextWrapping="Wrap"
+                                                                       Text="{Binding Refusal}"
+                                                                       IsVisible="{Binding HasRefusal}"/>
                                                             <!-- required toggle -->
                                                             <StackPanel Orientation="Horizontal" Spacing="9">
                                                                 <ToggleButton Classes="toggle" VerticalAlignment="Center"

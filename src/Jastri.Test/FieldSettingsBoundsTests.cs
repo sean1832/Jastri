@@ -110,7 +110,7 @@ public class FieldSettingsBoundsTests
         form.Settings!.Minimum = "20";
 
         Assert.Null(Schema(document, "/properties/price/minimum"));
-        Assert.Equal("The minimum cannot be above the maximum.", form.Notice);
+        Assert.Equal("The minimum cannot be above the maximum.", form.Settings!.Refusal);
     }
 
     [Fact]
@@ -123,7 +123,7 @@ public class FieldSettingsBoundsTests
         form.Settings!.Maximum = "5";
 
         Assert.Null(Schema(document, "/properties/price/maximum"));
-        Assert.Equal("The maximum cannot be below the minimum.", form.Notice);
+        Assert.Equal("The maximum cannot be below the minimum.", form.Settings!.Refusal);
     }
 
     [Fact]
@@ -146,7 +146,7 @@ public class FieldSettingsBoundsTests
         form.Settings!.MultipleOf = "0";
 
         Assert.Null(Schema(document, "/properties/price/multipleOf"));
-        Assert.Equal("A step must be above zero.", form.Notice);
+        Assert.Equal("A step must be above zero.", form.Settings!.Refusal);
     }
 
     [Fact]
@@ -238,7 +238,7 @@ public class FieldSettingsBoundsTests
     }
 
     [Fact]
-    public void IsInteger_WithAFractionalBound_IsRefused()
+    public void IsInteger_WithAFractionalBound_LeavesTheBound()
     {
         using DocumentViewModel form = Sample(designMode: true, out Document document);
         form.SelectField("/price");
@@ -246,8 +246,85 @@ public class FieldSettingsBoundsTests
 
         form.Settings!.IsInteger = true;
 
+        Assert.Equal("integer", Schema(document, "/properties/price/type")?.GetValue<string>());
+        Assert.Equal(0.5, Schema(document, "/properties/price/minimum")?.GetValue<double>());
+    }
+
+    [Fact]
+    public void IsInteger_WithAFractionalStep_RoundsTheStepUpToOne()
+    {
+        using DocumentViewModel form = Sample(designMode: true, out Document document);
+        form.SelectField("/price");
+        form.Settings!.MultipleOf = "0.3";
+
+        form.Settings!.IsInteger = true;
+
+        Assert.Equal("integer", Schema(document, "/properties/price/type")?.GetValue<string>());
+        Assert.Equal(1, Schema(document, "/properties/price/multipleOf")?.GetValue<long>());
+    }
+
+    [Fact]
+    public void IsInteger_WithAFractionalStep_RoundsToTheNearestWhole()
+    {
+        using DocumentViewModel form = Sample(designMode: true, out Document document);
+        form.SelectField("/price");
+        form.Settings!.MultipleOf = "2.6";
+
+        form.Settings!.IsInteger = true;
+
+        Assert.Equal(3, Schema(document, "/properties/price/multipleOf")?.GetValue<long>());
+    }
+
+    [Fact]
+    public void IsInteger_WithAFractionalDefault_RoundsTheDefault()
+    {
+        using DocumentViewModel form = Sample(designMode: true, out Document document);
+        form.SelectField("/price");
+        form.Settings!.Default = "2.4";
+
+        form.Settings!.IsInteger = true;
+
+        Assert.Equal(2, Schema(document, "/properties/price/default")?.GetValue<long>());
+    }
+
+    [Fact]
+    public void IsInteger_WithAFractionalStep_IsOneUndoStep()
+    {
+        using DocumentViewModel form = Sample(designMode: true, out Document document);
+        form.SelectField("/price");
+        form.Settings!.MultipleOf = "0.3";
+        form.Settings!.IsInteger = true;
+
+        document.Undo();
+
         Assert.Equal("number", Schema(document, "/properties/price/type")?.GetValue<string>());
-        Assert.Equal("The minimum holds a fraction. Clear it first.", form.Notice);
+        Assert.Equal(0.3, Schema(document, "/properties/price/multipleOf")?.GetValue<double>());
+    }
+
+    [Fact]
+    public void IsInteger_WithAFractionalStep_NamesNoRefusal()
+    {
+        using DocumentViewModel form = Sample(designMode: true, out _);
+        form.SelectField("/price");
+        form.Settings!.MultipleOf = "0.3";
+
+        form.Settings!.IsInteger = true;
+
+        Assert.Equal("", form.Settings!.Refusal);
+        Assert.False(form.Settings!.HasRefusal);
+    }
+
+    // A step the value in the file does not fit is a state, not a refused click, so it
+    // belongs in the problems panel.
+    [Fact]
+    public void MultipleOf_ThatTheDataFails_ShowsAProblem()
+    {
+        using DocumentViewModel form = Sample(designMode: true, out _);
+        form.SelectField("/price");
+
+        form.Settings!.MultipleOf = "0.4";
+
+        Assert.Contains(form.Problems, problem => problem.Pointer == "/price");
     }
 
     [Fact]

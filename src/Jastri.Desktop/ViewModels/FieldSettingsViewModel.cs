@@ -14,6 +14,7 @@ public sealed class FieldSettingsViewModel : ViewModelBase
     private readonly DocumentViewModel _form;
     private readonly string _key;
     private bool _continueUndoStep;
+    private string _refusal = "";
 
     // The dropdown, and the x-widget value each entry writes. A single line field carries
     // no keyword, so its slot is null. The separator waits until the form draws one.
@@ -47,6 +48,23 @@ public sealed class FieldSettingsViewModel : ViewModelBase
                 RaisePropertyChanged();
         }
     }
+
+    /// <summary>Why the last setting was refused. Empty when nothing was refused.</summary>
+    public string Refusal
+    {
+        get => _refusal;
+        private set
+        {
+            if (_refusal == value)
+                return;
+            _refusal = value;
+            RaisePropertyChanged();
+            RaisePropertyChanged(nameof(HasRefusal));
+        }
+    }
+
+    /// <summary>True when a refusal is on screen.</summary>
+    public bool HasRefusal => _refusal.Length > 0;
 
     /// <summary>True when the mode allows the shape of the field to change.</summary>
     public bool CanEditShape => _form.IsDesignMode;
@@ -146,11 +164,16 @@ public sealed class FieldSettingsViewModel : ViewModelBase
                 return;
             if (!TryParseDefault(value, out JsonNode? written))
             {
+                Refuse(DefaultRefusal());
                 RaisePropertyChanged();
                 return;
             }
             if (!_form.TryWriteSchema(SchemaPointer, "default", written))
+            {
                 RaisePropertyChanged();
+                return;
+            }
+            Refusal = "";
         }
     }
     
@@ -375,7 +398,7 @@ public sealed class FieldSettingsViewModel : ViewModelBase
             if (!_form.TryWriteSchema(SchemaPointer, keyword, written))
                 return false;
 
-            _form.ShowNotice("");
+            Refusal = "";
             return true;
         }
 
@@ -387,7 +410,7 @@ public sealed class FieldSettingsViewModel : ViewModelBase
                 return false;
         }
 
-        _form.ShowNotice("");
+        Refusal = "";
         return true;
     }
 
@@ -405,36 +428,46 @@ public sealed class FieldSettingsViewModel : ViewModelBase
         return null;
     }
 
-    // A whole-number field cannot hold a fractional setting, so the switch is refused rather
-    // than rounding a value the author typed.
+    // A whole-number field cannot hold a fractional step or default, so the switch pulls them
+    // onto whole numbers rather than refusing. One compound edit, so one undo takes back the
+    // type and the rounding together.
     private bool TryWriteType(bool integer)
     {
-        if (integer && FractionalSetting() is { } setting)
-            return Refuse($"The {setting} holds a fraction. Clear it first.");
-
         string name = "number";
         if (integer)
             name = "integer";
 
-        if (!_form.TryWriteSchema(SchemaPointer, "type", JsonValue.Create(name)))
-            return false;
+        using (_form.BeginBatch())
+        {
+            if (!_form.TryWriteSchema(SchemaPointer, "type", JsonValue.Create(name)))
+                return false;
+            if (integer)
+                RoundToWhole();
+        }
 
-        _form.ShowNotice("");
+        Refusal = "";
         return true;
     }
 
-    // The setting that stops a switch to Integer, named for the status bar.
-    private string? FractionalSetting()
+    // Pulls the step and the default onto whole numbers. A bound is left alone, because a
+    // minimum of 0.5 and a whole-number field can both hold.
+    private void RoundToWhole()
     {
-        if (ReadBound("default") is { } start && IsFraction(start))
-            return "default";
-        if (ReadBound("minimum") is { } low && IsFraction(low))
-            return "minimum";
-        if (ReadBound("maximum") is { } high && IsFraction(high))
-            return "maximum";
         if (ReadBound("multipleOf") is { } step && IsFraction(step))
-            return "step";
-        return null;
+        {
+            long rounded = (long)Math.Round(step, MidpointRounding.AwayFromZero);
+
+            // a step of zero draws no arrows, so a fraction below a half still steps by one
+            if (rounded < 1)
+                rounded = 1;
+            _form.TryWriteSchema(SchemaPointer, "multipleOf", JsonValue.Create(rounded));
+        }
+
+        if (ReadBound("default") is { } start && IsFraction(start))
+        {
+            long rounded = (long)Math.Round(start, MidpointRounding.AwayFromZero);
+            _form.TryWriteSchema(SchemaPointer, "default", JsonValue.Create(rounded));
+        }
     }
 
     // The tolerance the validator uses for the same test.
@@ -443,11 +476,28 @@ public sealed class FieldSettingsViewModel : ViewModelBase
         return Math.Abs(number - Math.Floor(number)) > 1e-6;
     }
 
-    // A refused bound says why, because a box that silently snaps back reads as broken.
+    // A refused setting says why beside the boxes, because a box that silently snaps back
+    // reads as broken. The status bar is far from where the author is looking.
     private bool Refuse(string message)
     {
-        _form.ShowNotice(message);
+        Refusal = message;
         return false;
+    }
+
+    // Names what the default box will take.
+    private string DefaultRefusal()
+    {
+        switch (Read("type"))
+        {
+            case "integer":
+                return "The default must be a whole number.";
+            case "number":
+                return "The default must be a number.";
+            case "boolean":
+                return "The default must be true or false.";
+            default:
+                return "The default cannot be read.";
+        }
     }
 
     // An empty box drops the keyword, so the author's schema file gains nothing it did not need.

@@ -199,6 +199,20 @@ A raw pointer does not say which field broke. Every problem carries a name inste
 - The pointer stays on the row as a tooltip, for anyone editing the file by hand.
 - A hidden field leaves the form but still validates and still lists in the panel.
 
+### Refusals
+
+A refusal is not a problem. The panel lists what the file holds, not what a click failed
+to do.
+
+- A problem is a state. The file is wrong until the value is fixed, and its row opens the
+  field it names.
+- A refusal is an event. Nothing was written, so there is nothing to open and nothing to
+  clear.
+- A refusal never joins the problems list. The list closes the save door when the guard is
+  set to block, so a refused click would stop a save it has no business stopping.
+- A refused setting speaks in the settings panel. A refused drag speaks in the status bar,
+  because a drag in the air has no box to speak from.
+
 ## UI layer
 
 The form is built at run time, but no binding is dynamic.

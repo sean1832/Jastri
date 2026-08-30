@@ -195,6 +195,21 @@ public sealed class FieldSettingsViewModel : ViewModelBase
         }
     }
 
+    /// <summary>True when the field holds whole numbers only.</summary>
+    public bool IsInteger
+    {
+        get => Read("type") == "integer";
+        set
+        {
+            if (IsInteger == value)
+                return;
+
+            // A refused switch puts the old state back in the box.
+            if (!TryWriteType(value))
+                RaisePropertyChanged();
+        }
+    }
+
     /// <summary>True when the file must hold this key.</summary>
     public bool IsRequired
     {
@@ -237,6 +252,7 @@ public sealed class FieldSettingsViewModel : ViewModelBase
         RaisePropertyChanged(nameof(Minimum));
         RaisePropertyChanged(nameof(Maximum));
         RaisePropertyChanged(nameof(MultipleOf));
+        RaisePropertyChanged(nameof(IsInteger));
         RaisePropertyChanged(nameof(IsRequired));
     }
 
@@ -315,41 +331,116 @@ public sealed class FieldSettingsViewModel : ViewModelBase
     // hold, are refused.
     private bool TryWriteBound(string keyword, string text)
     {
+        bool integer = Read("type") == "integer";
+        bool widen = false;
+
         JsonNode? written = null;
         double? bound = null;
 
         if (text.Length > 0)
         {
-            if (Read("type") == "integer")
+            if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double number))
+            {
+                if (integer)
+                    return Refuse("Type a whole number, or leave the box empty.");
+                return Refuse("Type a number, or leave the box empty.");
+            }
+
+            bound = number;
+            written = JsonValue.Create(number);
+
+            if (integer && IsFraction(number))
+            {
+                // A fractional step and a whole-number field cannot both hold, so the step
+                // wins and the type widens with it. A bound is refused instead, because a
+                // fractional bound and a whole-number field can both hold.
+                if (keyword != "multipleOf")
+                    return Refuse("Type a whole number, or leave the box empty.");
+                widen = true;
+            }
+
+            if (integer && !widen)
             {
                 if (!long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out long whole))
                     return Refuse("Type a whole number, or leave the box empty.");
                 written = JsonValue.Create(whole);
-                bound = whole;
-            }
-            else
-            {
-                if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double number))
-                    return Refuse("Type a number, or leave the box empty.");
-                written = JsonValue.Create(number);
-                bound = number;
             }
         }
 
-        if (keyword == "multipleOf" && bound is { } step && step <= 0)
-            return Refuse("A step must be above zero.");
+        if (BoundClash(keyword, bound) is { } clash)
+            return Refuse(clash);
 
-        if (keyword == "minimum" && bound is { } low && ReadBound("maximum") is { } ceiling && low > ceiling)
-            return Refuse("The minimum cannot be above the maximum.");
+        if (!widen)
+        {
+            if (!_form.TryWriteSchema(SchemaPointer, keyword, written))
+                return false;
 
-        if (keyword == "maximum" && bound is { } high && ReadBound("minimum") is { } floor && high < floor)
-            return Refuse("The maximum cannot be below the minimum.");
+            _form.ShowNotice("");
+            return true;
+        }
 
-        if (!_form.TryWriteSchema(SchemaPointer, keyword, written))
+        using (_form.BeginBatch())
+        {
+            if (!_form.TryWriteSchema(SchemaPointer, "type", JsonValue.Create("number")))
+                return false;
+            if (!_form.TryWriteSchema(SchemaPointer, keyword, written))
+                return false;
+        }
+
+        _form.ShowNotice("");
+        return true;
+    }
+
+    // Names the setting a bound would contradict, or null when it fits.
+    private string? BoundClash(string keyword, double? bound)
+    {
+        if (bound is not { } number)
+            return null;
+        if (keyword == "multipleOf" && number <= 0)
+            return "A step must be above zero.";
+        if (keyword == "minimum" && ReadBound("maximum") is { } ceiling && number > ceiling)
+            return "The minimum cannot be above the maximum.";
+        if (keyword == "maximum" && ReadBound("minimum") is { } floor && number < floor)
+            return "The maximum cannot be below the minimum.";
+        return null;
+    }
+
+    // A whole-number field cannot hold a fractional setting, so the switch is refused rather
+    // than rounding a value the author typed.
+    private bool TryWriteType(bool integer)
+    {
+        if (integer && FractionalSetting() is { } setting)
+            return Refuse($"The {setting} holds a fraction. Clear it first.");
+
+        string name = "number";
+        if (integer)
+            name = "integer";
+
+        if (!_form.TryWriteSchema(SchemaPointer, "type", JsonValue.Create(name)))
             return false;
 
         _form.ShowNotice("");
         return true;
+    }
+
+    // The setting that stops a switch to Integer, named for the status bar.
+    private string? FractionalSetting()
+    {
+        if (ReadBound("default") is { } start && IsFraction(start))
+            return "default";
+        if (ReadBound("minimum") is { } low && IsFraction(low))
+            return "minimum";
+        if (ReadBound("maximum") is { } high && IsFraction(high))
+            return "maximum";
+        if (ReadBound("multipleOf") is { } step && IsFraction(step))
+            return "step";
+        return null;
+    }
+
+    // The tolerance the validator uses for the same test.
+    private static bool IsFraction(double number)
+    {
+        return Math.Abs(number - Math.Floor(number)) > 1e-6;
     }
 
     // A refused bound says why, because a box that silently snaps back reads as broken.

@@ -382,6 +382,14 @@
                                                                 <TextBox Classes="field" PlaceholderText="1"
                                                                          Text="{Binding MultipleOf, UpdateSourceTrigger=LostFocus}"/>
                                                             </StackPanel>
+                                                            <!-- integer toggle -->
+                                                            <StackPanel Orientation="Horizontal" Spacing="9"
+                                                                        IsVisible="{Binding ShowBounds}">
+                                                                <ToggleButton Classes="toggle" VerticalAlignment="Center"
+                                                                              IsChecked="{Binding IsInteger}"/>
+                                                                <TextBlock Classes="fieldLabel" VerticalAlignment="Center"
+                                                                           Text="Integer"/>
+                                                            </StackPanel>
                                                             <!-- required toggle -->
                                                             <StackPanel Orientation="Horizontal" Spacing="9">
                                                                 <ToggleButton Classes="toggle" VerticalAlignment="Center"

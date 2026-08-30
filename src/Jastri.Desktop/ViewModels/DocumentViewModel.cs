@@ -231,6 +231,16 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     }
 
     /// <summary>
+    /// Groups the writes that follow into one undo step.
+    /// </summary>
+    /// <returns>A scope that closes the step when it is disposed.</returns>
+    /// <remarks>A setting that writes two keywords needs one Ctrl+Z to take both back.</remarks>
+    public BatchScope BeginBatch()
+    {
+        return _document.BeginBatch();
+    }
+
+    /// <summary>
     /// Writes one schema keyword of a field.
     /// </summary>
     /// <param name="schemaPointer">The JSON Pointer of the field in the schema.</param>

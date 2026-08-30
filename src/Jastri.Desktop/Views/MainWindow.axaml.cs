@@ -244,24 +244,6 @@ public partial class MainWindow : Window
     
     // The menu bar doubles as the title bar. A press on empty bar space hands the window to the
     // OS mover. A press that lands on the menu or on any button is left for that control.
-    private void OnTitleBarPressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (e.Source is not Visual source)
-            return;
-        if (source.FindAncestorOfType<Button>() is not null || source.FindAncestorOfType<Menu>() is not null)
-            return;
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
-            return;
-
-        if (e.ClickCount == 2)
-        {
-            OnMaximizeWindow(sender, e);
-            return;
-        }
-
-        BeginMoveDrag(e);
-    }
-
     // The state also changes from a drag to the screen top or a snap, so the glyph is driven
     // by the property rather than by the click.
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

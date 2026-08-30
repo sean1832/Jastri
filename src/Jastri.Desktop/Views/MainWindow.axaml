@@ -16,7 +16,7 @@
     
         <Grid RowDefinitions="Auto,*,Auto" Margin="{Binding #Root.OffScreenMargin}">
                 <!-- ===== Menu bar ===== -->
-                <Border Grid.Row="0" Classes="menuBar" PointerPressed="OnTitleBarPressed">
+                <Border Grid.Row="0" Classes="menuBar">
                         <Grid ColumnDefinitions="Auto,*,Auto,Auto" >
                                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="14"
                                             VerticalAlignment="Center">
@@ -80,6 +80,11 @@
                                                 </MenuItem>
                                         </Menu>
                                 </StackPanel>
+
+                                <!-- The gap between the menu and the mode switch. The platform drags and
+                                     double-click-maximises from here, so no pointer handler is needed. -->
+                                <Border Grid.Column="1" Background="Transparent"
+                                        WindowDecorationProperties.ElementRole="TitleBar"/>
 
                                 <!-- Mode switch. It drives the whole shell, not one document, so it rides the chrome row. -->
                                 <Border Grid.Column="2" Classes="segmentGroup" VerticalAlignment="Center">

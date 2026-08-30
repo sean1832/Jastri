@@ -11,6 +11,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Jastri.Desktop.ViewModels;
+using Jastri.Desktop.ViewModels.Fields;
 using Jastri.Desktop.Views.Fields;
 
 namespace Jastri.Desktop.Views;

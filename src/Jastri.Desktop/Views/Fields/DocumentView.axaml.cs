@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Jastri.Desktop.ViewModels;
+using Jastri.Desktop.ViewModels.Fields;
 
 namespace Jastri.Desktop.Views.Fields;
 

@@ -1,7 +1,7 @@
 ﻿using System.Text.Json.Nodes;
 using Jastri.Core;
 
-namespace Jastri.Desktop.ViewModels;
+namespace Jastri.Desktop.ViewModels.Fields;
 
 public sealed class BooleanFieldViewModel : FieldViewModel
 {

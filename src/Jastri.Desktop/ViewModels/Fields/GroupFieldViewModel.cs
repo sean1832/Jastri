@@ -4,7 +4,7 @@ using System.Collections.ObjectModel;
 using System.Text.Json.Nodes;
 using Jastri.Core;
 
-namespace Jastri.Desktop.ViewModels;
+namespace Jastri.Desktop.ViewModels.Fields;
 
 /// <summary>
 /// An object shown as a folding group of nested fields.

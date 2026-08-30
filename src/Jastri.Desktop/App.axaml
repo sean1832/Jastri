@@ -1,6 +1,7 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Jastri.Desktop.ViewModels"
+             xmlns:vmf="using:Jastri.Desktop.ViewModels.Fields"
              xmlns:fields="using:Jastri.Desktop.Views.Fields"
              x:Class="Jastri.Desktop.App"
              RequestedThemeVariant="Dark">
@@ -16,15 +17,15 @@
     <!-- One mapping per field kind, so a nested field inside a group or list resolves the same view. -->
     <Application.DataTemplates>
         <DataTemplate DataType="vm:DocumentViewModel"><fields:DocumentView/></DataTemplate>
-        <DataTemplate DataType="vm:StringFieldViewModel"><fields:StringFieldView/></DataTemplate>
-        <DataTemplate DataType="vm:NumberFieldViewModel"><fields:NumberFieldView/></DataTemplate>
-        <DataTemplate DataType="vm:BooleanFieldViewModel"><fields:BooleanFieldView/></DataTemplate>
-        <DataTemplate DataType="vm:ChoiceFieldViewModel"><fields:ChoiceFieldView/></DataTemplate>
-        <DataTemplate DataType="vm:ColourFieldViewModel"><fields:ColourFieldView/></DataTemplate>
-        <DataTemplate DataType="vm:DateTimeFieldViewModel"><fields:DateTimeFieldView/></DataTemplate>
-        <DataTemplate DataType="vm:PathFieldViewModel"><fields:PathFieldView/></DataTemplate>
-        <DataTemplate DataType="vm:GroupFieldViewModel"><fields:GroupFieldView/></DataTemplate>
-        <DataTemplate DataType="vm:ListFieldViewModel"><fields:ListFieldView/></DataTemplate>
+        <DataTemplate DataType="vmf:StringFieldViewModel"><fields:StringFieldView/></DataTemplate>
+        <DataTemplate DataType="vmf:NumberFieldViewModel"><fields:NumberFieldView/></DataTemplate>
+        <DataTemplate DataType="vmf:BooleanFieldViewModel"><fields:BooleanFieldView/></DataTemplate>
+        <DataTemplate DataType="vmf:ChoiceFieldViewModel"><fields:ChoiceFieldView/></DataTemplate>
+        <DataTemplate DataType="vmf:ColourFieldViewModel"><fields:ColourFieldView/></DataTemplate>
+        <DataTemplate DataType="vmf:DateTimeFieldViewModel"><fields:DateTimeFieldView/></DataTemplate>
+        <DataTemplate DataType="vmf:PathFieldViewModel"><fields:PathFieldView/></DataTemplate>
+        <DataTemplate DataType="vmf:GroupFieldViewModel"><fields:GroupFieldView/></DataTemplate>
+        <DataTemplate DataType="vmf:ListFieldViewModel"><fields:ListFieldView/></DataTemplate>
     </Application.DataTemplates>
              
     <Application.Styles>

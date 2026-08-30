@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:Jastri.Desktop.ViewModels"
+             xmlns:vm="using:Jastri.Desktop.ViewModels.Fields"
              x:Class="Jastri.Desktop.Views.Fields.PathFieldView"
              x:DataType="vm:PathFieldViewModel">
     <StackPanel>

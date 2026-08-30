@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Jastri.Desktop.ViewModels;
+using Jastri.Desktop.ViewModels.Fields;
 
 namespace Jastri.Desktop.Views.Fields;
 

@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 using Avalonia.Media.Imaging;
 using Jastri.Core;
 
-namespace Jastri.Desktop.ViewModels;
+namespace Jastri.Desktop.ViewModels.Fields;
 
 /// <summary>
 /// A file path stored relative to the document, with a thumbnail when the file is an image.

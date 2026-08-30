@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 using Avalonia.Media;
 using Jastri.Core;
 
-namespace Jastri.Desktop.ViewModels;
+namespace Jastri.Desktop.ViewModels.Fields;
 
 public sealed class ColourFieldViewModel : FieldViewModel
 {

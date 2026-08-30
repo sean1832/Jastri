@@ -5,7 +5,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Jastri.Core;
 
-namespace Jastri.Desktop.ViewModels;
+namespace Jastri.Desktop.ViewModels.Fields;
 
 /// <summary>
 /// An array shown as rows that can be added, removed, and reordered.

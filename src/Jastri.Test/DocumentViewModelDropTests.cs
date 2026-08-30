@@ -2,6 +2,7 @@
 using System.Text.Json.Nodes;
 using Jastri.Core;
 using Jastri.Desktop.ViewModels;
+using Jastri.Desktop.ViewModels.Fields;
 
 namespace Jastri.Test;
 

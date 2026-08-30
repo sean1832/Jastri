@@ -1,7 +1,7 @@
 ﻿using System;
 using Jastri.Core;
 
-namespace Jastri.Desktop.ViewModels;
+namespace Jastri.Desktop.ViewModels.Fields;
 
 /// <summary>
 /// Builds the field view model that matches one schema node.

@@ -77,6 +77,30 @@ public static class JsonPointer
     }
     
     /// <summary>
+    /// Builds the pointer of the containing object. A root key gives an empty pointer.
+    /// </summary>
+    /// <param name="pointer">The pointer to walk up from.</param>
+    public static string Parent(string pointer)
+    {
+        int lastSlash = pointer.LastIndexOf('/');
+        if (lastSlash <= 0)
+            return "";
+        return pointer[..lastSlash];
+    }
+
+    /// <summary>
+    /// The last unescaped segment of a pointer, which for a field is its key.
+    /// </summary>
+    /// <param name="pointer">The pointer to read. An empty pointer gives an empty string.</param>
+    public static string LastSegment(string pointer)
+    {
+        string[] segments = Parse(pointer);
+        if (segments.Length == 0)
+            return "";
+        return segments[^1];
+    }
+
+    /// <summary>
     /// Splits a pointer into unescaped segments. An empty pointer gives an empty array.
     /// </summary>
     /// <param name="pointer">The JSON Pointer to split.</param>

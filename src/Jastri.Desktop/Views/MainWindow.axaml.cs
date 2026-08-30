@@ -25,10 +25,9 @@ public partial class MainWindow : Window
 
     private static readonly GridLength Fill = new(1, GridUnitType.Star);
 
-    private GridLength _settingsHeight = new(300);
-
     private string? _paletteTemplate;
     private Point _palettePressPoint;
+    private GridLength _problemsHeight = new(300);
 
     // The press that starts a drag. Avalonia takes the pressed args, not the move that follows.
     private PointerPressedEventArgs? _palettePressArgs;
@@ -58,8 +57,8 @@ public partial class MainWindow : Window
     private void LayoutRightDock()
     {
         RowDefinitions rows = RightDock.RowDefinitions;
-        if (rows[0].Height.IsAbsolute)
-            _settingsHeight = rows[0].Height;
+        if (rows[2].Height.IsAbsolute)
+            _problemsHeight = rows[2].Height;
 
         bool settings = SettingsHead.IsChecked == true;
         bool problems = ProblemsHead.IsChecked == true;
@@ -68,20 +67,15 @@ public partial class MainWindow : Window
         ProblemsBody.IsVisible = problems;
         DockSplit.IsVisible = settings && problems;
 
-        if (!settings)
-        {
-            rows[0].MinHeight = 0;
-            rows[0].Height = GridLength.Auto;
-        }
-        else if (problems)
-        {
-            rows[0].MinHeight = MinPanelHeight;
-            rows[0].Height = _settingsHeight;
-        }
-        else
+        if (settings)
         {
             rows[0].MinHeight = MinPanelHeight;
             rows[0].Height = Fill;
+        }
+        else
+        {
+            rows[0].MinHeight = 0;
+            rows[0].Height = GridLength.Auto;
         }
 
         if (!problems)
@@ -90,8 +84,9 @@ public partial class MainWindow : Window
             rows[2].Height = GridLength.Auto;
             return;
         }
+
         rows[2].MinHeight = MinPanelHeight;
-        rows[2].Height = Fill;
+        rows[2].Height = settings ? _problemsHeight : Fill;
     }
 
     /// <summary>Opens the full-window picture overlay.</summary>

@@ -246,9 +246,9 @@
                              to the other, and the splitter sets the share while both are open. -->
                         <Grid x:Name="RightDock">
                             <Grid.RowDefinitions>
-                                <RowDefinition Height="300" MinHeight="90"/>
-                                <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*" MinHeight="90"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="300" MinHeight="90"/>
                             </Grid.RowDefinitions>
 
                             <!-- Field settings, both modes. The mode picks what is writable, not what shows. -->
@@ -316,7 +316,7 @@
                             <!-- Problems -->
                             <DockPanel Grid.Row="2">
                                 <ToggleButton x:Name="ProblemsHead" DockPanel.Dock="Top"
-                                              Classes="panelHead stacked" IsChecked="True" IsThreeState="False"
+                                              Classes="panelHead stacked" IsChecked="False" IsThreeState="False"
                                               Click="OnDockHeadClick">
                                     <Grid ColumnDefinitions="Auto,*,Auto">
                                         <Path Classes="caret"/>

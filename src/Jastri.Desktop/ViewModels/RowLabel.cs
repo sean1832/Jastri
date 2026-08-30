@@ -1,0 +1,68 @@
+using System.Text.Json.Nodes;
+using Jastri.Core;
+
+namespace Jastri.Desktop.ViewModels;
+
+/// <summary>
+/// The name one list row shows.
+/// </summary>
+/// <remarks>The bars, the crumbs and the problem rows read it here, so they cannot drift apart.</remarks>
+internal static class RowLabel
+{
+    /// <summary>
+    /// Names one row of a list.
+    /// </summary>
+    /// <param name="document">The document the row sits in.</param>
+    /// <param name="rowPointer">The JSON Pointer of the row.</param>
+    /// <returns>The name, or null when nothing in the row names it.</returns>
+    /// <remarks>The list names the key, or the first text field does. An empty value never names a row.</remarks>
+    public static string? Of(Document document, string rowPointer)
+    {
+        FieldSchema? rowSchema = document.FindSchema(rowPointer);
+        if (rowSchema is null)
+            return null;
+        if (JsonPointer.Resolve(document.Root, rowPointer) is not JsonObject row)
+            return null;
+
+        string? key = NamedKey(document, rowPointer, rowSchema) ?? FirstTextKey(rowSchema);
+        if (key is null)
+            return null;
+
+        if (row[key] is JsonValue value && value.TryGetValue(out string? text) && text.Length > 0)
+            return text;
+        return null;
+    }
+
+    // The key the list names, or null when it names none this row template has. A keyword left
+    // pointing at a key the row lost reads as absent, so the guess takes over.
+    private static string? NamedKey(Document document, string rowPointer, FieldSchema rowSchema)
+    {
+        FieldSchema? list = document.FindSchema(JsonPointer.Parent(rowPointer));
+        if (list?.RowLabelKey is not { } key)
+            return null;
+
+        foreach (FieldSchema child in rowSchema.Children)
+        {
+            if (child.Key == key && CanName(child))
+                return key;
+        }
+        return null;
+    }
+
+    // Only the first text field names a row.
+    private static string? FirstTextKey(FieldSchema rowSchema)
+    {
+        foreach (FieldSchema child in rowSchema.Children)
+        {
+            if (CanName(child))
+                return child.Key;
+        }
+        return null;
+    }
+
+    // Only a string labels a row, and a separator is a rule in the form rather than a value.
+    private static bool CanName(FieldSchema child)
+    {
+        return child.Kind == FieldKind.String && !child.IsSeparator;
+    }
+}

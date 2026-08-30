@@ -382,6 +382,48 @@ internal sealed class SchemaEditor
         }
     }
 
+    /// <summary>
+    /// Follows a rename through the row-label rule of a list.
+    /// </summary>
+    /// <param name="objectSchemaPointer">The JSON Pointer of the row template in the schema.</param>
+    /// <param name="oldKey">The key as it reads now.</param>
+    /// <param name="newKey">The key it takes.</param>
+    /// <remarks>The keyword names a key, so a rename must follow it or the rule points at nothing.</remarks>
+    public void RenameRowLabel(string objectSchemaPointer, string oldKey, string newKey)
+    {
+        if (RowLabelPointer(objectSchemaPointer, oldKey) is not { } pointer)
+            return;
+        _document.Set(pointer, JsonValue.Create(newKey), EditTarget.Schema);
+    }
+
+    /// <summary>
+    /// Drops the row-label rule of a list when it names a key that is leaving.
+    /// </summary>
+    /// <param name="objectSchemaPointer">The JSON Pointer of the row template in the schema.</param>
+    /// <param name="key">The key that leaves.</param>
+    /// <remarks>A rule naming a key nobody has would leave every row on its index with no reason on screen.</remarks>
+    public void DropRowLabel(string objectSchemaPointer, string key)
+    {
+        if (RowLabelPointer(objectSchemaPointer, key) is not { } pointer)
+            return;
+        _document.Remove(pointer, EditTarget.Schema);
+    }
+
+    // The keyword of the list this row template shapes, or null when it names another key or
+    // when the object shapes no row.
+    private string? RowLabelPointer(string objectSchemaPointer, string key)
+    {
+        if (JsonPointer.LastSegment(objectSchemaPointer) != "items")
+            return null;
+
+        string pointer = JsonPointer.Parent(objectSchemaPointer) + "/x-row-label";
+        if (!JsonPointer.TryResolve(_document.SchemaRoot, pointer, out JsonNode? node))
+            return null;
+        if (node is not JsonValue value || !value.TryGetValue(out string? named) || named != key)
+            return null;
+        return pointer;
+    }
+
     // endsOnKey is false when the pointer ends on an array row rather than an object key.
     private bool TrySchemaPointer(string dataPointer, out string schemaPointer, out bool endsOnKey)
     {

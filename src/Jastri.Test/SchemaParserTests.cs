@@ -288,4 +288,28 @@ public class SchemaParserTests
         FieldSchema parsed = SchemaParser.Parse(JsonNode.Parse("{}")!);
         Assert.Equal(FieldKind.String, parsed.Kind);
     }
+
+    [Fact]
+    public void Parse_RowLabel_LandsOnTheArray()
+    {
+        FieldSchema parsed = SchemaParser.Parse(JsonNode.Parse("""
+            {
+              "type": "array",
+              "x-row-label": "host",
+              "items": { "type": "object", "properties": { "host": { "type": "string" } } }
+            }
+            """)!);
+
+        Assert.Equal("host", parsed.RowLabelKey);
+    }
+
+    [Fact]
+    public void Parse_RowLabel_IsAKnownKeyword()
+    {
+        FieldSchema parsed = SchemaParser.Parse(JsonNode.Parse("""
+            { "type": "array", "x-row-label": "host", "items": { "type": "string" } }
+            """)!);
+
+        Assert.Empty(parsed.UnknownKeywords);
+    }
 }

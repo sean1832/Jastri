@@ -136,6 +136,7 @@ internal sealed class FieldDesigner
     public void Remove(string pointer, string schemaPointer, string key)
     {
         using BatchScope batch = _document.BeginBatch();
+        _editor.DropRowLabel(JsonPointer.Parent(JsonPointer.Parent(schemaPointer)), key);
         _document.Remove(schemaPointer, EditTarget.Schema);
         foreach (string container in _editor.Containers(JsonPointer.Parent(pointer)))
         {
@@ -179,6 +180,7 @@ internal sealed class FieldDesigner
         {
             _editor.RenameKey(propertiesPointer, oldKey, newKey, EditTarget.Schema);
             _editor.RenameRequired(JsonPointer.Parent(propertiesPointer), oldKey, newKey);
+            _editor.RenameRowLabel(JsonPointer.Parent(propertiesPointer), oldKey, newKey);
             foreach (string container in containers)
             {
                 _editor.RenameKey(container, oldKey, newKey, EditTarget.Data);
@@ -333,6 +335,8 @@ internal sealed class FieldDesigner
         string toProperties = toObjectSchemaPointer + "/properties";
 
         using BatchScope batch = _document.BeginBatch();
+        // the field leaves the row template, so the rule that named it goes with it
+        _editor.DropRowLabel(JsonPointer.Parent(fromProperties), key);
         _editor.MoveKey(fromProperties, toProperties, key, EditTarget.Schema);
         _editor.MoveRequired(JsonPointer.Parent(fromProperties), toObjectSchemaPointer, key);
         for (int index = 0; index < fromContainers.Count; index++)

@@ -354,6 +354,36 @@
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Cursor" Value="Hand"/>
     </Style>
+    <!-- picks the field that names each row, on the field itself -->
+    <Style Selector="Button.rowNameToggle">
+        <Setter Property="Width" Value="22"/>
+        <Setter Property="Height" Value="22"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Margin" Value="0,4,6,0"/>
+        <Setter Property="HorizontalAlignment" Value="Right"/>
+        <Setter Property="VerticalAlignment" Value="Top"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextFaintBrush}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.rowNameToggle /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="CornerRadius" Value="5"/>
+    </Style>
+    <Style Selector="Button.rowNameToggle:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
+    </Style>
+    <Style Selector="Button.rowNameToggle.on">
+        <Setter Property="Foreground" Value="{StaticResource JastriAccentBrush}"/>
+    </Style>
+    <Style Selector="Button.rowNameToggle.on /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriAccentSoftBrush}"/>
+    </Style>
     <!-- grab handle beside the frame -->
     <Style Selector="TextBlock.grip">
         <Setter Property="Text" Value="&#x22EE;&#x22EE;"/>

@@ -53,20 +53,16 @@ public sealed class GroupFieldViewModel : FieldViewModel, IDisposable
     }
     
     /// <summary>
-    /// The first string child, whose value names this group in a list bar. Null when the group has none.
+    /// The name this row shows in a list bar. Empty when nothing in the row names it.
     /// </summary>
-    public StringFieldViewModel? SummaryField
-    {
-        get
-        {
-            foreach (FieldViewModel child in _children)
-            {
-                if (child is StringFieldViewModel text)
-                    return text;
-            }
+    public string RowName => RowLabel.Of(Document, Pointer) ?? "";
 
-            return null;
-        }
+    /// <summary>
+    /// Re-reads the name of this row. Called when a value inside it changes.
+    /// </summary>
+    internal void RefreshRowName()
+    {
+        RaisePropertyChanged(nameof(RowName));
     }
     
     /// <inheritdoc/>
@@ -79,7 +75,7 @@ public sealed class GroupFieldViewModel : FieldViewModel, IDisposable
             child.RefreshValue();
             child.RefreshError();
         }
-        RaisePropertyChanged(nameof(SummaryField));
+        RaisePropertyChanged(nameof(RowName));
     }
     
     /// <summary>

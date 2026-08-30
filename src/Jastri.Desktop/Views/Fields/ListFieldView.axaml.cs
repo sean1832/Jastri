@@ -104,6 +104,14 @@ public partial class ListFieldView : UserControl
         list.SelectedItem = null;
     }
     
+    // The rule lands on the list, so the document view model owns the write.
+    private void OnToggleRowName(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.DataContext is not FieldViewModel field)
+            return;
+        Find<DocumentViewModel>(button)?.ToggleRowName(field.Pointer);
+    }
+
     // Zooming replaces the whole form, so the document view model owns the move.
     private void OnZoomItem(object? sender, RoutedEventArgs e)
     {

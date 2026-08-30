@@ -26,21 +26,11 @@ internal sealed class PointerLabels
     /// </summary>
     /// <param name="pointer">The JSON Pointer of the row.</param>
     /// <param name="index">The place of the row, used when no text names it.</param>
-    /// <remarks>A row is named by its first text value, the same rule the list bars use.</remarks>
+    /// <remarks>Named by the same helper the list bars use, so a crumb and a bar read alike.</remarks>
     public string Row(string pointer, int index)
     {
-        FieldSchema? schema = _document.FindSchema(pointer);
-        if (schema is not null && JsonPointer.Resolve(_document.Root, pointer) is JsonObject row)
-        {
-            foreach (FieldSchema child in schema.Children)
-            {
-                if (child.Kind != FieldKind.String)
-                    continue;
-                if (row[child.Key] is JsonValue value && value.TryGetValue(out string? text) && text.Length > 0)
-                    return text;
-                break;   // only the first text field names a row
-            }
-        }
+        if (RowLabel.Of(_document, pointer) is { } name)
+            return name;
         return "#" + index.ToString(CultureInfo.InvariantCulture);
     }
 

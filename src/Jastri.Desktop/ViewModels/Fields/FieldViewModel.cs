@@ -34,6 +34,26 @@ public abstract class FieldViewModel: ViewModelBase
 
     /// <summary>True when the schema lists this field as required.</summary>
     public bool IsRequired => Schema.Required;
+
+    /// <summary>True when this field could name each row of the list it sits in.</summary>
+    /// <remarks>Only a direct child of a row template, and only a text one, tells one row from another.</remarks>
+    public bool CanNameRow
+    {
+        get
+        {
+            if (Schema.Kind != FieldKind.String || Schema.IsSeparator)
+                return false;
+            FieldSchema? list = Document.FindSchema(ListPointer);
+            return list?.Kind == FieldKind.Array && list.Items?.Kind == FieldKind.Object;
+        }
+    }
+
+    /// <summary>True when this field names each row of the list it sits in.</summary>
+    /// <remarks>Design mode draws the row template and no rows, so no bar is on screen to show the name.</remarks>
+    public bool IsRowName => Document.FindSchema(ListPointer)?.RowLabelKey == JsonPointer.LastSegment(Pointer);
+
+    // The list this field would shape the rows of, empty when no list is two steps above it.
+    private string ListPointer => JsonPointer.Parent(JsonPointer.Parent(Pointer));
     
     /// <summary>The fields nested inside this one. Empty for a field that holds a value.</summary>
     public virtual IReadOnlyList<FieldViewModel> Children => [];

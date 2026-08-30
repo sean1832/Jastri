@@ -13,7 +13,7 @@ internal static class SchemaParser
     {
         "type", "title", "description", "default", "required", "properties", "items",
         "enum", "minimum", "maximum", "multipleOf", "minLength", "maxLength",
-        "pattern", "format", "x-widget", "x-hidden",
+        "pattern", "format", "x-widget", "x-hidden", "x-row-label",
     };
 
     /// <summary>
@@ -70,6 +70,7 @@ internal static class SchemaParser
             Required = required,
             Children = children,
             Items = items,
+            RowLabelKey = ReadString(node, "x-row-label"),
             EnumValues = enumValues,
             Minimum = ReadDouble(node, "minimum"),
             Maximum = ReadDouble(node, "maximum"),

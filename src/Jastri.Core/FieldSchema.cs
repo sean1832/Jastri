@@ -50,6 +50,10 @@ public sealed class FieldSchema
     /// <summary>The element schema of an array. Null for other kinds.</summary>
     public FieldSchema? Items { get; internal init; }
 
+    /// <summary>The x-row-label key, which names each row of an array, or null.</summary>
+    /// <remarks>It says how the list draws its rows, so it is not a fact about the row.</remarks>
+    public string? RowLabelKey { get; internal init; }
+
     /// <summary>The allowed values of a string enum. Empty when the field is not an enum.</summary>
     public IReadOnlyList<string> EnumValues { get; internal init; } = [];
 

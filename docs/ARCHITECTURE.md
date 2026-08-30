@@ -116,12 +116,16 @@ description, the default, the constraints, and the child fields. Code branches o
 
 `type`, `title`, `description`, `default`, `required`, `properties`, `items`, `enum`,
 `minimum`, `maximum`, `multipleOf`, `minLength`, `maxLength`, `pattern`, `format`,
-`x-widget`, `x-hidden`.
+`x-widget`, `x-hidden`, `x-row-label`.
 
 Field order comes from the key order in `properties`. There is no order keyword.
 
 `x-hidden` takes a field out of the form and leaves it in the tree. The data is untouched
 and the rules still run, so a hidden field cannot become an invisible broken field.
+
+`x-row-label` sits on an array and names a key in the row object. It says how the list draws
+its rows, so it is not a fact about the row and validation skips it. With no key named, the
+first text field of the row names it.
 
 ### Widget map
 

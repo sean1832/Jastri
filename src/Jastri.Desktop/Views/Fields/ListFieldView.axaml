@@ -78,6 +78,13 @@
                                                IsVisible="{Binding IsDesignMode}"/>
                                     <Border Classes="shield" IsVisible="{Binding IsDesignLeaf}"/>
                                     <TextBlock Classes="grip" IsVisible="{Binding IsDesignMode}"/>
+                                    <!-- no row is on screen here, so the button says which field names one.
+                                         Last in the slot, so it sits above the drag shield. -->
+                                    <Button Classes="rowNameToggle" Classes.on="{Binding IsRowName}"
+                                            IsVisible="{Binding CanNameRow}" Click="OnToggleRowName"
+                                            ToolTip.Tip="Name each row from this field">
+                                        <LucideIcon Kind="Tag" Size="12"/>
+                                    </Button>
                                 </fields:FieldSlot>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -107,7 +114,7 @@
                                     <TextBlock Classes="mono" VerticalAlignment="Center"
                                                Text="{Binding Pointer, Converter={x:Static fields:FieldConverters.PointerIndex}}"/>
                                     <TextBlock Grid.Column="1" Margin="10,0" VerticalAlignment="Center"
-                                               TextTrimming="CharacterEllipsis" Text="{Binding SummaryField.Value}"/>
+                                               TextTrimming="CharacterEllipsis" Text="{Binding RowName}"/>
                                     <LucideIcon Grid.Column="2" Kind="ChevronRight" Size="14"/>
                                 </Grid>
                             </Button>
@@ -137,7 +144,7 @@
                                     <TextBlock Classes="mono" VerticalAlignment="Center"
                                                Text="{Binding Pointer, Converter={x:Static fields:FieldConverters.PointerIndex}}"/>
                                     <TextBlock Grid.Column="1" Margin="10,0" VerticalAlignment="Center"
-                                               TextTrimming="CharacterEllipsis" Text="{Binding SummaryField.Value}"/>
+                                               TextTrimming="CharacterEllipsis" Text="{Binding RowName}"/>
                                     <LucideIcon Grid.Column="2" Kind="ArrowRight" Size="14"/>
                                 </Grid>
                             </Button>
@@ -168,7 +175,7 @@
                                     <TextBlock Classes="mono" VerticalAlignment="Center"
                                                Text="{Binding Pointer, Converter={x:Static fields:FieldConverters.PointerIndex}}"/>
                                     <TextBlock Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center"
-                                               TextTrimming="CharacterEllipsis" Text="{Binding SummaryField.Value}"/>
+                                               TextTrimming="CharacterEllipsis" Text="{Binding RowName}"/>
                                 </Grid>
                             </DataTemplate>
                         </ListBox.ItemTemplate>

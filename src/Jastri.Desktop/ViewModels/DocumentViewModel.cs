@@ -231,6 +231,42 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     }
 
     /// <summary>
+    /// Makes one field name every row of the list it sits in, or stops it.
+    /// </summary>
+    /// <param name="pointer">The JSON Pointer of the field in the data.</param>
+    /// <returns>True when the write happened, false when the field or the mode refused it.</returns>
+    /// <remarks>
+    /// The rule sits on the list, so picking a new field overwrites one keyword rather than
+    /// taking a write across siblings that could name two winners.
+    /// </remarks>
+    public bool ToggleRowName(string pointer)
+    {
+        FieldSchema? list = _document.FindSchema(JsonPointer.Parent(JsonPointer.Parent(pointer)));
+        if (list?.Kind != FieldKind.Array || list.Items?.Kind != FieldKind.Object)
+            return false;
+
+        FieldSchema? field = _document.FindSchema(pointer);
+        if (field?.Kind != FieldKind.String || field.IsSeparator)
+            return false;
+
+        if (!_editor.TrySchemaPointer(pointer, out string schemaPointer))
+            return false;
+
+        string rowPointer = JsonPointer.Parent(JsonPointer.Parent(schemaPointer));
+        if (JsonPointer.LastSegment(rowPointer) != "items")
+            return false;
+
+        string key = JsonPointer.LastSegment(pointer);
+        JsonNode? written = JsonValue.Create(key);
+
+        // the field already names the rows, so the click turns it off
+        if (list.RowLabelKey == key)
+            written = null;
+
+        return TryWriteSchema(JsonPointer.Parent(rowPointer), "x-row-label", written);
+    }
+
+    /// <summary>
     /// Groups the writes that follow into one undo step.
     /// </summary>
     /// <returns>A scope that closes the step when it is disposed.</returns>
@@ -801,6 +837,13 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         // a container just rebuilt its children, so the map points at fields that are gone
         if (field is GroupFieldViewModel or ListFieldViewModel)
             IndexFields();
+
+        // a row is named by a value inside it, so an edit renames the bar above
+        if (_fieldsByPointer.TryGetValue(JsonPointer.Parent(change.Pointer), out FieldViewModel? row)
+            && row is GroupFieldViewModel group)
+        {
+            group.RefreshRowName();
+        }
 
         // a crumb is named by a value inside its row, so an edit up the path renames it
         if (IsZoomed)

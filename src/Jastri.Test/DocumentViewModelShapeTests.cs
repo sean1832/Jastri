@@ -58,66 +58,66 @@ public class DocumentViewModelShapeTests
     }
 
     [Fact]
-    public void AddField_ATextButton_WritesTheSchemaAndTheData()
+    public void AddFieldAt_ATextDrop_WritesTheSchemaAndTheData()
     {
         using DocumentViewModel form = Design(out Document document);
 
-        Assert.True(form.AddField("text"));
+        Assert.True(form.AddFieldAt("text", "/title", DropEdge.Above));
 
         Assert.NotNull(JsonPointer.Resolve(document.SchemaRoot, "/properties/text"));
         Assert.NotNull(JsonPointer.Resolve(document.Root, "/text"));
     }
 
     [Fact]
-    public void AddField_ATextButton_PutsTheFieldOnTheForm()
+    public void AddFieldAt_ATextDrop_PutsTheFieldOnTheForm()
     {
         using DocumentViewModel form = Design(out Document _);
 
-        form.AddField("text");
+        form.AddFieldAt("text", "/title", DropEdge.Above);
 
         Assert.Contains(form.Fields, field => field.Pointer == "/text");
     }
 
     [Fact]
-    public void AddField_EditMode_WritesNothing()
+    public void AddFieldAt_EditMode_WritesNothing()
     {
         using DocumentViewModel form = Design(out Document document);
         form.IsDesignMode = false;
 
-        Assert.False(form.AddField("text"));
+        Assert.False(form.AddFieldAt("text", "/title", DropEdge.Above));
 
         Assert.Null(JsonPointer.Resolve(document.SchemaRoot, "/properties/text"));
         Assert.Null(JsonPointer.Resolve(document.Root, "/text"));
     }
 
     [Fact]
-    public void AddField_AnUnknownButton_WritesNothing()
+    public void AddFieldAt_AnUnknownShape_WritesNothing()
     {
         using DocumentViewModel form = Design(out Document document);
 
-        Assert.False(form.AddField("nosuchthing"));
+        Assert.False(form.AddFieldAt("nosuchthing", "/title", DropEdge.Above));
 
         Assert.False(document.IsDirty);
     }
 
     [Fact]
-    public void AddField_TheSameButtonTwice_TakesAFreeKey()
+    public void AddFieldAt_TheSameShapeTwice_TakesAFreeKey()
     {
         using DocumentViewModel form = Design(out Document document);
 
-        form.AddField("text");
-        form.AddField("text");
+        form.AddFieldAt("text", "/title", DropEdge.Above);
+        form.AddFieldAt("text", "/title", DropEdge.Above);
 
         Assert.NotNull(JsonPointer.Resolve(document.Root, "/text"));
         Assert.NotNull(JsonPointer.Resolve(document.Root, "/text2"));
     }
 
     [Fact]
-    public void AddField_ATextButton_UndoesAsOneStep()
+    public void AddFieldAt_ATextDrop_UndoesAsOneStep()
     {
         using DocumentViewModel form = Design(out Document document);
 
-        form.AddField("text");
+        form.AddFieldAt("text", "/title", DropEdge.Above);
         document.Undo();
 
         Assert.Null(JsonPointer.Resolve(document.SchemaRoot, "/properties/text"));
@@ -125,22 +125,21 @@ public class DocumentViewModelShapeTests
     }
 
     [Fact]
-    public void AddField_AGroupButton_WritesAnEmptyObject()
+    public void AddFieldAt_AGroupDrop_WritesAnEmptyObject()
     {
         using DocumentViewModel form = Design(out Document document);
 
-        form.AddField("group");
+        form.AddFieldAt("group", "/title", DropEdge.Above);
 
         Assert.IsType<JsonObject>(JsonPointer.Resolve(document.Root, "/group"));
     }
 
     [Fact]
-    public void AddField_InsideABlockListRow_WritesTheKeyIntoEveryRow()
+    public void AddFieldAt_BesideAFieldInABlockListRow_WritesTheKeyIntoEveryRow()
     {
         using DocumentViewModel form = Design(out Document document);
-        form.ZoomTo("/servers/0");
 
-        Assert.True(form.AddField("text"));
+        Assert.True(form.AddFieldAt("text", "/servers/0/host", DropEdge.Below));
 
         Assert.NotNull(JsonPointer.Resolve(document.SchemaRoot, "/properties/servers/items/properties/text"));
         Assert.NotNull(JsonPointer.Resolve(document.Root, "/servers/0/text"));
@@ -148,63 +147,23 @@ public class DocumentViewModelShapeTests
     }
 
     [Fact]
-    public void AddField_APickedFieldInABlockListRow_WritesTheKeyIntoEveryRow()
+    public void AddFieldAt_BesideAFieldInAGroup_WritesTheKeyInsideIt()
     {
         using DocumentViewModel form = Design(out Document document);
-        form.SelectField("/servers/0/host");
 
-        Assert.True(form.AddField("text"));
-
-        Assert.NotNull(JsonPointer.Resolve(document.SchemaRoot, "/properties/servers/items/properties/text"));
-        Assert.NotNull(JsonPointer.Resolve(document.Root, "/servers/0/text"));
-        Assert.NotNull(JsonPointer.Resolve(document.Root, "/servers/1/text"));
-        Assert.Null(JsonPointer.Resolve(document.Root, "/text"));
-    }
-
-    [Fact]
-    public void AddField_APickedBlockList_WritesTheKeyIntoTheRowTemplate()
-    {
-        using DocumentViewModel form = Design(out Document document);
-        form.SelectField("/servers");
-
-        Assert.True(form.AddField("text"));
-
-        Assert.NotNull(JsonPointer.Resolve(document.SchemaRoot, "/properties/servers/items/properties/text"));
-        Assert.NotNull(JsonPointer.Resolve(document.Root, "/servers/0/text"));
-        Assert.NotNull(JsonPointer.Resolve(document.Root, "/servers/1/text"));
-    }
-
-    [Fact]
-    public void AddField_APickedGroup_WritesTheKeyInsideIt()
-    {
-        using DocumentViewModel form = Design(out Document document);
-        form.SelectField("/site");
-
-        Assert.True(form.AddField("text"));
+        Assert.True(form.AddFieldAt("text", "/site/name", DropEdge.Below));
 
         Assert.NotNull(JsonPointer.Resolve(document.Root, "/site/text"));
         Assert.Null(JsonPointer.Resolve(document.Root, "/text"));
     }
 
     [Fact]
-    public void AddField_APickedFieldInAGroup_WritesTheKeyBesideIt()
+    public void AddFieldAt_ANewBlockList_TakesFieldsIntoItsEmptyTemplate()
     {
         using DocumentViewModel form = Design(out Document document);
-        form.SelectField("/site/name");
+        form.AddFieldAt("blockList", "/title", DropEdge.Above);
 
-        Assert.True(form.AddField("text"));
-
-        Assert.NotNull(JsonPointer.Resolve(document.Root, "/site/text"));
-    }
-
-    [Fact]
-    public void AddField_ANewBlockList_TakesFieldsIntoItsEmptyTemplate()
-    {
-        using DocumentViewModel form = Design(out Document document);
-        form.AddField("blockList");
-        form.SelectField("/blockList");
-
-        Assert.True(form.AddField("text"));
+        Assert.True(form.AddFieldAt("text", "/blockList", DropEdge.Into));
 
         Assert.NotNull(JsonPointer.Resolve(document.SchemaRoot, "/properties/blockList/items/properties/text"));
     }

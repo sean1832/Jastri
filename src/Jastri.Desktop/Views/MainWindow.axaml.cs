@@ -311,17 +311,8 @@ public partial class MainWindow : Window
         Shell?.ActiveDocument?.ToggleHidden(node);
     }
     
-    // The Tag names the palette entry, so the shape table stays in the view model.
-    private void OnAddField(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not Button button || button.Tag is not string templateName)
-            return;
-
-        Shell?.ActiveDocument?.AddField(templateName);
-    }
-
-    // Held, not dragged. A drag started on the press would eat the click, and the button would
-    // stop adding beside the picked field.
+    // Held, not dragged. A drag is the only way to add a field, so a press that never travels
+    // is a stray click and must write nothing.
     private void OnPalettePressed(object? sender, PointerPressedEventArgs e)
     {
         if (PaletteTemplate(e.Source) is not string templateName)

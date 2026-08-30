@@ -398,14 +398,13 @@ public class DocumentViewModelDropTests
     }
 
     [Fact]
-    public void AddField_InTheRowTemplate_LeavesTheListOpen()
+    public void AddFieldAt_InTheRowTemplate_LeavesTheListOpen()
     {
         using DocumentViewModel form = Design(out Document _);
         var list = (ListFieldViewModel)form.Fields[5];
         Assert.True(list.IsExpanded);
-        form.SelectField("/servers");
 
-        form.AddField("text");
+        form.AddFieldAt("text", "/servers", DropEdge.Into);
 
         var rebuilt = (ListFieldViewModel)form.Fields[5];
         Assert.True(rebuilt.IsExpanded);
@@ -441,12 +440,12 @@ public class DocumentViewModelDropTests
     }
 
     [Fact]
-    public void AddField_OnAnOpenBlockListRow_WritesTheKeyIntoEveryRow()
+    public void AddFieldAt_OnAnOpenBlockListRow_WritesTheKeyIntoEveryRow()
     {
         using DocumentViewModel form = Design(out Document document);
         form.ZoomTo("/servers/0");
 
-        Assert.True(form.AddField("text"));
+        Assert.True(form.AddFieldAt("text", "/servers/0/host", DropEdge.Below));
 
         Assert.NotNull(JsonPointer.Resolve(document.Root, "/servers/0/text"));
         Assert.NotNull(JsonPointer.Resolve(document.Root, "/servers/1/text"));

@@ -246,25 +246,16 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     }
 
     /// <summary>
-    /// Adds a field to the object the form is showing.
-    /// </summary>
-    /// <param name="templateName">The palette entry to add.</param>
-    /// <returns>True when the field was added.</returns>
-    /// <remarks>One compound edit, so one undo takes back both the schema and the data.</remarks>
-    public bool AddField(string templateName)
-    {
-        if (!_isDesignMode)
-            return false;
-        return _designer.Add(templateName, AddContainer(), null, DropEdge.None);
-    }
-
-    /// <summary>
     /// Adds a field at the slot a palette drag landed on.
     /// </summary>
     /// <param name="templateName">The palette entry to add.</param>
     /// <param name="toPointer">The JSON Pointer of the field it lands beside, or the group it lands in.</param>
     /// <param name="edge">Which slot it takes.</param>
     /// <returns>True when the field was added.</returns>
+    /// <remarks>
+    /// The only way a field is added. One compound edit, so one undo takes back both the
+    /// schema and the data.
+    /// </remarks>
     public bool AddFieldAt(string templateName, string toPointer, DropEdge edge)
     {
         if (!_isDesignMode)
@@ -600,22 +591,6 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
             if (_editor.TrySchemaPointer(field.Pointer, out string pointer) && pointer == fieldSchemaPointer)
                 field.RefreshCaption();
         }
-    }
-
-    // Where the palette writes. Beside the picked field, inside it when it holds other fields,
-    // and into the row template when it is a block list. Nothing picked means the open page.
-    private string AddContainer()
-    {
-        if (_settings is null)
-            return _currentPointer;
-        if (!_fieldsByPointer.TryGetValue(_settings.Pointer, out FieldViewModel? field))
-            return JsonPointer.Parent(_settings.Pointer);
-        if (field is GroupFieldViewModel)
-            return field.Pointer;
-        // every row shares one template, so a field added to a block list lands in the template
-        if (field is ListFieldViewModel { IsObjectList: true })
-            return JsonPointer.Child(field.Pointer, "0");
-        return JsonPointer.Parent(field.Pointer);
     }
 
     private void BuildFields()

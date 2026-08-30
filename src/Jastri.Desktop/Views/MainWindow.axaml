@@ -163,68 +163,68 @@
                                       VerticalScrollBarVisibility="Disabled"
                                       HorizontalAlignment="Center">
                             <StackPanel Orientation="Horizontal" Spacing="4">
-                                <Button Classes="pal" Tag="text" Click="OnAddField">
+                                <Button Classes="pal" Tag="text">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="Type" Size="12"/>
                                     </StackPanel>
                                     <ToolTip.Tip>Text</ToolTip.Tip>
                                 </Button>
-                                <Button Classes="pal" Tag="longText" Click="OnAddField">
+                                <Button Classes="pal" Tag="longText">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="TextAlignStart" Size="12"/>
                                     </StackPanel>
                                     <ToolTip.Tip>Text Block</ToolTip.Tip>
                                 </Button>
-                                <Button Classes="pal" Tag="number" Click="OnAddField">
+                                <Button Classes="pal" Tag="number">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="Hash" Size="12"/>
                                     </StackPanel>
                                     <ToolTip.Tip>Number</ToolTip.Tip>
                                 </Button>
-                                <Button Classes="pal" Tag="toggle" Click="OnAddField">
+                                <Button Classes="pal" Tag="toggle">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="ToggleLeft" Size="12"/>
                                     </StackPanel>
                                     <ToolTip.Tip>Toggle</ToolTip.Tip>
                                 </Button>
-                                <Button Classes="pal" Tag="options" Click="OnAddField">
+                                <Button Classes="pal" Tag="options">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="List" Size="12"/>
                                     </StackPanel>
                                     <ToolTip.Tip>Options</ToolTip.Tip>
                                 </Button>
-                                <Button Classes="pal" Tag="date" Click="OnAddField">
+                                <Button Classes="pal" Tag="date">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="Calendar" Size="12"/>
                                     </StackPanel>
                                     <ToolTip.Tip>Date</ToolTip.Tip>
                                 </Button>
-                                <Button Classes="pal" Tag="colour" Click="OnAddField">
+                                <Button Classes="pal" Tag="colour">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="Palette" Size="12"/>
                                     </StackPanel>
                                     <ToolTip.Tip>Colour</ToolTip.Tip>
                                 </Button>
-                                <Button Classes="pal" Tag="path" Click="OnAddField">
+                                <Button Classes="pal" Tag="path">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="File" Size="12"/>
                                     </StackPanel>
                                     <ToolTip.Tip>Path</ToolTip.Tip>
                                 </Button>
                                 <Border Classes="divider"/>
-                                <Button Classes="pal" Tag="group" Click="OnAddField">
+                                <Button Classes="pal" Tag="group">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="Braces" Size="12"/>
                                     </StackPanel>
                                     <ToolTip.Tip>Group</ToolTip.Tip>
                                 </Button>
-                                <Button Classes="pal" Tag="list" Click="OnAddField">
+                                <Button Classes="pal" Tag="list">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="Brackets" Size="12"/>
                                     </StackPanel>
                                     <ToolTip.Tip>List</ToolTip.Tip>
                                 </Button>
-                                <Button Classes="pal" Tag="blockList" Click="OnAddField">
+                                <Button Classes="pal" Tag="blockList">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="LayoutList" Size="12"/>
                                     </StackPanel>

@@ -17,9 +17,11 @@
         <Grid RowDefinitions="Auto,*,Auto" Margin="{Binding #Root.OffScreenMargin}">
                 <!-- ===== Menu bar ===== -->
                 <Border Grid.Row="0" Classes="menuBar">
-                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" >
-                                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="14"
-                                            VerticalAlignment="Center">
+                    <Panel>
+                        <Grid ColumnDefinitions="Auto,*,Auto" >
+                            <!-- Logo and menu -->
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="14"
+                                        VerticalAlignment="Center">
                                         <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
                                                 <!-- LOGO -->
                                                 <Border Classes="logoMark">
@@ -81,37 +83,38 @@
                                         </Menu>
                                 </StackPanel>
 
-                                <!-- The gap between the menu and the mode switch. The platform drags and
-                                     double-click-maximises from here, so no pointer handler is needed. -->
-                                <Border Grid.Column="1" Background="Transparent"
-                                        WindowDecorationProperties.ElementRole="TitleBar"/>
-
-                                <!-- Mode switch. It drives the whole shell, not one document, so it rides the chrome row. -->
-                                <Border Grid.Column="2" Classes="segmentGroup" VerticalAlignment="Center" Margin="0,5,0,5">
-                                        <StackPanel Orientation="Horizontal" Spacing="2">
-                                                <Button Classes="segment" Classes.on="{Binding IsEditMode}"
-                                                        Content="Edit" Click="OnEditMode"/>
-                                                <Button Classes="segment" Classes.on="{Binding IsDesignMode}"
-                                                        Content="Design" Click="OnDesignMode"/>
-                                        </StackPanel>
-                                </Border>
-                                
-                                <!-- Caption buttons. (minimize, maximize, close) -->
-                                <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="10,0,-10,0">
-                                    <Button Classes="caption" Click="OnMinimizeWindow" ToolTip.Tip="Minimise"
-                                            WindowDecorationProperties.ElementRole="MinimizeButton">
-                                        <Path Data="M 0,5.5 H 10"/>
-                                    </Button>
-                                    <Button Classes="caption" Click="OnMaximizeWindow" ToolTip.Tip="Maximise"
-                                            WindowDecorationProperties.ElementRole="MaximizeButton">
-                                        <Path x:Name="MaxGlyph" Data="M 0.5,0.5 H 9.5 V 9.5 H 0.5 Z"/>
-                                    </Button>
-                                    <Button Classes="caption close" Click="OnCloseWindow" ToolTip.Tip="Close"
-                                            WindowDecorationProperties.ElementRole="CloseButton">
-                                        <Path Data="M 0,0 L 10,10 M 10,0 L 0,10"/>
-                                    </Button>
-                                </StackPanel>
+                            <!-- gap / drag -->
+                            <Border Grid.Column="1" Background="Transparent"
+                                    WindowDecorationProperties.ElementRole="TitleBar"/>
+                            
+                            <!-- Caption buttons. (minimize, maximize, close) -->
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="10,0,-10,0">
+                                <Button Classes="caption" Click="OnMinimizeWindow" ToolTip.Tip="Minimise"
+                                        WindowDecorationProperties.ElementRole="MinimizeButton">
+                                    <Path Data="M 0,5.5 H 10"/>
+                                </Button>
+                                <Button Classes="caption" Click="OnMaximizeWindow" ToolTip.Tip="Maximise"
+                                        WindowDecorationProperties.ElementRole="MaximizeButton">
+                                    <Path x:Name="MaxGlyph" Data="M 0.5,0.5 H 9.5 V 9.5 H 0.5 Z"/>
+                                </Button>
+                                <Button Classes="caption close" Click="OnCloseWindow" ToolTip.Tip="Close"
+                                        WindowDecorationProperties.ElementRole="CloseButton">
+                                    <Path Data="M 0,0 L 10,10 M 10,0 L 0,10"/>
+                                </Button>
+                            </StackPanel>
                         </Grid>
+                        
+                        <!-- Mode switch. It drives the whole shell, not one document, so it rides the chrome row. -->
+                        <Border Classes="segmentGroup" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,5,0,5">
+                            <StackPanel Orientation="Horizontal" Spacing="2">
+                                <Button Classes="segment" Classes.on="{Binding IsEditMode}"
+                                        Content="Edit" Click="OnEditMode"/>
+                                <Button Classes="segment" Classes.on="{Binding IsDesignMode}"
+                                        Content="Design" Click="OnDesignMode"/>
+                            </StackPanel>
+                        </Border>
+                    </Panel>
+                    
                 </Border>
 
                 <!-- ===== Body ===== -->

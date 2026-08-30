@@ -15,6 +15,9 @@ dotnet_diagnostic.MA0006.severity = none
 # The rule targets library code.
 dotnet_diagnostic.MA0004.severity = none
 
+# MA0026: allow todo
+dotnet_diagnostic.MA0026.severity = none
+
 [src/Jastri.Test/**.cs]
 
 # MA0074: xUnit asserts have no StringComparison overload, so this is unfixable here.

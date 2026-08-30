@@ -13,7 +13,8 @@ public sealed class PathFieldViewModel: FieldViewModel, IDisposable
 {
     // One decode serves both the thumbnail and the full size preview.
     private const int DecodeWidth = 1024;
-    private static readonly string[] ImageExtensions = [".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp"];
+    // TODO: add .avif support in V2
+    private static readonly string[] ImageExtensions = [".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp"]; 
     
     private Bitmap? _image;
     private string? _decodedFrom;

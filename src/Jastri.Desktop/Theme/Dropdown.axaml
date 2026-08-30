@@ -10,7 +10,7 @@
         </Border>
     </Design.PreviewWith>
 
-    <!-- The closed box -->
+    <!-- closed box -->
     <Style Selector="ComboBox.field">
         <Setter Property="MinHeight" Value="30"/>
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
@@ -24,7 +24,7 @@
         <Setter Property="PlaceholderForeground" Value="{StaticResource JastriTextFaintBrush}"/>
     </Style>
 
-    <!-- Fluent repaints the box on hover, press and focus, so those states are set on the part. -->
+    <!-- box hover, press, focus and error states -->
     <Style Selector="ComboBox.field:pointerover /template/ Border#Background">
         <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
         <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
@@ -41,12 +41,12 @@
         <Setter Property="BorderBrush" Value="{StaticResource JastriErrorBrush}"/>
     </Style>
 
-    <!-- A second box Fluent shows on keyboard focus. We draw our own ring, so hide it. -->
+    <!-- Fluent keyboard focus box, hidden -->
     <Style Selector="ComboBox.field /template/ Border#HighlightBackground">
         <Setter Property="IsVisible" Value="False"/>
     </Style>
 
-    <!-- The chevron. The placeholder is dimmed by opacity, so undo that. -->
+    <!-- chevron and placeholder text -->
     <Style Selector="ComboBox.field /template/ PathIcon#DropDownGlyph">
         <Setter Property="Width" Value="10"/>
         <Setter Property="Height" Value="10"/>
@@ -56,7 +56,7 @@
         <Setter Property="Opacity" Value="1"/>
     </Style>
 
-    <!-- The popup card. Same card as the calendar. -->
+    <!-- popup card -->
     <Style Selector="ComboBox.field /template/ Border#PopupBorder">
         <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
         <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
@@ -65,7 +65,7 @@
         <Setter Property="Padding" Value="4"/>
     </Style>
 
-    <!-- One row in the list -->
+    <!-- one row in the list -->
     <Style Selector="ComboBoxItem">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Padding" Value="9,6"/>

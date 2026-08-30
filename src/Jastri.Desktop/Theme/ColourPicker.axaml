@@ -11,8 +11,7 @@
         </Border>
     </Design.PreviewWith>
 
-    <!-- The card. Same card as the calendar and the dropdown. Fluent sets a wide
-         MinWidth on every flyout, so it is cleared here. -->
+    <!-- picker popup card -->
     <Style Selector="FlyoutPresenter.colourPicker">
         <Setter Property="MinWidth" Value="0"/>
         <Setter Property="Padding" Value="10"/>
@@ -22,7 +21,7 @@
         <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
     </Style>
 
-    <!-- The saturation and value box. -->
+    <!-- saturation and value box -->
     <Style Selector="ColorSpectrum.picker">
         <Setter Property="Width" Value="200"/>
         <Setter Property="Height" Value="200"/>

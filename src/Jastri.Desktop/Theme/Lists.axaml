@@ -18,7 +18,7 @@
         </Border>
     </Design.PreviewWith>
 
-    <!-- A folding group of nested fields. -->
+    <!-- nested field group -->
     <Style Selector="Expander.group">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
@@ -37,7 +37,7 @@
         <Setter Property="Padding" Value="14,14,14,16"/>
     </Style>
 
-    <!-- The small buttons beside a list row. -->
+    <!-- row buttons beside a list row -->
     <Style Selector="Button.rowAction">
         <Setter Property="Width" Value="26"/>
         <Setter Property="Height" Value="26"/>
@@ -65,7 +65,7 @@
         <Setter Property="Foreground" Value="{StaticResource JastriErrorBrush}"/>
     </Style>
 
-    <!-- The wrap switch inside a list row. Looks like the other row buttons. -->
+    <!-- wrap switch in a list row -->
     <Style Selector="ToggleButton.rowAction">
         <Setter Property="Width" Value="26"/>
         <Setter Property="Height" Value="26"/>
@@ -93,6 +93,7 @@
         <Setter Property="Foreground" Value="{StaticResource JastriAccentBrush}"/>
     </Style>
 
+    <!-- wrap switch visibility -->
     <Style Selector="Border.listRow ToggleButton.rowAction">
         <Setter Property="Opacity" Value="0"/>
     </Style>
@@ -106,7 +107,7 @@
         <Setter Property="Opacity" Value="1"/>
     </Style>
 
-    <!-- The full-width bar of one object row in the list overview. -->
+    <!-- object row bar in the list overview -->
     <Style Selector="Button.itemBar">
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
@@ -124,7 +125,7 @@
         <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
     </Style>
 
-    <!-- The thin bar list on the left of a list's split view. -->
+    <!-- item list, left of the split view -->
     <Style Selector="ListBox.itemList">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Padding" Value="0"/>
@@ -144,14 +145,14 @@
         <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
     </Style>
 
-    <!-- The open row on the right of a list's split view. -->
+    <!-- open item pane, right of the split view -->
     <Style Selector="Border.detailPane">
         <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
         <Setter Property="BorderThickness" Value="1,0,0,0"/>
         <Setter Property="Padding" Value="14,0,0,0"/>
     </Style>
 
-    <!-- The card that holds a primitive list. -->
+    <!-- primitive list card -->
     <Style Selector="Border.listCard">
         <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
         <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
@@ -160,7 +161,7 @@
         <Setter Property="ClipToBounds" Value="True"/>
     </Style>
 
-    <!-- One row in the card. A thin line under each row divides it from the next. -->
+    <!-- one row in the card -->
     <Style Selector="Border.listRow">
         <Setter Property="BorderBrush" Value="{StaticResource JastriLineSoftBrush}"/>
         <Setter Property="BorderThickness" Value="0,0,0,1"/>
@@ -171,7 +172,7 @@
         <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
     </Style>
 
-    <!-- Row buttons hide until the pointer or focus is on the row. -->
+    <!-- row button visibility -->
     <Style Selector="Border.listRow StackPanel.rowActions">
         <Setter Property="Opacity" Value="0"/>
     </Style>
@@ -182,7 +183,7 @@
         <Setter Property="Opacity" Value="1"/>
     </Style>
 
-    <!-- An input inside a row draws no box of its own. -->
+    <!-- input inside a row, no box of its own -->
     <Style Selector="TextBox.field.inline">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="0"/>
@@ -205,7 +206,7 @@
         <Setter Property="BorderThickness" Value="0"/>
     </Style>
 
-    <!-- The Add row at the bottom of the card. -->
+    <!-- add row at the foot of the card -->
     <Style Selector="Button.listAdd">
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
         <Setter Property="HorizontalContentAlignment" Value="Left"/>

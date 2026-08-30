@@ -1,7 +1,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <!-- Primary font settings -->
+    <!-- fonts -->
     <FontFamily x:Key="JastriFontFamily">avares://Jastri/Assets/Fonts#IBM Plex Sans</FontFamily>
     <FontFamily x:Key="JastriMonoFontFamily">avares://Jastri/Assets/Fonts#IBM Plex Mono</FontFamily>
 
@@ -10,7 +10,7 @@
 
     <CornerRadius x:Key="JastriCornerRadius">6</CornerRadius>
 
-    <!-- Surfaces, back to front. A colour is only split out when the Fluent menu keys below reuse it. -->
+    <!-- surfaces, back to front -->
     <SolidColorBrush x:Key="JastriChromeBrush">#0f1013</SolidColorBrush>
     <SolidColorBrush x:Key="JastriPanelBrush">#16171b</SolidColorBrush>
     <Color x:Key="JastriSurface">#1d1f24</Color>
@@ -18,19 +18,19 @@
     <Color x:Key="JastriHover">#26282f</Color>
     <SolidColorBrush x:Key="JastriHoverBrush" Color="{StaticResource JastriHover}"/>
 
-    <!-- Dividers. -->
+    <!-- divider lines -->
     <Color x:Key="JastriLine">#2a2c33</Color>
     <SolidColorBrush x:Key="JastriLineBrush" Color="{StaticResource JastriLine}"/>
     <SolidColorBrush x:Key="JastriLineSoftBrush">#232529</SolidColorBrush>
 
-    <!-- Text, loudest first. -->
+    <!-- text, loudest first -->
     <Color x:Key="JastriText">#e9eaee</Color>
     <SolidColorBrush x:Key="JastriTextBrush" Color="{StaticResource JastriText}"/>
     <SolidColorBrush x:Key="JastriTextDimBrush">#878c99</SolidColorBrush>
     <Color x:Key="JastriTextFaint">#565b66</Color>
     <SolidColorBrush x:Key="JastriTextFaintBrush" Color="{StaticResource JastriTextFaint}"/>
 
-    <!-- Meaning. The soft pair is the same hue as a fill behind text. -->
+    <!-- accent, error, warning, success -->
     <SolidColorBrush x:Key="JastriAccentBrush">#4d9fff</SolidColorBrush>
     <SolidColorBrush x:Key="JastriAccentSoftBrush">#214d9fff</SolidColorBrush>
     <SolidColorBrush x:Key="JastriErrorBrush">#ff5d5d</SolidColorBrush>
@@ -39,7 +39,7 @@
     <SolidColorBrush x:Key="JastriWarningSoftBrush">#1ae8b93e</SolidColorBrush>
     <SolidColorBrush x:Key="JastriSuccessBrush">#43d17c</SolidColorBrush>
 
-    <!-- A dropdown body is drawn by Fluent from its own keys, so the palette is mapped onto them here. -->
+    <!-- Fluent menu flyout keys, mapped onto the palette -->
     <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="{StaticResource JastriSurface}"/>
     <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="{StaticResource JastriLine}"/>
     <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="{StaticResource JastriHover}"/>

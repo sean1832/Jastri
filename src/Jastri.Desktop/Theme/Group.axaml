@@ -8,10 +8,10 @@
         </Border>
     </Design.PreviewWith>
 
-    <!-- The whole control is redrawn, so no Fluent part can leak through. -->
+    <!-- group expander, fully retemplated -->
     <Style Selector="Expander.group">
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
-        <!-- Fluent sizes the Expander for its own header. Ours is smaller. -->
+        <!-- header size -->
         <Setter Property="MinHeight" Value="0"/>
         <Setter Property="MinWidth" Value="0"/>
         <Setter Property="Template">
@@ -39,7 +39,7 @@
                                             Padding="14,0">
                                         <StackPanel Orientation="Horizontal" Spacing="9"
                                                     VerticalAlignment="Center">
-                                            <!-- Chevron -->
+                                            <!-- chevron -->
                                             <Path Name="Caret"
                                                   Data="M 1 1 L 5 5 L 9 1"
                                                   Stroke="{StaticResource JastriTextFaintBrush}"
@@ -66,7 +66,7 @@
         </Setter>
     </Style>
 
-    <!-- The caret turns when the group opens. -->
+    <!-- chevron rotation -->
     <Style Selector="Expander.group /template/ ToggleButton#GroupHeader /template/ Path#Caret">
         <Setter Property="RenderTransform" Value="rotate(-90deg)"/>
         <Setter Property="Transitions">
@@ -79,12 +79,12 @@
         <Setter Property="RenderTransform" Value="rotate(0deg)"/>
     </Style>
 
-    <!-- The rule under the header shows only when the group is open. -->
+    <!-- rule under the header, open only -->
     <Style Selector="Expander.group:expanded /template/ ToggleButton#GroupHeader /template/ Border#HeaderRule">
         <Setter Property="BorderThickness" Value="0,0,0,1"/>
     </Style>
 
-    <!-- The group name. Louder than a field label, like the mockup. -->
+    <!-- group name -->
     <Style Selector="TextBlock.groupName">
         <Setter Property="FontSize" Value="12.5"/>
         <Setter Property="FontWeight" Value="SemiBold"/>

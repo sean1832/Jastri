@@ -3,15 +3,15 @@
     <Design.PreviewWith>
         <Border Padding="20" Background="{StaticResource JastriPanelBrush}">
             <StackPanel Spacing="12">
-                <!-- The popup content, shown flat so you can style it -->
+                <!-- popup content -->
                 <Calendar/>
-                <!-- The closed box, so you can check the pair together -->
+                <!-- closed box -->
                 <CalendarDatePicker Classes="field"/>
             </StackPanel>
         </Border>
     </Design.PreviewWith>
 
-    <!-- The card. Calendar pushes these into CalendarItem, so they must be set here. -->
+    <!-- calendar card -->
     <Style Selector="Calendar">
         <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
         <Setter Property="HeaderBackground" Value="{StaticResource JastriSurfaceBrush}"/>
@@ -21,7 +21,7 @@
         <Setter Property="FontFamily" Value="{StaticResource JastriFontFamily}"/>
     </Style>
 
-    <!-- The weekday row. Styled like the field labels. -->
+    <!-- weekday row -->
     <Style Selector="CalendarItem">
         <Setter Property="DayTitleTemplate">
             <Template>
@@ -36,19 +36,19 @@
         </Setter>
     </Style>
 
-    <!-- Square fills behind the grid. They hide the rounded corners, so clear them. -->
+    <!-- square fills behind the grid -->
     <Style Selector="CalendarItem /template/ Border#BackgroundLayer">
         <Setter Property="Background" Value="Transparent"/>
     </Style>
     <Style Selector="CalendarItem /template/ Grid#PART_YearView">
         <Setter Property="Background" Value="Transparent"/>
     </Style>
-    <!-- Clip the card to its radius, so nothing square can reach the corners. -->
+    <!-- card corner clip -->
     <Style Selector="CalendarItem /template/ Border">
         <Setter Property="ClipToBounds" Value="True"/>
     </Style>
 
-    <!-- The month name button and the two arrows in the header -->
+    <!-- header, month name and arrows -->
     <Style Selector="CalendarItem /template/ Button#PART_HeaderButton">
         <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
         <Setter Property="FontSize" Value="13"/>
@@ -59,7 +59,7 @@
         <Setter Property="Foreground" Value="{StaticResource JastriTextDimBrush}"/>
     </Style>
 
-    <!-- Day cells. Fluent fills every cell grey, so clear that. -->
+    <!-- day cells -->
      <Style Selector="CalendarDayButton">
          <Setter Property="Background" Value="Transparent"/>
          <Setter Property="MinWidth" Value="44"/>
@@ -68,15 +68,16 @@
          <Setter Property="FontSize" Value="13"/>
          <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
      </Style>
-    <!-- Root is the fill layer. It has no bound corner radius, so round it here. -->
+    <!-- day cell fill layer -->
     <Style Selector="CalendarDayButton /template/ Border#Root">
         <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
     </Style>
-    <!-- Border is the square 2px ring layer on top. Hide it for good. -->
+    <!-- day cell ring layer, hidden -->
     <Style Selector="CalendarDayButton /template/ Border#Border">
         <Setter Property="IsVisible" Value="False"/>
     </Style>
 
+    <!-- day cell hover and press -->
     <Style Selector="CalendarDayButton:pointerover /template/ Border#Root">
         <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
     </Style>
@@ -84,7 +85,7 @@
         <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
     </Style>
 
-    <!-- Days that belong to the month before or after -->
+    <!-- days outside the shown month -->
     <Style Selector="CalendarDayButton:inactive /template/ Border#Root">
         <Setter Property="Background" Value="Transparent"/>
     </Style>
@@ -92,7 +93,7 @@
         <Setter Property="Foreground" Value="{StaticResource JastriTextFaintBrush}"/>
     </Style>
 
-    <!-- Today. Accent text only. Fluent paints a solid accent block, so clear it. -->
+    <!-- today -->
     <Style Selector="CalendarDayButton:today /template/ Border#Root">
         <Setter Property="Background" Value="Transparent"/>
     </Style>
@@ -101,7 +102,7 @@
         <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
 
-    <!-- The selected day. Rounded soft accent fill. Must sit below :today to win. -->
+    <!-- selected day. Must stay below :today to win. -->
     <Style Selector="CalendarDayButton:selected /template/ Border#Root">
         <Setter Property="Background" Value="{StaticResource JastriAccentSoftBrush}"/>
     </Style>
@@ -110,7 +111,7 @@
         <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
 
-    <!-- Month and year cells in the zoomed out view. Same layers, same rules. -->
+    <!-- month and year cells, zoomed out view -->
      <Style Selector="CalendarButton">
          <Setter Property="Background" Value="Transparent"/>
          <Setter Property="MinWidth" Value="72"/>

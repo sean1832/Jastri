@@ -19,7 +19,7 @@
         </Border>
     </Design.PreviewWith>
 
-    <!-- Label row -->
+    <!-- label, required mark, hint and error text -->
     <Style Selector="TextBlock.fieldLabel">
         <Setter Property="FontSize" Value="11"/>
         <Setter Property="FontWeight" Value="Medium"/>
@@ -40,7 +40,7 @@
         <Setter Property="Foreground" Value="{StaticResource JastriErrorBrush}"/>
     </Style>
     
-    <!-- TextBox -->
+    <!-- text box -->
     <Style Selector="TextBox.field">
         <Setter Property="MinHeight" Value="30"/>
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
@@ -53,7 +53,7 @@
         <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
     </Style>
     
-    <!-- TextBox - Multiline -->
+    <!-- multiline text box -->
     <Style Selector="TextBox.field.multiline">
         <Setter Property="MinHeight" Value="88"/>
         <Setter Property="MaxHeight" Value="320"/>
@@ -63,7 +63,7 @@
         <Setter Property="VerticalContentAlignment" Value="Top"/>
     </Style>
     
-     <!-- Fluent repaints its own border on hover and focus, so those states are set on the part. -->
+    <!-- text box hover, focus and error states -->
     <Style Selector="TextBox.field:pointerover /template/ Border#PART_BorderElement">
         <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
         <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
@@ -76,8 +76,7 @@
         <Setter Property="BorderBrush" Value="{StaticResource JastriErrorBrush}"/>
     </Style>
     
-    <!-- Numerics -->
-    <!-- The number spinner. -->
+    <!-- number spinner -->
     <Style Selector="NumericUpDown.field">
         <Setter Property="MinHeight" Value="30"/>
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
@@ -91,13 +90,13 @@
         <Setter Property="BorderBrush" Value="{StaticResource JastriErrorBrush}"/>
     </Style>
     
-    <!-- The on or off switch. Its label sits inside it. -->
+    <!-- check box, label inside -->
     <Style Selector="CheckBox.field">
         <Setter Property="MinHeight" Value="30"/>
         <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
     </Style>
     
-    <!-- Choice Fields (dropdown) -->
+    <!-- dropdown -->
     <Style Selector="ComboBox.field">
         <Setter Property="MinHeight" Value="30"/>
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
@@ -113,8 +112,7 @@
         <Setter Property="BorderBrush" Value="{StaticResource JastriErrorBrush}"/>
     </Style>
     
-    <!-- Datetime Fields (calendar and clock) -->
-    <!-- Fluent builds the calendar from a text box, so it can match the other fields. -->
+    <!-- date picker -->
     <Style Selector="CalendarDatePicker.field">
         <Setter Property="Width" Value="170"/>
         <Setter Property="MinHeight" Value="30"/>
@@ -126,7 +124,7 @@
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
     </Style>
-    <!-- Fluent repaints its own box on hover, focus and error, so those states are set on the part. -->
+    <!-- date picker box states -->
     <Style Selector="CalendarDatePicker.field /template/ Border#Background">
         <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
         <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
@@ -146,14 +144,14 @@
         <Setter Property="Foreground" Value="{StaticResource JastriTextFaintBrush}"/>
     </Style>
     
-    <!-- The clock. A plain box, so it matches every other field. -->
+    <!-- clock box -->
     <Style Selector="TextBox.field.clock">
         <Setter Property="Width" Value="86"/>
         <Setter Property="HorizontalAlignment" Value="Left"/>
         <Setter Property="TextAlignment" Value="Center"/>
     </Style>
     
-    <!-- The on or off switch. A track with a thumb that slides. -->
+    <!-- toggle switch, track and thumb -->
     <Style Selector="ToggleButton.toggle">
         <Setter Property="Width" Value="34"/>
         <Setter Property="Height" Value="18"/>
@@ -208,7 +206,7 @@
         <Setter Property="Fill" Value="White"/>
     </Style>
     
-    <!-- The colour swatch. Clicking it opens the picker. -->
+    <!-- colour swatch button, opens the picker -->
     <Style Selector="Button.swatch">
         <Setter Property="Width" Value="30"/>
         <Setter Property="Height" Value="30"/>
@@ -219,7 +217,7 @@
         <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
         <Setter Property="BorderThickness" Value="1"/>
     </Style>
-    <!-- Fluent repaints the button on hover and press, so the checkerboard is kept on the part. -->
+    <!-- swatch checkerboard and hover -->
     <Style Selector="Button.swatch /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource ColorControlCheckeredBackgroundBrush}"/>
         <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
@@ -234,7 +232,7 @@
         <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
     </Style>
     
-    <!-- The image thumbnail. Clicking it shows the picture full size. -->
+    <!-- image thumbnail button, opens the preview -->
     <Style Selector="Button.thumbnail">
         <Setter Property="Width" Value="44"/>
         <Setter Property="Height" Value="30"/>
@@ -255,7 +253,7 @@
         <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
     </Style>
 
-    <!-- The Browse button beside a path box. -->
+    <!-- browse button beside a path box -->
     <Style Selector="Button.browse">
         <Setter Property="MinHeight" Value="30"/>
         <Setter Property="Padding" Value="12,0"/>
@@ -274,7 +272,7 @@
         <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
     </Style>
     
-    <!-- The wrap switch beside the label. -->
+    <!-- wrap switch beside the label -->
     <Style Selector="ToggleButton.wrapToggle">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="0"/>
@@ -299,18 +297,16 @@
     <Style Selector="ToggleButton.wrapToggle:checked">
         <Setter Property="Foreground" Value="{StaticResource JastriAccentBrush}"/>
     </Style>
-    <!-- Design mode frame. Holds the field, tints when a drop would land inside it. -->
+    <!-- design mode frame around a field -->
     <Style Selector="Border.designFrame">
         <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
     </Style>
-    <!-- The padding is what the dashed edge draws around, so the edge needs no negative margin. -->
-    <!-- Transparent, not empty, or the pointer would fall through the gaps between the fields
-         inside a group and the group would light only on its header. -->
+    <!-- active frame padding and hit area -->
     <Style Selector="Border.designFrame.on">
         <Setter Property="Padding" Value="5"/>
         <Setter Property="Background" Value="Transparent"/>
     </Style>
-    <!-- A dashed edge on every draggable unit says the shape is what you edit now. -->
+    <!-- dashed edge on a draggable unit -->
     <Style Selector="Rectangle.designEdge">
         <Setter Property="Stroke" Value="{StaticResource JastriLineBrush}"/>
         <Setter Property="StrokeThickness" Value="1"/>
@@ -319,16 +315,14 @@
         <Setter Property="RadiusY" Value="6"/>
         <Setter Property="IsHitTestVisible" Value="False"/>
     </Style>
-    <!-- The slot under the pointer brightens its edge and its handle, so the unit a drag would
-         pick up is named before the press. The slot carries the state, because the shield sits
-         over the frame and the edge takes no pointer of its own. -->
+    <!-- hovered slot edge and handle -->
     <Style Selector="fields|FieldSlot:pointerover > Rectangle.designEdge">
         <Setter Property="Stroke" Value="{StaticResource JastriTextDimBrush}"/>
     </Style>
     <Style Selector="fields|FieldSlot:pointerover > TextBlock.grip">
         <Setter Property="Foreground" Value="{StaticResource JastriTextDimBrush}"/>
     </Style>
-    <!-- The Into drop lights the whole group, because a line cannot say inside. -->
+    <!-- drop into a group -->
     <Style Selector="Border.designFrame.dropInto">
         <Setter Property="Background" Value="{StaticResource JastriAccentSoftBrush}"/>
     </Style>
@@ -336,7 +330,7 @@
         <Setter Property="Stroke" Value="{StaticResource JastriAccentBrush}"/>
         <Setter Property="StrokeThickness" Value="1.5"/>
     </Style>
-    <!-- Values are read only while arranging. Only a leaf dims, so nested opacity cannot stack. -->
+    <!-- leaf values dim while arranging -->
     <Style Selector="Border.designFrame.leaf TextBox">
         <Setter Property="Opacity" Value="0.45"/>
     </Style>
@@ -355,12 +349,12 @@
     <Style Selector="Border.designFrame.leaf CalendarDatePicker">
         <Setter Property="Opacity" Value="0.45"/>
     </Style>
-    <!-- The shield takes the pointer, so an input never eats a drag. -->
+    <!-- drag shield over a field -->
     <Style Selector="Border.shield">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Cursor" Value="Hand"/>
     </Style>
-    <!-- The grab handle, in the margin beside the frame. -->
+    <!-- grab handle beside the frame -->
     <Style Selector="TextBlock.grip">
         <Setter Property="Text" Value="&#x22EE;&#x22EE;"/>
         <Setter Property="Foreground" Value="{StaticResource JastriTextFaintBrush}"/>
@@ -370,8 +364,7 @@
         <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="IsHitTestVisible" Value="False"/>
     </Style>
-    <!-- One mark for the whole form, placed by the view. Nothing reflows to show it.
-         The height is what the view centres on the gap, so it lives here alone. -->
+    <!-- drop mark, one per form, placed by the view -->
     <Style Selector="Panel.dropMark">
         <Setter Property="Height" Value="18"/>
     </Style>
@@ -380,7 +373,7 @@
         <Setter Property="CornerRadius" Value="1"/>
         <Setter Property="Background" Value="{StaticResource JastriAccentBrush}"/>
     </Style>
-    <!-- The pill names the object the drop lands in, because a line alone cannot say where. -->
+    <!-- drop target pill -->
     <Style Selector="Border.dropPill">
         <Setter Property="Background" Value="{StaticResource JastriAccentBrush}"/>
         <Setter Property="CornerRadius" Value="999"/>

@@ -118,7 +118,7 @@
         <Setter Property="Background" Value="{StaticResource JastriAccentBrush}"/>
     </Style>
     
-    <!-- Caption buttons (minimize, maximize, close)-->
+    <!-- caption buttons, minimise maximise close -->
     <Style Selector="Button.caption">
         <Setter Property="Width" Value="44"/>
         <Setter Property="Height" Value="42"/>

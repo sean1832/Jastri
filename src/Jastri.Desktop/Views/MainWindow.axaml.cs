@@ -512,6 +512,40 @@ public partial class MainWindow : Window
         Shell?.ActiveDocument?.RemoveField();
     }
 
+    private void OnAddChoice(object? sender, RoutedEventArgs e)
+    {
+        Shell?.ActiveDocument?.Settings?.AddChoice();
+    }
+
+    private void OnRemoveChoice(object? sender, RoutedEventArgs e)
+    {
+        if (Choice(sender) is not { } choice)
+            return;
+        Shell?.ActiveDocument?.Settings?.RemoveChoice(choice);
+    }
+
+    private void OnMoveChoiceUp(object? sender, RoutedEventArgs e)
+    {
+        if (Choice(sender) is not { } choice)
+            return;
+        Shell?.ActiveDocument?.Settings?.MoveChoiceUp(choice);
+    }
+
+    private void OnMoveChoiceDown(object? sender, RoutedEventArgs e)
+    {
+        if (Choice(sender) is not { } choice)
+            return;
+        Shell?.ActiveDocument?.Settings?.MoveChoiceDown(choice);
+    }
+
+    // A row button carries its own value, so the pressed one names which value the panel acts on.
+    private static ChoiceValueViewModel? Choice(object? sender)
+    {
+        if (sender is not Button button)
+            return null;
+        return button.DataContext as ChoiceValueViewModel;
+    }
+
     private void OnMoveFieldUp(object? sender, RoutedEventArgs e)
     {
         Shell?.ActiveDocument?.MoveFieldUp();

@@ -360,11 +360,61 @@
                                                                           ItemsSource="{Binding WidgetChoices}"
                                                                           SelectedIndex="{Binding WidgetIndex}"/>
                                                             </StackPanel>
+                                                            <!-- value list, empty means a plain text field -->
+                                                            <StackPanel Spacing="6" IsVisible="{Binding ShowChoices}">
+                                                                <TextBlock Classes="fieldLabel" Text="Values"/>
+                                                                <Border Classes="listCard">
+                                                                    <StackPanel>
+                                                                        <ItemsControl ItemsSource="{Binding Choices}">
+                                                                            <ItemsControl.ItemTemplate>
+                                                                                <DataTemplate x:DataType="vm:ChoiceValueViewModel">
+                                                                                    <Border Classes="listRow">
+                                                                                        <Grid ColumnDefinitions="*,Auto">
+                                                                                            <TextBox Classes="field inline" VerticalAlignment="Center"
+                                                                                                     Text="{Binding Text, UpdateSourceTrigger=LostFocus}"/>
+                                                                                            <StackPanel Grid.Column="1" Classes="rowActions"
+                                                                                                        Orientation="Horizontal" Spacing="2"
+                                                                                                        VerticalAlignment="Center">
+                                                                                                <Button Classes="rowAction" Click="OnMoveChoiceUp" ToolTip.Tip="Move up">
+                                                                                                    <LucideIcon Kind="ArrowUp" Size="13"/>
+                                                                                                </Button>
+                                                                                                <Button Classes="rowAction" Click="OnMoveChoiceDown" ToolTip.Tip="Move down">
+                                                                                                    <LucideIcon Kind="ArrowDown" Size="13"/>
+                                                                                                </Button>
+                                                                                                <Button Classes="rowAction danger" Click="OnRemoveChoice" ToolTip.Tip="Remove">
+                                                                                                    <LucideIcon Kind="Trash2" Size="13"/>
+                                                                                                </Button>
+                                                                                            </StackPanel>
+                                                                                        </Grid>
+                                                                                    </Border>
+                                                                                </DataTemplate>
+                                                                            </ItemsControl.ItemTemplate>
+                                                                        </ItemsControl>
+                                                                        <Button Classes="listAdd" Click="OnAddChoice">
+                                                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                                                <LucideIcon Kind="Plus" Size="14"/>
+                                                                                <TextBlock Text="Add value"/>
+                                                                            </StackPanel>
+                                                                        </Button>
+                                                                    </StackPanel>
+                                                                </Border>
+                                                                <TextBlock Classes="hint" TextWrapping="Wrap"
+                                                                           Text="No values makes a plain text field."/>
+                                                            </StackPanel>
                                                             <!-- default value -->
                                                             <StackPanel Spacing="6" IsVisible="{Binding ShowDefault}">
                                                                 <TextBlock Classes="fieldLabel" Text="Default"/>
                                                                 <TextBox Classes="field" PlaceholderText="No default"
                                                                          Text="{Binding Default, UpdateSourceTrigger=LostFocus}"/>
+                                                            </StackPanel>
+                                                            <!-- default picked from the value list -->
+                                                            <StackPanel Spacing="6" IsVisible="{Binding ShowDefaultChoice}">
+                                                                <TextBlock Classes="fieldLabel" Text="Default"/>
+                                                                <ComboBox Classes="field" HorizontalAlignment="Stretch"
+                                                                          ItemsSource="{Binding DefaultChoices}"
+                                                                          SelectedItem="{Binding Default}"/>
+                                                                <TextBlock Classes="hint" TextWrapping="Wrap"
+                                                                           Text="The blank row means no default."/>
                                                             </StackPanel>
                                                             <!-- number bounds -->
                                                             <StackPanel Spacing="6" IsVisible="{Binding ShowBounds}">

@@ -13,6 +13,9 @@
 - A limit the build enforces is a separate case. Name the analyser rule, never repeat its number in prose.
 - Body text is bullet rules, one rule per bullet.
 
+## Debug
+- If Avalonia previewer prevent launching the app, kill it.
+
 ## Codebase
 - Uses Avalonia 12.1.1
 

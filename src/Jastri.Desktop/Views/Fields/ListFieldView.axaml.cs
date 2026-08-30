@@ -112,11 +112,39 @@ public partial class ListFieldView : UserControl
         Find<DocumentViewModel>(button)?.ToggleRowName(field.Pointer);
     }
 
-    // Zooming replaces the whole form, so the document view model owns the move.
-    private void OnZoomItem(object? sender, RoutedEventArgs e)
+    // A bar inside a row folds its fields open under it, and picking the open one closes it again.
+    private void OnPickRow(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button button || button.DataContext is not FieldViewModel item)
             return;
+        ListFieldViewModel? list = Find<ListFieldViewModel>(button);
+        if (list is null)
+            return;
+
+        // no fold fits this deep, so the bar does the only thing left that shows the row
+        if (list.IsTooDeep)
+        {
+            Find<DocumentViewModel>(button)?.ZoomTo(item.Pointer);
+            return;
+        }
+
+        if (ReferenceEquals(list.SelectedItem, item))
+        {
+            list.SelectedItem = null;
+            return;
+        }
+
+        list.SelectedItem = item;
+    }
+
+    // Diving replaces the whole form, so the document view model owns the move.
+    private void OnDiveItem(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.DataContext is not FieldViewModel item)
+            return;
+
+        // the button sits inside the bar, and Click bubbles, so the bar must not also pick the row
+        e.Handled = true;
         Find<DocumentViewModel>(button)?.ZoomTo(item.Pointer);
     }
 

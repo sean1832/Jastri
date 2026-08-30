@@ -10,22 +10,27 @@
       <Panel Grid.Column="0">
         <StackPanel Classes="stack">
             <StackPanel Spacing="4">
-                <!-- breadcrumb -->
-                <ItemsControl ItemsSource="{Binding Crumbs}" IsVisible="{Binding IsZoomed}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Orientation="Horizontal" Spacing="1"/>
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:CrumbViewModel">
-                            <StackPanel Orientation="Horizontal" Spacing="1">
-                                <Button Classes="crumb" Content="{Binding Label}" Click="OnCrumbClick"/>
-                                <TextBlock Classes="crumbSep" Text="/" IsVisible="{Binding HasNext}"/>
-                            </StackPanel>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <!-- breadcrumb, with the step back up in front of it -->
+                <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding IsZoomed}">
+                    <Button Classes="crumbUp" Click="OnGoUp" ToolTip.Tip="Up one level (Alt+Left)">
+                        <LucideIcon Kind="ArrowLeft" Size="13"/>
+                    </Button>
+                    <ItemsControl ItemsSource="{Binding Crumbs}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" Spacing="1"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:CrumbViewModel">
+                                <StackPanel Orientation="Horizontal" Spacing="1">
+                                    <Button Classes="crumb" Content="{Binding Label}" Click="OnCrumbClick"/>
+                                    <TextBlock Classes="crumbSep" Text="/" IsVisible="{Binding HasNext}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
 
                 <!-- heading, pointer chip and file name -->
                 <StackPanel Orientation="Horizontal" Spacing="12">

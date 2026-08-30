@@ -233,25 +233,23 @@ A structural change rebuilds the child view models of that array or object only.
 
 ### Form depth
 
-The form has no depth limit. One rule bounds it instead.
-
 - An object shows inline as a folding group, at any depth.
 - An array of scalars shows inline as rows, at any depth.
-- An array of objects shows one row per item. Opening a row replaces the form with the
-  fields of that item.
-- Indent stops growing past the third level. A deeper group uses a heading and a rule.
-
-Two repeated sub-forms are therefore never on screen together. A deeply nested schema
-cannot produce a form nobody can read, so no arbitrary level cap is needed.
+- An array of objects shows one row per item. The top list of a page opens its picked row in a
+  detail pane beside the rows. A list inside a row folds its picked row open under the bar.
+- Indent stops growing past the third level, and so do the rows. A list whose rows sit deeper
+  draws its bars and no fields, and a bar there opens the row on a page of its own.
+- A pick never leaves the page. A control on the row bar dives, and only that.
 
 `DocumentViewModel` holds the pointer the form is showing, empty for the root. A breadcrumb
-above the form walks back up. The explorer tree sets the same pointer, so navigation needs
-no second mechanism.
+above the form walks back up, and a step beside it takes the page above. The explorer tree
+reads the same pointer, so navigation needs no second mechanism.
 
 `Reveal` drives that rule from a pointer instead of a click. It returns to the root and walks
-down: groups unfold, an object list opens the row in its detail pane, and a list that needs a
-page of its own zooms to the row and the walk starts again from there. A problem row and an
-explorer node both call it, so there is one way to put a field on screen.
+down: groups unfold, a list opens the row that holds the field, and a row too deep to fold
+takes a page of its own with the walk starting again from there. A problem row calls it, so a
+broken rule always lands on its field. An explorer pick calls `RevealOnPage`, which is the same
+walk with the dive left out.
 
 ### Explorer tree
 
@@ -260,7 +258,8 @@ The tree shows the file, not the schema, so a key no schema describes still gets
 - A row is built from the DOM and re-reads its own value, the same way a field does.
 - A scalar edit refreshes one row. Anything that changes the shape rebuilds the tree.
 - Which rows are open is held by pointer, so a rebuild keeps the shape the user left.
-- Picking a row calls `Reveal`, so the tree and the problems panel share one way to navigate.
+- Picking a row opens its field on the page the row is already on, and climbs when the field
+  sits above that page. A row of an object list carries its own dive, because a pick never dives.
 - A broken rule marks its row, from the same list the problems panel is built from.
 - The eye writes `x-hidden` in the schema. Only an object key carries one, because an array
   row shares the item schema and hiding it would hide every row.

@@ -596,6 +596,37 @@
         <Setter Property="Stroke" Value="{StaticResource JastriTextFaintBrush}"/>
         <Setter Property="StrokeThickness" Value="1.2"/>
     </Style>
+
+    <!-- node dive, shown on the rows of a list -->
+    <Style Selector="Button.nodeDive">
+        <Setter Property="Width" Value="18"/>
+        <Setter Property="Height" Value="18"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Margin" Value="2,0,2,0"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextFaintBrush}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Opacity" Value="0"/>
+    </Style>
+    <Style Selector="Button.nodeDive /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="CornerRadius" Value="3"/>
+    </Style>
+    <Style Selector="Button.nodeDive:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriLineBrush}"/>
+    </Style>
+    <Style Selector="Button.node:pointerover Button.nodeDive">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="Button.node.selected Button.nodeDive">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
     <Style Selector="Button.node.off StackPanel.nodeText">
         <Setter Property="Opacity" Value="0.4"/>
     </Style>
@@ -649,6 +680,27 @@
         <Setter Property="FontSize" Value="10"/>
         <Setter Property="Opacity" Value="0.55"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <!-- step back up, in front of the crumbs -->
+    <Style Selector="Button.crumbUp">
+        <Setter Property="Width" Value="20"/>
+        <Setter Property="Height" Value="20"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="CornerRadius" Value="3"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.crumbUp /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextFaintBrush}"/>
+    </Style>
+    <Style Selector="Button.crumbUp:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriAccentBrush}"/>
     </Style>
     <!-- pointer path chip -->
     <Style Selector="Border.pointerChip">

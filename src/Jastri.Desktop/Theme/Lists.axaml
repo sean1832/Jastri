@@ -124,6 +124,11 @@
         <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
         <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
     </Style>
+    <!-- the bar of the row folded open below it -->
+    <Style Selector="Button.itemBar.open /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
+    </Style>
 
     <!-- item list, left of the split view -->
     <Style Selector="ListBox.itemList">
@@ -150,6 +155,14 @@
         <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
         <Setter Property="BorderThickness" Value="1,0,0,0"/>
         <Setter Property="Padding" Value="14,0,0,0"/>
+    </Style>
+
+    <!-- the fields of a row folded open under its bar -->
+    <Style Selector="Border.foldPane">
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
+        <Setter Property="BorderThickness" Value="1,0,0,0"/>
+        <Setter Property="Margin" Value="10,2,0,8"/>
+        <Setter Property="Padding" Value="14,4,0,0"/>
     </Style>
 
     <!-- primitive list card -->

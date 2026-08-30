@@ -429,6 +429,21 @@ public partial class MainWindow : Window
         return null;
     }
 
+    // A pick stays on the page, so this is the only tree control that opens a row on its own page.
+    private void OnNodeDive(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.DataContext is not TreeNodeViewModel node)
+            return;
+
+        DocumentViewModel? form = Shell?.ActiveDocument;
+        if (form is null)
+            return;
+
+        e.Handled = true;
+        form.DiveNode(node);
+        ScrollToField(node.Pointer);
+    }
+
     // The caret sits inside the row, so a click on it must not also pick the row.
     private void OnNodeToggle(object? sender, RoutedEventArgs e)
     {
@@ -619,6 +634,7 @@ public partial class MainWindow : Window
         {
             case Key.Up: OnMoveFieldUp(sender, e); break; // alt+up
             case Key.Down: OnMoveFieldDown(sender, e); break; // alt+down
+            case Key.Left: Shell?.ActiveDocument?.GoUp(); break; // alt+left
             default: return;
         }
 

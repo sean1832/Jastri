@@ -115,7 +115,11 @@
                                                Text="{Binding Pointer, Converter={x:Static fields:FieldConverters.PointerIndex}}"/>
                                     <TextBlock Grid.Column="1" Margin="10,0" VerticalAlignment="Center"
                                                TextTrimming="CharacterEllipsis" Text="{Binding RowName}"/>
-                                    <LucideIcon Grid.Column="2" Kind="ChevronRight" Size="14"/>
+                                    <!-- the bar picks the row, and only this dives into it -->
+                                    <Button Grid.Column="2" Classes="rowAction" Click="OnDiveItem"
+                                            ToolTip.Tip="Open on its own page">
+                                        <LucideIcon Kind="ArrowRight" Size="13"/>
+                                    </Button>
                                 </Grid>
                             </Button>
                         </DataTemplate>
@@ -129,8 +133,9 @@
                 </Button>
             </StackPanel>
             
-            <!-- Zoomed in: a second split pane will not fit, so a bar opens its row on its own page. -->
-            <StackPanel Spacing="6" IsVisible="{Binding ShowZoomBars}">
+            <!-- Inside a row: a second split pane will not fit, so a picked row folds open under its bar. -->
+            <StackPanel Spacing="6" IsVisible="{Binding ShowBars}">
+                <TextBlock Classes="hint" IsVisible="{Binding IsTooDeep}" Text="{Binding DepthNotice}"/>
                 <ItemsControl ItemsSource="{Binding Children}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
@@ -139,15 +144,29 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:GroupFieldViewModel">
-                            <Button Classes="itemBar" Click="OnZoomItem">
-                                <Grid ColumnDefinitions="Auto,*,Auto">
-                                    <TextBlock Classes="mono" VerticalAlignment="Center"
-                                               Text="{Binding Pointer, Converter={x:Static fields:FieldConverters.PointerIndex}}"/>
-                                    <TextBlock Grid.Column="1" Margin="10,0" VerticalAlignment="Center"
-                                               TextTrimming="CharacterEllipsis" Text="{Binding RowName}"/>
-                                    <LucideIcon Grid.Column="2" Kind="ArrowRight" Size="14"/>
-                                </Grid>
-                            </Button>
+                            <StackPanel Spacing="6">
+                                <Button Classes="itemBar" Classes.open="{Binding IsOpen}" Click="OnPickRow">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <TextBlock Classes="mono" VerticalAlignment="Center"
+                                                   Text="{Binding Pointer, Converter={x:Static fields:FieldConverters.PointerIndex}}"/>
+                                        <TextBlock Grid.Column="1" Margin="10,0" VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis" Text="{Binding RowName}"/>
+                                        <Button Grid.Column="2" Classes="rowAction" Click="OnDiveItem"
+                                                ToolTip.Tip="Open on its own page">
+                                            <LucideIcon Kind="ArrowRight" Size="13"/>
+                                        </Button>
+                                    </Grid>
+                                </Button>
+                                <Border Classes="foldPane" IsVisible="{Binding IsOpen}">
+                                    <ItemsControl ItemsSource="{Binding Children}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Spacing="15"/>
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+                                </Border>
+                            </StackPanel>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
@@ -197,6 +216,9 @@
                                     </Button>
                                     <Button Classes="rowAction danger" Click="OnDeleteItem" ToolTip.Tip="Remove">
                                         <LucideIcon Kind="Trash2" Size="13"/>
+                                    </Button>
+                                    <Button Classes="rowAction" Click="OnDiveItem" ToolTip.Tip="Open on its own page">
+                                        <LucideIcon Kind="ArrowRight" Size="13"/>
                                     </Button>
                                 </StackPanel>
                                 <Button Classes="rowAction" Click="OnCloseDetail" ToolTip.Tip="Back to overview">

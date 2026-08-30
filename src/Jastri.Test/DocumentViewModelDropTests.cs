@@ -378,7 +378,7 @@ public class DocumentViewModelDropTests
         Assert.True(list.ShowTemplate);
         Assert.False(list.ShowOverview);
         Assert.False(list.IsSplit);
-        Assert.False(list.ShowZoomBars);
+        Assert.False(list.ShowBars);
         Assert.Equal("/servers/0", list.TemplateRow!.Pointer);
         Assert.False(list.NeedsRow);
     }

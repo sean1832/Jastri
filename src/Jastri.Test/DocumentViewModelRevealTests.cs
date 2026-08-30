@@ -7,7 +7,7 @@ namespace Jastri.Test;
 public class DocumentViewModelRevealTests
 {
     // servers is an array of objects, so it takes the one split pane at the root.
-    // Each row holds ports, a second array of objects, which therefore opens on its own page.
+    // Each row holds ports, a second array of objects, which therefore folds its rows open instead.
     private const string SchemaJson = """
         {
           "type": "object",
@@ -93,40 +93,29 @@ public class DocumentViewModelRevealTests
     }
 
     [Fact]
-    public void Reveal_AFieldInANestedRow_ZoomsToThatRow()
+    public void Reveal_AFieldInANestedRow_StaysOnThePage()
     {
         using DocumentViewModel form = Sample();
 
         form.Reveal("/servers/1/ports/0/number");
 
-        // a second split pane will not fit, so the nested row takes the whole page
-        Assert.Equal("/servers/1/ports/0", form.CurrentPointer);
-        Assert.Equal("ssh", form.LeafLabel);
+        // the nested row folds open under its bar, so nothing has to leave the page
+        Assert.Equal("", form.CurrentPointer);
+        Assert.Empty(form.Crumbs);
     }
 
     [Fact]
-    public void Reveal_AFieldInANestedRow_PutsThatRowsFieldsOnThePage()
+    public void Reveal_AFieldInANestedRow_FoldsThatRowOpen()
     {
         using DocumentViewModel form = Sample();
 
         form.Reveal("/servers/1/ports/0/number");
 
-        Assert.Equal(2, form.Fields.Count);
-        Assert.Equal("/servers/1/ports/0/label", form.Fields[0].Pointer);
-        Assert.Equal("/servers/1/ports/0/number", form.Fields[1].Pointer);
-    }
+        var servers = (ListFieldViewModel)form.Fields[1];
+        var ports = (ListFieldViewModel)servers.SelectedItem!.Children[1];
 
-    [Fact]
-    public void Reveal_AFieldInANestedRow_LeavesEveryStepAboveInTheTrail()
-    {
-        using DocumentViewModel form = Sample();
-
-        form.Reveal("/servers/1/ports/0/number");
-
-        Assert.Equal(2, form.Crumbs.Count);
-        Assert.Equal("", form.Crumbs[0].Pointer);
-        Assert.Equal("/servers/1", form.Crumbs[1].Pointer);
-        Assert.Equal("web-02", form.Crumbs[1].Label);
+        Assert.Equal("/servers/1/ports/0", ports.SelectedItem?.Pointer);
+        Assert.True(((GroupFieldViewModel)ports.SelectedItem!).IsOpen);
     }
 
     [Fact]

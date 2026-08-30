@@ -278,11 +278,11 @@ public class BreadcrumbTests
 
         Assert.True(products.IsObjectList);
         Assert.True(products.ShowOverview);
-        Assert.False(products.IsZoomed);
+        Assert.False(products.FoldsRows);
     }
 
     [Fact]
-    public void ObjectList_InsideARow_ShowsBarsThatZoom()
+    public void ObjectList_InsideARow_ShowsBarsThatFoldOpen()
     {
         using DocumentViewModel form = Sample(out _);
         var products = (ListFieldViewModel)form.Fields[0];
@@ -290,13 +290,46 @@ public class BreadcrumbTests
         FieldViewModel row = products.Children[0];
         var variants = (ListFieldViewModel)row.Children[2];
 
-        Assert.True(variants.IsZoomed);
+        Assert.True(variants.FoldsRows);
+        Assert.True(variants.ShowBars);
+        Assert.True(variants.CanFold);
+        Assert.False(variants.IsTooDeep);
         Assert.False(variants.ShowOverview);
         Assert.False(variants.IsSplit);
     }
 
     [Fact]
-    public void ObjectList_AfterAZoom_GetsItsSplitPaneBack()
+    public void ObjectList_InsideARow_FoldsThePickedRowOpen()
+    {
+        using DocumentViewModel form = Sample(out _);
+        var products = (ListFieldViewModel)form.Fields[0];
+        var variants = (ListFieldViewModel)products.Children[0].Children[2];
+
+        var row = (GroupFieldViewModel)variants.Children[0];
+        variants.SelectedItem = row;
+
+        Assert.True(row.IsOpen);
+        Assert.Equal("", form.CurrentPointer);   // a pick never leaves the page
+    }
+
+    [Fact]
+    public void ObjectList_InsideARow_ClosesTheRowItHadOpen()
+    {
+        using DocumentViewModel form = Sample(out _);
+        var products = (ListFieldViewModel)form.Fields[0];
+        var variants = (ListFieldViewModel)products.Children[0].Children[2];
+
+        var first = (GroupFieldViewModel)variants.Children[0];
+        var second = (GroupFieldViewModel)variants.Children[1];
+        variants.SelectedItem = first;
+        variants.SelectedItem = second;
+
+        Assert.False(first.IsOpen);
+        Assert.True(second.IsOpen);
+    }
+
+    [Fact]
+    public void ObjectList_AfterADive_GetsItsSplitPaneBack()
     {
         using DocumentViewModel form = Sample(out _);
 
@@ -304,6 +337,6 @@ public class BreadcrumbTests
         var variants = (ListFieldViewModel)form.Fields[2];
 
         Assert.True(variants.ShowOverview);
-        Assert.False(variants.IsZoomed);
+        Assert.False(variants.FoldsRows);
     }
 }

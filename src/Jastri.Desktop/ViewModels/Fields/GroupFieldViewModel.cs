@@ -13,8 +13,9 @@ public sealed class GroupFieldViewModel : FieldViewModel, IDisposable
 {
     private readonly ObservableCollection<FieldViewModel> _children = [];
     private bool _isExpanded;
-    
-    private readonly bool _insideRow;
+    private bool _isOpen;
+
+    private readonly int _depth;
 
     public override IReadOnlyList<FieldViewModel> Children => _children;
 
@@ -27,11 +28,11 @@ public sealed class GroupFieldViewModel : FieldViewModel, IDisposable
     /// <param name="document">The document the group reads and writes.</param>
     /// <param name="schema">The rules for the group.</param>
     /// <param name="pointer">The JSON Pointer of the object.</param>
-    /// <param name="insideRow">True when the field sits inside a repeated row on this page.</param>
-    public GroupFieldViewModel(Document document, FieldSchema schema, string pointer, bool insideRow)
+    /// <param name="depth">How many object list rows on this page hold the group.</param>
+    public GroupFieldViewModel(Document document, FieldSchema schema, string pointer, int depth)
         : base(document, schema, pointer)
     {
-        _insideRow = insideRow;
+        _depth = depth;
         if (!JsonPointer.TryResolve(document.Root, pointer, out _))
             Write(new JsonObject()); // write an empty `{}`
         BuildChildren();
@@ -52,6 +53,22 @@ public sealed class GroupFieldViewModel : FieldViewModel, IDisposable
         }
     }
     
+    /// <summary>
+    /// True when the list holding this row folds its fields open under the bar.
+    /// </summary>
+    /// <remarks>Written by the list, because one row is open at a time.</remarks>
+    public bool IsOpen
+    {
+        get => _isOpen;
+        internal set
+        {
+            if (_isOpen == value)
+                return;
+            _isOpen = value;
+            RaisePropertyChanged();
+        }
+    }
+
     /// <summary>
     /// The name this row shows in a list bar. Empty when nothing in the row names it.
     /// </summary>
@@ -105,7 +122,7 @@ public sealed class GroupFieldViewModel : FieldViewModel, IDisposable
                 continue;
 
             string pointer = JsonPointer.Child(Pointer, child.Key);
-            FieldViewModel? field = FieldFactory.Create(Document, child, pointer, _insideRow);
+            FieldViewModel? field = FieldFactory.Create(Document, child, pointer, _depth);
             if (field == null)
                 continue;
             

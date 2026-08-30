@@ -26,7 +26,7 @@ public class GroupFieldViewModelTests
     private static GroupFieldViewModel Group(string dataJson, out Document document)
     {
         document = Document.Parse(dataJson, SchemaJson);
-        return new GroupFieldViewModel(document, document.Schema.Children[1], "/seo", insideRow: false);
+        return new GroupFieldViewModel(document, document.Schema.Children[1], "/seo", depth: 0);
     }
 
     // --- Children ---
@@ -79,7 +79,7 @@ public class GroupFieldViewModelTests
               }
             }
             """);
-        var group = new GroupFieldViewModel(document, document.Schema.Children[0], "/group", insideRow: false);
+        var group = new GroupFieldViewModel(document, document.Schema.Children[0], "/group", depth: 0);
 
         Assert.Equal(2, group.Children.Count);
         Assert.Equal("/group/shown", group.Children[0].Pointer);
@@ -178,7 +178,7 @@ public class GroupFieldViewModelTests
               }
             }
             """);
-        var group = new GroupFieldViewModel(document, document.Schema.Children[0], "/seo", insideRow: false);
+        var group = new GroupFieldViewModel(document, document.Schema.Children[0], "/seo", depth: 0);
 
         group.RefreshError();
 

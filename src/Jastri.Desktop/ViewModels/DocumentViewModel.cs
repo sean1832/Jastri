@@ -525,6 +525,18 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     }
     
     /// <summary>
+    /// Shows the page above this one. Does nothing at the root.
+    /// </summary>
+    public void GoUp()
+    {
+        if (Crumbs.Count == 0)
+            return;
+
+        // the crumbs are the pages above this one, so the last of them is the parent page
+        ZoomTo(Crumbs[^1].Pointer);
+    }
+
+    /// <summary>
     /// Opens the page, folds and rows needed to put one field on screen.
     /// </summary>
     /// <param name="pointer">The JSON Pointer of the field to show.</param>
@@ -538,7 +550,22 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
             ZoomTo(zoomTarget);
         }
     }
-    
+
+    /// <summary>
+    /// Opens the folds and rows that put one field on screen, without diving into a row.
+    /// </summary>
+    /// <param name="pointer">The JSON Pointer of the field to show.</param>
+    /// <remarks>Climbing to the page that holds the field is not a dive, so the walk still climbs.</remarks>
+    public void RevealOnPage(string pointer)
+    {
+        while (IsZoomed && !OnThisPage(pointer))
+        {
+            GoUp();
+        }
+
+        TryOpenPath(pointer, out _);
+    }
+
     /// <summary>
     /// Opens or closes one explorer row.
     /// </summary>
@@ -557,9 +584,21 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     {
         SelectField(node.Pointer);
         _tree.Select(node);
-        Reveal(node.Pointer);
+        RevealOnPage(node.Pointer);
     }
-    
+
+    /// <summary>
+    /// Marks one explorer row and opens its field on a page of its own.
+    /// </summary>
+    /// <param name="node">The row the user dived into.</param>
+    /// <remarks>The row becomes the page. Reveal would settle for a fold, which is not what was asked.</remarks>
+    public void DiveNode(TreeNodeViewModel node)
+    {
+        SelectField(node.Pointer);
+        _tree.Select(node);
+        ZoomTo(node.Pointer);
+    }
+
     /// <summary>
     /// Shows the authoring settings for one field.
     /// </summary>
@@ -733,10 +772,20 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         }
     }
 
+    // A page holds a pointer or it does not. "/products/1" is not the page of "/products/10".
+    private bool OnThisPage(string pointer)
+    {
+        if (_currentPointer.Length == 0)
+            return true;
+        if (!pointer.StartsWith(_currentPointer, StringComparison.Ordinal))
+            return false;
+        return pointer.Length == _currentPointer.Length || pointer[_currentPointer.Length] == '/';
+    }
+
     private bool TryOpenPath(string pointer, out string zoomTarget)
     {
         zoomTarget = "";
-        if (!pointer.StartsWith(_currentPointer, StringComparison.Ordinal))
+        if (!OnThisPage(pointer))
             return true;
 
         List<string> steps = [];
@@ -764,7 +813,8 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
             if (index + 1 >= steps.Count)
                 continue;   // the list is the target, so no row opens
 
-            if (list.IsZoomed)
+            // a row this deep has no fold to open in, so the walk has to dive
+            if (list.IsTooDeep)
             {
                 zoomTarget = steps[index + 1];
                 return false;

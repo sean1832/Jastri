@@ -16,6 +16,7 @@ public sealed class TreeNodeViewModel : ViewModelBase
     private bool _hasError;
     private bool _isHidden;
     private bool _showEye;
+    private bool _canDive;
     
     /// <summary>The JSON Pointer of the value this row shows.</summary>
     public string Pointer { get; }
@@ -128,6 +129,20 @@ public sealed class TreeNodeViewModel : ViewModelBase
         }
     }
     
+    /// <summary>True when the row is one row of an object list, so it opens on a page of its own.</summary>
+    /// <remarks>Nothing else has a page to dive to. A pick never dives.</remarks>
+    public bool CanDive
+    {
+        get => _canDive;
+        private set
+        {
+            if (_canDive == value)
+                return;
+            _canDive = value;
+            RaisePropertyChanged();
+        }
+    }
+
     /// <summary>True when the row offers the hide toggle.</summary>
     public bool ShowEye
     {
@@ -153,6 +168,7 @@ public sealed class TreeNodeViewModel : ViewModelBase
         HasChildren = value is JsonObject or JsonArray;
         Preview = Describe(value);
         IsHidden = CanHide && _document.FindSchema(Pointer)?.Hidden == true;
+        CanDive = !CanHide && value is JsonObject;   // an array holds it, and it holds fields
 
         return HasChildren != had;
     }

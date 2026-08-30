@@ -12,26 +12,53 @@ namespace Jastri.Desktop.ViewModels.Fields;
 /// </summary>
 public sealed class ListFieldViewModel : FieldViewModel, IDisposable
 {
+    // How many rows may hold one another on one page. Indent stops growing past the third level,
+    // so a fourth row folded open inside the third reads as a flat wall of fields.
+    private const int MaxRowDepth = 3;
+
     private readonly ObservableCollection<FieldViewModel> _items = [];
     private bool _isExpanded;
     private FieldViewModel? _selectedItem;
-    private readonly bool _insideRow;
+    private readonly int _depth;
 
     /// <inheritdoc/>
     public override IReadOnlyList<FieldViewModel> Children => _items;
 
     /// <inheritdoc/>
     protected override bool HostsFields => true;
-    
+
     /// <summary>
     /// True when the rows are objects, so the list shows bars that open a detail pane.
     /// </summary>
     public bool IsObjectList => Schema.Items?.Kind == FieldKind.Object;
 
     /// <summary>
-    /// True when a row opens on its own page, because a second split pane will not fit.
+    /// True when a picked row folds open under its bar, because a second split pane will not fit.
     /// </summary>
-    public bool IsZoomed => IsObjectList && _insideRow;
+    public bool FoldsRows => IsObjectList && _depth > 0;
+
+    /// <summary>
+    /// How many rows deep the rows of this list sit on this page. One at the top of a page.
+    /// </summary>
+    public int RowDepth => _depth + 1;
+
+    /// <summary>
+    /// True when no row can fold open here, so a bar dives into its row instead.
+    /// </summary>
+    public bool IsTooDeep => FoldsRows && RowDepth > MaxRowDepth;
+
+    /// <summary>
+    /// The line above bars that cannot fold open, empty when they can.
+    /// </summary>
+    public string DepthNotice
+    {
+        get
+        {
+            if (!IsTooDeep)
+                return "";
+            return $"{RowDepth} rows deep. A row opens on its own page.";
+        }
+    }
 
     /// <summary>
     /// True when the list shows one row template instead of its rows.
@@ -58,19 +85,24 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
     public bool NeedsRow => ShowTemplate && TemplateRow is null;
 
     /// <summary>
-    /// True when the list shows bars that open a row on its own page.
+    /// True when the list shows bars a row folds open under, or dives from when it is too deep.
     /// </summary>
-    public bool ShowZoomBars => IsZoomed && !ShowTemplate;
+    public bool ShowBars => FoldsRows && !ShowTemplate;
+
+    /// <summary>
+    /// True when a picked row folds open here.
+    /// </summary>
+    public bool CanFold => ShowBars && !IsTooDeep;
 
     /// <summary>
     /// True when an object row is open, so the list shows the split view.
     /// </summary>
-    public bool IsSplit => IsObjectList && !IsZoomed && !ShowTemplate && _selectedItem is not null;
+    public bool IsSplit => IsObjectList && !FoldsRows && !ShowTemplate && _selectedItem is not null;
 
     /// <summary>
     /// True when no object row is open, so the list shows full-width bars.
     /// </summary>
-    public bool ShowOverview => IsObjectList && !IsZoomed && !ShowTemplate && _selectedItem is null;
+    public bool ShowOverview => IsObjectList && !FoldsRows && !ShowTemplate && _selectedItem is null;
 
     /// <summary>
     /// The number of rows.
@@ -83,11 +115,11 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
     /// <param name="document">The document the list reads and writes.</param>
     /// <param name="schema">The rules for the list.</param>
     /// <param name="pointer">The JSON Pointer of the array.</param>
-    /// <param name="insideRow">True when the field sits inside a repeated row on this page.</param>
-    public ListFieldViewModel(Document document, FieldSchema schema, string pointer, bool insideRow)
+    /// <param name="depth">How many object list rows on this page hold the list.</param>
+    public ListFieldViewModel(Document document, FieldSchema schema, string pointer, int depth)
         : base(document, schema, pointer)
     {
-        _insideRow = insideRow;
+        _depth = depth;
         if (!JsonPointer.TryResolve(document.Root, pointer, out _))
             Write(new JsonArray());
 
@@ -100,7 +132,8 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
         RaisePropertyChanged(nameof(ShowTemplate));
         RaisePropertyChanged(nameof(TemplateRow));
         RaisePropertyChanged(nameof(NeedsRow));
-        RaisePropertyChanged(nameof(ShowZoomBars));
+        RaisePropertyChanged(nameof(ShowBars));
+        RaisePropertyChanged(nameof(CanFold));
         RaisePropertyChanged(nameof(IsSplit));
         RaisePropertyChanged(nameof(ShowOverview));
     }
@@ -118,6 +151,8 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
         }
     }
 
+    /// <summary>The row the list is showing the fields of, or null when none is open.</summary>
+    /// <remarks>One row is open at a time, in the split pane and in a fold alike.</remarks>
     public FieldViewModel? SelectedItem
     {
         get => _selectedItem;
@@ -125,7 +160,16 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
         {
             if (_selectedItem == value)
                 return;
+
+            if (_selectedItem is GroupFieldViewModel closing)
+                closing.IsOpen = false;
+
             _selectedItem = value;
+
+            // the bar folds open only where a fold fits. deeper, the pick still marks the row.
+            if (CanFold && value is GroupFieldViewModel opening)
+                opening.IsOpen = true;
+
             RaisePropertyChanged();
             RaisePropertyChanged(nameof(IsSplit));
             RaisePropertyChanged(nameof(ShowOverview));
@@ -229,7 +273,12 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
             }
 
             string pointer = JsonPointer.Child(Pointer, index.ToString(CultureInfo.InvariantCulture));
-            FieldViewModel? field = FieldFactory.Create(Document, items, pointer, IsObjectList || _insideRow);
+            // a row of objects is a level of its own, so what it holds counts one deeper
+            int depth = _depth;
+            if (IsObjectList)
+                depth++;
+
+            FieldViewModel? field = FieldFactory.Create(Document, items, pointer, depth);
             if (field is null)
                 continue;
 

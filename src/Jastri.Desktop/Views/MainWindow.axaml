@@ -149,6 +149,13 @@
                                                     Margin="{Binding Depth,
                                                              Converter={x:Static fields:FieldConverters.NodeIndent}}">
                                                 <DockPanel LastChildFill="True">
+                                                    <!-- a pick never leaves the page, so a row of a list dives from here -->
+                                                    <Button Classes="nodeDive" DockPanel.Dock="Right"
+                                                            Click="OnNodeDive"
+                                                            IsVisible="{Binding CanDive}"
+                                                            ToolTip.Tip="Open on its own page">
+                                                        <LucideIcon Kind="ArrowRight" Size="13"/>
+                                                    </Button>
                                                     <Button Classes="nodeEye" DockPanel.Dock="Right"
                                                             Click="OnNodeHide"
                                                             IsVisible="{Binding ShowEye}"

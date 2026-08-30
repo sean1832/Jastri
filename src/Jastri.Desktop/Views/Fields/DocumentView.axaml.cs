@@ -89,6 +89,13 @@ public partial class DocumentView : UserControl
         _leaveTimer.Tick += OnLeaveTick;
     }
 
+    // The step back up takes the page above this one.
+    private void OnGoUp(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is DocumentViewModel form)
+            form.GoUp();
+    }
+
     // A crumb jumps the form back up the path.
     private void OnCrumbClick(object? sender, RoutedEventArgs e)
     {

@@ -23,6 +23,7 @@ public partial class MainWindow : Window
 
     // What an open panel keeps, so the splitter can never crush one out of reach.
     private const double MinPanelHeight = 90;
+    private const string RepositoryUrl = "https://github.com/sean1832/Jastri";
 
     private static readonly GridLength Fill = new(1, GridUnitType.Star);
 
@@ -39,6 +40,9 @@ public partial class MainWindow : Window
         AddHandler(PointerWheelChangedEvent, OnPointerWheelChanged, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
 
+        // Bubble, so a focused text box keeps its own undo and caret keys.
+        KeyDown += OnShortcutKeyDown;
+
         // Tunnel, or the button would take the press and no drag could ever start.
         Palette.AddHandler(PointerPressedEvent, OnPalettePressed, RoutingStrategies.Tunnel);
         Palette.AddHandler(PointerMovedEvent, OnPaletteMoved, RoutingStrategies.Tunnel);
@@ -49,6 +53,19 @@ public partial class MainWindow : Window
 
     private void OnDockHeadClick(object? sender, RoutedEventArgs e)
     {
+        LayoutRightDock();
+    }
+
+    // The View menu drives the same headers the user can click, so the dock has one source of truth.
+    private void OnToggleSettingsPanel(object? sender, RoutedEventArgs e)
+    {
+        SettingsHead.IsChecked = SettingsHead.IsChecked != true;
+        LayoutRightDock();
+    }
+
+    private void OnToggleProblemsPanel(object? sender, RoutedEventArgs e)
+    {
+        ProblemsHead.IsChecked = ProblemsHead.IsChecked != true;
         LayoutRightDock();
     }
 
@@ -188,6 +205,20 @@ public partial class MainWindow : Window
 
         e.Handled = true;
         Shell?.CloseDocument(form);
+    }
+
+    private void OnCloseActiveTab(object? sender, RoutedEventArgs e)
+    {
+        ShellViewModel? shell = Shell;
+        if (shell?.ActiveDocument is not DocumentViewModel form)
+            return;
+
+        shell.CloseDocument(form);
+    }
+
+    private void OnExit(object? sender, RoutedEventArgs e)
+    {
+        Close();
     }
 
     private async Task PickAndSave(DocumentViewModel form)
@@ -395,6 +426,63 @@ public partial class MainWindow : Window
     {
         if (Shell is not null)
             Shell.IsDesignMode = true;
+    }
+
+    
+
+    private void OnDocumentation(object? sender, RoutedEventArgs e)
+    {
+        _ = Launcher.LaunchUriAsync(new Uri(RepositoryUrl));
+    }
+
+    private void OnReportIssue(object? sender, RoutedEventArgs e)
+    {
+        _ = Launcher.LaunchUriAsync(new Uri(RepositoryUrl + "/issues"));
+    }
+
+    // Every gesture shown in the menu bar is handled here. A menu item only draws its gesture text.
+    private void OnShortcutKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.F1 && e.KeyModifiers == KeyModifiers.None)
+        {
+            OnDocumentation(sender, e);
+            e.Handled = true;
+            return;
+        }
+
+        bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Control) && !e.KeyModifiers.HasFlag(KeyModifiers.Alt))
+        {
+            switch (e.Key)
+            {
+                case Key.N when !shift: OnNew(sender, e); break; // ctrl+N
+                case Key.O when !shift: OnOpen(sender, e); break; // ctrl+O
+                case Key.S when shift: OnSaveAs(sender, e); break; // ctrl+shift+S
+                case Key.S: OnSave(sender, e); break; // ctrl+S
+                case Key.W when !shift: OnCloseActiveTab(sender, e); break; // ctrl+W
+                case Key.Z when !shift: OnUndo(sender, e); break; // ctrl+Z
+                case Key.Y when !shift: OnRedo(sender, e); break; // ctrl+Y
+                case Key.D1 when !shift: OnEditMode(sender, e); break; // ctrl+1
+                case Key.D2 when !shift: OnDesignMode(sender, e); break; // ctrl+2
+                default: return;
+            }
+
+            e.Handled = true;
+            return;
+        }
+
+        if (e.KeyModifiers != KeyModifiers.Alt)
+            return;
+
+        switch (e.Key)
+        {
+            case Key.Up: OnMoveFieldUp(sender, e); break; // alt+up
+            case Key.Down: OnMoveFieldDown(sender, e); break; // alt+down
+            default: return;
+        }
+
+        e.Handled = true;
     }
 
     // A closed ComboBox moves its selection on the wheel. Tunnel runs before the control,

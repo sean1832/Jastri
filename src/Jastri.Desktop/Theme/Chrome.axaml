@@ -19,14 +19,34 @@
         <Setter Property="CornerRadius" Value="4"/>
         <Setter Property="Background" Value="{StaticResource JastriAccentBrush}"/>
     </Style>
-    <Style Selector="TextBlock.menu">
-        <Setter Property="Foreground" Value="{StaticResource JastriTextDimBrush}"/>
-        <Setter Property="Padding" Value="9,4"/>
+    <!-- The four dropdowns. Only the top level items are styled here. Fluent draws the popup
+         from the MenuFlyout keys in Tokens.axaml. -->
+    <Style Selector="Menu.appMenu">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Padding" Value="0"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
-    <Style Selector="TextBlock.menu:pointerover">
+    <Style Selector="Menu.appMenu > MenuItem">
+        <Setter Property="Foreground" Value="{StaticResource JastriTextDimBrush}"/>
+        <Setter Property="Padding" Value="9,4"/>
+        <Setter Property="CornerRadius" Value="4"/>
+    </Style>
+    <!-- Fluent paints the item state on the inner border, so the selector must reach it. -->
+    <Style Selector="Menu.appMenu > MenuItem /template/ Border#PART_LayoutRoot">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="CornerRadius" Value="4"/>
+    </Style>
+    <Style Selector="Menu.appMenu > MenuItem:pointerover /template/ Border#PART_LayoutRoot">
         <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
-        <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
+    </Style>
+    <Style Selector="Menu.appMenu > MenuItem:open /template/ Border#PART_LayoutRoot">
+        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
+    </Style>
+    <Style Selector="Menu.appMenu > MenuItem:pointerover /template/ ContentPresenter#PART_HeaderPresenter">
+        <Setter Property="TextBlock.Foreground" Value="{StaticResource JastriTextBrush}"/>
+    </Style>
+    <Style Selector="Menu.appMenu > MenuItem:open /template/ ContentPresenter#PART_HeaderPresenter">
+        <Setter Property="TextBlock.Foreground" Value="{StaticResource JastriTextBrush}"/>
     </Style>
 
     <!-- ===== Tab strip ===== -->
@@ -91,13 +111,6 @@
         <Setter Property="Fill" Value="{StaticResource JastriAccentBrush}"/>
     </Style>
 
-    <!-- ===== Toolbar ===== -->
-    <Style Selector="Border.toolbar">
-        <Setter Property="Padding" Value="10,6"/>
-        <Setter Property="Background" Value="{StaticResource JastriPanelBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
-        <Setter Property="BorderThickness" Value="0,0,0,1"/>
-    </Style>
     <!-- Palette bar. Design mode only. It floats at the foot of the canvas, so the body never shifts. -->
     <Style Selector="Border.palette">
         <Setter Property="Padding" Value="6"/>
@@ -183,10 +196,13 @@
         <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
         <Setter Property="TextBlock.Foreground" Value="{StaticResource JastriTextBrush}"/>
     </Style>
+    <!-- Mode switch. It sits on the menu bar, so it carries a border to read against the chrome. -->
     <Style Selector="Border.segmentGroup">
         <Setter Property="Padding" Value="2"/>
         <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
         <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
     </Style>
     <Style Selector="Button.segment">
         <Setter Property="Background" Value="Transparent"/>

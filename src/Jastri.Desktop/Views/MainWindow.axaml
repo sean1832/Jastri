@@ -10,25 +10,87 @@
         Title="Jastri"
         Width="1280" Height="800" MinWidth="900" MinHeight="560">
     
-        <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+        <Grid RowDefinitions="Auto,Auto,*,Auto">
                 <!-- ===== Menu bar ===== -->
+                <!-- A gesture shown on a menu item is display only. The window handles the key itself,
+                     so every gesture here has a matching case in OnShortcutKeyDown. -->
                 <Border Grid.Row="0" Classes="menuBar">
-                        <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
-                                <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
-                                        <!-- LOGO -->
-                                        <Border Classes="logoMark">
-                                                <TextBlock Classes="mono" Text="J" Foreground="White"
-                                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                        </Border>
-                                        <TextBlock Text="Jastri" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="14"
+                                            VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                                                <!-- LOGO -->
+                                                <Border Classes="logoMark">
+                                                        <TextBlock Classes="mono" Text="J" Foreground="White"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <TextBlock Text="Jastri" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        </StackPanel>
+
+                                        <Menu Classes="appMenu">
+                                                <MenuItem Header="File">
+                                                        <MenuItem Header="New" InputGesture="Ctrl+N" Click="OnNew"/>
+                                                        <MenuItem Header="Open..." InputGesture="Ctrl+O" Click="OnOpen"/>
+                                                        <Separator/>
+                                                        <MenuItem Header="Save" InputGesture="Ctrl+S" Click="OnSave"
+                                                                  IsEnabled="{Binding HasDocument}"/>
+                                                        <MenuItem Header="Save as..." InputGesture="Ctrl+Shift+S" Click="OnSaveAs"
+                                                                  IsEnabled="{Binding HasDocument}"/>
+                                                        <Separator/>
+                                                        <MenuItem Header="Close tab" InputGesture="Ctrl+W" Click="OnCloseActiveTab"
+                                                                  IsEnabled="{Binding HasDocument}"/>
+                                                        <MenuItem Header="Exit" InputGesture="Alt+F4" Click="OnExit"/>
+                                                </MenuItem>
+
+                                                <MenuItem Header="Edit">
+                                                        <MenuItem Header="Undo" InputGesture="Ctrl+Z" Click="OnUndo"
+                                                                  IsEnabled="{Binding ActiveDocument.CanUndo, TargetNullValue=False, FallbackValue=False}"/>
+                                                        <MenuItem Header="Redo" InputGesture="Ctrl+Y" Click="OnRedo"
+                                                                  IsEnabled="{Binding ActiveDocument.CanRedo, TargetNullValue=False, FallbackValue=False}"/>
+                                                        <Separator/>
+                                                        <MenuItem Header="Move field up" InputGesture="Alt+Up" Click="OnMoveFieldUp"
+                                                                  IsEnabled="{Binding ActiveDocument.Settings.CanEditShape, TargetNullValue=False, FallbackValue=False}"/>
+                                                        <MenuItem Header="Move field down" InputGesture="Alt+Down" Click="OnMoveFieldDown"
+                                                                  IsEnabled="{Binding ActiveDocument.Settings.CanEditShape, TargetNullValue=False, FallbackValue=False}"/>
+                                                        <MenuItem Header="Remove field" Click="OnRemoveField"
+                                                                  IsEnabled="{Binding ActiveDocument.Settings.CanEditShape, TargetNullValue=False, FallbackValue=False}"/>
+                                                </MenuItem>
+
+                                                <MenuItem Header="View">
+                                                        <MenuItem Header="Edit mode" InputGesture="Ctrl+1" Click="OnEditMode"
+                                                                  ToggleType="Radio" GroupName="Mode"
+                                                                  IsChecked="{Binding IsEditMode, Mode=OneWay}"/>
+                                                        <MenuItem Header="Design mode" InputGesture="Ctrl+2" Click="OnDesignMode"
+                                                                  ToggleType="Radio" GroupName="Mode"
+                                                                  IsChecked="{Binding IsDesignMode, Mode=OneWay}"/>
+                                                        <Separator/>
+                                                        <MenuItem Header="Field settings" Click="OnToggleSettingsPanel"
+                                                                  ToggleType="CheckBox"
+                                                                  IsChecked="{Binding #SettingsHead.IsChecked, Mode=OneWay}"/>
+                                                        <MenuItem Header="Problems" Click="OnToggleProblemsPanel"
+                                                                  ToggleType="CheckBox"
+                                                                  IsChecked="{Binding #ProblemsHead.IsChecked, Mode=OneWay}"/>
+                                                </MenuItem>
+
+                                                <MenuItem Header="Help">
+                                                        <MenuItem Header="Documentation" InputGesture="F1" Click="OnDocumentation"/>
+                                                        <MenuItem Header="Report an issue" Click="OnReportIssue"/>
+                                                </MenuItem>
+                                        </Menu>
                                 </StackPanel>
-                                <TextBlock Classes="menu" Text="File"/>
-                                <TextBlock Classes="menu" Text="Edit"/>
-                                <TextBlock Classes="menu" Text="View"/>
-                                <TextBlock Classes="menu" Text="Help"/>
-                        </StackPanel>
+
+                                <!-- Mode switch. It drives the whole shell, not one document, so it rides the chrome row. -->
+                                <Border Grid.Column="2" Classes="segmentGroup" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" Spacing="2">
+                                                <Button Classes="segment" Classes.on="{Binding IsEditMode}"
+                                                        Content="Edit" Click="OnEditMode"/>
+                                                <Button Classes="segment" Classes.on="{Binding IsDesignMode}"
+                                                        Content="Design" Click="OnDesignMode"/>
+                                        </StackPanel>
+                                </Border>
+                        </Grid>
                 </Border>
-                
+
                 <!-- ===== Tab strip ===== -->
                 <Border Grid.Row="1" Classes="tabStrip">
                     <ListBox Classes="tabs"
@@ -53,36 +115,8 @@
                     </ListBox>
                 </Border>
                 
-                <!-- ===== Toolbar ===== -->
-                <Border Grid.Row="2" Classes="toolbar">
-                    <StackPanel Orientation="Horizontal" Spacing="4">
-                        <Button Classes="tool" Content="New" Click="OnNew"/>
-                        <Button Classes="tool" Content="Open" Click="OnOpen"/>
-                        <Button Classes="tool" Content="Save" Click="OnSave"
-                                IsEnabled="{Binding HasDocument}"/>
-                        <Button Classes="tool" Content="Save as" Click="OnSaveAs"
-                                IsEnabled="{Binding HasDocument}"/>
-                        <Border Classes="divider"/>
-                        <Button Classes="tool" Content="Undo" Click="OnUndo"
-                                IsEnabled="{Binding ActiveDocument.CanUndo, TargetNullValue=False, FallbackValue=False}"/>
-                        <Button Classes="tool" Content="Redo" Click="OnRedo"
-                                IsEnabled="{Binding ActiveDocument.CanRedo, TargetNullValue=False, FallbackValue=False}"/>
-                        <Border Classes="divider"/>
-                        
-                        <!-- Edit / Design (segment group) -->
-                        <Border Classes="segmentGroup">
-                            <StackPanel Orientation="Horizontal" Spacing="2">
-                                <Button Classes="segment" Classes.on="{Binding IsEditMode}"
-                                        Content="Edit" Click="OnEditMode"/>
-                                <Button Classes="segment" Classes.on="{Binding IsDesignMode}"
-                                        Content="Design" Click="OnDesignMode"/>
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-                </Border>
-                
                 <!-- ===== Body ===== -->
-                <Grid Grid.Row="3">
+                <Grid Grid.Row="2">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="240" MinWidth="180" MaxWidth="420"/>
                         <ColumnDefinition Width="4"/>
@@ -364,7 +398,7 @@
                 </Grid>
                 
                 <!-- ===== Status bar ===== -->
-                <Border Grid.Row="4" Classes="statusBar">
+                <Border Grid.Row="3" Classes="statusBar">
                     <Grid ColumnDefinitions="Auto,Auto,*,Auto">
                         <TextBlock Grid.Column="0" Classes="mono"
                                    Text="{Binding ActiveDocument.CurrentPointer, Converter={x:Static fields:FieldConverters.PointerLabel}}"/>
@@ -386,7 +420,7 @@
                 </Border>
                 
                 <!-- ===== Full size picture ===== -->
-                <Border Grid.Row="0" Grid.RowSpan="4"
+                <Border Grid.Row="0" Grid.RowSpan="3"
                         x:Name="PreviewOverlay"
                         Classes="previewOverlay"
                         IsVisible="False"

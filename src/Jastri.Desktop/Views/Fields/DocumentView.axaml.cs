@@ -59,6 +59,9 @@ public partial class DocumentView : UserControl
     private FieldViewModel? _pressed;
     private Point _pressPoint;
 
+    // A clear of the marks waiting on the next drag over.
+    private readonly DispatcherTimer _leaveTimer;
+
     // The press that starts a drag. Avalonia takes the pressed args, not the move that follows.
     private PointerPressedEventArgs? _pressArgs;
 
@@ -76,6 +79,8 @@ public partial class DocumentView : UserControl
 
         _openTimer = new DispatcherTimer { Interval = OpenDelay };
         _openTimer.Tick += OnOpenTick;
+        _leaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+        _leaveTimer.Tick += OnLeaveTick;
     }
 
     // A crumb jumps the form back up the path.
@@ -168,6 +173,8 @@ public partial class DocumentView : UserControl
         if (DataContext is not DocumentViewModel form)
             return;
 
+        _leaveTimer.Stop();
+
         string? template = e.DataTransfer.TryGetValue(TemplateFormat);
         if (template is null && (_dragged is null || e.DataTransfer.TryGetValue(FieldFormat) is null))
         {
@@ -196,8 +203,16 @@ public partial class DocumentView : UserControl
         Mark(form, new Drop(target, edge, null));
     }
 
+    // Avalonia leaves and re-enters whenever the visual under the pointer changes, so the clear
+    // waits out the timer and the next drag over cancels it.
     private void OnDragLeave(object? sender, RoutedEventArgs e)
     {
+        _leaveTimer.Start();
+    }
+
+    private void OnLeaveTick(object? sender, EventArgs e)
+    {
+        _leaveTimer.Stop();
         if (DataContext is DocumentViewModel form)
             ClearMarks(form);
     }

@@ -330,6 +330,39 @@ public class DocumentViewModelDropTests
     }
 
     [Fact]
+    public void MarkDragged_APointer_MarksOnlyThatField()
+    {
+        using DocumentViewModel form = Design(out Document _);
+
+        form.MarkDragged("/site");
+
+        Assert.True(form.Fields[3].IsDragging);
+        Assert.False(form.Fields[0].IsDragging);
+    }
+
+    [Fact]
+    public void MarkDragged_NoPointer_ClearsTheMark()
+    {
+        using DocumentViewModel form = Design(out Document _);
+        form.MarkDragged("/site");
+
+        form.MarkDragged("");
+
+        Assert.False(form.Fields[3].IsDragging);
+    }
+
+    [Fact]
+    public void MarkDragged_APointer_LeavesTheDropTargetAlone()
+    {
+        using DocumentViewModel form = Design(out Document _);
+        form.MarkDropTarget("/site");
+
+        form.MarkDragged("/title");
+
+        Assert.True(form.Fields[3].IsDropTarget);
+    }
+
+    [Fact]
     public void DropRefusal_OutOfABlockListRow_NamesTheBoundary()
     {
         using DocumentViewModel form = Design(out Document _);

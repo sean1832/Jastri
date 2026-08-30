@@ -26,7 +26,8 @@
                     <Border Classes="designFrame"
                             Classes.on="{Binding IsDesignMode}"
                             Classes.leaf="{Binding IsDesignLeaf}"
-                            Classes.dropInto="{Binding IsDropTarget}">
+                            Classes.dropInto="{Binding IsDropTarget}"
+                            Classes.dragging="{Binding IsDragging}">
                         <ContentControl Content="{Binding}"/>
                     </Border>
                     <Rectangle Classes="designEdge"

@@ -12,6 +12,7 @@ public abstract class FieldViewModel: ViewModelBase
     private string? _error;
     private bool _isDesignMode;
     private bool _isDropTarget;
+    private bool _isDragging;
     private FieldSchema _schema;
     
     /// <summary>The document this field edits.</summary>
@@ -100,6 +101,19 @@ public abstract class FieldViewModel: ViewModelBase
             if (_isDropTarget == value)
                 return;
             _isDropTarget = value;
+            RaisePropertyChanged();
+        }
+    }
+    
+    /// <summary>True when a drag in flight is carrying this field.</summary>
+    public bool IsDragging
+    {
+        get => _isDragging;
+        internal set
+        {
+            if (_isDragging == value)
+                return;
+            _isDragging = value;
             RaisePropertyChanged();
         }
     }

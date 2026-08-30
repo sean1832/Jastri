@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
@@ -160,6 +160,9 @@ public partial class DocumentView : UserControl
         var transfer = new DataTransfer();
         transfer.Add(DataTransferItem.Create(FieldFormat, field.Pointer));
         _dragged = field;
+        // Not folded into ClearMarks. A pointer that wanders off the form clears the marks, and
+        // the field being carried is still being carried.
+        form.MarkDragged(field.Pointer);
         // Read once. Nothing on the form moves during a drag except a group opening, and a
         // reading per mouse move would answer from a layout the drag itself had not settled.
         CollectSlots();
@@ -170,6 +173,7 @@ public partial class DocumentView : UserControl
         finally
         {
             _dragged = null;
+            form.MarkDragged("");
             ClearMarks(form);
         }
     }

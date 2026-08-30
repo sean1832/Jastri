@@ -395,6 +395,19 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     }
 
     /// <summary>
+    /// Marks the field a drag is carrying.
+    /// </summary>
+    /// <param name="pointer">The JSON Pointer of the field under the drag, empty to clear the mark.</param>
+    /// <remarks>A palette drag carries no field, so it marks nothing.</remarks>
+    public void MarkDragged(string pointer)
+    {
+        foreach (FieldViewModel field in Fields)
+        {
+            MarkDragged(field, pointer);
+        }
+    }
+
+    /// <summary>
     /// Puts a message in the status bar.
     /// </summary>
     /// <param name="message">Why the action was refused, empty to clear.</param>
@@ -662,6 +675,15 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         foreach (FieldViewModel child in field.Children)
         {
             MarkDropTarget(child, pointer);
+        }
+    }
+
+    private static void MarkDragged(FieldViewModel field, string pointer)
+    {
+        field.IsDragging = field.Pointer == pointer;
+        foreach (FieldViewModel child in field.Children)
+        {
+            MarkDragged(child, pointer);
         }
     }
 

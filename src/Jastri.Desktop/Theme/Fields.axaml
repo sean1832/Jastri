@@ -330,6 +330,11 @@
         <Setter Property="Stroke" Value="{StaticResource JastriAccentBrush}"/>
         <Setter Property="StrokeThickness" Value="1.5"/>
     </Style>
+    <!-- the field a drag is carrying -->
+    <Style Selector="Border.designFrame.dragging">
+        <Setter Property="Opacity" Value="0.4"/>
+    </Style>
+
     <!-- leaf values dim while arranging -->
     <Style Selector="Border.designFrame.leaf TextBox">
         <Setter Property="Opacity" Value="0.45"/>

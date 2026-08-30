@@ -132,7 +132,7 @@ internal static class SchemaParser
         if (value.TryGetValue(out double number))
             return number;
         if (value.TryGetValue(out long whole))
-            return whole;
+            return (int)whole;
         return null;
     }
 

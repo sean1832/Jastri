@@ -5,17 +5,19 @@
         xmlns:vm="using:Jastri.Desktop.ViewModels"
         mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="800"
         x:Class="Jastri.Desktop.Views.MainWindow"
+        x:Name="Root"
         x:DataType="vm:ShellViewModel"
         xmlns:fields="using:Jastri.Desktop.Views.Fields"
         Title="Jastri"
         WindowDecorations="None"
         ExtendClientAreaToDecorationsHint="True"
+        Win32Properties.WindowCornerPreference="Round"
         Width="1280" Height="800" MinWidth="900" MinHeight="560">
     
         <Grid RowDefinitions="Auto,Auto,*,Auto">
                 <!-- ===== Menu bar ===== -->
-                <Border Grid.Row="0" Classes="menuBar">
-                        <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                <Border Grid.Row="0" Classes="menuBar" WindowDecorationProperties.ElementRole="TitleBar">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="{Binding #Root.OffScreenMargin}">
                                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="14"
                                             VerticalAlignment="Center">
                                         <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">

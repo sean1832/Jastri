@@ -87,7 +87,7 @@
                                         WindowDecorationProperties.ElementRole="TitleBar"/>
 
                                 <!-- Mode switch. It drives the whole shell, not one document, so it rides the chrome row. -->
-                                <Border Grid.Column="2" Classes="segmentGroup" VerticalAlignment="Center">
+                                <Border Grid.Column="2" Classes="segmentGroup" VerticalAlignment="Center" Margin="0,5,0,5">
                                         <StackPanel Orientation="Horizontal" Spacing="2">
                                                 <Button Classes="segment" Classes.on="{Binding IsEditMode}"
                                                         Content="Edit" Click="OnEditMode"/>

@@ -1,14 +1,111 @@
 ﻿<Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Design.PreviewWith>
-        <Border Padding="20">
-            <!-- Add Controls for Previewer Here -->
+        <Border Padding="20" Background="{StaticResource JastriPanelBrush}">
+            <StackPanel Spacing="14" Width="320">
+
+                <!-- Full bar, so the 42px height and the bottom rule are visible -->
+                <Border Classes="menuBar" Margin="-20,-20,-20,0">
+                    <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                        <Border Classes="logoMark"/>
+                        <TextBlock Text="Jastri" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+
+                <StackPanel Orientation="Horizontal">
+                    <Button Classes="caption"><Path Data="M 0,5.5 H 10"/></Button>
+                    <Button Classes="caption"><Path Data="M 0.5,0.5 H 9.5 V 9.5 H 0.5 Z"/></Button>
+                    <Button Classes="caption close"><Path Data="M 0,0 L 10,10 M 10,0 L 0,10"/></Button>
+                </StackPanel>
+
+                <Menu Classes="appMenu">
+                    <MenuItem Header="File"><MenuItem Header="New"/></MenuItem>
+                    <MenuItem Header="Edit"/>
+                </Menu>
+
+                <ListBox Classes="tabs" SelectedIndex="0">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2"/></ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBoxItem Content="selected.json"/>
+                    <ListBoxItem Content="plain.json"/>
+                </ListBox>
+
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Ellipse Classes="dirtyDot"/>
+                    <Button Classes="tabClose"><LucideIcon Kind="X" Size="11"/></Button>
+                    <Border Classes="divider"/>
+                    <Button Classes="tool" Content="Tool"/>
+                    <Button Classes="pal"><LucideIcon Kind="Type" Size="12"/></Button>
+                </StackPanel>
+
+                <Border Classes="segmentGroup" HorizontalAlignment="Left">
+                    <StackPanel Orientation="Horizontal" Spacing="2">
+                        <Button Classes="segment on" Content="Edit"/>
+                        <Button Classes="segment" Content="Design"/>
+                    </StackPanel>
+                </Border>
+
+                <Button Classes="removeField" Content="Remove field"/>
+
+                <ToggleButton Classes="panelHead" IsChecked="True" IsThreeState="False">
+                    <StackPanel Orientation="Horizontal" Spacing="9">
+                        <Path Classes="caret"/>
+                        <TextBlock Classes="panelHead" Text="PANEL HEAD"/>
+                    </StackPanel>
+                </ToggleButton>
+
+                <Button Classes="node">
+                    <StackPanel Classes="nodeText" Orientation="Horizontal" Spacing="4">
+                        <Button Classes="nodeCaret">
+                            <Path Classes="nodeChevron open" Data="M 1 1 L 5 5 L 9 1"
+                                  Stroke="{StaticResource JastriTextFaintBrush}"
+                                  StrokeThickness="1.5" Width="10" Height="6"/>
+                        </Button>
+                        <TextBlock Classes="nodeKey" Text="key"/>
+                        <TextBlock Classes="nodeValue" Text="value"/>
+                        <Button Classes="nodeEye">
+                            <Path Classes="eyeMark" Width="14" Height="14"
+                                  Data="M 1 7 C 3.5 3, 10.5 3, 13 7 C 10.5 11, 3.5 11, 1 7 Z"/>
+                        </Button>
+                    </StackPanel>
+                </Button>
+                <Button Classes="node selected" Content="selected"/>
+                <Button Classes="node err"><TextBlock Classes="nodeKey" Text="error"/></Button>
+
+                <Button Classes="problem">
+                    <StackPanel Spacing="3">
+                        <TextBlock Classes="problemTrail" Text="/server"/>
+                        <TextBlock Classes="problemField" Text="Port"/>
+                    </StackPanel>
+                </Button>
+
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                    <Button Classes="crumb" Content="root"/>
+                    <TextBlock Classes="crumbSep" Text="/"/>
+                    <Button Classes="crumb" Content="child"/>
+                </StackPanel>
+
+                <TextBlock Classes="docTitle" Text="Doc title"/>
+                <Border Classes="pointerChip" HorizontalAlignment="Left">
+                    <TextBlock Classes="mono" Text="/server/host"/>
+                </Border>
+
+                <TextBlock Classes="status" Text="status"/>
+                <TextBlock Classes="status bad" Text="status bad"/>
+                <TextBlock Classes="notice" Text="notice"/>
+                <TextBlock Classes="keyWarn" Text="key warning"/>
+                <TextBlock Classes="mono" Text="mono"/>
+                <TextBlock Classes="placeholder" Text="placeholder"/>
+                <Button Classes="statusLink" Content="status link"/>
+
+            </StackPanel>
         </Border>
     </Design.PreviewWith>
 
     <!-- ===== Menu bar ===== -->
     <Style Selector="Border.menuBar">
-        <Setter Property="Height" Value="34"/>
+        <Setter Property="Height" Value="42"/>
         <Setter Property="Padding" Value="10,0"/>
         <Setter Property="Background" Value="{StaticResource JastriChromeBrush}"/>
         <Setter Property="BorderBrush" Value="{StaticResource JastriLineSoftBrush}"/>

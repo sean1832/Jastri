@@ -132,14 +132,18 @@ internal static class SchemaParser
         if (value.TryGetValue(out double number))
             return number;
         if (value.TryGetValue(out long whole))
-            return (int)whole;
+            return whole;
         return null;
     }
 
     private static int? ReadInt(JsonObject node, string key)
     {
-        if (node[key] is JsonValue value && value.TryGetValue(out int number))
+        if (node[key] is not JsonValue value)
+            return null;
+        if (value.TryGetValue(out int number))
             return number;
+        if (value.TryGetValue(out long whole))
+            return (int)whole;
         return null;
     }
     

@@ -71,6 +71,16 @@ Using the DOM gives four features at no cost:
 | Number form kept | A parsed `JsonValue` holds the raw text |
 | No reflection | The DOM needs none |
 
+### Number backing
+
+A `JsonValue` carries its number two ways, and a reader must allow for both.
+
+- A value parsed from a file holds raw text, so it reads back as any number type.
+- A value the app writes holds the CLR type it was made from, so one made from a `long`
+  does not read back as a `double`.
+- A reader of a number tries `double`, then `long`. Otherwise a whole number written in the
+  session is lost until the file is reopened.
+
 ## Undo
 
 One record type, two shapes.

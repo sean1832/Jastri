@@ -182,7 +182,7 @@
                     <GridSplitter Grid.Column="1" Classes="dockSplit"/>
                     <Grid Grid.Column="2" RowDefinitions="Auto,*">
                         <!-- ===== Tab strip ===== -->
-                        <Border Grid.Row="0" Classes="tabStrip">
+                        <Border Grid.Row="0" Classes="tabStrip" IsVisible="{Binding HasDocument}">
                             <ListBox Classes="tabs"
                                      ItemsSource="{Binding Documents}"
                                      SelectedItem="{Binding ActiveDocument, Mode=TwoWay}">

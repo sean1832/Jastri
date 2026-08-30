@@ -38,7 +38,7 @@
             </StackPanel>
 
             <!-- Each field kind resolves through the App-level DataTemplates, keyed on view model type. -->
-            <ItemsControl ItemsSource="{Binding Fields}">
+            <ItemsControl x:Name="FieldList" ItemsSource="{Binding Fields}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <StackPanel Spacing="15"/>

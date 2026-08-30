@@ -49,7 +49,12 @@ public partial class DocumentView : UserControl
     private readonly record struct Slot(FieldViewModel Field, FieldViewModel? Parent, Rect Bounds, int Depth);
 
     // What the drag points at. Held so a mouse move that changes nothing redraws nothing.
-    private readonly record struct Drop(FieldViewModel? Target, DropEdge Edge, string? Refusal);
+    // IntoForm names the shown object itself, which a form with no fields has no slot for.
+    private readonly record struct Drop(
+        FieldViewModel? Target,
+        DropEdge Edge,
+        string? Refusal,
+        bool IntoForm = false);
 
     private readonly List<Slot> _slots = [];
     private readonly List<Slot> _deepestFirst = [];
@@ -183,6 +188,14 @@ public partial class DocumentView : UserControl
             return;
         }
 
+        // A form with no fields has nothing to land beside, so a new field lands in the object
+        // the form is showing. Without this a brand new file refuses every palette drag.
+        if (template is not null && form.Fields.Count == 0)
+        {
+            MarkFormDrop(e, form);
+            return;
+        }
+
         if (!Resolve(e.GetPosition(this), out FieldViewModel target, out DropEdge edge))
         {
             e.DragEffects = DragDropEffects.None;
@@ -202,6 +215,21 @@ public partial class DocumentView : UserControl
 
         e.DragEffects = template is null ? DragDropEffects.Move : DragDropEffects.Copy;
         Mark(form, new Drop(target, edge, null));
+    }
+
+    // The answer a form with no fields gives a palette drag. The shown object takes the field.
+    private void MarkFormDrop(DragEventArgs e, DocumentViewModel form)
+    {
+        string? refusal = form.AddRefusal(form.CurrentPointer, DropEdge.Into);
+        if (refusal is not null)
+        {
+            e.DragEffects = DragDropEffects.None;
+            Mark(form, new Drop(null, DropEdge.None, refusal));
+            return;
+        }
+
+        e.DragEffects = DragDropEffects.Copy;
+        Mark(form, new Drop(null, DropEdge.None, null, true));
     }
 
     // Avalonia leaves and re-enters whenever the visual under the pointer changes, so the clear
@@ -227,6 +255,14 @@ public partial class DocumentView : UserControl
         string? fromPointer = _dragged is null ? null : e.DataTransfer.TryGetValue(FieldFormat);
         if (template is null && fromPointer is null)
             return;
+
+        if (template is not null && form.Fields.Count == 0)
+        {
+            ClearMarks(form);
+            e.Handled = true;
+            form.AddFieldAt(template, form.CurrentPointer, DropEdge.Into);
+            return;
+        }
 
         bool found = Resolve(e.GetPosition(this), out FieldViewModel target, out DropEdge edge);
         ClearMarks(form);
@@ -323,6 +359,14 @@ public partial class DocumentView : UserControl
         _marked = drop;
         form.ShowNotice(drop.Refusal ?? "");
 
+        if (drop.IntoForm)
+        {
+            form.MarkDropTarget("");
+            Hover(null);
+            ShowFormLine(form);
+            return;
+        }
+
         if (drop.Target is null)
         {
             DropMark.IsVisible = false;
@@ -362,6 +406,18 @@ public partial class DocumentView : UserControl
         DropMark.Width = extent.Width;
         Canvas.SetLeft(DropMark, extent.Left);
         Canvas.SetTop(DropMark, y - DropMark.Height / 2);
+        DropMark.IsVisible = true;
+    }
+
+    // The line for a form with no fields. Nothing is there to sit beside, so it marks the top of
+    // the empty field area.
+    private void ShowFormLine(DocumentViewModel form)
+    {
+        Point origin = FieldList.TranslatePoint(new Point(0, 0), this) ?? new Point(0, 0);
+        DropPillText.Text = form.CurrentPointer.Length == 0 ? "/" : form.CurrentPointer;
+        DropMark.Width = FieldList.Bounds.Width;
+        Canvas.SetLeft(DropMark, origin.X);
+        Canvas.SetTop(DropMark, origin.Y - DropMark.Height / 2);
         DropMark.IsVisible = true;
     }
 

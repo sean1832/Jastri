@@ -540,6 +540,40 @@ public class DocumentViewModelDropTests
     }
 
     [Fact]
+    public void AddRefusal_IntoAnEmptyDocument_AllowsTheDrop()
+    {
+        Document document = Document.Parse("{}");
+        using var form = new DocumentViewModel(document) { IsDesignMode = true };
+
+        Assert.Empty(form.Fields);
+        Assert.Null(form.AddRefusal(form.CurrentPointer, DropEdge.Into));
+    }
+
+    [Fact]
+    public void AddFieldAt_IntoAnEmptyDocument_WritesTheFirstKey()
+    {
+        Document document = Document.Parse("{}");
+        using var form = new DocumentViewModel(document) { IsDesignMode = true };
+
+        Assert.True(form.AddFieldAt("text", form.CurrentPointer, DropEdge.Into));
+
+        Assert.Equal(["text"], Keys(document, ""));
+        Assert.Equal(["text"], SchemaKeys(document, "/properties"));
+    }
+
+    [Fact]
+    public void AddFieldAt_IntoAnEmptyOpenRow_WritesTheKeyIntoEveryRow()
+    {
+        using DocumentViewModel form = Design(out Document document);
+        form.ZoomTo("/empty");
+
+        Assert.Empty(form.Fields);
+        Assert.True(form.AddFieldAt("text", form.CurrentPointer, DropEdge.Into));
+
+        Assert.Equal(["text"], Keys(document, "/empty"));
+    }
+
+    [Fact]
     public void AddFieldAt_TheSameShapeTwice_TakesAFreeKey()
     {
         using DocumentViewModel form = Design(out Document document);

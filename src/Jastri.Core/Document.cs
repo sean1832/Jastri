@@ -219,6 +219,21 @@ public sealed class Document
         return SchemaParser.Parse(SchemaInference.Infer(value));
     }
 
+    /// <summary>
+    /// Reads the item shape one list can declare from its rows.
+    /// </summary>
+    /// <param name="rows">The rows of the list.</param>
+    /// <param name="tagKey">The key that splits the rows into branches, or null for one shape.</param>
+    /// <returns>The items schema node to write, or null when the rows cannot take one.</returns>
+    /// <remarks>
+    /// One shape holds every key any row holds. A branch holds the keys of its own rows, with
+    /// the tag key pinned to the value that picks it. Writing the node is the caller's edit.
+    /// </remarks>
+    public static JsonNode? DescribeItems(JsonArray rows, string? tagKey = null)
+    {
+        return SchemaInference.InferDeclaredItems(rows, tagKey);
+    }
+
     // ----------------IN-MEMORY-READ/WRITE----------------
 
     /// <summary>

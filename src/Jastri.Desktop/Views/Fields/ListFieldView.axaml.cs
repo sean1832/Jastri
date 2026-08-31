@@ -69,6 +69,43 @@ public partial class ListFieldView : UserControl
         }
     }
 
+    // The candidates come from the rows, so the menu is filled when it opens rather than in XAML.
+    private void OnTemplateMenuOpening(object? sender, EventArgs e)
+    {
+        if (sender is not MenuFlyout flyout || DataContext is not ListFieldViewModel list)
+            return;
+
+        List<MenuItem> items = [];
+        MenuItem one = new() { Header = "One shape for every row" };
+        one.Click += OnDeclareShape;
+        items.Add(one);
+
+        foreach (string key in list.TagCandidates)
+        {
+            MenuItem split = new() { Header = $"One shape per {key}", Tag = key };
+            split.Click += OnDeclareShape;
+            items.Add(split);
+        }
+        flyout.ItemsSource = items;
+    }
+
+    // The shape lands in the schema, so the document view model owns the write.
+    // A flyout item sits in a popup, so the walk to the form starts from the view.
+    private void OnDeclareShape(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem item || DataContext is not ListFieldViewModel list)
+            return;
+
+        foreach (Visual ancestor in this.GetVisualAncestors())
+        {
+            if (ancestor is StyledElement styled && styled.DataContext is DocumentViewModel form)
+            {
+                form.DeclareListShape(list.Pointer, item.Tag as string);
+                return;
+            }
+        }
+    }
+
     // The branches come from the schema, so the menu is filled when it opens rather than in XAML.
     private void OnBranchMenuOpening(object? sender, EventArgs e)
     {

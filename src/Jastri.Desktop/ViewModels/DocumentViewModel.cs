@@ -231,6 +231,39 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         return _designer.AddKeyInData(pointer, templateName, targetKey: null, DropEdge.Into);
     }
 
+    /// <summary>
+    /// Declares the shape of one loose list from the rows it holds.
+    /// </summary>
+    /// <param name="listPointer">The JSON Pointer of the array in the data.</param>
+    /// <param name="tagKey">The key that splits the rows into branches, or null for one shape.</param>
+    /// <returns>True when the shape was written, false when the mode or the rows refused it.</returns>
+    /// <remarks>
+    /// Writes the schema alone, so no row data changes. A row missing a key the shape names
+    /// draws it blank, and the first edit writes the key. From here on the file carries its
+    /// shape, so a new row lands holding every key its shape names.
+    /// </remarks>
+    public bool DeclareListShape(string listPointer, string? tagKey)
+    {
+        if (JsonPointer.Resolve(_document.Root, listPointer) is not JsonArray rows || rows.Count == 0)
+            return false;
+        if (_document.FindSchema(listPointer)?.Items is not null)
+            return false;   // the list already has a shape
+        if (!_editor.TryListSchemaPointer(listPointer, out string schemaPointer))
+            return false;
+
+        JsonNode? items = Document.DescribeItems(rows, tagKey);
+        if (items is null && tagKey is null)
+            return Refuse("A template needs every row to be a group.");
+        if (items is null)
+            return Refuse($"Splitting needs a text value at {tagKey} in every row.");
+
+        if (!TryWriteSchema(schemaPointer, "items", items))
+            return false;
+
+        Notice = string.Empty;
+        return true;
+    }
+
     /// <summary>The authoring settings for the picked field, or null when none is picked.</summary>
     public FieldSettingsViewModel? Settings
     {

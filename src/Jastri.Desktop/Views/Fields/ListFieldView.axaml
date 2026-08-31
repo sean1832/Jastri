@@ -96,6 +96,17 @@
                                 </MenuFlyout>
                             </Button.Flyout>
                         </Button>
+                        <!-- design mode turns the rows into a declared shape, so add pre-fills from then on -->
+                        <Button Classes="listAdd" IsVisible="{Binding CanDeclareShape}"
+                                ToolTip.Tip="Declare one shape the rows share, so a new row lands pre-filled">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <LucideIcon Kind="LayoutTemplate" Size="14"/>
+                                <TextBlock Text="Make template"/>
+                            </StackPanel>
+                            <Button.Flyout>
+                                <MenuFlyout Placement="TopEdgeAlignedLeft" Opening="OnTemplateMenuOpening"/>
+                            </Button.Flyout>
+                        </Button>
                         <!-- a tagged list shares one shape per branch, so the branch is picked per row -->
                         <Button Classes="listAdd" IsVisible="{Binding IsTagged}">
                             <StackPanel Orientation="Horizontal" Spacing="6">

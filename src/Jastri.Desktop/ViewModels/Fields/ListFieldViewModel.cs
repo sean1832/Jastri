@@ -145,6 +145,7 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
         RaisePropertyChanged(nameof(TemplateRow));
         RaisePropertyChanged(nameof(NeedsRow));
         RaisePropertyChanged(nameof(CanAddContainerRow));
+        RaisePropertyChanged(nameof(CanDeclareShape));
     }
 
     /// <summary>True when the add control offers a row that holds other fields.</summary>
@@ -153,6 +154,46 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
     /// is design work. Offering it in edit mode would leave a row nothing on screen can fill.
     /// </remarks>
     public bool CanAddContainerRow => IsDesignMode;
+
+    /// <summary>True when design mode can turn these rows into a declared shape.</summary>
+    /// <remarks>Only a loose list of object rows. A list with a shape already has its template.</remarks>
+    public bool CanDeclareShape
+    {
+        get
+        {
+            if (!IsDesignMode || !IsLoose || _items.Count == 0)
+                return false;
+            if (JsonPointer.Resolve(Document.Root, Pointer) is not JsonArray rows)
+                return false;
+            foreach (JsonNode? row in rows)
+            {
+                if (row is not JsonObject)
+                    return false;
+            }
+            return true;
+        }
+    }
+
+    /// <summary>The keys the rows can be split into branches by, in the order of the first row.</summary>
+    /// <remarks>A candidate holds text in every row, and more than one value across them.</remarks>
+    public IReadOnlyList<string> TagCandidates
+    {
+        get
+        {
+            if (JsonPointer.Resolve(Document.Root, Pointer) is not JsonArray rows || rows.Count == 0)
+                return [];
+            if (rows[0] is not JsonObject first)
+                return [];
+
+            List<string> candidates = [];
+            foreach (KeyValuePair<string, JsonNode?> property in first)
+            {
+                if (IsTagCandidate(rows, property.Key))
+                    candidates.Add(property.Key);
+            }
+            return candidates;
+        }
+    }
 
     /// <summary>True when the list is open.</summary>
     public bool IsExpanded
@@ -457,6 +498,7 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
         RaisePropertyChanged(nameof(RowName));
         RaisePropertyChanged(nameof(TemplateRow));
         RaisePropertyChanged(nameof(NeedsRow));
+        RaisePropertyChanged(nameof(CanDeclareShape));
     }
 
     private void DisposeItems()
@@ -487,6 +529,22 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
             SelectedItem = _items[slot];
 
         return slot;
+    }
+
+    // A tag key holds text in every row, and more than one value across them, so splitting by
+    // it makes branches worth telling apart.
+    private static bool IsTagCandidate(JsonArray rows, string key)
+    {
+        HashSet<string> values = new(StringComparer.Ordinal);
+        foreach (JsonNode? row in rows)
+        {
+            if (row is not JsonObject rowObject)
+                return false;
+            if (rowObject[key] is not JsonValue value || !value.TryGetValue(out string? text))
+                return false;
+            values.Add(text);
+        }
+        return values.Count >= 2;
     }
 
     // The pointer carries the position, so no row has to track an index of its own.

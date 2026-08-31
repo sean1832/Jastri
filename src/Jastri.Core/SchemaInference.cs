@@ -47,6 +47,76 @@ internal static class SchemaInference
         }
     }
 
+    /// <summary>
+    /// Infers the item schema one list declares from rows that are free to differ.
+    /// </summary>
+    /// <param name="rows">The rows to read a shape from.</param>
+    /// <param name="tagKey">The key that splits the rows into branches, or null for one shape.</param>
+    /// <returns>The items schema, or null when a row is not an object or misses the tag.</returns>
+    /// <remarks>
+    /// One shape holds every key any row holds, read from the first row holding it. A branch
+    /// holds the keys of its own rows, with the tag key pinned to the value that picks it.
+    /// </remarks>
+    public static JsonNode? InferDeclaredItems(JsonArray rows, string? tagKey)
+    {
+        if (rows.Count == 0)
+            return null;
+
+        List<JsonObject> rowObjects = new(rows.Count);
+        foreach (JsonNode? row in rows)
+        {
+            if (row is not JsonObject rowObject)
+                return null;
+            rowObjects.Add(rowObject);
+        }
+
+        if (tagKey is null)
+            return UnionShape(rowObjects);
+
+        // group the rows by tag value, first come first placed
+        List<string> tags = [];
+        Dictionary<string, List<JsonObject>> groups = new(StringComparer.Ordinal);
+        foreach (JsonObject row in rowObjects)
+        {
+            if (row[tagKey] is not JsonValue value || !value.TryGetValue(out string? tag))
+                return null;
+            if (!groups.TryGetValue(tag, out List<JsonObject>? group))
+            {
+                group = [];
+                groups[tag] = group;
+                tags.Add(tag);
+            }
+            group.Add(row);
+        }
+
+        JsonArray oneOf = [];
+        foreach (string tag in tags)
+        {
+            JsonObject branch = UnionShape(groups[tag]);
+            // the tag keeps its slot, pinned to the value that picks this branch
+            JsonObject properties = (JsonObject)branch["properties"]!;
+            properties[tagKey] = new JsonObject { ["type"] = "string", ["const"] = tag };
+            oneOf.Add((JsonNode)branch);
+        }
+        return new JsonObject { ["oneOf"] = oneOf };
+    }
+
+    // One shape holding every key any row holds, read from the first row holding it. Rows are
+    // free to miss a key, so the shape is the union rather than the first row alone.
+    private static JsonObject UnionShape(List<JsonObject> rows)
+    {
+        JsonObject properties = new();
+        foreach (JsonObject row in rows)
+        {
+            foreach (KeyValuePair<string, JsonNode?> property in row)
+            {
+                if (!properties.ContainsKey(property.Key))
+                    properties[property.Key] = Infer(property.Value);
+            }
+        }
+        return new JsonObject { ["type"] = "object", ["properties"] = properties };
+    }
+
     // A mixed array has no one shape, so it carries no item schema and every row is read from its
     // own value. Reading the shape off the first element alone drew every later row wrong.
     private static JsonNode? InferItems(JsonArray rows)

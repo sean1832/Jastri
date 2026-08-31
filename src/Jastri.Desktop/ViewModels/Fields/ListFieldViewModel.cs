@@ -144,7 +144,15 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
         RaisePropertyChanged(nameof(ShowRows));
         RaisePropertyChanged(nameof(TemplateRow));
         RaisePropertyChanged(nameof(NeedsRow));
+        RaisePropertyChanged(nameof(CanAddContainerRow));
     }
+
+    /// <summary>True when the add control offers a row that holds other fields.</summary>
+    /// <remarks>
+    /// A loose list has no shape, so such a row lands empty and filling it is a key edit, which
+    /// is design work. Offering it in edit mode would leave a row nothing on screen can fill.
+    /// </remarks>
+    public bool CanAddContainerRow => IsDesignMode;
 
     /// <summary>True when the list is open.</summary>
     public bool IsExpanded

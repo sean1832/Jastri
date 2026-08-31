@@ -85,9 +85,13 @@
                                               Tag="{x:Static core:FieldKind.Number}"/>
                                     <MenuItem Header="Toggle" Click="OnAddKind"
                                               Tag="{x:Static core:FieldKind.Boolean}"/>
+                                    <!-- a row holding other fields lands empty, and only design
+                                         mode can put anything in it -->
                                     <MenuItem Header="Group" Click="OnAddKind"
+                                              IsVisible="{Binding CanAddContainerRow}"
                                               Tag="{x:Static core:FieldKind.Object}"/>
                                     <MenuItem Header="List" Click="OnAddKind"
+                                              IsVisible="{Binding CanAddContainerRow}"
                                               Tag="{x:Static core:FieldKind.Array}"/>
                                 </MenuFlyout>
                             </Button.Flyout>

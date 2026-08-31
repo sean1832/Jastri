@@ -66,7 +66,7 @@ public sealed class GroupFieldViewModel : FieldViewModel, IDisposable
 
     /// <summary>True when the group offers a control that adds a key.</summary>
     /// <remarks>A group is an object, so the key gate is the whole answer. See [[CanEditKey]].</remarks>
-    public bool CanAddKey => AllowsKeyEdit(Document, IsDesignMode);
+    public bool CanAddKey => AllowsKeyEdit(IsDesignMode);
 
     /// <inheritdoc/>
     /// <remarks>The gate reads the mode, and a group alive across the switch must re-read it.</remarks>

@@ -54,8 +54,12 @@
                                             </Grid>
                                         </Border>
                                         <!-- the row folds open onto its own fields, at any depth -->
+                                        <!-- the slot makes an open row a drop container of its own,
+                                             so a drag lands in this row rather than beside the list -->
                                         <Border Classes="foldPane" IsVisible="{Binding IsOpen}">
-                                            <ContentControl Content="{Binding Converter={x:Static fields:FieldConverters.ContainerRow}}"/>
+                                            <fields:FieldSlot>
+                                                <ContentControl Content="{Binding Converter={x:Static fields:FieldConverters.ContainerRow}}"/>
+                                            </fields:FieldSlot>
                                         </Border>
                                     </StackPanel>
                                 </DataTemplate>
@@ -139,6 +143,22 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </fields:FieldSlot>
+                    <!-- the shape is one object, so a key lands in it and every row follows -->
+                    <Button Classes="browse addKey" IsVisible="{Binding TemplateRow.CanAddKey}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <LucideIcon Kind="Plus" Size="14"/>
+                            <TextBlock Text="Add key"/>
+                        </StackPanel>
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                <MenuItem Header="Text" Tag="text" Click="OnAddTemplateKey"/>
+                                <MenuItem Header="Number" Tag="number" Click="OnAddTemplateKey"/>
+                                <MenuItem Header="Toggle" Tag="toggle" Click="OnAddTemplateKey"/>
+                                <MenuItem Header="Group" Tag="group" Click="OnAddTemplateKey"/>
+                                <MenuItem Header="List" Tag="list" Click="OnAddTemplateKey"/>
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
                     <Button Classes="browse" HorizontalAlignment="Left"
                             IsVisible="{Binding NeedsRow}" Click="OnAddItem">
                         <StackPanel Orientation="Horizontal" Spacing="6">

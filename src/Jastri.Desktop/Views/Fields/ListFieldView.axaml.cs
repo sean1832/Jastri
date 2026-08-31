@@ -35,6 +35,25 @@ public partial class ListFieldView : UserControl
         list.AddItem(kind);
     }
 
+    // The key lands in the row template, which is one object every row is read from.
+    // A flyout item sits in a popup, so the walk to the form starts from the view.
+    private void OnAddTemplateKey(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem item || item.Tag is not string template)
+            return;
+        if (DataContext is not ListFieldViewModel list || list.TemplateRow is null)
+            return;
+
+        foreach (Visual ancestor in this.GetVisualAncestors())
+        {
+            if (ancestor is StyledElement styled && styled.DataContext is DocumentViewModel form)
+            {
+                form.AddKey(list.TemplateRow.Pointer, template);
+                return;
+            }
+        }
+    }
+
     // The branches come from the schema, so the menu is filled when it opens rather than in XAML.
     private void OnBranchMenuOpening(object? sender, EventArgs e)
     {

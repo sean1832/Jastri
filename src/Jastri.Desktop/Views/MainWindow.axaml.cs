@@ -54,6 +54,11 @@ public partial class MainWindow : Window
         AddHandler(PointerWheelChangedEvent, OnPointerWheelChanged, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
 
+        // The whole window takes a dropped file, so the drop has no small target to hit.
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DragOverEvent, OnFileDragOver);
+        AddHandler(DragDrop.DropEvent, OnFileDrop);
+
         // Bubble, so a focused text box keeps its own undo and caret keys.
         KeyDown += OnShortcutKeyDown;
 
@@ -194,6 +199,73 @@ public partial class MainWindow : Window
         shell.OpenFile(path);
     }
 
+    // ----------------FILE DROP----------------
+
+    // What a dropped file must be called to hold a document.
+    private const string DocumentExtension = ".json";
+
+    // The cursor answers before the drop, so a file the window cannot open never lands.
+    // A field or palette drag carries no file and is left to the form.
+    private void OnFileDragOver(object? sender, DragEventArgs e)
+    {
+        if (!e.DataTransfer.Contains(DataFormat.File))
+            return;
+
+        e.DragEffects = DroppedDocuments(e.DataTransfer).Count > 0
+            ? DragDropEffects.Copy
+            : DragDropEffects.None;
+    }
+
+    private async void OnFileDrop(object? sender, DragEventArgs e)
+    {
+        if (Shell is not ShellViewModel shell || !e.DataTransfer.Contains(DataFormat.File))
+            return;
+
+        e.Handled = true;
+        List<string> paths = DroppedDocuments(e.DataTransfer);
+        if (paths.Count == 0)
+        {
+            await Alert("Cannot open", "Only .json files can be opened.");
+            return;
+        }
+
+        var refusals = new List<string>();
+        foreach (string path in paths)
+        {
+            if (!shell.TryOpenFile(path, out string? refusal))
+                refusals.Add(refusal!);
+        }
+
+        if (refusals.Count > 0)
+            await Alert("Cannot open", string.Join(" ", refusals));
+    }
+
+    // The files a drag carries that this window can open. A folder, an item with no path on this
+    // machine, and every other extension all leave the list.
+    private static List<string> DroppedDocuments(IDataTransfer transfer)
+    {
+        var paths = new List<string>();
+        IStorageItem[]? items = transfer.TryGetFiles();
+        if (items is null)
+            return paths;
+
+        foreach (IStorageItem item in items)
+        {
+            if (item is not IStorageFile file)
+                continue;
+
+            string? path = file.TryGetLocalPath();
+            if (path is null)
+                continue;
+            if (!path.EndsWith(DocumentExtension, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            paths.Add(path);
+        }
+
+        return paths;
+    }
+
     // ----------------SAVE----------------
     
     private async void OnSave(object? sender, RoutedEventArgs e)
@@ -245,7 +317,7 @@ public partial class MainWindow : Window
     private TaskCompletionSource<bool>? _confirm;
 
     // Avalonia has no in-window modal, so the overlay hands its answer back through a task.
-    private Task<bool> Confirm(string title, string body, string acceptText)
+    private Task<bool> Confirm(string title, string body, string acceptText, bool canCancel = true)
     {
         if (_confirm is not null)
             return Task.FromResult(false);   // the key gesture reaches past the overlay, so one question at a time
@@ -253,11 +325,18 @@ public partial class MainWindow : Window
         ConfirmTitle.Text = title;
         ConfirmBody.Text = body;
         ConfirmAccept.Content = acceptText;
+        ConfirmCancel.IsVisible = canCancel;
         ConfirmOverlay.IsVisible = true;
         ConfirmAccept.Focus();
 
         _confirm = new TaskCompletionSource<bool>();
         return _confirm.Task;
+    }
+
+    // The same overlay carries a message. Nothing is asked, so the second button leaves.
+    private Task Alert(string title, string body)
+    {
+        return Confirm(title, body, "OK", canCancel: false);
     }
 
     private void OnConfirmAccept(object? sender, RoutedEventArgs e)

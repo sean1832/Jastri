@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Text.Json;
 using Jastri.Core;
 
 namespace Jastri.Desktop.ViewModels;
@@ -106,7 +107,34 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
 
         return AddDocument(Document.Open(full));
     }
-    
+
+    /// <summary>
+    /// Opens a file in a new tab, or says why the file was turned away.
+    /// </summary>
+    /// <param name="path">The file to read.</param>
+    /// <param name="refusal">Why the file was turned away, null when a tab holds it.</param>
+    /// <returns>True when a tab holds the file.</returns>
+    /// <remarks>A refused file adds no tab, so a bad drop leaves the shell as it was.</remarks>
+    public bool TryOpenFile(string path, out string? refusal)
+    {
+        try
+        {
+            OpenFile(path);
+            refusal = null;
+            return true;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            refusal = $"{Path.GetFileName(path)} cannot be read.";
+            return false;
+        }
+        catch (Exception error) when (error is JsonException or ArgumentException or NotSupportedException)
+        {
+            refusal = $"{Path.GetFileName(path)} is not a JSON document.";
+            return false;
+        }
+    }
+
     /// <summary>
     /// Closes a tab and shows its neighbour.
     /// </summary>

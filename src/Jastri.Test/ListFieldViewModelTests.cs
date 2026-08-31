@@ -32,6 +32,14 @@ public class ListFieldViewModelTests
                 }
               }
             },
+            "rows": {
+              "type": "array",
+              "title": "Rows",
+              "items": {
+                "type": "array",
+                "items": { "type": "integer" }
+              }
+            },
             "loose": { "type": "array", "title": "Loose" }
           }
         }
@@ -201,6 +209,58 @@ public class ListFieldViewModelTests
         Assert.False(document.CanUndo);
     }
 
+    // --- Loose lists ---
+
+    [Fact]
+    public void Children_NoItemsInTheSchema_ReadEachRowFromItsOwnValue()
+    {
+        ListFieldViewModel list = List("loose", """
+            { "loose": [ "a", 1, true, { "k": "v" }, [ 2 ] ] }
+            """, out Document _);
+
+        Assert.Equal(5, list.Children.Count);
+        Assert.IsType<StringFieldViewModel>(list.Children[0]);
+        Assert.IsType<NumberFieldViewModel>(list.Children[1]);
+        Assert.IsType<BooleanFieldViewModel>(list.Children[2]);
+        Assert.IsType<GroupFieldViewModel>(list.Children[3]);
+        Assert.IsType<ListFieldViewModel>(list.Children[4]);
+    }
+
+    [Fact]
+    public void Children_NoItemsInTheSchema_FoldOnlyTheRowsThatHoldFields()
+    {
+        ListFieldViewModel list = List("loose", """
+            { "loose": [ "a", { "k": "v" } ] }
+            """, out Document _);
+
+        Assert.False(list.Children[0].IsContainer);
+        Assert.True(list.Children[1].IsContainer);
+    }
+
+    [Fact]
+    public void RefreshValue_ALooseRowChangesKind_RebuildsThatRow()
+    {
+        // the row is read from its own value, so a kept row would draw the old widget
+        ListFieldViewModel list = List("loose", """{ "loose": [ "a" ] }""", out Document document);
+        Assert.IsType<StringFieldViewModel>(list.Children[0]);
+
+        document.Set("/loose/0", JsonValue.Create(7));
+        list.RefreshValue();
+
+        Assert.IsType<NumberFieldViewModel>(list.Children[0]);
+    }
+
+    [Fact]
+    public void RowName_ALooseObjectRow_IsNamedByItsFirstText()
+    {
+        // nothing in the schema names the row, so it is read from its own value
+        ListFieldViewModel list = List("loose", """
+            { "loose": [ { "label": "Home", "url": "/" } ] }
+            """, out Document _);
+
+        Assert.Equal("Home", list.Children[0].RowName);
+    }
+
     // --- Removing ---
 
     [Fact]
@@ -263,52 +323,69 @@ public class ListFieldViewModelTests
         Assert.False(document.CanUndo);
     }
 
-    // --- Object rows and the detail pane ---
+    // --- Rows that hold other fields ---
 
     [Fact]
-    public void IsObjectList_ObjectItems_IsTrue()
+    public void IsContainer_ObjectItems_IsTrue()
     {
-        ListFieldViewModel list = List("links", """{ "links": [] }""", out Document _);
-        Assert.True(list.IsObjectList);
+        ListFieldViewModel list = List("links", """{ "links": [ { "label": "Home" } ] }""", out Document _);
+        Assert.True(list.Children[0].IsContainer);
     }
 
     [Fact]
-    public void IsObjectList_ScalarItems_IsFalse()
+    public void IsContainer_ScalarItems_IsFalse()
     {
-        ListFieldViewModel list = List("tags", """{ "tags": [] }""", out Document _);
-        Assert.False(list.IsObjectList);
+        ListFieldViewModel list = List("tags", """{ "tags": [ "a" ] }""", out Document _);
+        Assert.False(list.Children[0].IsContainer);
     }
 
     [Fact]
-    public void SelectedItem_NothingOpen_ShowsTheOverview()
+    public void IsContainer_ListItems_IsTrue()
+    {
+        // a list of lists has no layout of its own, because the row asks what it holds
+        ListFieldViewModel list = List("rows", """{ "rows": [ [ 1, 2 ] ] }""", out Document _);
+
+        Assert.True(list.Children[0].IsContainer);
+        Assert.IsType<ListFieldViewModel>(list.Children[0]);
+    }
+
+    [Fact]
+    public void SelectedItem_NothingPicked_NoRowIsOpen()
     {
         ListFieldViewModel list = List("links", """{ "links": [ { "label": "Home" } ] }""", out Document _);
 
         Assert.Null(list.SelectedItem);
-        Assert.True(list.ShowOverview);
-        Assert.False(list.IsSplit);
+        Assert.False(list.Children[0].IsOpen);
     }
 
     [Fact]
-    public void SelectedItem_RowIsOpen_ShowsTheSplit()
+    public void SelectedItem_RowIsPicked_FoldsItOpen()
     {
         ListFieldViewModel list = List("links", """{ "links": [ { "label": "Home" } ] }""", out Document _);
 
         list.SelectedItem = list.Children[0];
 
-        Assert.True(list.IsSplit);
-        Assert.False(list.ShowOverview);
+        Assert.True(list.Children[0].IsOpen);
     }
 
     [Fact]
-    public void SelectedItem_ScalarList_NeverSplits()
+    public void SelectedItem_ARowOfValues_NeverOpens()
     {
         ListFieldViewModel list = List("tags", """{ "tags": [ "a" ] }""", out Document _);
 
         list.SelectedItem = list.Children[0];
 
-        Assert.False(list.IsSplit);
-        Assert.False(list.ShowOverview);
+        Assert.False(list.Children[0].IsOpen);
+    }
+
+    [Fact]
+    public void SelectedItem_ARowHoldingAList_FoldsItOpen()
+    {
+        ListFieldViewModel list = List("rows", """{ "rows": [ [ 1, 2 ] ] }""", out Document _);
+
+        list.SelectedItem = list.Children[0];
+
+        Assert.True(list.Children[0].IsOpen);
     }
 
     [Fact]
@@ -349,7 +426,6 @@ public class ListFieldViewModelTests
         list.RefreshValue();
 
         Assert.Null(list.SelectedItem);
-        Assert.True(list.ShowOverview);
     }
 
     // --- Errors ---
@@ -504,7 +580,7 @@ public class ListFieldViewModelTests
         list.AddItem();
 
         Assert.Same(open, list.SelectedItem);
-        Assert.True(list.IsSplit);
+        Assert.True(open.IsOpen);
     }
 
     [Fact]

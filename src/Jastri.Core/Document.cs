@@ -172,6 +172,17 @@ public sealed class Document
         return Validator.FindSchema(Schema, pointer);
     }
 
+    /// <summary>
+    /// Reads a shape from one value.
+    /// </summary>
+    /// <param name="value">The value to read a shape from.</param>
+    /// <returns>The shape the value describes.</returns>
+    /// <remarks>A list that says nothing about its items reads each row here instead.</remarks>
+    public static FieldSchema Describe(JsonNode? value)
+    {
+        return SchemaParser.Parse(SchemaInference.Infer(value));
+    }
+
     // ----------------IN-MEMORY-READ/WRITE----------------
 
     /// <summary>

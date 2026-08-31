@@ -1,12 +1,32 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Data.Converters;
+using Jastri.Desktop.ViewModels.Fields;
 
 namespace Jastri.Desktop.Views.Fields;
 
 /// <summary>Value converters used by the field views.</summary>
 internal static class FieldConverters
 {
+    /// <summary>Takes a list row and returns it when its editor belongs in the bar, else null.</summary>
+    /// <remarks>Null content builds no view, so a row never builds the one it does not show.</remarks>
+    public static readonly IValueConverter ValueRow =
+        new FuncValueConverter<FieldViewModel?, FieldViewModel?>(field =>
+        {
+            if (field is null || field.IsContainer)
+                return null;
+            return field;
+        });
+
+    /// <summary>Takes a list row and returns it when it folds open, else null.</summary>
+    public static readonly IValueConverter ContainerRow =
+        new FuncValueConverter<FieldViewModel?, FieldViewModel?>(field =>
+        {
+            if (field is null || !field.IsContainer)
+                return null;
+            return field;
+        });
+
     /// <summary>Takes a JSON Pointer and returns its last segment, the row index.</summary>
     public static readonly IValueConverter PointerIndex =
         new FuncValueConverter<string?, string>(pointer =>

@@ -18,11 +18,12 @@ internal static class RowLabel
     /// <remarks>The list names the key, or the first text field does. An empty value never names a row.</remarks>
     public static string? Of(Document document, string rowPointer)
     {
-        FieldSchema? rowSchema = document.FindSchema(rowPointer);
-        if (rowSchema is null)
-            return null;
         if (JsonPointer.Resolve(document.Root, rowPointer) is not JsonObject row)
             return null;
+
+        // a loose list says nothing about its rows, so the row is read from its own value,
+        // the way the list reads it
+        FieldSchema rowSchema = document.FindSchema(rowPointer) ?? Document.Describe(row);
 
         string? key = NamedKey(document, rowPointer, rowSchema) ?? FirstTextKey(rowSchema);
         if (key is null)

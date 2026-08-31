@@ -107,54 +107,52 @@
         <Setter Property="Opacity" Value="1"/>
     </Style>
 
-    <!-- object row bar in the list overview -->
-    <Style Selector="Button.itemBar">
-        <Setter Property="HorizontalAlignment" Value="Stretch"/>
-        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-        <Setter Property="MinHeight" Value="32"/>
-        <Setter Property="Padding" Value="10,0"/>
-        <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
-    </Style>
-    <Style Selector="Button.itemBar /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
-    </Style>
-    <Style Selector="Button.itemBar:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
-    </Style>
-    <!-- the bar of the row folded open below it -->
-    <Style Selector="Button.itemBar.open /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
-    </Style>
-
-    <!-- item list, left of the split view -->
-    <Style Selector="ListBox.itemList">
-        <Setter Property="Background" Value="Transparent"/>
+    <!-- the twist on a row that holds other fields -->
+    <Style Selector="Button.twist">
+        <Setter Property="Width" Value="18"/>
+        <Setter Property="Height" Value="18"/>
         <Setter Property="Padding" Value="0"/>
-        <Setter Property="MaxHeight" Value="420"/>
-    </Style>
-    <Style Selector="ListBox.itemList ListBoxItem">
-        <Setter Property="MinHeight" Value="30"/>
-        <Setter Property="Padding" Value="8,4"/>
-        <Setter Property="Margin" Value="0,0,0,4"/>
-        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
+        <Setter Property="Margin" Value="0,0,4,0"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriTextFaintBrush}"/>
+        <Setter Property="RenderTransform" Value="none"/>
+        <Setter Property="Transitions">
+            <Transitions>
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.16"/>
+            </Transitions>
+        </Setter>
     </Style>
-    <Style Selector="ListBox.itemList ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
+    <Style Selector="Button.twist:pointerover">
+        <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
     </Style>
-    <Style Selector="ListBox.itemList ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
+    <Style Selector="Button.twist:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.twist.on">
+        <Setter Property="RenderTransform" Value="rotate(90deg)"/>
     </Style>
 
-    <!-- open item pane, right of the split view -->
-    <Style Selector="Border.detailPane">
-        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
-        <Setter Property="BorderThickness" Value="1,0,0,0"/>
-        <Setter Property="Padding" Value="14,0,0,0"/>
+    <!-- the name of a row that holds other fields, where a value row draws its editor -->
+    <Style Selector="Button.rowName">
+        <Setter Property="HorizontalContentAlignment" Value="Left"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Padding" Value="2,0"/>
+        <Setter Property="MinHeight" Value="30"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.rowName /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.rowName:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
     </Style>
 
     <!-- the fields of a row folded open under its bar -->

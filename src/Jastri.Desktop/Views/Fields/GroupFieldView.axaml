@@ -1,43 +1,55 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Jastri.Desktop.ViewModels.Fields"
              xmlns:fields="using:Jastri.Desktop.Views.Fields"
              x:Class="Jastri.Desktop.Views.Fields.GroupFieldView"
              x:DataType="vm:GroupFieldViewModel">
-    <Expander Classes="group" IsExpanded="{Binding IsExpanded, Mode=TwoWay}">
-        <Expander.Header>
-            <StackPanel Orientation="Horizontal" Spacing="9">
-                <TextBlock Classes="groupName" Text="{Binding Label}"/>
-                <TextBlock Classes="required" Text="*" IsVisible="{Binding IsRequired}"/>
-                <TextBlock Classes="mono" Text="{Binding Pointer}" VerticalAlignment="Center"/>
-                <TextBlock Classes="hint" Text="{Binding Description}"/>
-            </StackPanel>
-        </Expander.Header>
-        <ItemsControl ItemsSource="{Binding Children}">
-            <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                    <StackPanel Spacing="15"/>
-                </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-                <!-- The frame shows the shape. The shield takes the pointer, so an input never eats a drag. -->
-            <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:FieldViewModel">
-                <fields:FieldSlot>
-                    <Border Classes="designFrame"
-                            Classes.on="{Binding IsDesignMode}"
-                            Classes.leaf="{Binding IsDesignLeaf}"
-                            Classes.dropInto="{Binding IsDropTarget}"
-                            Classes.dragging="{Binding IsDragging}">
-                        <ContentControl Content="{Binding}"/>
-                    </Border>
-                    <Rectangle Classes="designEdge"
-                               Classes.dropInto="{Binding IsDropTarget}"
-                               IsVisible="{Binding IsDesignMode}"/>
-                    <Border Classes="shield" IsVisible="{Binding IsDesignLeaf}"/>
-                    <TextBlock Classes="grip" Text="&#x22EE;&#x22EE;" IsVisible="{Binding IsDesignMode}"/>
-                </fields:FieldSlot>
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
-    </Expander>
+    <UserControl.Resources>
+        <!-- The frame shows the shape. The shield takes the pointer, so an input never eats a drag. -->
+        <DataTemplate x:Key="GroupBody" x:DataType="vm:GroupFieldViewModel">
+            <ItemsControl ItemsSource="{Binding Children}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Spacing="15"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:FieldViewModel">
+                        <fields:FieldSlot>
+                            <Border Classes="designFrame"
+                                    Classes.on="{Binding IsDesignMode}"
+                                    Classes.leaf="{Binding IsDesignLeaf}"
+                                    Classes.dropInto="{Binding IsDropTarget}"
+                                    Classes.dragging="{Binding IsDragging}">
+                                <ContentControl Content="{Binding}"/>
+                            </Border>
+                            <Rectangle Classes="designEdge"
+                                       Classes.dropInto="{Binding IsDropTarget}"
+                                       IsVisible="{Binding IsDesignMode}"/>
+                            <Border Classes="shield" IsVisible="{Binding IsDesignLeaf}"/>
+                            <TextBlock Classes="grip" Text="&#x22EE;&#x22EE;" IsVisible="{Binding IsDesignMode}"/>
+                        </fields:FieldSlot>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Panel>
+        <Expander Classes="group" IsVisible="{Binding !IsRow}" IsExpanded="{Binding IsExpanded, Mode=TwoWay}">
+            <Expander.Header>
+                <StackPanel Orientation="Horizontal" Spacing="9">
+                    <TextBlock Classes="groupName" Text="{Binding Label}"/>
+                    <TextBlock Classes="required" Text="*" IsVisible="{Binding IsRequired}"/>
+                    <TextBlock Classes="mono" Text="{Binding Pointer}" VerticalAlignment="Center"/>
+                    <TextBlock Classes="hint" Text="{Binding Description}"/>
+                </StackPanel>
+            </Expander.Header>
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource GroupBody}"/>
+        </Expander>
+
+        <!-- the bar above a row already names it, so a row draws its fields and no header -->
+        <ContentControl IsVisible="{Binding IsRow}"
+                        Content="{Binding}" ContentTemplate="{StaticResource GroupBody}"/>
+    </Panel>
 </UserControl>

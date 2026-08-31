@@ -267,22 +267,22 @@ public class BreadcrumbTests
         Assert.Equal("/products/1", form.CurrentPointer);
     }
 
-    // ---------------- One split pane at a time ----------------
+    // ---------------- One row open at a time ----------------
 
     [Fact]
-    public void ObjectList_AtTheTopOfTheView_ShowsTheOverview()
+    public void ObjectList_AtTheTopOfTheView_FoldsItsRows()
     {
         using DocumentViewModel form = Sample(out _);
 
         var products = (ListFieldViewModel)form.Fields[0];
 
-        Assert.True(products.IsObjectList);
-        Assert.True(products.ShowOverview);
-        Assert.False(products.FoldsRows);
+        Assert.Equal(1, products.RowDepth);
+        Assert.True(products.CanFold);
+        Assert.True(products.Children[0].IsContainer);
     }
 
     [Fact]
-    public void ObjectList_InsideARow_ShowsBarsThatFoldOpen()
+    public void ObjectList_InsideARow_FoldsItsRowsTheSameWay()
     {
         using DocumentViewModel form = Sample(out _);
         var products = (ListFieldViewModel)form.Fields[0];
@@ -290,12 +290,9 @@ public class BreadcrumbTests
         FieldViewModel row = products.Children[0];
         var variants = (ListFieldViewModel)row.Children[2];
 
-        Assert.True(variants.FoldsRows);
-        Assert.True(variants.ShowBars);
+        Assert.Equal(2, variants.RowDepth);
         Assert.True(variants.CanFold);
         Assert.False(variants.IsTooDeep);
-        Assert.False(variants.ShowOverview);
-        Assert.False(variants.IsSplit);
     }
 
     [Fact]
@@ -329,14 +326,14 @@ public class BreadcrumbTests
     }
 
     [Fact]
-    public void ObjectList_AfterADive_GetsItsSplitPaneBack()
+    public void ObjectList_AfterADive_CountsItsDepthAgain()
     {
         using DocumentViewModel form = Sample(out _);
 
         form.ZoomTo("/products/0");
         var variants = (ListFieldViewModel)form.Fields[2];
 
-        Assert.True(variants.ShowOverview);
-        Assert.False(variants.FoldsRows);
+        Assert.Equal(1, variants.RowDepth);
+        Assert.True(variants.CanFold);
     }
 }

@@ -13,8 +13,9 @@ public abstract class FieldViewModel: ViewModelBase
     private bool _isDesignMode;
     private bool _isDropTarget;
     private bool _isDragging;
+    private bool _isOpen;
     private FieldSchema _schema;
-    
+
     /// <summary>The document this field edits.</summary>
     protected Document Document { get; }
 
@@ -26,6 +27,39 @@ public abstract class FieldViewModel: ViewModelBase
     
     /// <summary>True when the field sits in a list row, so the view hides its own label.</summary>
     public bool IsInline { get; internal set; }
+
+    /// <summary>True when the field is one row of a list, so the bar above it carries its name.</summary>
+    public bool IsRow { get; internal set; }
+
+    /// <summary>True when the field holds other fields, so its row folds open instead of showing an editor.</summary>
+    /// <remarks>Read from the kind, so an object row and a list row fold the same way.</remarks>
+    public bool IsContainer => Schema.Kind is FieldKind.Object or FieldKind.Array;
+
+    // The kind of value the field was built for. A loose list rebuilds a row whose kind changed.
+    internal FieldKind Kind => Schema.Kind;
+
+    /// <summary>The name this row shows in a list bar. Empty when nothing names it.</summary>
+    public virtual string RowName => "";
+
+    /// <summary>True when the list holding this row folds its fields open under the bar.</summary>
+    /// <remarks>Written by the list, because one row is open at a time.</remarks>
+    public bool IsOpen
+    {
+        get => _isOpen;
+        internal set
+        {
+            if (_isOpen == value)
+                return;
+            _isOpen = value;
+            RaisePropertyChanged();
+        }
+    }
+
+    /// <summary>Re-reads the name of this row. Called when a value inside it changes.</summary>
+    internal void RefreshRowName()
+    {
+        RaisePropertyChanged(nameof(RowName));
+    }
 
     /// <summary>The caption shown above the input.</summary>
     public string Label => Schema.Label;

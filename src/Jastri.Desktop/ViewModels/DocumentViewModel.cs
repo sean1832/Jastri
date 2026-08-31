@@ -843,8 +843,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
                 return false;
             }
 
-            if (list.IsObjectList)
-                list.SelectedItem = Row(list, steps[index + 1]);
+            list.SelectedItem = Row(list, steps[index + 1]);
         }
 
         return true;
@@ -911,12 +910,9 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         if (field is GroupFieldViewModel or ListFieldViewModel)
             IndexFields();
 
-        // a row is named by a value inside it, so an edit renames the bar above
-        if (_fieldsByPointer.TryGetValue(JsonPointer.Parent(change.Pointer), out FieldViewModel? row)
-            && row is GroupFieldViewModel group)
-        {
-            group.RefreshRowName();
-        }
+        // a row is named by what it holds, so an edit inside it renames the bar above
+        if (_fieldsByPointer.TryGetValue(JsonPointer.Parent(change.Pointer), out FieldViewModel? row))
+            row.RefreshRowName();
 
         // a crumb is named by a value inside its row, so an edit up the path renames it
         if (IsZoomed)

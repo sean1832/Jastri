@@ -1,4 +1,4 @@
-using Jastri.Core;
+﻿using Jastri.Core;
 using Jastri.Desktop.ViewModels;
 using Jastri.Desktop.ViewModels.Fields;
 
@@ -79,7 +79,7 @@ public class DocumentViewModelRevealTests
     }
 
     [Fact]
-    public void Reveal_AFieldInASplitRow_OpensThatRowInTheDetailPane()
+    public void Reveal_AFieldInARow_FoldsThatRowOpen()
     {
         using DocumentViewModel form = Sample();
 
@@ -88,8 +88,8 @@ public class DocumentViewModelRevealTests
         Assert.Equal("", form.CurrentPointer);
         var servers = (ListFieldViewModel)form.Fields[1];
         Assert.True(servers.IsExpanded);
-        Assert.True(servers.IsSplit);
         Assert.Equal("/servers/1", servers.SelectedItem?.Pointer);
+        Assert.True(servers.SelectedItem!.IsOpen);
     }
 
     [Fact]
@@ -128,7 +128,6 @@ public class DocumentViewModelRevealTests
         Assert.Equal("", form.CurrentPointer);
         var servers = (ListFieldViewModel)form.Fields[1];
         Assert.True(servers.IsExpanded);
-        Assert.True(servers.ShowOverview);
         Assert.Null(servers.SelectedItem);
     }
 

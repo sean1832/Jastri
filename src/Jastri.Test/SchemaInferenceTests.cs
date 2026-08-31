@@ -47,12 +47,39 @@ public class SchemaInferenceTests
     }
 
     [Fact]
-    public void Infer_Array_UsesFirstElement()
+    public void Infer_ArrayOfOneKind_CarriesItems()
     {
         JsonNode schema = SchemaInference.Infer(JsonNode.Parse("[1, 2, 3]"));
         Assert.True(JsonNode.DeepEquals(schema, JsonNode.Parse("""
             { "type": "array", "items": { "type": "integer" } }
             """)));
+    }
+
+    [Theory]
+    [InlineData("""[1, "a"]""")]                                  // kinds differ
+    [InlineData("""[{ "a": 1 }, { "b": 1 }]""")]                  // keys differ
+    [InlineData("""[{ "a": 1 }, { "a": "x" }]""")]                // a key holds a different kind
+    [InlineData("""[{ "a": { "x": 1 } }, { "a": { "y": 1 } }]""")] // they differ further down
+    [InlineData("""[[1], ["a"]]""")]                              // their rows differ
+    public void Infer_MixedArray_CarriesNoItems(string dataJson)
+    {
+        // reading the shape off the first element alone drew every later row wrong
+        JsonNode schema = SchemaInference.Infer(JsonNode.Parse(dataJson));
+
+        Assert.Equal("array", schema["type"]?.GetValue<string>());
+        Assert.Null(schema["items"]);
+    }
+
+    [Theory]
+    [InlineData("""[{ "a": 1, "b": 2 }, { "b": 2, "a": 1 }]""")]  // key order is not shape
+    [InlineData("""[[1, 2], [3]]""")]                             // length is not shape
+    [InlineData("""[[1], []]""")]                                 // an empty row disagrees with nothing
+    [InlineData("""["a", null]""")]                               // null is drawn as text
+    public void Infer_ArrayThatAgrees_CarriesItems(string dataJson)
+    {
+        JsonNode schema = SchemaInference.Infer(JsonNode.Parse(dataJson));
+
+        Assert.NotNull(schema["items"]);
     }
 
     [Fact]

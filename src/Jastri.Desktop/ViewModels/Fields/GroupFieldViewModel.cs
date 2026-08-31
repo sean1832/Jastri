@@ -14,7 +14,6 @@ public sealed class GroupFieldViewModel : FieldViewModel, IDisposable
     private readonly ObservableCollection<FieldViewModel> _children = [];
     private readonly ISet<string> _openFolds;
     private bool _isExpanded;
-    private bool _isOpen;
 
     private readonly int _depth;
 
@@ -61,35 +60,10 @@ public sealed class GroupFieldViewModel : FieldViewModel, IDisposable
         }
     }
     
-    /// <summary>
-    /// True when the list holding this row folds its fields open under the bar.
-    /// </summary>
-    /// <remarks>Written by the list, because one row is open at a time.</remarks>
-    public bool IsOpen
-    {
-        get => _isOpen;
-        internal set
-        {
-            if (_isOpen == value)
-                return;
-            _isOpen = value;
-            RaisePropertyChanged();
-        }
-    }
+    /// <inheritdoc/>
+    /// <remarks>A key inside the row names it, either the one the shape names or the first text one.</remarks>
+    public override string RowName => RowLabel.Of(Document, Pointer) ?? "";
 
-    /// <summary>
-    /// The name this row shows in a list bar. Empty when nothing in the row names it.
-    /// </summary>
-    public string RowName => RowLabel.Of(Document, Pointer) ?? "";
-
-    /// <summary>
-    /// Re-reads the name of this row. Called when a value inside it changes.
-    /// </summary>
-    internal void RefreshRowName()
-    {
-        RaisePropertyChanged(nameof(RowName));
-    }
-    
     /// <inheritdoc/>
     public override void RefreshValue()
     {

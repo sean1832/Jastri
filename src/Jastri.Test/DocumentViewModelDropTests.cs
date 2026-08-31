@@ -403,15 +403,13 @@ public class DocumentViewModelDropTests
         Document document = Document.Parse(DataJson, SchemaJson);
         using var form = new DocumentViewModel(document);
         var list = (ListFieldViewModel)form.Fields[5];
-        Assert.True(list.ShowOverview);
+        Assert.True(list.ShowRows);
         Assert.False(list.ShowTemplate);
 
         form.IsDesignMode = true;
 
         Assert.True(list.ShowTemplate);
-        Assert.False(list.ShowOverview);
-        Assert.False(list.IsSplit);
-        Assert.False(list.ShowBars);
+        Assert.False(list.ShowRows);
         Assert.Equal("/servers/0", list.TemplateRow!.Pointer);
         Assert.False(list.NeedsRow);
     }

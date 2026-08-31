@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
@@ -10,6 +10,10 @@ namespace Jastri.Desktop.ViewModels.Fields;
 /// <summary>
 /// An array shown as rows that can be added, removed, and reordered.
 /// </summary>
+/// <remarks>
+/// Every row is one bar. A row holding a value draws its editor, and a row holding other fields
+/// draws a name and folds open. The list never branches on the kind of its items.
+/// </remarks>
 public sealed class ListFieldViewModel : FieldViewModel, IDisposable
 {
     // How many rows may hold one another on one page. Indent stops growing past the third level,
@@ -28,15 +32,9 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
     /// <inheritdoc/>
     protected override bool HostsFields => true;
 
-    /// <summary>
-    /// True when the rows are objects, so the list shows bars that open a detail pane.
-    /// </summary>
-    public bool IsObjectList => Schema.Items?.Kind == FieldKind.Object;
-
-    /// <summary>
-    /// True when a picked row folds open under its bar, because a second split pane will not fit.
-    /// </summary>
-    public bool FoldsRows => IsObjectList && _depth > 0;
+    /// <inheritdoc/>
+    /// <remarks>A list row has no key to be named from, so it says how much it holds.</remarks>
+    public override string RowName => $"{_items.Count} items";
 
     /// <summary>
     /// How many rows deep the rows of this list sit on this page. One at the top of a page.
@@ -46,7 +44,12 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
     /// <summary>
     /// True when no row can fold open here, so a bar dives into its row instead.
     /// </summary>
-    public bool IsTooDeep => FoldsRows && RowDepth > MaxRowDepth;
+    public bool IsTooDeep => RowDepth > MaxRowDepth;
+
+    /// <summary>
+    /// True when a picked row folds open under its bar.
+    /// </summary>
+    public bool CanFold => !IsTooDeep;
 
     /// <summary>
     /// The line above bars that cannot fold open, empty when they can.
@@ -62,10 +65,20 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
     }
 
     /// <summary>
+    /// True when the rows share one shape made of fields, so a new field can land in it.
+    /// </summary>
+    public bool HasRowTemplate => Schema.Items?.Kind == FieldKind.Object;
+
+    /// <summary>
     /// True when the list shows one row template instead of its rows.
     /// </summary>
     /// <remarks>Every row shares one shape, so design mode shows the shape once and no data.</remarks>
-    public bool ShowTemplate => IsObjectList && IsDesignMode;
+    public bool ShowTemplate => IsDesignMode && HasRowTemplate;
+
+    /// <summary>
+    /// True when the list shows its rows.
+    /// </summary>
+    public bool ShowRows => !ShowTemplate;
 
     /// <summary>
     /// The row whose fields stand for the shape every row shares, or null when there is none.
@@ -86,30 +99,10 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
     public bool NeedsRow => ShowTemplate && TemplateRow is null;
 
     /// <summary>
-    /// True when the list shows bars a row folds open under, or dives from when it is too deep.
-    /// </summary>
-    public bool ShowBars => FoldsRows && !ShowTemplate;
-
-    /// <summary>
-    /// True when a picked row folds open here.
-    /// </summary>
-    public bool CanFold => ShowBars && !IsTooDeep;
-
-    /// <summary>
-    /// True when an object row is open, so the list shows the split view.
-    /// </summary>
-    public bool IsSplit => IsObjectList && !FoldsRows && !ShowTemplate && _selectedItem is not null;
-
-    /// <summary>
-    /// True when no object row is open, so the list shows full-width bars.
-    /// </summary>
-    public bool ShowOverview => IsObjectList && !FoldsRows && !ShowTemplate && _selectedItem is null;
-
-    /// <summary>
     /// The number of rows.
     /// </summary>
     public int ItemCount => _items.Count;
-    
+
     /// <summary>
     /// Creates a list bound to one pointer and builds a field for every element.
     /// </summary>
@@ -117,7 +110,7 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
     /// <param name="schema">The rules for the list.</param>
     /// <param name="pointer">The JSON Pointer of the array.</param>
     /// <param name="openFolds">The pointers of the containers and rows the user left open.</param>
-    /// <param name="depth">How many object list rows on this page hold the list.</param>
+    /// <param name="depth">How many list rows on this page hold the list.</param>
     public ListFieldViewModel(Document document, FieldSchema schema, string pointer, ISet<string> openFolds, int depth)
         : base(document, schema, pointer)
     {
@@ -134,12 +127,9 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
     protected override void OnDesignModeChanged()
     {
         RaisePropertyChanged(nameof(ShowTemplate));
+        RaisePropertyChanged(nameof(ShowRows));
         RaisePropertyChanged(nameof(TemplateRow));
         RaisePropertyChanged(nameof(NeedsRow));
-        RaisePropertyChanged(nameof(ShowBars));
-        RaisePropertyChanged(nameof(CanFold));
-        RaisePropertyChanged(nameof(IsSplit));
-        RaisePropertyChanged(nameof(ShowOverview));
     }
 
     /// <summary>True when the list is open.</summary>
@@ -160,7 +150,7 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
     }
 
     /// <summary>The row the list is showing the fields of, or null when none is open.</summary>
-    /// <remarks>One row is open at a time, in the split pane and in a fold alike.</remarks>
+    /// <remarks>One row is open at a time, whatever the row holds.</remarks>
     public FieldViewModel? SelectedItem
     {
         get => _selectedItem;
@@ -169,20 +159,20 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
             if (_selectedItem == value)
                 return;
 
-            if (_selectedItem is GroupFieldViewModel closing)
-                closing.IsOpen = false;
             if (_selectedItem is not null)
+            {
+                _selectedItem.IsOpen = false;
                 _openFolds.Remove(_selectedItem.Pointer);
-            
+            }
+
             _selectedItem = value;
 
-            // the bar folds open only where a fold fits. deeper, the pick still marks the row.
-            if (CanFold && value is GroupFieldViewModel opening)
-                opening.IsOpen = true;
+            // a row holding a value has nothing to fold open, and no fold fits past the depth.
+            // deeper, the pick still marks the row.
+            if (CanFold && value is { IsContainer: true })
+                value.IsOpen = true;
 
             RaisePropertyChanged();
-            RaisePropertyChanged(nameof(IsSplit));
-            RaisePropertyChanged(nameof(ShowOverview));
         }
     }
 
@@ -255,14 +245,23 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
 
     // ----------------HELPERS----------------
 
+    // The shape of one row. A shaped list ignores the value, and a loose list reads it. Every
+    // other part of the list asks this one method, so a mixed array needs no layout of its own.
+    private FieldSchema ResolveItem(JsonNode? value)
+    {
+        if (Schema.Items is not null)
+            return Schema.Items;
+        return Document.Describe(value);
+    }
+
     // A row's pointer is its index, so a kept row stays correct as long as its index does. Trimming
     // and appending at the tail leaves every other row untouched, which keeps its fold state and
     // keeps the scroll where the user left it.
     private void BuildItems()
     {
-        FieldSchema? items = Schema.Items;
+        JsonArray? array = JsonPointer.Resolve(Document.Root, Pointer) as JsonArray;
         int count = 0;
-        if (items is not null && JsonPointer.Resolve(Document.Root, Pointer) is JsonArray array)
+        if (array is not null)
             count = array.Count;
 
         while (_items.Count > count)
@@ -273,26 +272,39 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
                 disposable.Dispose();
         }
 
-        for (int index = 0; index < count && items is not null; index++)
+        for (int index = 0; index < count && array is not null; index++)
         {
-            if (index < _items.Count)
+            FieldSchema shape = ResolveItem(array[index]);
+
+            // a loose row is read from its own value, so an edit can change what the row holds.
+            // a kept row of the wrong kind would draw the old widget over the new value.
+            if (index < _items.Count && _items[index].Kind == shape.Kind)
             {
                 _items[index].RefreshValue();
                 _items[index].RefreshError();
                 continue;
             }
 
+            while (_items.Count > index)
+            {
+                FieldViewModel stale = _items[^1];
+                _items.RemoveAt(_items.Count - 1);
+                if (stale is IDisposable spent)
+                    spent.Dispose();
+            }
+
             string pointer = JsonPointer.Child(Pointer, index.ToString(CultureInfo.InvariantCulture));
-            // a row of objects is a level of its own, so what it holds counts one deeper
+            // a row that holds other fields is a level of its own, so what it holds counts one deeper
             int depth = _depth;
-            if (IsObjectList)
+            if (shape.Kind is FieldKind.Object or FieldKind.Array)
                 depth++;
 
-            FieldViewModel? field = FieldFactory.Create(Document, items, pointer, _openFolds, depth);
+            FieldViewModel? field = FieldFactory.Create(Document, shape, pointer, _openFolds, depth);
             if (field is null)
                 continue;
 
-            field.IsInline = items.Kind != FieldKind.Object; // object kind cannot be inline
+            field.IsRow = true;
+            field.IsInline = shape.Kind is not (FieldKind.Object or FieldKind.Array);
             field.RefreshError();
             _items.Add(field);
         }
@@ -305,7 +317,7 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
             else
                 SelectedItem = null;
         }
-        
+
         // a rebuilt list starts with no row picked, so the row the user left open is picked again
         if (_selectedItem is null)
         {
@@ -321,6 +333,7 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
 
         RaisePropertyChanged(nameof(HasItems));
         RaisePropertyChanged(nameof(ItemCount));
+        RaisePropertyChanged(nameof(RowName));
         RaisePropertyChanged(nameof(TemplateRow));
         RaisePropertyChanged(nameof(NeedsRow));
     }

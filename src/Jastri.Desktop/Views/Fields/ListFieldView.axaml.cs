@@ -29,20 +29,6 @@ public partial class ListFieldView : UserControl
         Find<ListFieldViewModel>(button)?.RemoveItem(item);
     }
 
-    private void OnMoveItemUp(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not Button button || button.DataContext is not FieldViewModel item)
-            return;
-        Find<ListFieldViewModel>(button)?.MoveItemUp(item);
-    }
-
-    private void OnMoveItemDown(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not Button button || button.DataContext is not FieldViewModel item)
-            return;
-        Find<ListFieldViewModel>(button)?.MoveItemDown(item);
-    }
-
     // The card rows carry their own buttons, so the pressed one has to hand over to the row the value landed on.
     private void OnMoveRowUp(object? sender, RoutedEventArgs e)
     {
@@ -86,24 +72,6 @@ public partial class ListFieldView : UserControl
         }
     }
 
-    // An overview bar opens its row in the detail pane.
-    private void OnSelectItem(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not Button button || button.DataContext is not FieldViewModel item)
-            return;
-        ListFieldViewModel? list = Find<ListFieldViewModel>(button);
-        if (list is not null)
-            list.SelectedItem = item;
-    }
-
-    // The X in the detail bar returns to the overview.
-    private void OnCloseDetail(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not Button button || button.DataContext is not ListFieldViewModel list)
-            return;
-        list.SelectedItem = null;
-    }
-    
     // The rule lands on the list, so the document view model owns the write.
     private void OnToggleRowName(object? sender, RoutedEventArgs e)
     {
@@ -112,7 +80,7 @@ public partial class ListFieldView : UserControl
         Find<DocumentViewModel>(button)?.ToggleRowName(field.Pointer);
     }
 
-    // A bar inside a row folds its fields open under it, and picking the open one closes it again.
+    // A bar folds its fields open under it, and picking the open one closes it again.
     private void OnPickRow(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button button || button.DataContext is not FieldViewModel item)

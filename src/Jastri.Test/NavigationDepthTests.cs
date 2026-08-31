@@ -1,4 +1,4 @@
-using Jastri.Core;
+﻿using Jastri.Core;
 using Jastri.Desktop.ViewModels;
 using Jastri.Desktop.ViewModels.Fields;
 
@@ -81,7 +81,6 @@ public class NavigationDepthTests
         Assert.Equal(4, d.RowDepth);
         Assert.True(d.IsTooDeep);
         Assert.False(d.CanFold);
-        Assert.True(d.ShowBars);
         Assert.NotEqual("", d.DepthNotice);
     }
 

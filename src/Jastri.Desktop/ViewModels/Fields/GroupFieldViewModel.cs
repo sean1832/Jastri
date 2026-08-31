@@ -65,8 +65,15 @@ public sealed class GroupFieldViewModel : FieldViewModel, IDisposable
     public override string RowName => RowLabel.Of(Document, Pointer) ?? "";
 
     /// <summary>True when the group offers a control that adds a key.</summary>
-    /// <remarks>A group is an object, so the mode is the whole answer. See [[CanEditKey]].</remarks>
-    public bool CanAddKey => IsDesignMode;
+    /// <remarks>A group is an object, so the key gate is the whole answer. See [[CanEditKey]].</remarks>
+    public bool CanAddKey => AllowsKeyEdit(Document, IsDesignMode);
+
+    /// <inheritdoc/>
+    /// <remarks>The gate reads the mode, and a group alive across the switch must re-read it.</remarks>
+    protected override void OnDesignModeChanged()
+    {
+        RaisePropertyChanged(nameof(CanAddKey));
+    }
 
     /// <summary>
     /// Re-reads the shape and rebuilds the fields inside the group.

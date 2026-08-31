@@ -186,13 +186,13 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     /// </summary>
     /// <param name="pointer">The JSON Pointer of the field in the data.</param>
     /// <remarks>
-    /// Arranging the form is design work, so every key edit lives there and the answer to which
-    /// mode never depends on what the file has been through. A list row is data with row controls
-    /// of its own, so its index is not a key.
+    /// A key edit that writes the schema is design work. On a document that carries no shape a
+    /// key is data, the same as a list row, so both modes take it. A list row is data with row
+    /// controls of its own, so its index is not a key. See [[AllowsKeyEdit]].
     /// </remarks>
     public bool CanEditKeyAt(string pointer)
     {
-        if (!_isDesignMode)
+        if (!FieldViewModel.AllowsKeyEdit(_document, _isDesignMode))
             return false;
         return FieldViewModel.IsObjectAt(_document, JsonPointer.Parent(pointer));
     }
@@ -204,7 +204,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     /// <remarks>The same rule as a rename, with the object the key lands in standing in for the key.</remarks>
     public bool CanAddKeyAt(string pointer)
     {
-        if (!_isDesignMode)
+        if (!FieldViewModel.AllowsKeyEdit(_document, _isDesignMode))
             return false;
         return FieldViewModel.IsObjectAt(_document, pointer);
     }

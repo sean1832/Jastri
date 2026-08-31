@@ -137,7 +137,20 @@ public abstract class FieldViewModel: ViewModelBase
     /// remember to set it. A key belongs to an object, and the schema is what drew the form, so
     /// the schema of the container answers. A list holds rows, and a row index is not a key.
     /// </remarks>
-    public bool CanEditKey => _isDesignMode && IsObjectAt(Document, JsonPointer.Parent(Pointer));
+    public bool CanEditKey => AllowsKeyEdit(Document, _isDesignMode) && IsObjectAt(Document, JsonPointer.Parent(Pointer));
+
+    /// <summary>True when key edits are taken in the mode on screen.</summary>
+    /// <param name="document">The document the edit lands on.</param>
+    /// <param name="isDesignMode">True when the shape tools are on.</param>
+    /// <remarks>
+    /// The one place this is decided. On a document that carries a shape, a key edit writes the
+    /// schema, which is design work. On one that does not, a key is data, the same as a list row,
+    /// so both modes take it and no control is a dead end until a mode switch.
+    /// </remarks>
+    internal static bool AllowsKeyEdit(Document document, bool isDesignMode)
+    {
+        return isDesignMode || !document.IsShapeCarried;
+    }
 
     /// <summary>True when the value at one pointer is an object, so the form draws keys for it.</summary>
     /// <param name="document">The document to read.</param>

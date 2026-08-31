@@ -511,12 +511,32 @@ public class FieldSettingsModeTests
     // --- Adding a key ---
 
     [Fact]
-    public void CanAddKeyAt_SchemaFromAFile_IsOffInEitherMode()
+    public void CanAddKeyAt_InEditModeOnASchemaFromAFile_IsOff()
     {
-        // the palette writes the schema, so a file that carries one is designed with the palette
-        using DocumentViewModel form = Sample(designMode: true, out Document _);
+        // a carried schema is a contract outside readers hold, so a key edit is design work
+        using DocumentViewModel form = Sample(designMode: false, out Document _);
 
         Assert.False(form.CanAddKeyAt(""));
+    }
+
+    [Fact]
+    public void CanAddKeyAt_InDesignModeOnASchemaFromAFile_IsOn()
+    {
+        using DocumentViewModel form = Sample(designMode: true, out Document _);
+
+        Assert.True(form.CanAddKeyAt(""));
+    }
+
+    [Fact]
+    public void CanAddKeyAt_InDesignModeAfterAShapeEdit_StaysOn()
+    {
+        // reordering writes the schema, which must not shut the control the reorder came from
+        using DocumentViewModel form = Inferred(designMode: true, out Document document);
+        form.SelectField("/count");
+        form.MoveFieldUp();
+
+        Assert.True(document.IsSchemaCarried);
+        Assert.True(form.CanAddKeyAt(""));
     }
 
     [Fact]
@@ -596,12 +616,23 @@ public class FieldSettingsModeTests
     }
 
     [Fact]
-    public void AddKey_OnASchemaFromAFile_IsRefused()
+    public void AddKey_InEditModeOnASchemaFromAFile_IsRefused()
     {
-        using DocumentViewModel form = Sample(designMode: true, out Document document);
+        using DocumentViewModel form = Sample(designMode: false, out Document document);
 
         Assert.False(form.AddKey("", "text"));
         Assert.Null(document.Root["text"]);
+    }
+
+    [Fact]
+    public void AddKey_InDesignModeOnASchemaFromAFile_WritesTheSchemaAsWell()
+    {
+        using DocumentViewModel form = Sample(designMode: true, out Document document);
+
+        Assert.True(form.AddKey("", "text"));
+
+        Assert.NotNull(document.Root["text"]);
+        Assert.Equal(FieldKind.String, document.FindSchema("/text")?.Kind);
     }
 
     [Fact]

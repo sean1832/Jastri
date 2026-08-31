@@ -262,6 +262,11 @@
         <Setter Property="HorizontalContentAlignment" Value="Center"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
+    <!-- the key control runs the width of the form, so it reads as a foot rather than a field -->
+    <Style Selector="Button.browse.addKey">
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Left"/>
+    </Style>
     <Style Selector="Button.browse /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
         <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>

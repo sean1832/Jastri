@@ -70,6 +70,22 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <!-- the page holds the root object, which has no group of its own to carry the control -->
+            <Button Classes="browse addKey" IsVisible="{Binding CanAddKeyHere}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <LucideIcon Kind="Plus" Size="14"/>
+                    <TextBlock Text="Add key"/>
+                </StackPanel>
+                <Button.Flyout>
+                    <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                        <MenuItem Header="Text" Tag="text" Click="OnAddKeyHere"/>
+                        <MenuItem Header="Number" Tag="number" Click="OnAddKeyHere"/>
+                        <MenuItem Header="Toggle" Tag="toggle" Click="OnAddKeyHere"/>
+                        <MenuItem Header="Group" Tag="group" Click="OnAddKeyHere"/>
+                        <MenuItem Header="List" Tag="list" Click="OnAddKeyHere"/>
+                    </MenuFlyout>
+                </Button.Flyout>
+            </Button>
         </StackPanel>
         <!-- drop mark, floats above the form -->
         <Canvas IsHitTestVisible="False">

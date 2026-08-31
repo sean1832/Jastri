@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
@@ -170,7 +170,10 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
             // a row holding a value has nothing to fold open, and no fold fits past the depth.
             // deeper, the pick still marks the row.
             if (CanFold && value is { IsContainer: true })
+            {
                 value.IsOpen = true;
+                _openFolds.Add(value.Pointer);   // a rebuild reads this back and reopens the row
+            }
 
             RaisePropertyChanged();
         }

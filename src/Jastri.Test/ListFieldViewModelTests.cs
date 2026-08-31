@@ -704,4 +704,20 @@ public class ListFieldViewModelTests
         Assert.Equal("/seo/tags", list.Pointer);
         Assert.Equal(2, list.ItemCount);
     }
+    [Fact]
+    public void SelectedItem_AnOpenRow_IsRememberedAcrossARebuild()
+    {
+        // the form is rebuilt whenever its shape changes, and a forgotten row folds shut
+        var openFolds = new HashSet<string>(StringComparer.Ordinal);
+        Document document = Document.Parse("""{ "links": [ { "label": "a" }, { "label": "b" } ] }""");
+        FieldSchema schema = document.Schema.Children[0];
+
+        var list = new ListFieldViewModel(document, schema, "/links", openFolds, depth: 0);
+        list.SelectedItem = list.Children[1];
+
+        var rebuilt = new ListFieldViewModel(document, schema, "/links", openFolds, depth: 0);
+
+        Assert.Same(rebuilt.Children[1], rebuilt.SelectedItem);
+        Assert.True(rebuilt.Children[1].IsOpen);
+    }
 }

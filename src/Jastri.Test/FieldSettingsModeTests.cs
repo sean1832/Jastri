@@ -508,4 +508,167 @@ public class FieldSettingsModeTests
         Assert.False(form.RemoveField());
         Assert.NotNull(document.Root["count"]);
     }
+    // --- Adding a key ---
+
+    [Fact]
+    public void CanAddKeyAt_SchemaFromAFile_IsOffInEitherMode()
+    {
+        // the palette writes the schema, so a file that carries one is designed with the palette
+        using DocumentViewModel form = Sample(designMode: true, out Document _);
+
+        Assert.False(form.CanAddKeyAt(""));
+    }
+
+    [Fact]
+    public void CanAddKeyAt_SchemaReadFromTheData_IsOnInEditMode()
+    {
+        using DocumentViewModel form = Inferred(designMode: false, out Document _);
+
+        Assert.True(form.CanAddKeyAt(""));
+        Assert.True(form.CanAddKeyAt("/site"));
+    }
+
+    [Fact]
+    public void CanAddKeyAt_AValueRatherThanAnObject_IsOff()
+    {
+        using DocumentViewModel form = Inferred(designMode: false, out Document _);
+
+        Assert.False(form.CanAddKeyAt("/title"));
+    }
+
+    [Fact]
+    public void CanAddKeyAt_RowOfAShapedList_IsRefusedInEditMode()
+    {
+        Document document = Document.Parse("""
+            { "links": [ { "label": "a" }, { "label": "b" } ] }
+            """);
+        using var form = new DocumentViewModel(document) { IsDesignMode = false };
+
+        Assert.False(form.CanAddKeyAt("/links/0"));
+    }
+
+    [Fact]
+    public void AddKey_OnTheRootObject_AddsABlankOfThatKind()
+    {
+        using DocumentViewModel form = Inferred(designMode: false, out Document document);
+
+        Assert.True(form.AddKey("", "text"));
+
+        Assert.Equal("", document.Root["text"]?.GetValue<string>());
+        Assert.Equal(FieldKind.String, document.FindSchema("/text")?.Kind);
+    }
+
+    [Theory]
+    [InlineData("number", "0")]
+    [InlineData("toggle", "false")]
+    [InlineData("group", "{}")]
+    [InlineData("list", "[]")]
+    public void AddKey_ByKind_WritesTheBlankValueOfThatKind(string template, string expectedJson)
+    {
+        using DocumentViewModel form = Inferred(designMode: false, out Document document);
+
+        form.AddKey("/site", template);
+
+        Assert.True(JsonNode.DeepEquals(document.Root["site"]![template], JsonNode.Parse(expectedJson)));
+    }
+
+    [Fact]
+    public void AddKey_TwiceWithTheSameKind_TakesAFreeKey()
+    {
+        using DocumentViewModel form = Inferred(designMode: false, out Document document);
+
+        form.AddKey("/site", "text");
+        form.AddKey("/site", "text");
+
+        Assert.NotNull(document.Root["site"]!["text"]);
+        Assert.NotNull(document.Root["site"]!["text2"]);
+    }
+
+    [Fact]
+    public void AddKey_Always_TakesOneUndo()
+    {
+        using DocumentViewModel form = Inferred(designMode: false, out Document document);
+
+        form.AddKey("", "text");
+        document.Undo();
+
+        Assert.Null(document.Root["text"]);
+    }
+
+    [Fact]
+    public void AddKey_OnASchemaFromAFile_IsRefused()
+    {
+        using DocumentViewModel form = Sample(designMode: true, out Document document);
+
+        Assert.False(form.AddKey("", "text"));
+        Assert.Null(document.Root["text"]);
+    }
+
+    [Fact]
+    public void AddKey_OnALooseRow_ReachesThatRowAlone()
+    {
+        Document document = Document.Parse("""
+            { "blocks": [ { "label": "a" }, { "label": "b", "extra": 1 } ] }
+            """);
+        using var form = new DocumentViewModel(document) { IsDesignMode = false };
+
+        form.AddKey("/blocks/0", "text");
+
+        Assert.NotNull(document.Root["blocks"]![0]!["text"]);
+        Assert.Null(document.Root["blocks"]![1]!["text"]);
+    }
+    [Fact]
+    public void AddKey_InsideAnEmptyGroup_ReachesTheForm()
+    {
+        // the change lands on the container, and a container only refreshes its values
+        Document document = Document.Parse("""{ "a": 1, "group": {} }""");
+        using var form = new DocumentViewModel(document) { IsDesignMode = false };
+
+        Assert.True(form.AddKey("/group", "text"));
+
+        FieldViewModel group = Field(form, "/group");
+        Assert.Single(group.Children);
+        Assert.Equal("/group/text", group.Children[0].Pointer);
+    }
+
+    [Fact]
+    public void AddKey_InsideAGroupAddedToALooseList_ReachesTheForm()
+    {
+        Document document = Document.Parse("""{ "blocks": [ "a", 1, {} ] }""");
+        using var form = new DocumentViewModel(document) { IsDesignMode = false };
+
+        Assert.True(form.AddKey("/blocks/2", "text"));
+
+        // a loose row is read from its own value, so the form is the only place the key shows
+        Assert.NotNull(document.Root["blocks"]![2]!["text"]);
+        Assert.Single(Field(form, "/blocks").Children[2].Children);
+    }
+
+    [Fact]
+    public void RemoveField_OnAnInferredSchema_ReachesTheForm()
+    {
+        using DocumentViewModel form = Inferred(designMode: false, out Document document);
+        form.SelectField("/count");
+
+        Assert.True(form.RemoveField());
+        Assert.Throws<InvalidOperationException>(() => Field(form, "/count"));
+    }
+    [Fact]
+    public void AddKey_InsideAGroupRow_LeavesEveryFoldAboveItAlone()
+    {
+        Document document = Document.Parse("""{ "list": [ {} ] }""");
+        using var form = new DocumentViewModel(document) { IsDesignMode = false };
+
+        var list = (ListFieldViewModel)Field(form, "/list");
+        list.IsExpanded = true;
+        list.SelectedItem = list.Children[0];
+
+        form.AddKey("/list/0", "text");
+
+        // the group rebuilds its own fields, so nothing holding it is thrown away
+        Assert.Same(list, Field(form, "/list"));
+        Assert.True(list.IsExpanded);
+        Assert.True(list.Children[0].IsOpen);
+        Assert.Single(list.Children[0].Children);
+    }
 }

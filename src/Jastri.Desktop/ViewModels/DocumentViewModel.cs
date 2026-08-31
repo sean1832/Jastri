@@ -198,6 +198,41 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         return _editor.Containers(JsonPointer.Parent(pointer)).Count == 1;
     }
 
+    /// <summary>
+    /// True when a key may be added to one object in the mode on screen.
+    /// </summary>
+    /// <param name="pointer">The JSON Pointer of the object in the data.</param>
+    /// <remarks>
+    /// The palette writes the schema and owns a file that carries one. This is the data side, so
+    /// it is offered only while the schema is a reading of the data.
+    /// </remarks>
+    public bool CanAddKeyAt(string pointer)
+    {
+        if (_document.IsSchemaDeclared)
+            return false;
+        if (JsonPointer.Resolve(_document.Root, pointer) is not JsonObject)
+            return false;
+        if (_isDesignMode)
+            return true;
+        return _editor.Containers(pointer).Count == 1;
+    }
+
+    /// <summary>True when a key may be added to the object this page shows.</summary>
+    public bool CanAddKeyHere => CanAddKeyAt(_currentPointer);
+
+    /// <summary>
+    /// Adds one key holding a blank value to an object.
+    /// </summary>
+    /// <param name="pointer">The JSON Pointer of the object in the data.</param>
+    /// <param name="templateName">The palette entry the new key holds.</param>
+    /// <returns>True when the key was added.</returns>
+    public bool AddKey(string pointer, string templateName)
+    {
+        if (!CanAddKeyAt(pointer))
+            return false;
+        return _designer.AddKeyInData(pointer, templateName);
+    }
+
     /// <summary>The authoring settings for the picked field, or null when none is picked.</summary>
     public FieldSettingsViewModel? Settings
     {
@@ -724,6 +759,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
             if (_isDesignMode)
                 ExpandContainers(field);
         }
+        IndexFields();   // the key control follows the mode, and no rebuild ran to refresh it
     }
 
     // Design mode is about the layout, so every container opens to show it. A shape edit
@@ -812,11 +848,17 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         {
             Index(field); // recursive indexing 
         }
+        RaisePropertyChanged(nameof(CanAddKeyHere));
     }
     
     private void Index(FieldViewModel field)
     {
         _fieldsByPointer[field.Pointer] = field;
+
+        // the key control follows how far an edit from this object reaches, so it is read per group
+        if (field is GroupFieldViewModel group)
+            group.CanAddKey = CanAddKeyAt(group.Pointer);
+
         foreach (FieldViewModel child in field.Children)
         {
             Index(child); // recursive
@@ -916,6 +958,27 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
 
         if (ReanchorIfGone())
             return; // the move already rebuilt the form
+
+        // an inferred schema names the keys an object holds, so gaining or losing one reshapes the
+        // form. The change lands on the container, and a container only refreshes its values.
+        if (!_document.IsSchemaDeclared
+            && change.Kind is ChangeKind.Insert or ChangeKind.Remove
+            && JsonPointer.Resolve(_document.Root, change.Pointer) is JsonObject)
+        {
+            _settings?.Refresh();
+
+            // the group rebuilds its own fields, so every fold outside it is left alone
+            if (_fieldsByPointer.TryGetValue(change.Pointer, out FieldViewModel? container)
+                && container is GroupFieldViewModel group)
+            {
+                group.RefreshShape();
+                IndexFields();
+                return;
+            }
+
+            BuildFields();   // the page holds the object, and the page has no field of its own
+            return;
+        }
 
         if (!_fieldsByPointer.TryGetValue(change.Pointer, out FieldViewModel? field))
         {

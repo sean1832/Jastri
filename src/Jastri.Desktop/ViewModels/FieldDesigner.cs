@@ -147,6 +147,35 @@ internal sealed class FieldDesigner
     }
 
     /// <summary>
+    /// Adds one key holding a blank value to an object, leaving the schema alone.
+    /// </summary>
+    /// <param name="container">The JSON Pointer of the object in the data.</param>
+    /// <param name="templateName">The palette entry the new key holds.</param>
+    /// <returns>True when the key was added.</returns>
+    /// <remarks>
+    /// For a schema read from the data, which names the keys the data holds and so follows on
+    /// its own. The palette entry supplies only the value, because a widget is a shape decision.
+    /// </remarks>
+    public bool AddKeyInData(string container, string templateName)
+    {
+        if (!FieldTemplates.TryGet(templateName, out FieldTemplate template) || template.DataJson is null)
+            return false;
+
+        List<string> places = _editor.Containers(container);
+        if (places.Count == 0)
+            return false;
+
+        string key = _editor.FreeKey(container, templateName);
+        using BatchScope batch = _document.BeginBatch();
+        foreach (string place in places)
+        {
+            if (JsonPointer.Resolve(_document.Root, place) is JsonObject)
+                _document.Insert(JsonPointer.Child(place, key), JsonNode.Parse(template.DataJson));
+        }
+        return true;
+    }
+
+    /// <summary>
     /// Takes one field out of the file, leaving the schema alone.
     /// </summary>
     /// <param name="pointer">The JSON Pointer of the field in the data.</param>

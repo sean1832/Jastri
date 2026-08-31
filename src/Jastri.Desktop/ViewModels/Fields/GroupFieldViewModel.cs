@@ -14,6 +14,7 @@ public sealed class GroupFieldViewModel : FieldViewModel, IDisposable
     private readonly ObservableCollection<FieldViewModel> _children = [];
     private readonly ISet<string> _openFolds;
     private bool _isExpanded;
+    private bool _canAddKey;
 
     private readonly int _depth;
 
@@ -64,6 +65,34 @@ public sealed class GroupFieldViewModel : FieldViewModel, IDisposable
     /// <remarks>A key inside the row names it, either the one the shape names or the first text one.</remarks>
     public override string RowName => RowLabel.Of(Document, Pointer) ?? "";
 
+    /// <summary>True when the group offers a control that adds a key.</summary>
+    /// <remarks>Pushed down by the form, which owns the mode rule and knows how far an edit reaches.</remarks>
+    public bool CanAddKey
+    {
+        get => _canAddKey;
+        internal set
+        {
+            if (_canAddKey == value)
+                return;
+            _canAddKey = value;
+            RaisePropertyChanged();
+        }
+    }
+
+    /// <summary>
+    /// Re-reads the shape and rebuilds the fields inside the group.
+    /// </summary>
+    /// <remarks>
+    /// For an inferred schema, where the keys an object holds are read from the object itself.
+    /// Rebuilding the whole form instead shuts every fold and loses the scroll.
+    /// </remarks>
+    internal void RefreshShape()
+    {
+        Schema = Document.FindSchema(Pointer)
+            ?? Document.Describe(JsonPointer.Resolve(Document.Root, Pointer));
+        BuildChildren();
+    }
+
     /// <inheritdoc/>
     public override void RefreshValue()
     {
@@ -109,6 +138,7 @@ public sealed class GroupFieldViewModel : FieldViewModel, IDisposable
                 continue;
             
             field.RefreshError();
+            field.IsDesignMode = IsDesignMode;
             _children.Add(field);
         }
     }

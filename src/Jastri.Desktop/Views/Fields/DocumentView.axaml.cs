@@ -30,6 +30,16 @@ public partial class DocumentView : UserControl
     // A group folded by hand opens on a hold, so a drag passing over it is left alone.
     private static readonly TimeSpan OpenDelay = TimeSpan.FromMilliseconds(450);
 
+    // The page holds the root object, so the control writes through the page pointer.
+    private void OnAddKeyHere(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem item || item.Tag is not string template)
+            return;
+        if (DataContext is not DocumentViewModel form)
+            return;
+        form.AddKey(form.CurrentPointer, template);
+    }
+
     // The gap the form leaves between fields. Half of it puts the line midway.
     private const double SlotGap = 15;
 

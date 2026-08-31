@@ -14,13 +14,12 @@ public abstract class FieldViewModel: ViewModelBase
     private bool _isDropTarget;
     private bool _isDragging;
     private bool _isOpen;
-    private FieldSchema _schema;
 
     /// <summary>The document this field edits.</summary>
     protected Document Document { get; }
 
     /// <summary>The rules for this field.</summary>
-    protected FieldSchema Schema => _schema;
+    protected FieldSchema Schema { get; set; }
 
     /// <summary>The JSON Pointer of the value this field edits.</summary>
     public string Pointer { get; }
@@ -161,7 +160,7 @@ public abstract class FieldViewModel: ViewModelBase
     protected FieldViewModel(Document document, FieldSchema schema, string pointer)
     {
         Document = document;
-        _schema = schema;
+        Schema = schema;
         Pointer = pointer;
     }
 
@@ -171,7 +170,7 @@ public abstract class FieldViewModel: ViewModelBase
     {
         FieldSchema? schema = Document.FindSchema(Pointer);
         if (schema is not null)
-            _schema = schema;
+            Schema = schema;
         RaisePropertyChanged(nameof(Label));
         RaisePropertyChanged(nameof(Description));
     }

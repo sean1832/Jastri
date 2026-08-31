@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Jastri.Desktop.ViewModels.Fields"
              xmlns:fields="using:Jastri.Desktop.Views.Fields"
@@ -7,6 +7,7 @@
     <UserControl.Resources>
         <!-- The frame shows the shape. The shield takes the pointer, so an input never eats a drag. -->
         <DataTemplate x:Key="GroupBody" x:DataType="vm:GroupFieldViewModel">
+          <StackPanel Spacing="15">
             <ItemsControl ItemsSource="{Binding Children}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -32,6 +33,23 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <!-- the keys are data while the schema is read from the data, so the control sits with them -->
+            <Button Classes="browse addKey" IsVisible="{Binding CanAddKey}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <LucideIcon Kind="Plus" Size="14"/>
+                    <TextBlock Text="Add key"/>
+                </StackPanel>
+                <Button.Flyout>
+                    <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                        <MenuItem Header="Text" Tag="text" Click="OnAddKey"/>
+                        <MenuItem Header="Number" Tag="number" Click="OnAddKey"/>
+                        <MenuItem Header="Toggle" Tag="toggle" Click="OnAddKey"/>
+                        <MenuItem Header="Group" Tag="group" Click="OnAddKey"/>
+                        <MenuItem Header="List" Tag="list" Click="OnAddKey"/>
+                    </MenuFlyout>
+                </Button.Flyout>
+            </Button>
+          </StackPanel>
         </DataTemplate>
     </UserControl.Resources>
 

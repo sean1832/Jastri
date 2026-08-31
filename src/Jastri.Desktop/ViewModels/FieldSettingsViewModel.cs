@@ -22,10 +22,10 @@ public sealed class FieldSettingsViewModel : ViewModelBase
     // write rebuilds the whole array and would drop that entry.
     private bool _choicesReadable = true;
 
-    // The dropdown, and the x-widget value each entry writes. A single line field carries
+    // The dropdown, and the x-widget value each entry writes. A plain text field carries
     // no keyword, so its slot is null. The separator waits until the form draws one.
     private static readonly string[] Widgets = ["Text", "Colour", "Path"];
-    private static readonly string?[] WidgetKeywords = [null, "text", "colour", "path"];
+    private static readonly string?[] WidgetKeywords = [null, "colour", "path"];
     
     /// <summary>
     /// True when the field holds a number, so bounds can be set.

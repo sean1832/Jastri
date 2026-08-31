@@ -169,8 +169,8 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
         ActiveDocument = form;
         
         // switch to design mode when the first tab is empty.
-        if (isFirstTab)
-            IsDesignMode = form.Fields.Count == 0;
+        if (isFirstTab && form.Fields.Count == 0)
+            IsDesignMode = true;
         
         return form;
     }

@@ -1,4 +1,4 @@
-using System.Text.Json.Nodes;
+﻿using System.Text.Json.Nodes;
 using Jastri.Core;
 using Jastri.Desktop.ViewModels;
 using Jastri.Desktop.ViewModels.Fields;
@@ -117,13 +117,13 @@ public class FieldSettingsModeTests
         using DocumentViewModel form = Sample(designMode: true, out Document document);
         form.SelectField("/title");
 
-        form.Settings!.WidgetIndex = 2;
+        form.Settings!.WidgetIndex = 1;
 
         Assert.Equal("colour", Schema(document, "/properties/title/x-widget")?.GetValue<string>());
     }
 
     [Fact]
-    public void WidgetIndex_BackToSingleLine_DropsTheKeyword()
+    public void WidgetIndex_BackToText_DropsTheKeyword()
     {
         using DocumentViewModel form = Sample(designMode: true, out Document document);
         form.SelectField("/title");
@@ -151,7 +151,6 @@ public class FieldSettingsModeTests
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]
-    [InlineData(3)]
     public void WidgetIndex_EveryChoice_ReadsBackAsItself(int choice)
     {
         using DocumentViewModel form = Sample(designMode: true);
@@ -168,7 +167,7 @@ public class FieldSettingsModeTests
         using DocumentViewModel form = Sample(designMode: true);
         form.SelectField("/title");
 
-        Assert.Equal(4, form.Settings!.WidgetChoices.Count);
+        Assert.Equal(3, form.Settings!.WidgetChoices.Count);
     }
 
     // The dropdown writes a keyword, and the form reads it back to pick the widget.
@@ -179,18 +178,19 @@ public class FieldSettingsModeTests
         using DocumentViewModel form = Sample(designMode: true, out Document _);
         form.SelectField("/title");
 
-        form.Settings!.WidgetIndex = 3;
+        form.Settings!.WidgetIndex = 2;
 
         Assert.IsType<PathFieldViewModel>(Field(form, "/title"));
     }
 
     [Fact]
-    public void WidgetIndex_TheMultiLineChoice_KeepsAStringField()
+    public void WidgetIndex_BackToTheTextChoice_KeepsAStringField()
     {
         using DocumentViewModel form = Sample(designMode: true, out Document _);
         form.SelectField("/title");
-
         form.Settings!.WidgetIndex = 1;
+
+        form.Settings!.WidgetIndex = 0;
 
         Assert.IsType<StringFieldViewModel>(Field(form, "/title"));
     }

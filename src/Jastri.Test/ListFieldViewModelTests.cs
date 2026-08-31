@@ -198,18 +198,69 @@ public class ListFieldViewModelTests
     }
 
     [Fact]
-    public void CanAdd_NoItemsInTheSchema_IsFalse()
+    public void IsLoose_NoItemsInTheSchema_IsTrue()
     {
         ListFieldViewModel list = List("loose", """{ "loose": [] }""", out Document document);
 
-        Assert.False(list.CanAdd);
+        Assert.True(list.IsLoose);
 
+        // there is no shape to instantiate, so the shaped add writes nothing
         list.AddItem();
 
         Assert.False(document.CanUndo);
     }
 
+    [Fact]
+    public void IsLoose_ItemsInTheSchema_IsFalse()
+    {
+        ListFieldViewModel list = List("tags", """{ "tags": [] }""", out Document _);
+
+        Assert.False(list.IsLoose);
+    }
+
     // --- Loose lists ---
+
+    [Theory]
+    [InlineData(FieldKind.String, "\"\"")]
+    [InlineData(FieldKind.Number, "0")]
+    [InlineData(FieldKind.Boolean, "false")]
+    [InlineData(FieldKind.Object, "{}")]
+    [InlineData(FieldKind.Array, "[]")]
+    public void AddItem_ByKind_AppendsTheBlankValueOfThatKind(FieldKind kind, string expectedJson)
+    {
+        ListFieldViewModel list = List("loose", """{ "loose": [] }""", out Document document);
+
+        list.AddItem(kind);
+
+        JsonArray stored = Stored(document, "loose");
+        Assert.Single(stored);
+        Assert.True(JsonNode.DeepEquals(stored[0], JsonNode.Parse(expectedJson)));
+    }
+
+    [Fact]
+    public void AddItem_ByKind_BuildsARowOfThatKind()
+    {
+        ListFieldViewModel list = List("loose", """{ "loose": [ "a" ] }""", out Document _);
+
+        list.AddItem(FieldKind.Object);
+        list.RefreshValue();
+
+        Assert.Equal(2, list.Children.Count);
+        Assert.IsType<GroupFieldViewModel>(list.Children[1]);
+        Assert.Equal("/loose/1", list.Children[1].Pointer);
+    }
+
+    [Fact]
+    public void AddItem_ByKindOnAShapedList_WritesNothing()
+    {
+        // a row of another kind would break the shape every other row shares
+        ListFieldViewModel list = List("tags", """{ "tags": [ "a" ] }""", out Document document);
+
+        list.AddItem(FieldKind.Boolean);
+
+        Assert.False(document.CanUndo);
+        Assert.Single(Stored(document, "tags"));
+    }
 
     [Fact]
     public void Children_NoItemsInTheSchema_ReadEachRowFromItsOwnValue()

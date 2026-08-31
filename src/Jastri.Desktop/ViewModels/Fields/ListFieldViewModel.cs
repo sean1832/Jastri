@@ -179,18 +179,32 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
     /// <summary>True when the list holds at least one row.</summary>
     public bool HasItems => _items.Count > 0;
 
-    /// <summary>True when the schema says what an element looks like, so a row can be added.</summary>
-    public bool CanAdd => Schema.Items is not null;
+    /// <summary>True when the schema says nothing about the rows, so each row is added by kind.</summary>
+    public bool IsLoose => Schema.Items is null;
 
     /// <summary>
     /// Appends one row, using the schema default when there is one.
     /// </summary>
+    /// <remarks>Does nothing on a loose list, which has no shape to instantiate.</remarks>
     public void AddItem()
     {
         if (Schema.Items is null)
             return;
 
         Document.Insert(JsonPointer.Child(Pointer, "-"), NewItem(Schema.Items));
+    }
+
+    /// <summary>
+    /// Appends one row holding the blank value of a kind.
+    /// </summary>
+    /// <param name="kind">The kind of value the new row holds.</param>
+    /// <remarks>Does nothing on a shaped list, where a row of another kind would break the shape.</remarks>
+    public void AddItem(FieldKind kind)
+    {
+        if (Schema.Items is not null)
+            return;
+
+        Document.Insert(JsonPointer.Child(Pointer, "-"), Blank(kind));
     }
 
     /// <summary>
@@ -384,7 +398,13 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
         if (items.Default is not null)
             return items.Default.DeepClone();
 
-        switch (items.Kind)
+        return Blank(items.Kind);
+    }
+
+    // The empty value of one kind.
+    private static JsonNode? Blank(FieldKind kind)
+    {
+        switch (kind)
         {
             case FieldKind.String:
                 return "";
@@ -399,7 +419,7 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
             case FieldKind.Array:
                 return new JsonArray();
             default:
-                throw new InvalidOperationException($"Unknown field kind: {items.Kind}");
+                throw new InvalidOperationException($"Unknown field kind: {kind}");
         }
     }
 }

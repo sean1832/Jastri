@@ -2,6 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Jastri.Core;
 using Jastri.Desktop.ViewModels;
 using Jastri.Desktop.ViewModels.Fields;
 
@@ -20,6 +21,16 @@ public partial class ListFieldView : UserControl
         if (sender is not Button button || button.DataContext is not ListFieldViewModel list)
             return;
         list.AddItem();
+    }
+
+    // A flyout item sits in a popup, so it has no visual path back to the list. One view holds one list.
+    private void OnAddKind(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem item || item.Tag is not FieldKind kind)
+            return;
+        if (DataContext is not ListFieldViewModel list)
+            return;
+        list.AddItem(kind);
     }
 
     private void OnDeleteItem(object? sender, RoutedEventArgs e)

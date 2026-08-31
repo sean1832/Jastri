@@ -1,11 +1,11 @@
-﻿<Styles xmlns="https://github.com/avaloniaui"
+<Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Design.PreviewWith>
         <Border Padding="20" Background="{StaticResource JastriPanelBrush}">
             <StackPanel Spacing="14" Width="320">
 
                 <!-- menu bar -->
-                <Border Classes="menuBar" Margin="-20,-20,-20,0">
+                <Border Classes="menuBar bgChrome edgeB edgeSoft" Margin="-20,-20,-20,0">
                     <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
                         <Border Classes="logoMark"/>
                         <TextBlock Text="Jastri" FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -13,9 +13,9 @@
                 </Border>
 
                 <StackPanel Orientation="Horizontal">
-                    <Button Classes="caption"><Path Data="M 0,5.5 H 10"/></Button>
-                    <Button Classes="caption"><Path Data="M 0.5,0.5 H 9.5 V 9.5 H 0.5 Z"/></Button>
-                    <Button Classes="caption close"><Path Data="M 0,0 L 10,10 M 10,0 L 0,10"/></Button>
+                    <Button Classes="icon caption"><Path Data="M 0,5.5 H 10"/></Button>
+                    <Button Classes="icon caption"><Path Data="M 0.5,0.5 H 9.5 V 9.5 H 0.5 Z"/></Button>
+                    <Button Classes="icon caption close"><Path Data="M 0,0 L 10,10 M 10,0 L 0,10"/></Button>
                 </StackPanel>
 
                 <Menu Classes="appMenu">
@@ -33,83 +33,81 @@
 
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <Ellipse Classes="dirtyDot"/>
-                    <Button Classes="tabClose"><LucideIcon Kind="X" Size="11"/></Button>
+                    <Button Classes="icon xs"><LucideIcon Kind="X" Size="11"/></Button>
                     <Border Classes="divider"/>
-                    <Button Classes="tool" Content="Tool"/>
-                    <Button Classes="pal"><LucideIcon Kind="Type" Size="12"/></Button>
+                    <Button Classes="ghost" Content="Tool"/>
+                    <Button Classes="icon sm tabStep"/>
+                    <Button Classes="icon sm hand crumbUp"><LucideIcon Kind="X" Size="12"/></Button>
                 </StackPanel>
 
-                <Border Classes="segmentGroup" HorizontalAlignment="Left">
-                    <StackPanel Orientation="Horizontal" Spacing="2">
-                        <Button Classes="segment on" Content="Edit"/>
-                        <Button Classes="segment" Content="Design"/>
+                <Border Classes="palette bgPanel outline raised">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Button Classes="outline" Content="Text"/>
+                        <Button Classes="outline" Content="Number"/>
                     </StackPanel>
                 </Border>
 
-                <Button Classes="removeField" Content="Remove field"/>
+                <Button Classes="outline danger removeField" Content="Remove field"/>
 
-                <ToggleButton Classes="panelHead" IsChecked="True" IsThreeState="False">
-                    <StackPanel Orientation="Horizontal" Spacing="9">
+                <ToggleButton Classes="panelHead" IsChecked="True">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
                         <Path Classes="caret"/>
-                        <TextBlock Classes="panelHead" Text="PANEL HEAD"/>
+                        <TextBlock Classes="caps dim mid" Text="SETTINGS"/>
                     </StackPanel>
                 </ToggleButton>
 
-                <Button Classes="node">
-                    <StackPanel Classes="nodeText" Orientation="Horizontal" Spacing="4">
-                        <Button Classes="nodeCaret">
-                            <Path Classes="nodeChevron open" Data="M 1 1 L 5 5 L 9 1"
-                                  Stroke="{StaticResource JastriTextFaintBrush}"
-                                  StrokeThickness="1.5" Width="10" Height="6"/>
+                <Button Classes="row node">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <Button Classes="icon xs">
+                            <Path Classes="nodeChevron" Data="M 1 1 L 5 5 L 9 1"
+                                  Stroke="{StaticResource JastriTextFaintBrush}" StrokeThickness="1.5"/>
                         </Button>
-                        <TextBlock Classes="nodeKey" Text="key"/>
-                        <TextBlock Classes="nodeValue" Text="value"/>
-                        <Button Classes="nodeEye">
-                            <Path Classes="eyeMark" Width="14" Height="14"
-                                  Data="M 1 7 C 3.5 3, 10.5 3, 13 7 C 10.5 11, 3.5 11, 1 7 Z"/>
+                        <TextBlock Classes="nodeKey textBase mid" Text="key"/>
+                        <TextBlock Classes="mono" Text="value"/>
+                        <Button Classes="icon xs nodeEye">
+                            <Path Classes="eyeMark" Data="M 1 5 L 9 5"/>
                         </Button>
                     </StackPanel>
                 </Button>
-                <Button Classes="node selected" Content="selected"/>
-                <Button Classes="node err"><TextBlock Classes="nodeKey" Text="error"/></Button>
+                <Button Classes="row problem" Content="A problem"/>
+                <Button Classes="ghost primary"><TextBlock Text="Accept"/></Button>
 
-                <Button Classes="problem">
-                    <StackPanel Spacing="3">
-                        <TextBlock Classes="problemTrail" Text="/server"/>
-                        <TextBlock Classes="problemField" Text="Port"/>
+                <Border Classes="confirmCard bgPanel outline">
+                    <StackPanel Spacing="12">
+                        <TextBlock Classes="textLg bold" Text="Discard changes?"/>
+                        <TextBlock Classes="dim" Text="This cannot be undone."/>
                     </StackPanel>
-                </Button>
-
-                <StackPanel Orientation="Horizontal" Spacing="2">
-                    <Button Classes="crumb" Content="root"/>
-                    <TextBlock Classes="crumbSep" Text="/"/>
-                    <Button Classes="crumb" Content="child"/>
-                </StackPanel>
-
-                <TextBlock Classes="docTitle" Text="Doc title"/>
-                <Border Classes="pointerChip" HorizontalAlignment="Left">
-                    <TextBlock Classes="mono" Text="/server/host"/>
                 </Border>
 
-                <TextBlock Classes="status" Text="status"/>
-                <TextBlock Classes="status bad" Text="status bad"/>
-                <TextBlock Classes="notice" Text="notice"/>
-                <TextBlock Classes="keyWarn" Text="key warning"/>
-                <TextBlock Classes="mono" Text="mono"/>
-                <TextBlock Classes="placeholder" Text="placeholder"/>
-                <Button Classes="statusLink" Content="status link"/>
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                    <Button Classes="ghost hand crumb" Content="root"/>
+                    <TextBlock Classes="textXs faint mid" Opacity="0.55" Text="/"/>
+                    <Button Classes="ghost hand crumb" Content="items"/>
+                </StackPanel>
 
+                <TextBlock Classes="mono" Text="/root/items/0"/>
+                <Border Classes="pointerChip bgSurface outline">
+                    <TextBlock Classes="mono" Text="/pointer"/>
+                </Border>
+
+                <TextBlock Classes="textXl bold" Text="Document"/>
+                <TextBlock Classes="textSm dim mid" Text="No problems"/>
+                <TextBlock Classes="textSm dim mid danger" Text="2 problems"/>
+                <TextBlock Classes="textSm warn mid" Text="A notice"/>
+                <TextBlock Classes="mono textXs" Text="root . items"/>
+                <TextBlock Classes="textSm bold danger" Text="Field name"/>
+                <Button Classes="ghost hand statusLink"><TextBlock Classes="textSm dim mid" Text="Status link"/></Button>
             </StackPanel>
         </Border>
     </Design.PreviewWith>
+
+    <!-- Only what stays unique to a part of the shell lives here.
+         Fills, edges, button shapes, text scale and tone come from Primitives.axaml. -->
 
     <!-- ===== Menu bar ===== -->
     <Style Selector="Border.menuBar">
         <Setter Property="Height" Value="42"/>
         <Setter Property="Padding" Value="10,0"/>
-        <Setter Property="Background" Value="{StaticResource JastriChromeBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource JastriLineSoftBrush}"/>
-        <Setter Property="BorderThickness" Value="0,0,0,1"/>
     </Style>
     <Style Selector="Border.logoMark">
         <Setter Property="Width" Value="16"/>
@@ -117,43 +115,22 @@
         <Setter Property="CornerRadius" Value="4"/>
         <Setter Property="Background" Value="{StaticResource JastriAccentBrush}"/>
     </Style>
-    
-    <!-- Confirm dialogue overlay and card -->
-    <Style Selector="Border.modalOverlay">
-        <Setter Property="Background" Value="#E60F1013"/>
-    </Style>
+
+    <!-- confirm dialogue card -->
     <Style Selector="Border.confirmCard">
         <Setter Property="Width" Value="360"/>
         <Setter Property="Padding" Value="20"/>
         <Setter Property="HorizontalAlignment" Value="Center"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
-        <Setter Property="Background" Value="{StaticResource JastriPanelBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
-        <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
-    </Style>
-    <Style Selector="TextBlock.confirmTitle">
-        <Setter Property="FontSize" Value="14"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
-    </Style>
-    <Style Selector="TextBlock.confirmBody">
-        <Setter Property="Foreground" Value="{StaticResource JastriTextDimBrush}"/>
     </Style>
 
     <!-- caption buttons, minimise maximise close -->
     <Style Selector="Button.caption">
         <Setter Property="Width" Value="44"/>
         <Setter Property="Height" Value="42"/>
-        <Setter Property="Padding" Value="0"/>
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="CornerRadius" Value="0"/>
-        <Setter Property="HorizontalContentAlignment" Value="Center"/>
-        <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
-    <Style Selector="Button.caption:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
+    <Style Selector="Button.caption /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="CornerRadius" Value="0"/>
     </Style>
     <Style Selector="Button.caption.close:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{StaticResource JastriErrorBrush}"/>
@@ -168,7 +145,7 @@
     <Style Selector="Button.caption.close:pointerover Path">
         <Setter Property="Stroke" Value="White"/>
     </Style>
-    
+
     <!-- App menu top level items. Popup styling lives in Tokens.axaml. -->
     <Style Selector="Menu.appMenu">
         <Setter Property="Background" Value="Transparent"/>
@@ -201,10 +178,8 @@
     <!-- ===== Tab strip ===== -->
     <Style Selector="Border.tabStrip">
         <Setter Property="Padding" Value="10,6,10,0"/>
-        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
-        <Setter Property="BorderThickness" Value="0,0,0,1"/>
     </Style>
-    
+
     <!-- open document tabs -->
     <Style Selector="ListBox.tabs">
         <Setter Property="Background" Value="Transparent"/>
@@ -237,22 +212,7 @@
         <Setter Property="Background" Value="{StaticResource JastriPanelBrush}"/>
         <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
     </Style>
-    <Style Selector="Button.tabClose">
-        <Setter Property="Width" Value="18"/>
-        <Setter Property="Height" Value="18"/>
-        <Setter Property="Padding" Value="0"/>
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="CornerRadius" Value="4"/>
-        <Setter Property="Foreground" Value="{StaticResource JastriTextFaintBrush}"/>
-        <Setter Property="HorizontalContentAlignment" Value="Center"/>
-        <Setter Property="VerticalContentAlignment" Value="Center"/>
-    </Style>
-    <Style Selector="Button.tabClose:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
-        <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
-    </Style>
-    
+
     <!-- the tab riding the pointer -->
     <Style Selector="ListBox.tabs ListBoxItem.dragging /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
@@ -262,21 +222,8 @@
 
     <!-- step, one at each end of the strip -->
     <Style Selector="Button.tabStep">
-        <Setter Property="Width" Value="20"/>
-        <Setter Property="Height" Value="20"/>
         <Setter Property="Margin" Value="2,0,2,6"/>
-        <Setter Property="Padding" Value="0"/>
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="CornerRadius" Value="4"/>
-        <Setter Property="Foreground" Value="{StaticResource JastriTextFaintBrush}"/>
-        <Setter Property="HorizontalContentAlignment" Value="Center"/>
-        <Setter Property="VerticalContentAlignment" Value="Center"/>
         <Setter Property="VerticalAlignment" Value="Bottom"/>
-    </Style>
-    <Style Selector="Button.tabStep:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
-        <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
     </Style>
 
     <!-- unsaved marker on a tab -->
@@ -293,47 +240,6 @@
         <Setter Property="Margin" Value="10,0,10,16"/>
         <Setter Property="HorizontalAlignment" Value="Center"/>
         <Setter Property="VerticalAlignment" Value="Bottom"/>
-        <Setter Property="Background" Value="{StaticResource JastriPanelBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
-        <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
-        <Setter Property="BoxShadow" Value="0 6 18 0 #66000000"/>
-    </Style>
-    <Style Selector="TextBlock.palLabel">
-        <Setter Property="FontSize" Value="{StaticResource JastriFontSizeSmall}"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="Foreground" Value="{StaticResource JastriTextDimBrush}"/>
-        <Setter Property="VerticalAlignment" Value="Center"/>
-        <Setter Property="Margin" Value="0,0,8,0"/>
-    </Style>
-    <Style Selector="Button.pal">
-        <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
-        <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="Foreground" Value="{StaticResource JastriTextDimBrush}"/>
-        <Setter Property="FontSize" Value="12"/>
-        <Setter Property="Padding" Value="11,4"/>
-        <Setter Property="MinHeight" Value="0"/>
-        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
-    </Style>
-    <Style Selector="Button.pal:pointerover">
-        <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
-    </Style>
-    <Style Selector="Button.pal:pointerover /template/ ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
-        <Setter Property="TextBlock.Foreground" Value="{StaticResource JastriTextBrush}"/>
-    </Style>
-
-    <!-- inline warning text -->
-    <Style Selector="TextBlock.notice">
-        <Setter Property="FontSize" Value="{StaticResource JastriFontSizeSmall}"/>
-        <Setter Property="Foreground" Value="{StaticResource JastriWarningBrush}"/>
-        <Setter Property="VerticalAlignment" Value="Center"/>
-    </Style>
-    <Style Selector="TextBlock.keyWarn">
-        <Setter Property="FontSize" Value="11.5"/>
-        <Setter Property="Foreground" Value="{StaticResource JastriWarningBrush}"/>
     </Style>
 
     <!-- remove field button, in the field settings panel -->
@@ -341,83 +247,26 @@
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
         <Setter Property="HorizontalContentAlignment" Value="Center"/>
         <Setter Property="Height" Value="28"/>
-        <Setter Property="FontSize" Value="12"/>
-        <Setter Property="Foreground" Value="{StaticResource JastriErrorBrush}"/>
-        <Setter Property="Background" Value="{StaticResource JastriErrorSoftBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource JastriErrorBrush}"/>
-        <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
-    </Style>
-    <Style Selector="Button.removeField:pointerover /template/ ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource JastriErrorSoftBrush}"/>
-        <Setter Property="TextBlock.Foreground" Value="{StaticResource JastriErrorBrush}"/>
     </Style>
 
-    <!-- toolbar divider and toolbar buttons -->
+    <!-- toolbar divider -->
     <Style Selector="Border.divider">
         <Setter Property="Width" Value="1"/>
         <Setter Property="Height" Value="16"/>
         <Setter Property="Margin" Value="6,0"/>
         <Setter Property="Background" Value="{StaticResource JastriLineBrush}"/>
     </Style>
-    <Style Selector="Button.tool">
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="Foreground" Value="{StaticResource JastriTextDimBrush}"/>
-        <Setter Property="FontSize" Value="12.5"/>
-        <Setter Property="Padding" Value="10,5"/>
-        <Setter Property="MinHeight" Value="0"/>
-        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
-    </Style>
-    
-    <!-- toolbar button hover -->
-    <Style Selector="Button.tool:pointerover /template/ ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
-        <Setter Property="TextBlock.Foreground" Value="{StaticResource JastriTextBrush}"/>
-    </Style>
-
-    <!-- the accepting button of the confirm card. After the hover above, or hover would grey it out -->
-    <Style Selector="Button.tool.accent">
-        <Setter Property="Background" Value="{StaticResource JastriAccentBrush}"/>
-        <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
-    </Style>
-    <Style Selector="Button.tool.accent:pointerover /template/ ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource JastriAccentBrush}"/>
-    </Style>
 
     <!-- mode switch, Edit and Design -->
     <Style Selector="Border.segmentGroup">
         <Setter Property="Padding" Value="2"/>
-        <Setter Property="CornerRadius" Value="{StaticResource JastriCornerRadius}"/>
-        <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
-        <Setter Property="BorderThickness" Value="1"/>
     </Style>
     <Style Selector="Button.segment">
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="Foreground" Value="{StaticResource JastriTextDimBrush}"/>
-        <Setter Property="FontSize" Value="12.5"/>
         <Setter Property="Padding" Value="12,3"/>
-        <Setter Property="MinHeight" Value="0"/>
         <Setter Property="CornerRadius" Value="4"/>
-    </Style>
-    <Style Selector="Button.segment.on">
-        <Setter Property="Background" Value="{StaticResource JastriAccentBrush}"/>
-        <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
     </Style>
 
     <!-- ===== Docks ===== -->
-    <Style Selector="Border.dock">
-        <Setter Property="Background" Value="{StaticResource JastriPanelBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
-    </Style>
-    <Style Selector="Border.dock.left">
-        <Setter Property="BorderThickness" Value="0,0,1,0"/>
-    </Style>
-    <Style Selector="Border.dock.right">
-        <Setter Property="BorderThickness" Value="1,0,0,0"/>
-    </Style>
     <!-- dock splitters. Transparent so they stay hit-testable. -->
     <Style Selector="GridSplitter.dockSplit">
         <Setter Property="Background" Value="Transparent"/>
@@ -434,16 +283,11 @@
     </Style>
     <Style Selector="Border.panelHead">
         <Setter Property="Padding" Value="12,8"/>
-        <Setter Property="BorderBrush" Value="{StaticResource JastriLineSoftBrush}"/>
-        <Setter Property="BorderThickness" Value="0,0,0,1"/>
-    </Style>
-    <!-- lower panel head, rule above and below -->
-    <Style Selector="Border.panelHead.stacked">
-        <Setter Property="BorderThickness" Value="0,1,0,1"/>
     </Style>
     <Style Selector="ScrollViewer.panelBody">
         <Setter Property="Padding" Value="8"/>
     </Style>
+
     <!-- panel head, click to fold the panel -->
     <Style Selector="ToggleButton.panelHead">
         <Setter Property="Padding" Value="12,8"/>
@@ -493,23 +337,9 @@
         <Setter Property="RenderTransform" Value="rotate(0deg)"/>
     </Style>
 
-    <!-- panel head label -->
-    <Style Selector="TextBlock.panelHead">
-        <Setter Property="FontSize" Value="10.5"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="LetterSpacing" Value="1.05"/>
-        <Setter Property="Foreground" Value="{StaticResource JastriTextDimBrush}"/>
-        <Setter Property="VerticalAlignment" Value="Center"/>
-    </Style>
-    
     <!-- ===== Problems panel ===== -->
     <Style Selector="Button.problem">
-        <Setter Property="Padding" Value="0"/>
-        <Setter Property="MinHeight" Value="0"/>
         <Setter Property="Margin" Value="0,0,0,6"/>
-        <Setter Property="HorizontalAlignment" Value="Stretch"/>
-        <Setter Property="HorizontalContentAlignment" Value="Left"/>
-        <Setter Property="Cursor" Value="Hand"/>
     </Style>
     <Style Selector="Button.problem /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
@@ -518,34 +348,10 @@
         <Setter Property="CornerRadius" Value="3"/>
         <Setter Property="Padding" Value="8,6"/>
     </Style>
-    <Style Selector="Button.problem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
-    </Style>
-    
+
     <!-- ===== Explorer tree ===== -->
-    <Style Selector="Button.node">
-        <Setter Property="Padding" Value="0"/>
-        <Setter Property="MinHeight" Value="0"/>
-        <Setter Property="HorizontalAlignment" Value="Stretch"/>
-        <Setter Property="HorizontalContentAlignment" Value="Left"/>
-        <Setter Property="Cursor" Value="Hand"/>
-    </Style>
-    <Style Selector="Button.node /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="CornerRadius" Value="4"/>
-        <Setter Property="Padding" Value="8,3"/>
-    </Style>
-    <Style Selector="Button.node:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
-    </Style>
     <Style Selector="Button.node.selected /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{StaticResource JastriAccentSoftBrush}"/>
-    </Style>
-    <Style Selector="Button.node TextBlock.nodeKey">
-        <Setter Property="FontSize" Value="12.5"/>
-        <Setter Property="Foreground" Value="{StaticResource JastriTextBrush}"/>
-        <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
     <Style Selector="Button.node.selected TextBlock.nodeKey">
         <Setter Property="Foreground" Value="{StaticResource JastriAccentBrush}"/>
@@ -553,34 +359,7 @@
     <Style Selector="Button.node.err TextBlock.nodeKey">
         <Setter Property="Foreground" Value="{StaticResource JastriErrorBrush}"/>
     </Style>
-    <Style Selector="TextBlock.nodeValue">
-        <Setter Property="FontFamily" Value="{StaticResource JastriMonoFontFamily}"/>
-        <Setter Property="FontSize" Value="11"/>
-        <Setter Property="Foreground" Value="{StaticResource JastriTextFaintBrush}"/>
-        <Setter Property="VerticalAlignment" Value="Center"/>
-    </Style>
-    
-    <!-- node chevron button -->
-    <Style Selector="Button.nodeCaret">
-        <Setter Property="Width" Value="18"/>
-        <Setter Property="Height" Value="18"/>
-        <Setter Property="Padding" Value="0"/>
-        <Setter Property="MinWidth" Value="0"/>
-        <Setter Property="MinHeight" Value="0"/>
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="HorizontalContentAlignment" Value="Center"/>
-        <Setter Property="VerticalContentAlignment" Value="Center"/>
-        <Setter Property="VerticalAlignment" Value="Center"/>
-    </Style>
-    <Style Selector="Button.nodeCaret /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="Padding" Value="0"/>
-        <Setter Property="CornerRadius" Value="3"/>
-    </Style>
-    <Style Selector="Button.nodeCaret:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource JastriLineBrush}"/>
-    </Style>
+
     <!-- node chevron rotation -->
     <Style Selector="Path.nodeChevron">
         <Setter Property="RenderTransform" Value="rotate(-90deg)"/>
@@ -588,29 +367,11 @@
     <Style Selector="Path.nodeChevron.open">
         <Setter Property="RenderTransform" Value="rotate(0deg)"/>
     </Style>
-    
-    <!-- node visibility eye -->
+
+    <!-- node visibility eye, shown on hover or when hidden -->
     <Style Selector="Button.nodeEye">
-        <Setter Property="Width" Value="18"/>
-        <Setter Property="Height" Value="18"/>
-        <Setter Property="Padding" Value="0"/>
-        <Setter Property="MinWidth" Value="0"/>
-        <Setter Property="MinHeight" Value="0"/>
         <Setter Property="Margin" Value="4,0,2,0"/>
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="HorizontalContentAlignment" Value="Center"/>
-        <Setter Property="VerticalContentAlignment" Value="Center"/>
-        <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="Opacity" Value="0"/>
-    </Style>
-    <Style Selector="Button.nodeEye /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="Padding" Value="0"/>
-        <Setter Property="CornerRadius" Value="3"/>
-    </Style>
-    <Style Selector="Button.nodeEye:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource JastriLineBrush}"/>
     </Style>
     <Style Selector="Button.node:pointerover Button.nodeEye">
         <Setter Property="Opacity" Value="1"/>
@@ -625,27 +386,8 @@
 
     <!-- node dive, shown on the rows of a list -->
     <Style Selector="Button.nodeDive">
-        <Setter Property="Width" Value="18"/>
-        <Setter Property="Height" Value="18"/>
-        <Setter Property="Padding" Value="0"/>
-        <Setter Property="MinWidth" Value="0"/>
-        <Setter Property="MinHeight" Value="0"/>
         <Setter Property="Margin" Value="2,0,2,0"/>
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="Foreground" Value="{StaticResource JastriTextFaintBrush}"/>
-        <Setter Property="HorizontalContentAlignment" Value="Center"/>
-        <Setter Property="VerticalContentAlignment" Value="Center"/>
-        <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="Opacity" Value="0"/>
-    </Style>
-    <Style Selector="Button.nodeDive /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="Padding" Value="0"/>
-        <Setter Property="CornerRadius" Value="3"/>
-    </Style>
-    <Style Selector="Button.nodeDive:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource JastriLineBrush}"/>
     </Style>
     <Style Selector="Button.node:pointerover Button.nodeDive">
         <Setter Property="Opacity" Value="1"/>
@@ -656,83 +398,35 @@
     <Style Selector="Button.node.off StackPanel.nodeText">
         <Setter Property="Opacity" Value="0.4"/>
     </Style>
-    
-    <!-- problem row text, trail and field name -->
-    <Style Selector="TextBlock.problemTrail">
-        <Setter Property="FontFamily" Value="{StaticResource JastriMonoFontFamily}"/>
-        <Setter Property="FontSize" Value="10.5"/>
-        <Setter Property="Foreground" Value="{StaticResource JastriTextFaintBrush}"/>
-    </Style>
-    <Style Selector="TextBlock.problemField">
-        <Setter Property="FontSize" Value="{StaticResource JastriFontSizeSmall}"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="Foreground" Value="{StaticResource JastriErrorBrush}"/>
-    </Style>
-    
+
     <!-- ===== Workspace ===== -->
-    <Style Selector="ScrollViewer.workspace">
-        <Setter Property="Background" Value="{StaticResource JastriChromeBrush}"/>
-    </Style>
     <Style Selector="StackPanel.stack">
         <Setter Property="Margin" Value="28,20,28,80"/>
         <Setter Property="Spacing" Value="15"/>
         <Setter Property="MaxWidth" Value="720"/>
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
     </Style>
-    <Style Selector="TextBlock.docTitle">
-        <Setter Property="FontSize" Value="19"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
-    </Style>
-    
-    <!-- breadcrumb -->
+
+    <!-- breadcrumb, hover recolours the text only -->
     <Style Selector="Button.crumb">
         <Setter Property="Padding" Value="5,2"/>
-        <Setter Property="MinHeight" Value="0"/>
-        <Setter Property="FontSize" Value="11.5"/>
+        <Setter Property="FontSize" Value="{StaticResource JastriFontSizeSmall}"/>
         <Setter Property="CornerRadius" Value="3"/>
-        <Setter Property="Cursor" Value="Hand"/>
-    </Style>
-    <Style Selector="Button.crumb /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="Foreground" Value="{StaticResource JastriTextFaintBrush}"/>
     </Style>
     <Style Selector="Button.crumb:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Foreground" Value="{StaticResource JastriAccentBrush}"/>
     </Style>
-    <Style Selector="TextBlock.crumbSep">
-        <Setter Property="Foreground" Value="{StaticResource JastriTextFaintBrush}"/>
-        <Setter Property="FontSize" Value="10"/>
-        <Setter Property="Opacity" Value="0.55"/>
-        <Setter Property="VerticalAlignment" Value="Center"/>
-    </Style>
     <!-- step back up, in front of the crumbs -->
-    <Style Selector="Button.crumbUp">
-        <Setter Property="Width" Value="20"/>
-        <Setter Property="Height" Value="20"/>
-        <Setter Property="MinWidth" Value="0"/>
-        <Setter Property="MinHeight" Value="0"/>
-        <Setter Property="Padding" Value="0"/>
-        <Setter Property="CornerRadius" Value="3"/>
-        <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="HorizontalContentAlignment" Value="Center"/>
-        <Setter Property="VerticalContentAlignment" Value="Center"/>
-    </Style>
     <Style Selector="Button.crumbUp /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="Foreground" Value="{StaticResource JastriTextFaintBrush}"/>
+        <Setter Property="CornerRadius" Value="3"/>
     </Style>
     <Style Selector="Button.crumbUp:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource JastriHoverBrush}"/>
         <Setter Property="Foreground" Value="{StaticResource JastriAccentBrush}"/>
     </Style>
     <!-- pointer path chip -->
     <Style Selector="Border.pointerChip">
-        <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
-        <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="CornerRadius" Value="3"/>
         <Setter Property="Padding" Value="6,2"/>
         <Setter Property="Margin" Value="0,0,0,3"/>
@@ -743,47 +437,17 @@
     <Style Selector="Border.statusBar">
         <Setter Property="Height" Value="26"/>
         <Setter Property="Padding" Value="12,0"/>
-        <Setter Property="Background" Value="{StaticResource JastriPanelBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
-        <Setter Property="BorderThickness" Value="0,1,0,0"/>
     </Style>
-    <Style Selector="TextBlock.status">
-        <Setter Property="FontSize" Value="{StaticResource JastriFontSizeSmall}"/>
-        <Setter Property="Foreground" Value="{StaticResource JastriTextDimBrush}"/>
-        <Setter Property="VerticalAlignment" Value="Center"/>
-    </Style>
-    
-    <Style Selector="TextBlock.status.bad">
-        <Setter Property="Foreground" Value="{StaticResource JastriErrorBrush}"/>
-    </Style>
-    
+    <!-- link keeps no fill on hover -->
     <Style Selector="Button.statusLink">
         <Setter Property="Padding" Value="0"/>
-        <Setter Property="MinHeight" Value="0"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
-        <Setter Property="Cursor" Value="Hand"/>
     </Style>
-    <Style Selector="Button.statusLink /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="Button.statusLink:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderThickness" Value="0"/>
     </Style>
 
-    <!-- ===== Shared text ===== -->
-    <Style Selector="TextBlock.mono">
-        <Setter Property="FontFamily" Value="{StaticResource JastriMonoFontFamily}"/>
-        <Setter Property="FontSize" Value="{StaticResource JastriFontSizeSmall}"/>
-        <Setter Property="Foreground" Value="{StaticResource JastriTextFaintBrush}"/>
-        <Setter Property="VerticalAlignment" Value="Center"/>
-    </Style>
-    <Style Selector="TextBlock.placeholder">
-        <Setter Property="Foreground" Value="{StaticResource JastriTextFaintBrush}"/>
-    </Style>
-    
-    <!-- image preview overlay -->
-    <Style Selector="Border.previewOverlay">
-        <Setter Property="Background" Value="#E60F1013"/>
-        <Setter Property="Cursor" Value="Hand"/>
-    </Style>
+    <!-- ===== Image preview overlay ===== -->
     <Style Selector="Image.previewImage">
         <Setter Property="Margin" Value="64,64,64,56"/>
     </Style>
@@ -791,7 +455,5 @@
         <Setter Property="HorizontalAlignment" Value="Center"/>
         <Setter Property="VerticalAlignment" Value="Bottom"/>
         <Setter Property="Margin" Value="0,0,0,22"/>
-        <Setter Property="FontSize" Value="11"/>
-        <Setter Property="Foreground" Value="{StaticResource JastriTextFaintBrush}"/>
     </Style>
 </Styles>

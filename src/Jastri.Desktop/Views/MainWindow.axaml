@@ -16,7 +16,7 @@
     
         <Grid RowDefinitions="Auto,*,Auto" Margin="{Binding #Root.OffScreenMargin}">
                 <!-- ===== Menu bar ===== -->
-                <Border Grid.Row="0" Classes="menuBar">
+                <Border Grid.Row="0" Classes="menuBar bgChrome edgeB edgeSoft">
                     <Panel>
                         <Grid ColumnDefinitions="Auto,*,Auto" >
                             <!-- Logo and menu -->
@@ -89,15 +89,15 @@
                             
                             <!-- caption buttons, minimise maximise close -->
                             <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="10,0,-10,0">
-                                <Button Classes="caption" Click="OnMinimizeWindow" ToolTip.Tip="Minimise"
+                                <Button Classes="icon caption" Click="OnMinimizeWindow" ToolTip.Tip="Minimise"
                                         WindowDecorationProperties.ElementRole="MinimizeButton">
                                     <Path Data="M 0,5.5 H 10"/>
                                 </Button>
-                                <Button Classes="caption" Click="OnMaximizeWindow" ToolTip.Tip="Maximise"
+                                <Button Classes="icon caption" Click="OnMaximizeWindow" ToolTip.Tip="Maximise"
                                         WindowDecorationProperties.ElementRole="MaximizeButton">
                                     <Path x:Name="MaxGlyph" Data="M 0.5,0.5 H 9.5 V 9.5 H 0.5 Z"/>
                                 </Button>
-                                <Button Classes="caption close" Click="OnCloseWindow" ToolTip.Tip="Close"
+                                <Button Classes="icon caption close" Click="OnCloseWindow" ToolTip.Tip="Close"
                                         WindowDecorationProperties.ElementRole="CloseButton">
                                     <Path Data="M 0,0 L 10,10 M 10,0 L 0,10"/>
                                 </Button>
@@ -105,11 +105,11 @@
                         </Grid>
                         
                         <!-- mode switch, centred on the window -->
-                        <Border Classes="segmentGroup" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,5,0,5">
+                        <Border Classes="segmentGroup bgSurface outline" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,5,0,5">
                             <StackPanel Orientation="Horizontal" Spacing="2">
-                                <Button Classes="segment" Classes.on="{Binding IsEditMode}"
+                                <Button Classes="ghost segment" Classes.primary="{Binding IsEditMode}"
                                         Content="Edit" Click="OnEditMode"/>
-                                <Button Classes="segment" Classes.on="{Binding IsDesignMode}"
+                                <Button Classes="ghost segment" Classes.primary="{Binding IsDesignMode}"
                                         Content="Design" Click="OnDesignMode"/>
                             </StackPanel>
                         </Border>
@@ -128,11 +128,11 @@
                     </Grid.ColumnDefinitions>
 
                     <!-- ===== Left dock: explorer ===== -->
-                    <Border Grid.Column="0" Classes="dock left">
+                    <Border Grid.Column="0" Classes="bgPanel edgeR">
                         <DockPanel>
-                            <Border DockPanel.Dock="Top" Classes="panelHead">
+                            <Border DockPanel.Dock="Top" Classes="panelHead edgeB edgeSoft">
                                 <Grid ColumnDefinitions="*,Auto">
-                                    <TextBlock Classes="panelHead" Text="EXPLORER"/>
+                                    <TextBlock Classes="caps dim mid" Text="EXPLORER"/>
                                     <TextBlock Grid.Column="1" Classes="mono" Text="{Binding ActiveDocument.FileName, TargetNullValue='No file'}"/>
                                 </Grid>
                             </Border>
@@ -142,7 +142,7 @@
                                 <ItemsControl ItemsSource="{Binding ActiveDocument.Nodes}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="vm:TreeNodeViewModel">
-                                            <Button Classes="node" Click="OnNodeClick"
+                                            <Button Classes="row node" Click="OnNodeClick"
                                                     Classes.selected="{Binding IsSelected}"
                                                     Classes.err="{Binding HasError}"
                                                     Classes.off="{Binding IsHidden}"
@@ -150,13 +150,13 @@
                                                              Converter={x:Static fields:FieldConverters.NodeIndent}}">
                                                 <DockPanel LastChildFill="True">
                                                     <!-- a pick never leaves the page, so a row of a list dives from here -->
-                                                    <Button Classes="nodeDive" DockPanel.Dock="Right"
+                                                    <Button Classes="icon xs nodeDive" DockPanel.Dock="Right"
                                                             Click="OnNodeDive"
                                                             IsVisible="{Binding CanDive}"
                                                             ToolTip.Tip="Open on its own page">
                                                         <LucideIcon Kind="ArrowRight" Size="13"/>
                                                     </Button>
-                                                    <Button Classes="nodeEye" DockPanel.Dock="Right"
+                                                    <Button Classes="icon xs nodeEye" DockPanel.Dock="Right"
                                                             Click="OnNodeHide"
                                                             IsVisible="{Binding ShowEye}"
                                                             ToolTip.Tip="Show or hide this field in the form">
@@ -173,7 +173,7 @@
                                                     </Button>
                                                     <StackPanel Classes="nodeText" Orientation="Horizontal" Spacing="4">
                                                         <Panel Width="18">
-                                                            <Button Classes="nodeCaret" Click="OnNodeToggle"
+                                                            <Button Classes="icon xs" Click="OnNodeToggle"
                                                                     IsVisible="{Binding HasChildren}">
                                                                 <Path Classes="nodeChevron"
                                                                       Classes.open="{Binding IsExpanded}"
@@ -182,8 +182,8 @@
                                                                       StrokeThickness="1.5" Width="10" Height="6"/>
                                                             </Button>
                                                         </Panel>
-                                                        <TextBlock Classes="nodeKey" Text="{Binding Key}"/>
-                                                        <TextBlock Classes="nodeValue" Text="{Binding Preview}"
+                                                        <TextBlock Classes="nodeKey textBase mid" Text="{Binding Key}"/>
+                                                        <TextBlock Classes="mono" Text="{Binding Preview}"
                                                                    TextTrimming="CharacterEllipsis"/>
                                                     </StackPanel>
                                                 </DockPanel>
@@ -199,14 +199,14 @@
                     <!-- ===== Workspace ===== -->
                     <Grid Grid.Column="2" RowDefinitions="Auto,*">
                         <!-- tab strip -->
-                        <Border Grid.Row="0" Classes="tabStrip" IsVisible="{Binding HasDocument}">
+                        <Border Grid.Row="0" Classes="tabStrip edgeB" IsVisible="{Binding HasDocument}">
                           <DockPanel>
                             <!-- both hidden until the tabs stop fitting -->
-                            <Button x:Name="TabStepLeft" DockPanel.Dock="Left" Classes="tabStep"
+                            <Button x:Name="TabStepLeft" DockPanel.Dock="Left" Classes="icon sm tabStep"
                                     IsVisible="False" Click="OnTabStepLeft" ToolTip.Tip="Scroll left">
                                 <LucideIcon Kind="ChevronLeft" Size="13"/>
                             </Button>
-                            <Button x:Name="TabStepRight" DockPanel.Dock="Right" Classes="tabStep"
+                            <Button x:Name="TabStepRight" DockPanel.Dock="Right" Classes="icon sm tabStep"
                                     IsVisible="False" Click="OnTabStepRight" ToolTip.Tip="Scroll right">
                                 <LucideIcon Kind="ChevronRight" Size="13"/>
                             </Button>
@@ -229,7 +229,7 @@
                                         <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                             <Ellipse Classes="dirtyDot" IsVisible="{Binding IsDirty}"/>
                                             <TextBlock Text="{Binding FileName}" FontSize="12.5"/>
-                                            <Button Classes="tabClose" Click="OnCloseTab" ToolTip.Tip="Close">
+                                            <Button Classes="icon xs" Click="OnCloseTab" ToolTip.Tip="Close">
                                                 <LucideIcon Kind="X" Size="11"/>
                                             </Button>
                                         </StackPanel>
@@ -240,99 +240,99 @@
                           </DockPanel>
                         </Border>
                         <!-- document canvas -->
-                        <ScrollViewer Grid.Row="1" x:Name="Workspace" Classes="workspace">
+                        <ScrollViewer Grid.Row="1" x:Name="Workspace" Classes="bgChrome">
                             <ContentControl Content="{Binding ActiveDocument}"/>
                         </ScrollViewer>
                         <!-- empty state -->
                         <StackPanel Grid.Row="1" Spacing="14" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasDocument}">
                             <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-                                <Button Classes="tool accent" Click="OnOpen">
+                                <Button Classes="ghost primary" Click="OnOpen">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="FolderOpen" Size="13"/>
                                         <TextBlock Text="Open"/>
                                     </StackPanel>
                                 </Button>
-                                <Button Classes="pal" Click="OnNew">
+                                <Button Classes="outline" Click="OnNew">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="FilePlus" Size="13"/>
                                         <TextBlock Text="New file"/>
                                     </StackPanel>
                                 </Button>
                             </StackPanel>
-                            <TextBlock Classes="placeholder" HorizontalAlignment="Center"
+                            <TextBlock Classes="faint" HorizontalAlignment="Center"
                                        FontSize="11" Text="Ctrl+O Open  Ctrl+N create"/>
                         </StackPanel>
                     </Grid>
                     <GridSplitter Grid.Column="3" Classes="dockSplit"/>
 
                     <!-- ===== Palette, design mode ===== -->
-                    <Border Grid.Column="2" x:Name="Palette" Classes="palette" IsVisible="{Binding IsDesignMode}">
+                    <Border Grid.Column="2" x:Name="Palette" Classes="palette bgPanel outline raised" IsVisible="{Binding IsDesignMode}">
                         <ScrollViewer HorizontalScrollBarVisibility="Auto"
                                       VerticalScrollBarVisibility="Disabled"
                                       HorizontalAlignment="Center">
                             <StackPanel Orientation="Horizontal" Spacing="4">
-                                <Button Classes="pal" Tag="text">
+                                <Button Classes="outline" Tag="text">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="Type" Size="12"/>
                                     </StackPanel>
                                     <ToolTip.Tip>Text</ToolTip.Tip>
                                 </Button>
-                                <Button Classes="pal" Tag="longText">
+                                <Button Classes="outline" Tag="longText">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="TextAlignStart" Size="12"/>
                                     </StackPanel>
                                     <ToolTip.Tip>Text Block</ToolTip.Tip>
                                 </Button>
-                                <Button Classes="pal" Tag="number">
+                                <Button Classes="outline" Tag="number">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="Hash" Size="12"/>
                                     </StackPanel>
                                     <ToolTip.Tip>Number</ToolTip.Tip>
                                 </Button>
-                                <Button Classes="pal" Tag="toggle">
+                                <Button Classes="outline" Tag="toggle">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="ToggleLeft" Size="12"/>
                                     </StackPanel>
                                     <ToolTip.Tip>Toggle</ToolTip.Tip>
                                 </Button>
-                                <Button Classes="pal" Tag="options">
+                                <Button Classes="outline" Tag="options">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="List" Size="12"/>
                                     </StackPanel>
                                     <ToolTip.Tip>Options</ToolTip.Tip>
                                 </Button>
-                                <Button Classes="pal" Tag="date">
+                                <Button Classes="outline" Tag="date">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="Calendar" Size="12"/>
                                     </StackPanel>
                                     <ToolTip.Tip>Date</ToolTip.Tip>
                                 </Button>
-                                <Button Classes="pal" Tag="colour">
+                                <Button Classes="outline" Tag="colour">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="Palette" Size="12"/>
                                     </StackPanel>
                                     <ToolTip.Tip>Colour</ToolTip.Tip>
                                 </Button>
-                                <Button Classes="pal" Tag="path">
+                                <Button Classes="outline" Tag="path">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="File" Size="12"/>
                                     </StackPanel>
                                     <ToolTip.Tip>Path</ToolTip.Tip>
                                 </Button>
                                 <Border Classes="divider"/>
-                                <Button Classes="pal" Tag="group">
+                                <Button Classes="outline" Tag="group">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="Braces" Size="12"/>
                                     </StackPanel>
                                     <ToolTip.Tip>Group</ToolTip.Tip>
                                 </Button>
-                                <Button Classes="pal" Tag="list">
+                                <Button Classes="outline" Tag="list">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="Brackets" Size="12"/>
                                     </StackPanel>
                                     <ToolTip.Tip>List</ToolTip.Tip>
                                 </Button>
-                                <Button Classes="pal" Tag="blockList">
+                                <Button Classes="outline" Tag="blockList">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <LucideIcon Kind="LayoutList" Size="12"/>
                                     </StackPanel>
@@ -343,7 +343,7 @@
                     </Border>
 
                     <!-- ===== Right dock ===== -->
-                    <Border Grid.Column="4" Classes="dock right">
+                    <Border Grid.Column="4" Classes="bgPanel edgeL">
                         <!-- settings and problems panels, splitter between -->
                         <Grid x:Name="RightDock">
                             <Grid.RowDefinitions>
@@ -359,7 +359,7 @@
                                               Click="OnDockHeadClick">
                                     <Grid ColumnDefinitions="Auto,*,Auto">
                                         <Path Classes="caret"/>
-                                        <TextBlock Grid.Column="1" Classes="panelHead" Margin="9,0,0,0"
+                                        <TextBlock Grid.Column="1" Classes="caps dim mid" Margin="9,0,0,0"
                                                    Text="FIELD SETTINGS"/>
                                         <TextBlock Grid.Column="2" Classes="mono" Margin="9,0,0,0"
                                                    Text="{Binding ActiveDocument.Settings.Pointer}"/>
@@ -367,7 +367,7 @@
                                 </ToggleButton>
                                 <ScrollViewer x:Name="SettingsBody" Classes="panelBody">
                                     <Panel>
-                                        <TextBlock Classes="placeholder" TextWrapping="Wrap"
+                                        <TextBlock Classes="faint" TextWrapping="Wrap"
                                                    Text="Pick a field in the form or the tree"
                                                    IsVisible="{Binding !ActiveDocument.HasSettings, FallbackValue=True}"/>
                                         <ContentControl Content="{Binding ActiveDocument.Settings}">
@@ -379,7 +379,7 @@
                                                             <TextBlock Classes="fieldLabel" Text="Key"/>
                                                             <TextBox Classes="field"
                                                                      Text="{Binding Key, UpdateSourceTrigger=LostFocus}"/>
-                                                            <TextBlock Classes="keyWarn" TextWrapping="Wrap"
+                                                            <TextBlock Classes="textSm warn" TextWrapping="Wrap"
                                                                        Text="A rename rewrites the file. Readers outside Jastri depend on the key."/>
                                                         </StackPanel>
                                                         <!-- label, always editable -->
@@ -499,14 +499,14 @@
                                                             <StackPanel Spacing="6">
                                                                 <TextBlock Classes="fieldLabel" Text="Order"/>
                                                                 <StackPanel Orientation="Horizontal" Spacing="6">
-                                                                    <Button Classes="tool" Click="OnMoveFieldUp" ToolTip.Tip="Move up">
+                                                                    <Button Classes="ghost" Click="OnMoveFieldUp" ToolTip.Tip="Move up">
                                                                         <LucideIcon Kind="ChevronUp" Size="13"/>
                                                                     </Button>
-                                                                    <Button Classes="tool" Click="OnMoveFieldDown" ToolTip.Tip="Move down">
+                                                                    <Button Classes="ghost" Click="OnMoveFieldDown" ToolTip.Tip="Move down">
                                                                         <LucideIcon Kind="ChevronDown" Size="13"/>
                                                                     </Button>
                                                                 </StackPanel>
-                                                                <Button Classes="removeField" Content="Remove field" Click="OnRemoveField"/>
+                                                                <Button Classes="outline danger removeField" Content="Remove field" Click="OnRemoveField"/>
                                                             </StackPanel>
                                                         </StackPanel>
                                                     </StackPanel>
@@ -526,7 +526,7 @@
                                               Click="OnDockHeadClick">
                                     <Grid ColumnDefinitions="Auto,*,Auto">
                                         <Path Classes="caret"/>
-                                        <TextBlock Grid.Column="1" Classes="panelHead" Margin="9,0,0,0"
+                                        <TextBlock Grid.Column="1" Classes="caps dim mid" Margin="9,0,0,0"
                                                    Text="PROBLEMS"/>
                                         <TextBlock Grid.Column="2" Classes="mono" Margin="9,0,0,0"
                                                    Text="{Binding ActiveDocument.Problems.Count, FallbackValue=0}"/>
@@ -536,12 +536,12 @@
                                     <ItemsControl ItemsSource="{Binding ActiveDocument.Problems, FallbackValue=''}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vm:ProblemViewModel">
-                                                <Button Classes="problem" Click="OnProblemClick"
+                                                <Button Classes="row problem" Click="OnProblemClick"
                                                         ToolTip.Tip="{Binding Detail}">
                                                     <StackPanel Spacing="3">
-                                                        <TextBlock Classes="problemTrail"
+                                                        <TextBlock Classes="mono textXs"
                                                                    Text="{Binding Trail}"/>
-                                                        <TextBlock Classes="problemField" Text="{Binding FieldLabel}"/>
+                                                        <TextBlock Classes="textSm bold danger" Text="{Binding FieldLabel}"/>
                                                         <TextBlock Classes="problemText" TextWrapping="Wrap"
                                                                    Text="{Binding Message}"/>
                                                     </StackPanel>
@@ -556,21 +556,21 @@
                 </Grid>
                 
                 <!-- ===== Status bar ===== -->
-                <Border Grid.Row="2" Classes="statusBar">
+                <Border Grid.Row="2" Classes="statusBar bgPanel edgeT">
                     <Grid ColumnDefinitions="Auto,Auto,*,Auto">
                         <TextBlock Grid.Column="0" Classes="mono"
                                    Text="{Binding ActiveDocument.CurrentPointer, Converter={x:Static fields:FieldConverters.PointerLabel}}"/>
-                        <Button Grid.Column="1" Classes="statusLink" Margin="16,0,0,0"
+                        <Button Grid.Column="1" Classes="ghost hand statusLink" Margin="16,0,0,0"
                                 Click="OnFirstProblem"
                                 IsEnabled="{Binding ActiveDocument.Problems.Count,
                                             Converter={x:Static fields:FieldConverters.HasAny}}">
-                            <TextBlock Classes="status"
-                                       Classes.bad="{Binding ActiveDocument.Problems.Count,
+                            <TextBlock Classes="textSm dim mid"
+                                       Classes.danger="{Binding ActiveDocument.Problems.Count,
                                                      Converter={x:Static fields:FieldConverters.HasAny}}"
                                        Text="{Binding ActiveDocument.Problems.Count,
                                               Converter={x:Static fields:FieldConverters.ProblemSummary}}"/>
                         </Button>
-                        <TextBlock Grid.Column="2" Classes="notice" Margin="16,0,0,0"
+                        <TextBlock Grid.Column="2" Classes="textSm warn mid" Margin="16,0,0,0"
                                    TextTrimming="CharacterEllipsis"
                                    Text="{Binding ActiveDocument.Notice}"/>
                         <TextBlock Grid.Column="3" Classes="mono" Text="UTF-8 . Indented"/>
@@ -580,7 +580,7 @@
                 <!-- ===== Image preview overlay ===== -->
                 <Border Grid.Row="0" Grid.RowSpan="2"
                         x:Name="PreviewOverlay"
-                        Classes="previewOverlay"
+                        Classes="scrim hand"
                         IsVisible="False"
                         PointerPressed="OnClosePreview">
                     <Grid>
@@ -588,22 +588,22 @@
                                Classes="previewImage"
                                Stretch="Uniform"
                                StretchDirection="DownOnly"/>
-                        <TextBlock Classes="previewHint" Text="Click anywhere or press Esc to close"/>
+                        <TextBlock Classes="previewHint faint" Text="Click anywhere or press Esc to close"/>
                     </Grid>
                 </Border>
                 
                 <!-- ===== Confirm overlay ===== -->
                 <Border Grid.Row="0" Grid.RowSpan="2"
                         x:Name="ConfirmOverlay"
-                        Classes="modalOverlay"
+                        Classes="scrim"
                         IsVisible="False">
-                    <Border Classes="confirmCard">
+                    <Border Classes="confirmCard bgPanel outline">
                         <StackPanel Spacing="12">
-                            <TextBlock x:Name="ConfirmTitle" Classes="confirmTitle"/>
-                            <TextBlock x:Name="ConfirmBody" Classes="confirmBody" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="ConfirmTitle" Classes="textLg bold"/>
+                            <TextBlock x:Name="ConfirmBody" Classes="dim" TextWrapping="Wrap"/>
                             <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-                                <Button Classes="tool" Content="Cancel" Click="OnConfirmCancel"/>
-                                <Button x:Name="ConfirmAccept" Classes="tool accent" Click="OnConfirmAccept"/>
+                                <Button Classes="ghost" Content="Cancel" Click="OnConfirmCancel"/>
+                                <Button x:Name="ConfirmAccept" Classes="ghost primary" Click="OnConfirmAccept"/>
                             </StackPanel>
                         </StackPanel>
                     </Border>

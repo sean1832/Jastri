@@ -17,6 +17,7 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
     private const int MaxRowDepth = 3;
 
     private readonly ObservableCollection<FieldViewModel> _items = [];
+    private readonly ISet<string> _openFolds;
     private bool _isExpanded;
     private FieldViewModel? _selectedItem;
     private readonly int _depth;
@@ -115,11 +116,14 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
     /// <param name="document">The document the list reads and writes.</param>
     /// <param name="schema">The rules for the list.</param>
     /// <param name="pointer">The JSON Pointer of the array.</param>
+    /// <param name="openFolds">The pointers of the containers and rows the user left open.</param>
     /// <param name="depth">How many object list rows on this page hold the list.</param>
-    public ListFieldViewModel(Document document, FieldSchema schema, string pointer, int depth)
+    public ListFieldViewModel(Document document, FieldSchema schema, string pointer, ISet<string> openFolds, int depth)
         : base(document, schema, pointer)
     {
         _depth = depth;
+        _openFolds = openFolds;
+        _isExpanded = openFolds.Contains(pointer);
         if (!JsonPointer.TryResolve(document.Root, pointer, out _))
             Write(new JsonArray());
 
@@ -147,6 +151,10 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
             if (_isExpanded == value)
                 return;
             _isExpanded = value;
+            if (value)
+                _openFolds.Add(Pointer);
+            else
+                _openFolds.Remove(Pointer);
             RaisePropertyChanged();
         }
     }
@@ -163,7 +171,9 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
 
             if (_selectedItem is GroupFieldViewModel closing)
                 closing.IsOpen = false;
-
+            if (_selectedItem is not null)
+                _openFolds.Remove(_selectedItem.Pointer);
+            
             _selectedItem = value;
 
             // the bar folds open only where a fold fits. deeper, the pick still marks the row.
@@ -278,7 +288,7 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
             if (IsObjectList)
                 depth++;
 
-            FieldViewModel? field = FieldFactory.Create(Document, items, pointer, depth);
+            FieldViewModel? field = FieldFactory.Create(Document, items, pointer, _openFolds, depth);
             if (field is null)
                 continue;
 
@@ -294,6 +304,19 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
                 SelectedItem = _items[^1];
             else
                 SelectedItem = null;
+        }
+        
+        // a rebuilt list starts with no row picked, so the row the user left open is picked again
+        if (_selectedItem is null)
+        {
+            foreach (FieldViewModel item in _items)
+            {
+                if (_openFolds.Contains(item.Pointer))
+                {
+                    SelectedItem = item;
+                    break;
+                }
+            }
         }
 
         RaisePropertyChanged(nameof(HasItems));

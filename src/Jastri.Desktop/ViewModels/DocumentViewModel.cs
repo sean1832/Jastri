@@ -17,6 +17,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     private readonly DocumentTree _tree;
     private readonly PointerLabels _labels;
     private readonly Dictionary<string, FieldViewModel> _fieldsByPointer = [];
+    private readonly HashSet<string> _openFolds = new HashSet<string>(StringComparer.Ordinal);
     private bool _building;
     private string _currentPointer = string.Empty;
     private string _leafLabel = string.Empty;
@@ -756,7 +757,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
                         continue;
 
                     string pointer = JsonPointer.Child(_currentPointer, child.Key);
-                    FieldViewModel? field = FieldFactory.Create(_document, child, pointer);
+                    FieldViewModel? field = FieldFactory.Create(_document, child, pointer, _openFolds);
                     if (field is null)
                         continue; // no widget yet, skip. form still show what it can edit
                     field.RefreshError();

@@ -12,6 +12,7 @@ namespace Jastri.Desktop.ViewModels.Fields;
 public sealed class GroupFieldViewModel : FieldViewModel, IDisposable
 {
     private readonly ObservableCollection<FieldViewModel> _children = [];
+    private readonly ISet<string> _openFolds;
     private bool _isExpanded;
     private bool _isOpen;
 
@@ -28,11 +29,14 @@ public sealed class GroupFieldViewModel : FieldViewModel, IDisposable
     /// <param name="document">The document the group reads and writes.</param>
     /// <param name="schema">The rules for the group.</param>
     /// <param name="pointer">The JSON Pointer of the object.</param>
+    /// <param name="openFolds">The pointers of the containers the user left open.</param>
     /// <param name="depth">How many object list rows on this page hold the group.</param>
-    public GroupFieldViewModel(Document document, FieldSchema schema, string pointer, int depth)
+    public GroupFieldViewModel(Document document, FieldSchema schema, string pointer,ISet<string> openFolds, int depth)
         : base(document, schema, pointer)
     {
         _depth = depth;
+        _openFolds = openFolds;
+        _isExpanded = openFolds.Contains(pointer);
         if (!JsonPointer.TryResolve(document.Root, pointer, out _))
             Write(new JsonObject()); // write an empty `{}`
         BuildChildren();
@@ -49,6 +53,10 @@ public sealed class GroupFieldViewModel : FieldViewModel, IDisposable
             if (_isExpanded == value)
                 return;
             _isExpanded = value;
+            if (value)
+                _openFolds.Add(Pointer);
+            else
+                _openFolds.Remove(Pointer);
             RaisePropertyChanged();
         }
     }
@@ -122,7 +130,7 @@ public sealed class GroupFieldViewModel : FieldViewModel, IDisposable
                 continue;
 
             string pointer = JsonPointer.Child(Pointer, child.Key);
-            FieldViewModel? field = FieldFactory.Create(Document, child, pointer, _depth);
+            FieldViewModel? field = FieldFactory.Create(Document, child, pointer, _openFolds, _depth);
             if (field == null)
                 continue;
             

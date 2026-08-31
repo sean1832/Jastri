@@ -378,24 +378,83 @@ public class FieldSettingsModeTests
     }
 
     [Fact]
-    public void CanEditKeys_SchemaFromAFile_FollowsTheMode()
+    public void CanEditKeyAt_SchemaFromAFile_FollowsTheMode()
     {
         using DocumentViewModel form = Sample(designMode: false, out Document _);
 
-        Assert.False(form.CanEditKeys);
+        Assert.False(form.CanEditKeyAt("/title"));
 
         form.IsDesignMode = true;
 
-        Assert.True(form.CanEditKeys);
+        Assert.True(form.CanEditKeyAt("/title"));
     }
 
     [Fact]
-    public void CanEditKeys_SchemaReadFromTheData_IsOnInEitherMode()
+    public void CanEditKeyAt_SchemaReadFromTheData_IsOnInEitherMode()
     {
         using DocumentViewModel form = Inferred(designMode: false, out Document document);
 
         Assert.False(document.IsSchemaDeclared);
-        Assert.True(form.CanEditKeys);
+        Assert.True(form.CanEditKeyAt("/title"));
+    }
+
+    [Fact]
+    public void CanEditKeyAt_RowOfAShapedList_IsRefusedInEditMode()
+    {
+        // every row shares the shape, so the edit reaches rows the user is not pointing at
+        Document document = Document.Parse("""
+            { "links": [ { "label": "a" }, { "label": "b" } ] }
+            """);
+        using var form = new DocumentViewModel(document) { IsDesignMode = false };
+
+        Assert.False(form.CanEditKeyAt("/links/0/label"));
+    }
+
+    [Fact]
+    public void CanEditKeyAt_RowOfALooseList_IsAllowedInEditMode()
+    {
+        // the rows share no shape, so the edit reaches the one row
+        Document document = Document.Parse("""
+            { "blocks": [ { "label": "a" }, [ 1 ] ] }
+            """);
+        using var form = new DocumentViewModel(document) { IsDesignMode = false };
+
+        Assert.False(document.IsSchemaDeclared);
+        Assert.True(form.CanEditKeyAt("/blocks/0/label"));
+    }
+
+    [Fact]
+    public void RenameField_OnAnInferredSchema_LeavesTheFileCarryingNoSchema()
+    {
+        // writing the schema half would emit a sidecar, and the next open would lock the keys
+        using DocumentViewModel form = Inferred(designMode: false, out Document document);
+        form.SelectField("/title");
+        form.RenameField("heading");
+
+        string path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".json");
+        string sidecar = Path.ChangeExtension(path, ".schema.json");
+        try
+        {
+            document.SaveAs(path);
+            Assert.False(File.Exists(sidecar));
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(sidecar);
+        }
+    }
+
+    [Fact]
+    public void RenameField_OnAnInferredSchema_ReachesTheFormThroughTheNewSchema()
+    {
+        using DocumentViewModel form = Inferred(designMode: false, out Document document);
+        form.SelectField("/title");
+
+        form.RenameField("heading");
+
+        Assert.Equal(FieldKind.String, document.FindSchema("/heading")?.Kind);
+        Assert.Null(document.FindSchema("/title"));
     }
 
     [Fact]

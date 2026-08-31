@@ -174,19 +174,29 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
                 return;
             _isDesignMode = value;
             RaisePropertyChanged();
-            RaisePropertyChanged(nameof(CanEditKeys));
             _tree.IsDesignMode = value;
             MarkFields();
             _settings?.Refresh();
         }
     }
     
-    /// <summary>True when a key may be renamed or removed.</summary>
+    /// <summary>
+    /// True when the key of one field may be renamed or removed in the mode on screen.
+    /// </summary>
+    /// <param name="pointer">The JSON Pointer of the field in the data.</param>
     /// <remarks>
-    /// An inferred schema names the keys the data already holds, so the key set is a fact about
-    /// the data and edit mode owns it. A schema read from a file is a contract, so it stays guarded.
+    /// Design mode allows any key edit. Outside it the schema must be a reading of the data, and
+    /// the edit must reach one object. An edit that reaches rows the user is not pointing at is a
+    /// shape edit whatever the schema came from.
     /// </remarks>
-    public bool CanEditKeys => _isDesignMode || !_document.IsSchemaDeclared;
+    public bool CanEditKeyAt(string pointer)
+    {
+        if (_isDesignMode)
+            return true;
+        if (_document.IsSchemaDeclared)
+            return false;
+        return _editor.Containers(JsonPointer.Parent(pointer)).Count == 1;
+    }
 
     /// <summary>The authoring settings for the picked field, or null when none is picked.</summary>
     public FieldSettingsViewModel? Settings
@@ -361,10 +371,15 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     /// <returns>True when the field was removed.</returns>
     public bool RemoveField()
     {
-        if (!CanEditKeys || _settings is null)
+        if (_settings is null || !CanEditKeyAt(_settings.Pointer))
             return false;
 
-        _designer.Remove(_settings.Pointer, _settings.SchemaPointer, _settings.Key);
+        // an inferred schema names the keys the data holds, so dropping one is a data edit
+        if (_document.IsSchemaDeclared)
+            _designer.Remove(_settings.Pointer, _settings.SchemaPointer, _settings.Key);
+        else
+            _designer.RemoveInData(_settings.Pointer);
+
         Settings = null;
         return true;
     }
@@ -379,10 +394,15 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     /// </remarks>
     public bool RenameField(string newKey)
     {
-        if (!CanEditKeys || _settings is null)
+        if (_settings is null || !CanEditKeyAt(_settings.Pointer))
             return false;
 
-        string? renamed = _designer.Rename(_settings.Pointer, _settings.SchemaPointer, _settings.Key, newKey);
+        string? renamed;
+        if (_document.IsSchemaDeclared)
+            renamed = _designer.Rename(_settings.Pointer, _settings.SchemaPointer, _settings.Key, newKey);
+        else
+            renamed = _designer.RenameInData(_settings.Pointer, _settings.Key, newKey);
+
         if (renamed is null)
             return false;
 

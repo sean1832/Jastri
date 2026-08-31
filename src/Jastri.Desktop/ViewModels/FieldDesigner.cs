@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Text.Json.Nodes;
 using Jastri.Core;
@@ -144,6 +144,57 @@ internal sealed class FieldDesigner
             if (JsonPointer.TryResolve(_document.Root, dataPointer, out _))
                 _document.Remove(dataPointer);
         }
+    }
+
+    /// <summary>
+    /// Takes one field out of the file, leaving the schema alone.
+    /// </summary>
+    /// <param name="pointer">The JSON Pointer of the field in the data.</param>
+    /// <remarks>
+    /// For a schema read from the data. Writing the schema too would make the file carry one,
+    /// and the next open would then treat those keys as a contract.
+    /// </remarks>
+    public void RemoveInData(string pointer)
+    {
+        string key = JsonPointer.LastSegment(pointer);
+        using BatchScope batch = _document.BeginBatch();
+        foreach (string container in _editor.Containers(JsonPointer.Parent(pointer)))
+        {
+            string dataPointer = JsonPointer.Child(container, key);
+            if (JsonPointer.TryResolve(_document.Root, dataPointer, out _))
+                _document.Remove(dataPointer);
+        }
+    }
+
+    /// <summary>
+    /// Gives one field a new key in the file, leaving the schema alone.
+    /// </summary>
+    /// <param name="pointer">The JSON Pointer of the field in the data.</param>
+    /// <param name="oldKey">The key as it reads now.</param>
+    /// <param name="newKey">The key it takes.</param>
+    /// <returns>The JSON Pointer the field now has, or null when the rename was refused.</returns>
+    /// <remarks>For a schema read from the data, which names the keys the data already holds.</remarks>
+    public string? RenameInData(string pointer, string oldKey, string newKey)
+    {
+        if (newKey.Length == 0 || newKey == oldKey)
+            return null;
+
+        string containerPointer = JsonPointer.Parent(pointer);
+        List<string> containers = _editor.Containers(containerPointer);
+        foreach (string container in containers)
+        {
+            if (JsonPointer.TryResolve(_document.Root, JsonPointer.Child(container, newKey), out _))
+                return null;
+        }
+
+        using (_document.BeginBatch())
+        {
+            foreach (string container in containers)
+            {
+                _editor.RenameKey(container, oldKey, newKey, EditTarget.Data);
+            }
+        }
+        return JsonPointer.Child(containerPointer, newKey);
     }
 
     /// <summary>

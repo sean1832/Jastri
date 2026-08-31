@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json.Nodes;
@@ -131,6 +131,12 @@ internal sealed class SchemaEditor
                     continue;
                 if (node is JsonArray rows)
                 {
+                    // a loose list shares no shape between its rows, so an edit reaches the one row
+                    if (_document.FindSchema(pointer)?.Items is null)
+                    {
+                        next.Add(JsonPointer.Child(pointer, segment));
+                        continue;
+                    }
                     for (int index = 0; index < rows.Count; index++)
                     {
                         next.Add(JsonPointer.Child(pointer, index.ToString(CultureInfo.InvariantCulture)));

@@ -579,6 +579,10 @@ public sealed class Document
             _schema = null;  // the parsed tree is stale, rebuild it on next read
             _schemaEdited = true; // the sidecar must be written on next save
         }
+        else
+        {
+            DropInferredSchema(record.Shape);
+        }
         
         if (_batchDepth > 0)
         {
@@ -629,6 +633,8 @@ public sealed class Document
     {
         if (record.Target == EditTarget.Schema)
             _schema = null;
+        else
+            DropInferredSchema(record.Shape);
         JsonNode root = TargetRoot(record.Target);
         switch (record.Shape)
         {
@@ -643,6 +649,16 @@ public sealed class Document
         }
     }
     
+    // An inferred schema names the keys the data holds, so adding or dropping one rewrites it.
+    // A plain value write cannot, and re-reading the whole document on every keystroke is waste.
+    private void DropInferredSchema(UndoShape shape)
+    {
+        if (_schemaDeclared || _schemaEdited || shape == UndoShape.SetValue)
+            return;
+        _schemaRoot = null;
+        _schema = null;
+    }
+
     /// <summary>Refills the container at the pointer from a snapshot. Never swaps the node, so the root works too.</summary>
     private static void RestoreContainer(JsonNode root, string pointer, JsonNode snapshot)
     {

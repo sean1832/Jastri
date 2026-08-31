@@ -77,7 +77,7 @@ public sealed class FieldSettingsViewModel : ViewModelBase
 
     /// <summary>True when the key of the field may be renamed or removed.</summary>
     /// <remarks>Wider than the shape rule, because an inferred schema names the data's own keys.</remarks>
-    public bool CanEditKey => _form.CanEditKeys;
+    public bool CanEditKey => _form.CanEditKeyAt(Pointer);
 
     /// <summary>
     /// Creates the settings for one field.

@@ -193,7 +193,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     {
         if (_isDesignMode)
             return true;
-        if (_document.IsSchemaDeclared)
+        if (_document.IsSchemaCarried)
             return false;
         return _editor.Containers(JsonPointer.Parent(pointer)).Count == 1;
     }
@@ -203,17 +203,17 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     /// </summary>
     /// <param name="pointer">The JSON Pointer of the object in the data.</param>
     /// <remarks>
-    /// The palette writes the schema and owns a file that carries one. This is the data side, so
-    /// it is offered only while the schema is a reading of the data.
+    /// The same rule as a rename, with the object the key lands in standing in for the key. Design
+    /// mode allows it, and outside it the schema must follow the data and the edit reach one object.
     /// </remarks>
     public bool CanAddKeyAt(string pointer)
     {
-        if (_document.IsSchemaDeclared)
-            return false;
         if (JsonPointer.Resolve(_document.Root, pointer) is not JsonObject)
             return false;
         if (_isDesignMode)
             return true;
+        if (_document.IsSchemaCarried)
+            return false;
         return _editor.Containers(pointer).Count == 1;
     }
 
@@ -230,6 +230,11 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     {
         if (!CanAddKeyAt(pointer))
             return false;
+
+        // a carried schema is what the form reads, so the key has to land in it as well
+        if (_document.IsSchemaCarried)
+            return _designer.Add(templateName, pointer, targetKey: null, DropEdge.Into);
+
         return _designer.AddKeyInData(pointer, templateName);
     }
 
@@ -410,7 +415,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
             return false;
 
         // an inferred schema names the keys the data holds, so dropping one is a data edit
-        if (_document.IsSchemaDeclared)
+        if (_document.IsSchemaCarried)
             _designer.Remove(_settings.Pointer, _settings.SchemaPointer, _settings.Key);
         else
             _designer.RemoveInData(_settings.Pointer);
@@ -433,7 +438,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
             return false;
 
         string? renamed;
-        if (_document.IsSchemaDeclared)
+        if (_document.IsSchemaCarried)
             renamed = _designer.Rename(_settings.Pointer, _settings.SchemaPointer, _settings.Key, newKey);
         else
             renamed = _designer.RenameInData(_settings.Pointer, _settings.Key, newKey);
@@ -961,7 +966,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
 
         // an inferred schema names the keys an object holds, so gaining or losing one reshapes the
         // form. The change lands on the container, and a container only refreshes its values.
-        if (!_document.IsSchemaDeclared
+        if (!_document.IsSchemaCarried
             && change.Kind is ChangeKind.Insert or ChangeKind.Remove
             && JsonPointer.Resolve(_document.Root, change.Pointer) is JsonObject)
         {

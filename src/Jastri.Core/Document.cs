@@ -79,13 +79,14 @@ public sealed class Document
     public bool IsDirty => !ReferenceEquals(_undoLog.NewestApplied, _savedBatch);
 
     /// <summary>
-    /// Gets a value indicating whether the schema was supplied rather than read from the data.
+    /// Gets a value indicating whether the schema is carried by the file rather than read from the data.
     /// </summary>
     /// <remarks>
-    /// A supplied schema is a contract that readers outside Jastri hold. An inferred one is a
-    /// reading of the data, so which keys the data holds is a fact about the data alone.
+    /// True for a schema supplied on load, and from the first shape edit onwards, because the file
+    /// takes that schema on the next save. A carried schema is a contract outside readers hold, so
+    /// a key edit must write it. A schema read from the data follows the data on its own.
     /// </remarks>
-    public bool IsSchemaDeclared => _schemaDeclared;
+    public bool IsSchemaCarried => _schemaDeclared || _schemaEdited;
 
     private Document(JsonNode root)
     {

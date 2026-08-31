@@ -394,7 +394,7 @@ public class FieldSettingsModeTests
     {
         using DocumentViewModel form = Inferred(designMode: false, out Document document);
 
-        Assert.False(document.IsSchemaDeclared);
+        Assert.False(document.IsSchemaCarried);
         Assert.True(form.CanEditKeyAt("/title"));
     }
 
@@ -419,7 +419,7 @@ public class FieldSettingsModeTests
             """);
         using var form = new DocumentViewModel(document) { IsDesignMode = false };
 
-        Assert.False(document.IsSchemaDeclared);
+        Assert.False(document.IsSchemaCarried);
         Assert.True(form.CanEditKeyAt("/blocks/0/label"));
     }
 
@@ -670,5 +670,33 @@ public class FieldSettingsModeTests
         Assert.True(list.IsExpanded);
         Assert.True(list.Children[0].IsOpen);
         Assert.Single(list.Children[0].Children);
+    }
+    [Fact]
+    public void RemoveField_AfterAShapeEditOnAnInferredSchema_TakesTheKeyOutOfBoth()
+    {
+        // a caption is written to the schema, so from then on the file carries one and a key
+        // edit must write it. A data-only remove left the field on screen holding nothing.
+        using DocumentViewModel form = Inferred(designMode: true, out Document document);
+        form.SelectField("/title");
+        form.Settings!.Label = "Caption";
+
+        form.SelectField("/count");
+        Assert.True(form.RemoveField());
+
+        Assert.Null(document.Root["count"]);
+        Assert.Null(document.FindSchema("/count"));
+    }
+
+    [Fact]
+    public void IsSchemaCarried_AfterAShapeEdit_IsOn()
+    {
+        using DocumentViewModel form = Inferred(designMode: true, out Document document);
+
+        Assert.False(document.IsSchemaCarried);
+
+        form.SelectField("/title");
+        form.Settings!.Label = "Caption";
+
+        Assert.True(document.IsSchemaCarried);
     }
 }

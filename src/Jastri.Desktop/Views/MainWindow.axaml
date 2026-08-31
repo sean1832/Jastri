@@ -56,7 +56,7 @@
                                                                   IsEnabled="{Binding ActiveDocument.Settings.CanEditShape, TargetNullValue=False, FallbackValue=False}"/>
                                                         <MenuItem Header="Move field down" InputGesture="Alt+Down" Click="OnMoveFieldDown"
                                                                   IsEnabled="{Binding ActiveDocument.Settings.CanEditShape, TargetNullValue=False, FallbackValue=False}"/>
-                                                        <MenuItem Header="Remove field" Click="OnRemoveField"
+                                                        <MenuItem Header="Remove field" InputGesture="Delete" Click="OnRemoveField"
                                                                   IsEnabled="{Binding ActiveDocument.Settings.CanEditKey, TargetNullValue=False, FallbackValue=False}"/>
                                                 </MenuItem>
 

@@ -923,6 +923,15 @@ public partial class MainWindow : Window
             return;
         }
 
+        // a text input owns the key while it holds focus, so a field is only removed from elsewhere
+        if (e.Key == Key.Delete && e.KeyModifiers == KeyModifiers.None
+            && FocusManager?.GetFocusedElement() is not TextBox)
+        {
+            OnRemoveField(sender, e);
+            e.Handled = true;
+            return;
+        }
+
         bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         
         if (e.KeyModifiers.HasFlag(KeyModifiers.Control) && !e.KeyModifiers.HasFlag(KeyModifiers.Alt))

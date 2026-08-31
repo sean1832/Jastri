@@ -16,6 +16,10 @@
     </ItemGroup>
 
     <ItemGroup>
+        <InternalsVisibleTo Include="Jastri.View.Test" />
+    </ItemGroup>
+
+    <ItemGroup>
         <Folder Include="Assets\Fonts\" />
         <AvaloniaResource Include="Assets\Fonts\*"/>
     </ItemGroup>

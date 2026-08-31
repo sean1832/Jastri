@@ -130,7 +130,10 @@
                                                    Classes.dropInto="{Binding IsDropTarget}"
                                                    IsVisible="{Binding IsDesignMode}"/>
                                         <Border Classes="shield" IsVisible="{Binding IsDesignLeaf}"/>
-                                        <TextBlock Classes="grip" IsVisible="{Binding IsDesignMode}"/>
+                                        <Button Classes="rowAction danger keyAction" IsVisible="{Binding CanEditKey}"
+                                                Click="OnRemoveTemplateKey" ToolTip.Tip="Remove">
+                                            <LucideIcon Kind="Trash2" Size="13"/>
+                                        </Button>
                                         <!-- no row is on screen here, so the button says which field names one.
                                              Last in the slot, so it sits above the drag shield. -->
                                         <Button Classes="rowNameToggle" Classes.on="{Binding IsRowName}"

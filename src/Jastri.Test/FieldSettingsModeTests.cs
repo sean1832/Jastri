@@ -467,12 +467,13 @@ public class FieldSettingsModeTests
     [Fact]
     public void CanAddKeyAt_InDesignModeAfterAShapeEdit_StaysOn()
     {
-        // reordering writes the schema, which must not shut the control the reorder came from
+        // reordering a key no carried schema names writes the data alone, so the file is still
+        // read the same way afterwards and the control the reorder came from stays open
         using DocumentViewModel form = Inferred(designMode: true, out Document document);
         form.SelectField("/count");
-        form.MoveFieldUp();
+        Assert.True(form.MoveFieldUp());
 
-        Assert.True(document.IsSchemaCarried);
+        Assert.False(document.IsSchemaCarried);
         Assert.True(form.CanAddKeyAt(""));
     }
 

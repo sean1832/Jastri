@@ -25,7 +25,9 @@ internal static class FieldTemplates
         ["colour"] = new FieldTemplate("""{ "type": "string", "x-widget": "colour" }""", """ "#4d9fff" """),
         ["path"] = new FieldTemplate("""{ "type": "string", "x-widget": "path" }""", """ "" """),
         ["group"] = new FieldTemplate("""{ "type": "object", "properties": { } }""", "{ }"),
-        ["list"] = new FieldTemplate("""{ "type": "array", "items": { "type": "string" } }""", "[ ]"),
+        // no items, so the kind is picked per row. A list pinned to text on the way in reads as
+        // broken next to a loose list from a file, and nothing on screen tells them apart.
+        ["list"] = new FieldTemplate("""{ "type": "array" }""", "[ ]"),
         ["blockList"] = new FieldTemplate("""{ "type": "array", "items": { "type": "object", "properties": { } } }""", "[ ]"),
     };
 

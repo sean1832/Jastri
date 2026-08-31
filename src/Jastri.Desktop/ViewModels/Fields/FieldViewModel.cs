@@ -14,7 +14,6 @@ public abstract class FieldViewModel: ViewModelBase
     private bool _isDropTarget;
     private bool _isDragging;
     private bool _isOpen;
-    private bool _canEditKey;
 
     /// <summary>The document this field edits.</summary>
     protected Document Document { get; }
@@ -106,6 +105,7 @@ public abstract class FieldViewModel: ViewModelBase
             _isDesignMode = value;
             RaisePropertyChanged();
             RaisePropertyChanged(nameof(IsDesignLeaf));
+            RaisePropertyChanged(nameof(CanEditKey));
             OnDesignModeChanged();
             foreach (FieldViewModel child in Children)
             {
@@ -120,17 +120,26 @@ public abstract class FieldViewModel: ViewModelBase
     }
 
     /// <summary>True when the key of this field may be renamed, removed or moved where it stands.</summary>
-    /// <remarks>Pushed down by the form, which owns the mode rule and knows how far an edit reaches.</remarks>
-    public bool CanEditKey
+    /// <remarks>
+    /// Read rather than pushed, so a field is right the moment it is made and no rebuild has to
+    /// remember to set it. A key belongs to an object, and the schema is what drew the form, so
+    /// the schema of the container answers. A list holds rows, and a row index is not a key.
+    /// </remarks>
+    public bool CanEditKey => _isDesignMode && IsObjectAt(Document, JsonPointer.Parent(Pointer));
+
+    /// <summary>True when the value at one pointer is an object, so the form draws keys for it.</summary>
+    /// <param name="document">The document to read.</param>
+    /// <param name="pointer">The JSON Pointer of the value.</param>
+    /// <remarks>
+    /// The one place this is decided. The schema drew the form, so it answers first. Where it
+    /// says nothing the shape is read from the data, which is what an inferred schema reads too.
+    /// </remarks>
+    internal static bool IsObjectAt(Document document, string pointer)
     {
-        get => _canEditKey;
-        internal set
-        {
-            if (_canEditKey == value)
-                return;
-            _canEditKey = value;
-            RaisePropertyChanged();
-        }
+        FieldSchema? schema = document.FindSchema(pointer);
+        if (schema is not null)
+            return schema.Kind == FieldKind.Object;
+        return JsonPointer.Resolve(document.Root, pointer) is JsonObject;
     }
 
     /// <summary>True when the field contains other fields, so the view leaves its inside reachable.</summary>

@@ -167,11 +167,21 @@ public partial class App : Application
 #endif
     
     
+#if DEBUG
+    private static bool _toolsAttached;
+#endif
+
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
 #if DEBUG
-        this.AttachDeveloperTools();
+        // attaches to the process, not to this app, and a second attach throws. A headless test
+        // builds the app once per case, so the guard keeps the tools out of its way.
+        if (!_toolsAttached)
+        {
+            _toolsAttached = true;
+            this.AttachDeveloperTools();
+        }
 #endif
     }
 

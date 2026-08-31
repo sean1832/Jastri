@@ -14,7 +14,6 @@ public sealed class GroupFieldViewModel : FieldViewModel, IDisposable
     private readonly ObservableCollection<FieldViewModel> _children = [];
     private readonly ISet<string> _openFolds;
     private bool _isExpanded;
-    private bool _canAddKey;
 
     private readonly int _depth;
 
@@ -66,18 +65,8 @@ public sealed class GroupFieldViewModel : FieldViewModel, IDisposable
     public override string RowName => RowLabel.Of(Document, Pointer) ?? "";
 
     /// <summary>True when the group offers a control that adds a key.</summary>
-    /// <remarks>Pushed down by the form, which owns the mode rule and knows how far an edit reaches.</remarks>
-    public bool CanAddKey
-    {
-        get => _canAddKey;
-        internal set
-        {
-            if (_canAddKey == value)
-                return;
-            _canAddKey = value;
-            RaisePropertyChanged();
-        }
-    }
+    /// <remarks>A group is an object, so the mode is the whole answer. See [[CanEditKey]].</remarks>
+    public bool CanAddKey => IsDesignMode;
 
     /// <summary>
     /// Re-reads the shape and rebuilds the fields inside the group.

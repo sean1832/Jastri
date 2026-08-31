@@ -74,8 +74,14 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
     /// <summary>
     /// True when the rows share one shape made of fields, so a new field can land in it.
     /// </summary>
-    /// <remarks>A tagged list holds one shape per branch, and no one row stands for them all.</remarks>
-    public bool HasRowTemplate => Schema.Items?.Kind == FieldKind.Object && Schema.Items.TagKey is null;
+    /// <remarks>
+    /// A template stands for a shape the file carries, which every row is held to. A shape read
+    /// from the data is only what the rows happen to hold today, so the rows are the truth and
+    /// hiding them behind a template would take a group off the screen mid edit. A tagged list
+    /// holds one shape per branch, and no one row stands for them all.
+    /// </remarks>
+    public bool HasRowTemplate =>
+        Document.IsSchemaCarried && Schema.Items?.Kind == FieldKind.Object && Schema.Items.TagKey is null;
 
     /// <summary>
     /// True when the list shows one row template instead of its rows.
@@ -411,6 +417,8 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
             field.IsRow = true;
             field.IsInline = shape.Kind is not (FieldKind.Object or FieldKind.Array);
             field.RefreshError();
+            // a rebuild makes a fresh row, and nothing above it writes the mode again
+            field.IsDesignMode = IsDesignMode;
             _items.Add(field);
         }
 

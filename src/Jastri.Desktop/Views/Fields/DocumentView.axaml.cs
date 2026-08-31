@@ -310,6 +310,23 @@ public partial class DocumentView : UserControl
 
     // ----------------HIT TESTING----------------
 
+    /// <summary>Reads the form and answers where a drag carrying one field would land.</summary>
+    /// <param name="point">A point in this view.</param>
+    /// <param name="dragged">The field being carried, or null for a palette drag.</param>
+    /// <param name="target">The field the drop lands on.</param>
+    /// <param name="edge">Which slot it takes.</param>
+    /// <returns>True when the point resolves to a slot.</returns>
+    /// <remarks>
+    /// The drop geometry is the whole of the drag, and a headless test cannot raise a drag the
+    /// platform owns. This is how that geometry is read under test.
+    /// </remarks>
+    internal bool ResolveDrop(Point point, FieldViewModel? dragged, out FieldViewModel target, out DropEdge edge)
+    {
+        _dragged = dragged;
+        CollectSlots();
+        return Resolve(point, out target, out edge);
+    }
+
     // Every point in the form resolves to a slot, so a drag never finds a dead zone.
     private bool Resolve(Point point, out FieldViewModel target, out DropEdge edge)
     {
@@ -318,11 +335,12 @@ public partial class DocumentView : UserControl
 
         foreach (Slot slot in _deepestFirst)
         {
-            // a palette drop anywhere on a block list lands in its row template
-            if (_dragged is null && slot.Field is ListFieldViewModel { HasRowTemplate: true } list
+            // a palette drop anywhere on a block list lands in its row template, which is the one
+            // object the rows are read from. The list itself is an array and takes no key.
+            if (_dragged is null && slot.Field is ListFieldViewModel { TemplateRow: not null } list
                                  && slot.Bounds.Deflate(new Thickness(0, GroupBand)).Contains(point))
             {
-                target = list;
+                target = list.TemplateRow;
                 edge = DropEdge.Into;
                 return true;
             }
@@ -482,6 +500,10 @@ public partial class DocumentView : UserControl
 
     private void CollectSlots()
     {
+        // bounds are read straight from the tree, so a layout still pending would be taken as
+        // settled. Pressing a field swaps the settings panel, which is exactly that case.
+        UpdateLayout();
+
         _slots.Clear();
         Collect(this, null, 0);
 
@@ -501,7 +523,14 @@ public partial class DocumentView : UserControl
     {
         foreach (Visual child in node.GetVisualChildren())
         {
-            if (child is not FieldSlot { DataContext: FieldViewModel field } slot || !slot.IsEffectivelyVisible)
+            // one field draws twice, once for a row and once for a page, and the copy that is
+            // not on screen is hidden rather than removed. It carries the same view models, so
+            // a walk into it files the same fields again under the wrong parent and at bounds
+            // that are nowhere on the form.
+            if (!child.IsEffectivelyVisible)
+                continue;
+
+            if (child is not FieldSlot { DataContext: FieldViewModel field } slot)
             {
                 Collect(child, parent, depth);
                 continue;

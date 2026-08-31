@@ -35,6 +35,21 @@ public partial class ListFieldView : UserControl
         list.AddItem(kind);
     }
 
+    private void OnRemoveTemplateKey(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.DataContext is not FieldViewModel field)
+            return;
+
+        foreach (Visual ancestor in this.GetVisualAncestors())
+        {
+            if (ancestor is StyledElement styled && styled.DataContext is DocumentViewModel form)
+            {
+                form.RemoveFieldAt(field.Pointer);
+                return;
+            }
+        }
+    }
+
     // The key lands in the row template, which is one object every row is read from.
     // A flyout item sits in a popup, so the walk to the form starts from the view.
     private void OnAddTemplateKey(object? sender, RoutedEventArgs e)

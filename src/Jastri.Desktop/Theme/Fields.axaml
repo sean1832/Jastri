@@ -404,6 +404,21 @@
         <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="IsHitTestVisible" Value="False"/>
     </Style>
+    <!-- remove the key, on the caption line of the hovered slot -->
+    <!-- not hit testable while hidden, or the corner would eat a press meant for the drag -->
+    <Style Selector="Button.keyAction">
+        <Setter Property="Width" Value="22"/>
+        <Setter Property="Height" Value="22"/>
+        <Setter Property="HorizontalAlignment" Value="Right"/>
+        <Setter Property="VerticalAlignment" Value="Top"/>
+        <Setter Property="Margin" Value="0,0,4,0"/>
+        <Setter Property="Opacity" Value="0"/>
+        <Setter Property="IsHitTestVisible" Value="False"/>
+    </Style>
+    <Style Selector="fields|FieldSlot:pointerover > Button.keyAction">
+        <Setter Property="Opacity" Value="1"/>
+        <Setter Property="IsHitTestVisible" Value="True"/>
+    </Style>
     <!-- drop mark, one per form, placed by the view -->
     <Style Selector="Panel.dropMark">
         <Setter Property="Height" Value="18"/>

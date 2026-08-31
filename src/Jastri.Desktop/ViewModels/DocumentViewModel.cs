@@ -185,36 +185,27 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     /// </summary>
     /// <param name="pointer">The JSON Pointer of the field in the data.</param>
     /// <remarks>
-    /// Design mode allows any key edit. Outside it the schema must be a reading of the data, and
-    /// the edit must reach one object. An edit that reaches rows the user is not pointing at is a
-    /// shape edit whatever the schema came from.
+    /// Arranging the form is design work, so every key edit lives there and the answer to which
+    /// mode never depends on what the file has been through. A list row is data with row controls
+    /// of its own, so its index is not a key.
     /// </remarks>
     public bool CanEditKeyAt(string pointer)
     {
-        if (_isDesignMode)
-            return true;
-        if (_document.IsSchemaCarried)
+        if (!_isDesignMode)
             return false;
-        return _editor.Containers(JsonPointer.Parent(pointer)).Count == 1;
+        return JsonPointer.Resolve(_document.Root, JsonPointer.Parent(pointer)) is JsonObject;
     }
 
     /// <summary>
     /// True when a key may be added to one object in the mode on screen.
     /// </summary>
     /// <param name="pointer">The JSON Pointer of the object in the data.</param>
-    /// <remarks>
-    /// The same rule as a rename, with the object the key lands in standing in for the key. Design
-    /// mode allows it, and outside it the schema must follow the data and the edit reach one object.
-    /// </remarks>
+    /// <remarks>The same rule as a rename, with the object the key lands in standing in for the key.</remarks>
     public bool CanAddKeyAt(string pointer)
     {
-        if (JsonPointer.Resolve(_document.Root, pointer) is not JsonObject)
+        if (!_isDesignMode)
             return false;
-        if (_isDesignMode)
-            return true;
-        if (_document.IsSchemaCarried)
-            return false;
-        return _editor.Containers(pointer).Count == 1;
+        return JsonPointer.Resolve(_document.Root, pointer) is JsonObject;
     }
 
     /// <summary>True when a key may be added to the object this page shows.</summary>
@@ -231,8 +222,9 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         if (!CanAddKeyAt(pointer))
             return false;
 
-        // a carried schema is what the form reads, so the key has to land in it as well
-        if (_document.IsSchemaCarried)
+        // a carried schema is what the form reads, so a key in an object it shapes lands in it
+        // as well. an object it does not shape is read from the data, so the key lands there alone.
+        if (_document.IsSchemaCarried && _editor.TryContainerSchemaPointer(pointer, out _))
             return _designer.Add(templateName, pointer, targetKey: null, DropEdge.Into);
 
         return _designer.AddKeyInData(pointer, templateName);
@@ -411,16 +403,30 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     /// <returns>True when the field was removed.</returns>
     public bool RemoveField()
     {
-        if (_settings is null || !CanEditKeyAt(_settings.Pointer))
+        if (_settings is null)
+            return false;
+        return RemoveFieldAt(_settings.Pointer);
+    }
+
+    /// <summary>
+    /// Takes one field out of the file, and out of the schema when the schema names it.
+    /// </summary>
+    /// <param name="pointer">The JSON Pointer of the field in the data.</param>
+    /// <returns>True when the field was removed.</returns>
+    public bool RemoveFieldAt(string pointer)
+    {
+        if (!CanEditKeyAt(pointer))
             return false;
 
-        // an inferred schema names the keys the data holds, so dropping one is a data edit
-        if (_document.IsSchemaCarried)
-            _designer.Remove(_settings.Pointer, _settings.SchemaPointer, _settings.Key);
+        // a key a carried schema names must leave it too, or the form would draw a ghost.
+        // an inferred schema names the keys the data holds, so dropping one is a data edit.
+        if (_document.IsSchemaCarried && _editor.TrySchemaPointer(pointer, out string schemaPointer))
+            _designer.Remove(pointer, schemaPointer, JsonPointer.LastSegment(pointer));
         else
-            _designer.RemoveInData(_settings.Pointer);
+            _designer.RemoveInData(pointer);
 
-        Settings = null;
+        if (_settings?.Pointer == pointer)
+            Settings = null;
         return true;
     }
 
@@ -438,7 +444,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
             return false;
 
         string? renamed;
-        if (_document.IsSchemaCarried)
+        if (_document.IsSchemaCarried && _editor.TrySchemaPointer(_settings.Pointer, out _))
             renamed = _designer.Rename(_settings.Pointer, _settings.SchemaPointer, _settings.Key, newKey);
         else
             renamed = _designer.RenameInData(_settings.Pointer, _settings.Key, newKey);
@@ -489,10 +495,13 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     /// True when a drag can pick this field up.
     /// </summary>
     /// <param name="pointer">The JSON Pointer of the field.</param>
-    /// <remarks>A list row is data, so it moves with the row controls rather than with a drag.</remarks>
+    /// <remarks>
+    /// The same gate as a rename, because a drag moves a key. A key the schema does not name
+    /// drags as well, and moves in the data alone.
+    /// </remarks>
     public bool CanDragField(string pointer)
     {
-        return _editor.TrySchemaPointer(pointer, out _);
+        return CanEditKeyAt(pointer);
     }
 
     /// <summary>
@@ -504,7 +513,24 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     /// <remarks>Reads the shape only, so a drag can name the reason before the drop.</remarks>
     public string? DropRefusal(string fromPointer, string toPointer, DropEdge edge)
     {
-        return _designer.DropRefusal(fromPointer, toPointer, edge);
+        if (_editor.TrySchemaPointer(fromPointer, out _))
+            return _designer.DropRefusal(fromPointer, toPointer, edge);
+        if (edge == DropEdge.None || fromPointer.Length == 0)
+            return null;
+
+        string fromContainer = JsonPointer.Parent(fromPointer);
+        string toContainer = edge == DropEdge.Into ? toPointer : JsonPointer.Parent(toPointer);
+        if (fromContainer == toContainer)
+            return null;
+
+        // the key leaves one object and joins another, so both have to allow the edit
+        if (JsonPointer.Resolve(_document.Root, toContainer) is not JsonObject)
+            return "A field can only land in a group.";
+        if (!CanAddKeyAt(toContainer))
+            return "The group you dropped on is part of a shape, so a field joins it in design mode.";
+        if (JsonPointer.TryResolve(_document.Root, JsonPointer.Child(toContainer, JsonPointer.LastSegment(fromPointer)), out _))
+            return "That key is already in the group you dropped on.";
+        return null;
     }
 
     /// <summary>
@@ -520,18 +546,59 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     /// </remarks>
     public bool MoveFieldTo(string fromPointer, string toPointer, DropEdge edge)
     {
-        if (!_isDesignMode)
+        if (!CanEditKeyAt(fromPointer))
             return false;
 
-        MoveResult result = _designer.Move(fromPointer, toPointer, edge);
-        if (result.Refusal is not null)
-            return Refuse(result.Refusal);
-        if (!result.Moved)
+        if (_editor.TrySchemaPointer(fromPointer, out _))
+        {
+            MoveResult result = _designer.Move(fromPointer, toPointer, edge);
+            if (result.Refusal is not null)
+                return Refuse(result.Refusal);
+            if (!result.Moved)
+                return false;
+
+            Notice = string.Empty;
+            if (result.Pointer.Length > 0)
+                SelectField(result.Pointer);
+            return true;
+        }
+
+        // a key the schema does not name moves in the data alone, because writing the schema
+        // would turn a reading of the file into a contract outside readers hold
+        if (edge == DropEdge.None || fromPointer.Length == 0 || fromPointer == toPointer)
             return false;
+
+        string key = JsonPointer.LastSegment(fromPointer);
+        string fromContainer = JsonPointer.Parent(fromPointer);
+        string toContainer = edge == DropEdge.Into ? toPointer : JsonPointer.Parent(toPointer);
+
+        // A group cannot land inside itself.
+        if (toContainer == fromPointer || toContainer.StartsWith(fromPointer + "/", StringComparison.Ordinal))
+            return false;
+        if (DropRefusal(fromPointer, toPointer, edge) is { } refusal)
+            return Refuse(refusal);
+
+        if (fromContainer == toContainer)
+        {
+            if (edge == DropEdge.Into)
+                return false;   // already in this group, so the drop has nowhere to put it
+            if (!_editor.SlotKey(fromContainer, key, JsonPointer.LastSegment(toPointer), edge, EditTarget.Data))
+                return false;
+
+            Notice = string.Empty;
+            return true;
+        }
+
+        // MoveKey joins the key at the end, so a drop beside a field then walks it to that slot
+        using (_document.BeginBatch())
+        {
+            _editor.MoveKey(fromContainer, toContainer, key, EditTarget.Data);
+            if (edge != DropEdge.Into)
+                _editor.SlotKey(toContainer, key, JsonPointer.LastSegment(toPointer), edge, EditTarget.Data);
+        }
 
         Notice = string.Empty;
-        if (result.Pointer.Length > 0)
-            SelectField(result.Pointer);
+        SelectField(JsonPointer.Child(toContainer, key));
         return true;
     }
 
@@ -539,14 +606,35 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     /// <returns>True when the field moved.</returns>
     public bool MoveFieldUp()
     {
-        return MoveField(-1);
+        return _settings is not null && MoveFieldAt(_settings.Pointer, -1);
     }
 
     /// <summary>Moves the picked field one place down among its siblings.</summary>
     /// <returns>True when the field moved.</returns>
     public bool MoveFieldDown()
     {
-        return MoveField(1);
+        return _settings is not null && MoveFieldAt(_settings.Pointer, 1);
+    }
+
+    /// <summary>
+    /// Moves one field a place up or down among its siblings.
+    /// </summary>
+    /// <param name="pointer">The JSON Pointer of the field in the data.</param>
+    /// <param name="offset">How many places to shift, negative for up.</param>
+    /// <returns>True when the field moved.</returns>
+    /// <remarks>
+    /// The same gate as a rename. A key the schema names moves there so every row follows. A key
+    /// it does not name moves in the data alone.
+    /// </remarks>
+    public bool MoveFieldAt(string pointer, int offset)
+    {
+        if (!CanEditKeyAt(pointer))
+            return false;
+
+        if (_editor.TrySchemaPointer(pointer, out string schemaPointer))
+            return _designer.Nudge(pointer, schemaPointer, JsonPointer.LastSegment(pointer), offset);
+
+        return _designer.NudgeInData(pointer, offset);
     }
 
     /// <summary>Takes back the newest edit.</summary>
@@ -781,13 +869,6 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         }
     }
 
-    private bool MoveField(int offset)
-    {
-        if (!_isDesignMode || _settings is null)
-            return false;
-        return _designer.Nudge(_settings.Pointer, _settings.SchemaPointer, _settings.Key, offset);
-    }
-
     // A refused drop says why, because a silent refusal reads as a broken drag.
     private bool Refuse(string message)
     {
@@ -860,7 +941,11 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     {
         _fieldsByPointer[field.Pointer] = field;
 
-        // the key control follows how far an edit from this object reaches, so it is read per group
+        // the key controls follow how far an edit from this spot reaches, so they are read per field.
+        // a list row is data with row controls of its own, so only a key under an object takes them.
+        field.CanEditKey =
+            JsonPointer.Resolve(_document.Root, JsonPointer.Parent(field.Pointer)) is JsonObject
+            && CanEditKeyAt(field.Pointer);
         if (field is GroupFieldViewModel group)
             group.CanAddKey = CanAddKeyAt(group.Pointer);
 

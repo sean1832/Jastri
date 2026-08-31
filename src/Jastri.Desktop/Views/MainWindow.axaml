@@ -53,9 +53,9 @@
                                                                   IsEnabled="{Binding ActiveDocument.CanRedo, TargetNullValue=False, FallbackValue=False}"/>
                                                         <Separator/>
                                                         <MenuItem Header="Move field up" InputGesture="Alt+Up" Click="OnMoveFieldUp"
-                                                                  IsEnabled="{Binding ActiveDocument.Settings.CanEditShape, TargetNullValue=False, FallbackValue=False}"/>
+                                                                  IsEnabled="{Binding ActiveDocument.Settings.CanEditKey, TargetNullValue=False, FallbackValue=False}"/>
                                                         <MenuItem Header="Move field down" InputGesture="Alt+Down" Click="OnMoveFieldDown"
-                                                                  IsEnabled="{Binding ActiveDocument.Settings.CanEditShape, TargetNullValue=False, FallbackValue=False}"/>
+                                                                  IsEnabled="{Binding ActiveDocument.Settings.CanEditKey, TargetNullValue=False, FallbackValue=False}"/>
                                                         <MenuItem Header="Remove field" InputGesture="Delete" Click="OnRemoveField"
                                                                   IsEnabled="{Binding ActiveDocument.Settings.CanEditKey, TargetNullValue=False, FallbackValue=False}"/>
                                                 </MenuItem>

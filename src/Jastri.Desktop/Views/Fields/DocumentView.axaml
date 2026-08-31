@@ -65,7 +65,10 @@
                                        Classes.dropInto="{Binding IsDropTarget}"
                                        IsVisible="{Binding IsDesignMode}"/>
                             <Border Classes="shield" IsVisible="{Binding IsDesignLeaf}"/>
-                            <TextBlock Classes="grip" Text="&#x22EE;&#x22EE;" IsVisible="{Binding IsDesignMode}"/>
+                            <Button Classes="rowAction danger keyAction" IsVisible="{Binding CanEditKey}"
+                                    Click="OnRemoveKey" ToolTip.Tip="Remove">
+                                <LucideIcon Kind="Trash2" Size="13"/>
+                            </Button>
                         </fields:FieldSlot>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>

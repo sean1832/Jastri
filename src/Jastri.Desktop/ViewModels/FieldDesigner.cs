@@ -320,6 +320,41 @@ internal sealed class FieldDesigner
     }
 
     /// <summary>
+    /// Moves one field a place up or down among its siblings, leaving the schema alone.
+    /// </summary>
+    /// <param name="pointer">The JSON Pointer of the field in the data.</param>
+    /// <param name="offset">How many places to shift, negative for up.</param>
+    /// <returns>True when the field moved.</returns>
+    /// <remarks>
+    /// For an object the schema does not shape, or a schema read from the data. Either way the
+    /// order lives in the data key order, so the move lands there.
+    /// </remarks>
+    public bool NudgeInData(string pointer, int offset)
+    {
+        string containerPointer = JsonPointer.Parent(pointer);
+        if (!JsonPointer.TryResolve(_document.Root, containerPointer, out JsonNode? node))
+            return false;
+        if (node is not JsonObject container)
+            return false;
+
+        List<string> keys = [];
+        foreach (KeyValuePair<string, JsonNode?> property in container)
+        {
+            keys.Add(property.Key);
+        }
+
+        int from = keys.IndexOf(JsonPointer.LastSegment(pointer));
+        int to = from + offset;
+        if (from < 0 || to < 0 || to >= keys.Count)
+            return false;
+
+        _document.Move(
+            JsonPointer.Child(containerPointer, keys[from]),
+            JsonPointer.Child(containerPointer, keys[to]));
+        return true;
+    }
+
+    /// <summary>
     /// Names why a drop would be refused, or null when it would go through.
     /// </summary>
     /// <param name="fromPointer">The JSON Pointer of the field being dragged.</param>

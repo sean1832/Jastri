@@ -186,7 +186,9 @@ share one template, so crossing it is a migration, not a move. See docs/DESKTOP-
 - Design mode writes either target without restriction.
 - A schema keyword outside that pair changes what the file must hold, so an outside reader of the file can break. That is the risk the boundary removes.
 - `x-widget` and `x-hidden` stay in design mode. A widget change can turn a field into a separator, which drops the data value, and hiding a required field leaves the editor unable to fill it.
-- An object property is shape. Only design mode adds, removes, renames, or reorders one.
+- An object property is shape. Only design mode adds, removes, renames, or moves one, so the answer to which mode never depends on what the file has been through.
+- The reach decides what a key edit writes, not who may make it. A key the schema names is written there, so every row sharing that shape follows. A key it does not name lands in the data alone, because writing the schema would turn a reading of the file into a contract.
+- A move carries a key between two objects, and a drag is how it is made. One gesture, one mode.
 - An array item is data. Both modes add, remove, and reorder rows, because filling a list is the editor's daily job.
 - One gate on `DocumentViewModel` refuses a schema write the mode does not allow. Every settings control and every structural command routes through it, so no view can forget the rule.
 - A refused write returns false rather than throwing. The gate is the rule and a disabled control is only the hint.

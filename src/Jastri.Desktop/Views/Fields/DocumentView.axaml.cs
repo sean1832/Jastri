@@ -30,6 +30,15 @@ public partial class DocumentView : UserControl
     // A group folded by hand opens on a hold, so a drag passing over it is left alone.
     private static readonly TimeSpan OpenDelay = TimeSpan.FromMilliseconds(450);
 
+    private void OnRemoveKey(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.DataContext is not FieldViewModel field)
+            return;
+        if (DataContext is not DocumentViewModel form)
+            return;
+        form.RemoveFieldAt(field.Pointer);
+    }
+
     // The page holds the root object, so the control writes through the page pointer.
     private void OnAddKeyHere(object? sender, RoutedEventArgs e)
     {
@@ -318,6 +327,8 @@ public partial class DocumentView : UserControl
                 return true;
             }
             
+            // a list holds rows rather than keys, so a point over one falls through to the form
+            // around it and the drop lands beside the list
             if (slot.Field is not GroupFieldViewModel group || InsideDragged(group))
                 continue;
 

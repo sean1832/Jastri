@@ -14,6 +14,7 @@ public abstract class FieldViewModel: ViewModelBase
     private bool _isDropTarget;
     private bool _isDragging;
     private bool _isOpen;
+    private bool _canEditKey;
 
     /// <summary>The document this field edits.</summary>
     protected Document Document { get; }
@@ -116,6 +117,20 @@ public abstract class FieldViewModel: ViewModelBase
     /// <summary>Called when the mode changes, for a field the mode redraws.</summary>
     protected virtual void OnDesignModeChanged()
     {
+    }
+
+    /// <summary>True when the key of this field may be renamed, removed or moved where it stands.</summary>
+    /// <remarks>Pushed down by the form, which owns the mode rule and knows how far an edit reaches.</remarks>
+    public bool CanEditKey
+    {
+        get => _canEditKey;
+        internal set
+        {
+            if (_canEditKey == value)
+                return;
+            _canEditKey = value;
+            RaisePropertyChanged();
+        }
     }
 
     /// <summary>True when the field contains other fields, so the view leaves its inside reachable.</summary>

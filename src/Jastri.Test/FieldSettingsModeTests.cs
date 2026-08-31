@@ -369,7 +369,7 @@ public class FieldSettingsModeTests
         Assert.True(form.Settings!.CanEditShape);
     }
 
-    // --- Keys on a file that carries no schema ---
+    // --- Structure work belongs to design mode ---
 
     private static DocumentViewModel Inferred(bool designMode, out Document document)
     {
@@ -377,57 +377,215 @@ public class FieldSettingsModeTests
         return new DocumentViewModel(document) { IsDesignMode = designMode };
     }
 
-    [Fact]
-    public void CanEditKeyAt_SchemaFromAFile_FollowsTheMode()
-    {
-        using DocumentViewModel form = Sample(designMode: false, out Document _);
+    // A carried schema that shapes the list but not the keys inside its rows.
+    private const string LooseListSchemaJson = """
+        { "type": "object", "properties": { "blocks": { "type": "array" } } }
+        """;
 
-        Assert.False(form.CanEditKeyAt("/title"));
+    private const string LooseListDataJson = """
+        { "blocks": [ { "a": 1, "b": 2 } ] }
+        """;
+
+    private static DocumentViewModel LooseList(bool designMode, out Document document)
+    {
+        document = Document.Parse(LooseListDataJson, LooseListSchemaJson);
+        return new DocumentViewModel(document) { IsDesignMode = designMode };
+    }
+
+    private static List<string> Keys(JsonNode? node)
+    {
+        List<string> keys = [];
+        foreach (KeyValuePair<string, JsonNode?> property in (JsonObject)node!)
+        {
+            keys.Add(property.Key);
+        }
+        return keys;
+    }
+
+    // ----------------THE GATE----------------
+
+    [Fact]
+    public void CanEditKeyAt_FollowsTheModeAndNothingElse()
+    {
+        // the answer must not depend on what the file has been through, or the same field
+        // is draggable or not for reasons nobody on screen can see
+        using DocumentViewModel carried = Sample(designMode: false, out Document _);
+        using DocumentViewModel inferred = Inferred(designMode: false, out Document read);
+
+        Assert.False(read.IsSchemaCarried);
+        Assert.False(carried.CanEditKeyAt("/title"));
+        Assert.False(inferred.CanEditKeyAt("/title"));
+
+        carried.IsDesignMode = true;
+        inferred.IsDesignMode = true;
+
+        Assert.True(carried.CanEditKeyAt("/title"));
+        Assert.True(inferred.CanEditKeyAt("/title"));
+    }
+
+    [Fact]
+    public void CanEditKeyAt_ALooseRowKeyUnderACarriedSchema_IsOnInDesignMode()
+    {
+        using DocumentViewModel form = LooseList(designMode: true, out Document document);
+
+        Assert.True(document.IsSchemaCarried);
+        Assert.True(form.CanEditKeyAt("/blocks/0/a"));
+    }
+
+    [Fact]
+    public void CanEditKeyAt_AListRow_IsOff()
+    {
+        // a row is data with row controls of its own, so its index is not a key
+        Document document = Document.Parse("""{ "links": [ { "label": "a" } ] }""");
+        using var form = new DocumentViewModel(document) { IsDesignMode = true };
+
+        Assert.False(form.CanEditKeyAt("/links/0"));
+    }
+
+    [Fact]
+    public void CanAddKeyAt_FollowsTheMode()
+    {
+        using DocumentViewModel form = Inferred(designMode: false, out Document _);
+
+        Assert.False(form.CanAddKeyAt(""));
+        Assert.False(form.CanAddKeyAt("/site"));
 
         form.IsDesignMode = true;
 
-        Assert.True(form.CanEditKeyAt("/title"));
+        Assert.True(form.CanAddKeyAt(""));
+        Assert.True(form.CanAddKeyAt("/site"));
     }
 
     [Fact]
-    public void CanEditKeyAt_SchemaReadFromTheData_IsOnInEitherMode()
+    public void CanAddKeyAt_AValueRatherThanAnObject_IsOff()
+    {
+        using DocumentViewModel form = Inferred(designMode: true, out Document _);
+
+        Assert.False(form.CanAddKeyAt("/title"));
+    }
+
+    [Fact]
+    public void CanAddKeyAt_InDesignModeAfterAShapeEdit_StaysOn()
+    {
+        // reordering writes the schema, which must not shut the control the reorder came from
+        using DocumentViewModel form = Inferred(designMode: true, out Document document);
+        form.SelectField("/count");
+        form.MoveFieldUp();
+
+        Assert.True(document.IsSchemaCarried);
+        Assert.True(form.CanAddKeyAt(""));
+    }
+
+    [Fact]
+    public void CanDragField_FollowsTheMode()
+    {
+        using DocumentViewModel form = Inferred(designMode: false, out Document _);
+
+        Assert.False(form.CanDragField("/title"));
+
+        form.IsDesignMode = true;
+
+        Assert.True(form.CanDragField("/title"));
+    }
+
+    [Fact]
+    public void CanDragField_ALooseKeyTheSchemaDoesNotName_IsOn()
+    {
+        using DocumentViewModel form = LooseList(designMode: true, out Document _);
+
+        Assert.True(form.CanDragField("/blocks/0/a"));
+    }
+
+    [Fact]
+    public void CanEditKey_OnTheField_TurnsOnWhenTheModeFlips()
+    {
+        using DocumentViewModel form = Inferred(designMode: false, out Document _);
+
+        Assert.False(Field(form, "/title").CanEditKey);
+
+        form.IsDesignMode = true;
+
+        Assert.True(Field(form, "/title").CanEditKey);
+    }
+
+    [Fact]
+    public void CanEditKey_AListRow_IsOff()
+    {
+        Document document = Document.Parse("""{ "links": [ { "label": "a" } ] }""");
+        using var form = new DocumentViewModel(document) { IsDesignMode = true };
+
+        var links = (ListFieldViewModel)Field(form, "/links");
+        Assert.False(links.Children[0].CanEditKey);
+    }
+
+    // ----------------EDIT MODE REFUSES EVERY KEY ACTION----------------
+
+    [Fact]
+    public void RenameField_InEditMode_IsRefused()
+    {
+        using DocumentViewModel form = Inferred(designMode: false, out Document document);
+        form.SelectField("/title");
+
+        Assert.False(form.RenameField("heading"));
+        Assert.Equal("Hello", document.Root["title"]?.GetValue<string>());
+    }
+
+    [Fact]
+    public void RemoveField_InEditMode_IsRefused()
+    {
+        using DocumentViewModel form = Inferred(designMode: false, out Document document);
+        form.SelectField("/count");
+
+        Assert.False(form.RemoveField());
+        Assert.NotNull(document.Root["count"]);
+    }
+
+    [Fact]
+    public void AddKey_InEditMode_IsRefused()
     {
         using DocumentViewModel form = Inferred(designMode: false, out Document document);
 
-        Assert.False(document.IsSchemaCarried);
-        Assert.True(form.CanEditKeyAt("/title"));
+        Assert.False(form.AddKey("", "text"));
+        Assert.Null(document.Root["text"]);
     }
 
     [Fact]
-    public void CanEditKeyAt_RowOfAShapedList_IsRefusedInEditMode()
+    public void MoveFieldAt_InEditMode_IsRefused()
     {
-        // every row shares the shape, so the edit reaches rows the user is not pointing at
-        Document document = Document.Parse("""
-            { "links": [ { "label": "a" }, { "label": "b" } ] }
-            """);
-        using var form = new DocumentViewModel(document) { IsDesignMode = false };
+        using DocumentViewModel form = Inferred(designMode: false, out Document document);
 
-        Assert.False(form.CanEditKeyAt("/links/0/label"));
+        Assert.False(form.MoveFieldAt("/count", -1));
+        Assert.Equal(["title", "count", "flag", "site"], Keys(document.Root));
     }
 
     [Fact]
-    public void CanEditKeyAt_RowOfALooseList_IsAllowedInEditMode()
+    public void MoveFieldTo_InEditMode_IsRefused()
     {
-        // the rows share no shape, so the edit reaches the one row
-        Document document = Document.Parse("""
-            { "blocks": [ { "label": "a" }, [ 1 ] ] }
-            """);
-        using var form = new DocumentViewModel(document) { IsDesignMode = false };
+        using DocumentViewModel form = Inferred(designMode: false, out Document document);
 
-        Assert.False(document.IsSchemaCarried);
-        Assert.True(form.CanEditKeyAt("/blocks/0/label"));
+        Assert.False(form.MoveFieldTo("/count", "/title", DropEdge.Above));
+        Assert.Equal(["title", "count", "flag", "site"], Keys(document.Root));
     }
+
+    [Fact]
+    public void KeyActions_InEditModeOnALooseRow_AreRefusedToo()
+    {
+        // the reach rule no longer decides who may edit, only what the edit writes
+        using DocumentViewModel form = LooseList(designMode: false, out Document document);
+
+        Assert.False(form.CanEditKeyAt("/blocks/0/a"));
+        Assert.False(form.CanAddKeyAt("/blocks/0"));
+        Assert.False(form.RemoveFieldAt("/blocks/0/a"));
+        Assert.NotNull(document.Root["blocks"]![0]!["a"]);
+    }
+
+    // ----------------RENAME----------------
 
     [Fact]
     public void RenameField_OnAnInferredSchema_LeavesTheFileCarryingNoSchema()
     {
         // writing the schema half would emit a sidecar, and the next open would lock the keys
-        using DocumentViewModel form = Inferred(designMode: false, out Document document);
+        using DocumentViewModel form = Inferred(designMode: true, out Document document);
         form.SelectField("/title");
         form.RenameField("heading");
 
@@ -448,129 +606,94 @@ public class FieldSettingsModeTests
     [Fact]
     public void RenameField_OnAnInferredSchema_ReachesTheFormThroughTheNewSchema()
     {
-        using DocumentViewModel form = Inferred(designMode: false, out Document document);
+        using DocumentViewModel form = Inferred(designMode: true, out Document document);
         form.SelectField("/title");
 
-        form.RenameField("heading");
+        Assert.True(form.RenameField("heading"));
 
+        Assert.Equal("Hello", document.Root["heading"]?.GetValue<string>());
+        Assert.Null(document.Root["title"]);
         Assert.Equal(FieldKind.String, document.FindSchema("/heading")?.Kind);
         Assert.Null(document.FindSchema("/title"));
     }
 
     [Fact]
-    public void CanEditKey_SchemaReadFromTheData_IsOnWhileTheShapeStaysLocked()
+    public void RenameField_OnASchemaFromAFile_WritesTheSchemaAsWell()
     {
-        using DocumentViewModel form = Inferred(designMode: false, out Document _);
-        form.SelectField("/title");
-
-        Assert.True(form.Settings!.CanEditKey);
-        Assert.False(form.Settings!.CanEditShape);
-    }
-
-    [Fact]
-    public void RenameField_InEditModeOnAnInferredSchema_Renames()
-    {
-        using DocumentViewModel form = Inferred(designMode: false, out Document document);
+        using DocumentViewModel form = Sample(designMode: true, out Document document);
         form.SelectField("/title");
 
         Assert.True(form.RenameField("heading"));
+
         Assert.Equal("Hello", document.Root["heading"]?.GetValue<string>());
-        Assert.Null(document.Root["title"]);
+        Assert.NotNull(Schema(document, "/properties/heading"));
     }
 
+    // ----------------REMOVE----------------
+
     [Fact]
-    public void RemoveField_InEditModeOnAnInferredSchema_Removes()
+    public void RemoveField_OnAnInferredSchema_ReachesTheForm()
     {
-        using DocumentViewModel form = Inferred(designMode: false, out Document document);
+        using DocumentViewModel form = Inferred(designMode: true, out Document document);
         form.SelectField("/count");
 
         Assert.True(form.RemoveField());
+
         Assert.Null(document.Root["count"]);
+        Assert.Throws<InvalidOperationException>(() => Field(form, "/count"));
     }
 
     [Fact]
-    public void RenameField_InEditModeOnASchemaFromAFile_IsRefused()
+    public void RemoveFieldAt_ALooseRowKey_LandsInTheDataAlone()
     {
-        // outside readers hold a supplied schema, so the key stays guarded
-        using DocumentViewModel form = Sample(designMode: false, out Document document);
-        form.SelectField("/title");
+        using DocumentViewModel form = LooseList(designMode: true, out Document document);
 
-        Assert.False(form.RenameField("heading"));
-        Assert.Equal("Hello", document.Root["title"]?.GetValue<string>());
+        Assert.True(form.RemoveFieldAt("/blocks/0/a"));
+
+        Assert.Null(document.Root["blocks"]![0]!["a"]);
+        Assert.NotNull(document.Root["blocks"]![0]!["b"]);
+        Assert.Null(Schema(document, "/properties/blocks/items"));
     }
 
     [Fact]
-    public void RemoveField_InEditModeOnASchemaFromAFile_IsRefused()
+    public void RemoveField_AfterAShapeEditOnAnInferredSchema_TakesTheKeyOutOfBoth()
     {
-        using DocumentViewModel form = Sample(designMode: false, out Document document);
-        form.SelectField("/count");
-
-        Assert.False(form.RemoveField());
-        Assert.NotNull(document.Root["count"]);
-    }
-    // --- Adding a key ---
-
-    [Fact]
-    public void CanAddKeyAt_InEditModeOnASchemaFromAFile_IsOff()
-    {
-        // a carried schema is a contract outside readers hold, so a key edit is design work
-        using DocumentViewModel form = Sample(designMode: false, out Document _);
-
-        Assert.False(form.CanAddKeyAt(""));
-    }
-
-    [Fact]
-    public void CanAddKeyAt_InDesignModeOnASchemaFromAFile_IsOn()
-    {
-        using DocumentViewModel form = Sample(designMode: true, out Document _);
-
-        Assert.True(form.CanAddKeyAt(""));
-    }
-
-    [Fact]
-    public void CanAddKeyAt_InDesignModeAfterAShapeEdit_StaysOn()
-    {
-        // reordering writes the schema, which must not shut the control the reorder came from
+        // a caption is written to the schema, so from then on the file carries one and a key
+        // edit must write it. A data-only remove left the field on screen holding nothing.
         using DocumentViewModel form = Inferred(designMode: true, out Document document);
+        form.SelectField("/title");
+        form.Settings!.Label = "Caption";
+
         form.SelectField("/count");
-        form.MoveFieldUp();
+        Assert.True(form.RemoveField());
 
-        Assert.True(document.IsSchemaCarried);
-        Assert.True(form.CanAddKeyAt(""));
+        Assert.Null(document.Root["count"]);
+        Assert.Null(document.FindSchema("/count"));
     }
 
     [Fact]
-    public void CanAddKeyAt_SchemaReadFromTheData_IsOnInEditMode()
+    public void RemoveKey_BesideAStandingField_KeepsTheFieldAboveIt()
     {
-        using DocumentViewModel form = Inferred(designMode: false, out Document _);
+        Document document = Document.Parse("""{ "group": { "inner": [ "a" ], "spare": "x" } }""");
+        using var form = new DocumentViewModel(document) { IsDesignMode = true };
 
-        Assert.True(form.CanAddKeyAt(""));
-        Assert.True(form.CanAddKeyAt("/site"));
+        var inner = (ListFieldViewModel)Field(form, "/group").Children[0];
+        inner.IsExpanded = true;
+        form.SelectField("/group/spare");
+
+        Assert.True(form.RemoveField());
+
+        Assert.Same(inner, Field(form, "/group").Children[0]);
+        Assert.True(inner.IsExpanded);
+        Assert.Single(Field(form, "/group").Children);
     }
 
-    [Fact]
-    public void CanAddKeyAt_AValueRatherThanAnObject_IsOff()
-    {
-        using DocumentViewModel form = Inferred(designMode: false, out Document _);
-
-        Assert.False(form.CanAddKeyAt("/title"));
-    }
-
-    [Fact]
-    public void CanAddKeyAt_RowOfAShapedList_IsRefusedInEditMode()
-    {
-        Document document = Document.Parse("""
-            { "links": [ { "label": "a" }, { "label": "b" } ] }
-            """);
-        using var form = new DocumentViewModel(document) { IsDesignMode = false };
-
-        Assert.False(form.CanAddKeyAt("/links/0"));
-    }
+    // ----------------ADD----------------
 
     [Fact]
     public void AddKey_OnTheRootObject_AddsABlankOfThatKind()
     {
-        using DocumentViewModel form = Inferred(designMode: false, out Document document);
+        using DocumentViewModel form = Inferred(designMode: true, out Document document);
 
         Assert.True(form.AddKey("", "text"));
 
@@ -585,7 +708,7 @@ public class FieldSettingsModeTests
     [InlineData("list", "[]")]
     public void AddKey_ByKind_WritesTheBlankValueOfThatKind(string template, string expectedJson)
     {
-        using DocumentViewModel form = Inferred(designMode: false, out Document document);
+        using DocumentViewModel form = Inferred(designMode: true, out Document document);
 
         form.AddKey("/site", template);
 
@@ -595,7 +718,7 @@ public class FieldSettingsModeTests
     [Fact]
     public void AddKey_TwiceWithTheSameKind_TakesAFreeKey()
     {
-        using DocumentViewModel form = Inferred(designMode: false, out Document document);
+        using DocumentViewModel form = Inferred(designMode: true, out Document document);
 
         form.AddKey("/site", "text");
         form.AddKey("/site", "text");
@@ -607,7 +730,7 @@ public class FieldSettingsModeTests
     [Fact]
     public void AddKey_Always_TakesOneUndo()
     {
-        using DocumentViewModel form = Inferred(designMode: false, out Document document);
+        using DocumentViewModel form = Inferred(designMode: true, out Document document);
 
         form.AddKey("", "text");
         document.Undo();
@@ -616,16 +739,7 @@ public class FieldSettingsModeTests
     }
 
     [Fact]
-    public void AddKey_InEditModeOnASchemaFromAFile_IsRefused()
-    {
-        using DocumentViewModel form = Sample(designMode: false, out Document document);
-
-        Assert.False(form.AddKey("", "text"));
-        Assert.Null(document.Root["text"]);
-    }
-
-    [Fact]
-    public void AddKey_InDesignModeOnASchemaFromAFile_WritesTheSchemaAsWell()
+    public void AddKey_OnASchemaFromAFile_WritesTheSchemaAsWell()
     {
         using DocumentViewModel form = Sample(designMode: true, out Document document);
 
@@ -636,24 +750,37 @@ public class FieldSettingsModeTests
     }
 
     [Fact]
+    public void AddKey_ALooseRowUnderACarriedSchema_LandsInTheDataAlone()
+    {
+        // the schema shapes the list but not the keys inside its rows, so it stays untouched
+        using DocumentViewModel form = LooseList(designMode: true, out Document document);
+
+        Assert.True(form.AddKey("/blocks/0", "text"));
+
+        Assert.NotNull(document.Root["blocks"]![0]!["text"]);
+        Assert.Null(Schema(document, "/properties/blocks/items"));
+    }
+
+    [Fact]
     public void AddKey_OnALooseRow_ReachesThatRowAlone()
     {
         Document document = Document.Parse("""
             { "blocks": [ { "label": "a" }, { "label": "b", "extra": 1 } ] }
             """);
-        using var form = new DocumentViewModel(document) { IsDesignMode = false };
+        using var form = new DocumentViewModel(document) { IsDesignMode = true };
 
         form.AddKey("/blocks/0", "text");
 
         Assert.NotNull(document.Root["blocks"]![0]!["text"]);
         Assert.Null(document.Root["blocks"]![1]!["text"]);
     }
+
     [Fact]
     public void AddKey_InsideAnEmptyGroup_ReachesTheForm()
     {
         // the change lands on the container, and a container only refreshes its values
         Document document = Document.Parse("""{ "a": 1, "group": {} }""");
-        using var form = new DocumentViewModel(document) { IsDesignMode = false };
+        using var form = new DocumentViewModel(document) { IsDesignMode = true };
 
         Assert.True(form.AddKey("/group", "text"));
 
@@ -666,7 +793,7 @@ public class FieldSettingsModeTests
     public void AddKey_InsideAGroupAddedToALooseList_ReachesTheForm()
     {
         Document document = Document.Parse("""{ "blocks": [ "a", 1, {} ] }""");
-        using var form = new DocumentViewModel(document) { IsDesignMode = false };
+        using var form = new DocumentViewModel(document) { IsDesignMode = true };
 
         Assert.True(form.AddKey("/blocks/2", "text"));
 
@@ -676,19 +803,10 @@ public class FieldSettingsModeTests
     }
 
     [Fact]
-    public void RemoveField_OnAnInferredSchema_ReachesTheForm()
-    {
-        using DocumentViewModel form = Inferred(designMode: false, out Document document);
-        form.SelectField("/count");
-
-        Assert.True(form.RemoveField());
-        Assert.Throws<InvalidOperationException>(() => Field(form, "/count"));
-    }
-    [Fact]
     public void AddKey_InsideAGroupRow_LeavesEveryFoldAboveItAlone()
     {
         Document document = Document.Parse("""{ "list": [ {} ] }""");
-        using var form = new DocumentViewModel(document) { IsDesignMode = false };
+        using var form = new DocumentViewModel(document) { IsDesignMode = true };
 
         var list = (ListFieldViewModel)Field(form, "/list");
         list.IsExpanded = true;
@@ -709,7 +827,7 @@ public class FieldSettingsModeTests
         // a rebuilt field takes a new view, which holds none of the folds, scroll or focus of
         // the old one. A key landing beside a list says nothing about the list.
         Document document = Document.Parse("""{ "group": { "inner": [ "a" ] } }""");
-        using var form = new DocumentViewModel(document) { IsDesignMode = false };
+        using var form = new DocumentViewModel(document) { IsDesignMode = true };
 
         var inner = (ListFieldViewModel)Field(form, "/group").Children[0];
         inner.IsExpanded = true;
@@ -720,36 +838,158 @@ public class FieldSettingsModeTests
         Assert.True(inner.IsExpanded);
     }
 
+    // ----------------MOVE----------------
+
     [Fact]
-    public void RemoveKey_BesideAStandingField_KeepsTheFieldAboveIt()
+    public void MoveFieldAt_ASchemaKey_WritesTheSchemaOrder()
     {
-        Document document = Document.Parse("""{ "group": { "inner": [ "a" ], "spare": "x" } }""");
-        using var form = new DocumentViewModel(document) { IsDesignMode = false };
-
-        var inner = (ListFieldViewModel)Field(form, "/group").Children[0];
-        inner.IsExpanded = true;
-        form.SelectField("/group/spare");
-
-        Assert.True(form.RemoveField());
-
-        Assert.Same(inner, Field(form, "/group").Children[0]);
-        Assert.True(inner.IsExpanded);
-        Assert.Single(Field(form, "/group").Children);
-    }
-    [Fact]
-    public void RemoveField_AfterAShapeEditOnAnInferredSchema_TakesTheKeyOutOfBoth()
-    {
-        // a caption is written to the schema, so from then on the file carries one and a key
-        // edit must write it. A data-only remove left the field on screen holding nothing.
         using DocumentViewModel form = Inferred(designMode: true, out Document document);
-        form.SelectField("/title");
-        form.Settings!.Label = "Caption";
 
+        Assert.True(form.MoveFieldAt("/count", -1));
+
+        Assert.Equal(["count", "title", "flag", "site"], Keys(document.Root));
+        Assert.Equal(["count", "title", "flag", "site"], Keys(Schema(document, "/properties")));
+    }
+
+    [Fact]
+    public void MoveFieldAt_ALooseRowKey_MovesTheDataAndWritesNoSchema()
+    {
+        using DocumentViewModel form = LooseList(designMode: true, out Document document);
+
+        Assert.True(form.MoveFieldAt("/blocks/0/b", -1));
+
+        Assert.Equal(["b", "a"], Keys(document.Root["blocks"]![0]));
+        Assert.Null(Schema(document, "/properties/blocks/items"));
+    }
+
+    [Fact]
+    public void MoveFieldAt_Always_TakesOneUndo()
+    {
+        using DocumentViewModel form = Inferred(designMode: true, out Document document);
+        form.MoveFieldAt("/count", -1);
+
+        form.Undo();
+
+        Assert.Equal(["title", "count", "flag", "site"], Keys(document.Root));
+    }
+
+    [Fact]
+    public void MoveFieldUp_ThroughTheSettings_Moves()
+    {
+        using DocumentViewModel form = Inferred(designMode: true, out Document document);
         form.SelectField("/count");
-        Assert.True(form.RemoveField());
 
-        Assert.Null(document.Root["count"]);
-        Assert.Null(document.FindSchema("/count"));
+        Assert.True(form.MoveFieldUp());
+
+        Assert.Equal(["count", "title", "flag", "site"], Keys(document.Root));
+    }
+
+    [Fact]
+    public void MoveFieldTo_InsideOneObject_Reorders()
+    {
+        using DocumentViewModel form = Inferred(designMode: true, out Document document);
+
+        Assert.True(form.MoveFieldTo("/count", "/title", DropEdge.Above));
+
+        Assert.Equal(["count", "title", "flag", "site"], Keys(document.Root));
+    }
+
+    [Fact]
+    public void MoveFieldTo_AGroupOntoItsOwnChild_IsRefused()
+    {
+        using DocumentViewModel form = Inferred(designMode: true, out Document document);
+
+        Assert.False(form.MoveFieldTo("/site", "/site/name", DropEdge.Above));
+
+        Assert.NotNull(document.Root["site"]);
+    }
+
+    [Fact]
+    public void MoveFieldTo_OntoAGroupHoldingThatKey_IsRefusedWithANotice()
+    {
+        Document document = Document.Parse("""{ "a": 1, "site": { "a": 2 } }""");
+        using var form = new DocumentViewModel(document) { IsDesignMode = true };
+
+        Assert.False(form.MoveFieldTo("/a", "/site", DropEdge.Into));
+
+        Assert.Equal(1, document.Root["a"]?.GetValue<int>());
+        Assert.NotEqual("", form.Notice);
+    }
+
+    // --- a key the schema does not name moves in the data alone ---
+
+    private const string LooseRowsJson = """
+        { "blocks": [ "", { "a": 1 } ], "site": { "name": "x" } }
+        """;
+
+    [Fact]
+    public void MoveFieldTo_ALooseKeyBesideAFieldInAnotherObject_CarriesTheKeyOver()
+    {
+        Document document = Document.Parse(LooseRowsJson);
+        using var form = new DocumentViewModel(document) { IsDesignMode = true };
+
+        Assert.True(form.MoveFieldTo("/blocks/1/a", "/site/name", DropEdge.Above));
+
+        Assert.Equal(["a", "name"], Keys(document.Root["site"]));
+        Assert.Empty((JsonObject)document.Root["blocks"]![1]!);
+    }
+
+    [Fact]
+    public void MoveFieldTo_ALooseKeyIntoAGroup_JoinsItAtTheEnd()
+    {
+        Document document = Document.Parse(LooseRowsJson);
+        using var form = new DocumentViewModel(document) { IsDesignMode = true };
+
+        Assert.True(form.MoveFieldTo("/blocks/1/a", "/site", DropEdge.Into));
+
+        Assert.Equal(["name", "a"], Keys(document.Root["site"]));
+    }
+
+    [Fact]
+    public void MoveFieldTo_ALooseKeyAcrossObjects_TakesOneUndo()
+    {
+        Document document = Document.Parse(LooseRowsJson);
+        using var form = new DocumentViewModel(document) { IsDesignMode = true };
+        form.MoveFieldTo("/blocks/1/a", "/site", DropEdge.Into);
+
+        form.Undo();
+
+        Assert.Equal(1, document.Root["blocks"]![1]!["a"]?.GetValue<int>());
+        Assert.Null(document.Root["site"]!["a"]);
+    }
+
+    [Fact]
+    public void MoveFieldTo_TwoFieldsInsideOneLooseRow_Reorders()
+    {
+        Document document = Document.Parse("""{ "list": [ "", { "a": 1, "b": 2 } ] }""");
+        using var form = new DocumentViewModel(document) { IsDesignMode = true };
+
+        Assert.True(form.MoveFieldTo("/list/1/b", "/list/1/a", DropEdge.Above));
+
+        Assert.Equal(["b", "a"], Keys(document.Root["list"]![1]));
+    }
+
+    [Fact]
+    public void MoveFieldTo_AFieldOutOfALooseRow_LandsAtTheRoot()
+    {
+        Document document = Document.Parse("""{ "list": [ "", { "text": "x" } ] }""");
+        using var form = new DocumentViewModel(document) { IsDesignMode = true };
+
+        Assert.True(form.MoveFieldTo("/list/1/text", "/list", DropEdge.Above));
+
+        Assert.Equal("x", document.Root["text"]?.GetValue<string>());
+        Assert.Empty((JsonObject)document.Root["list"]![1]!);
+    }
+
+    [Fact]
+    public void MoveFieldTo_ALooseRowKeyUnderACarriedSchema_ReordersThatRow()
+    {
+        using DocumentViewModel form = LooseList(designMode: true, out Document document);
+
+        Assert.True(form.MoveFieldTo("/blocks/0/b", "/blocks/0/a", DropEdge.Above));
+
+        Assert.Equal(["b", "a"], Keys(document.Root["blocks"]![0]));
+        Assert.Null(Schema(document, "/properties/blocks/items"));
     }
 
     [Fact]

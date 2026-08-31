@@ -36,16 +36,20 @@ internal sealed class Validator
     /// Finds the schema node addressed by the specified JSON Pointer.
     /// </summary>
     /// <param name="root">The root schema node from which to begin traversal.</param>
+    /// <param name="dataRoot">The root data node, read to pick the branch of a tagged row.</param>
     /// <param name="pointer">The JSON Pointer identifying the schema node to locate.</param>
     /// <returns>
     /// The schema node at the specified pointer, or <see langword="null"/> if the pointer does not correspond
     /// to a node in the schema tree.
     /// </returns>
-    public static FieldSchema? FindSchema(FieldSchema root, string pointer)
+    public static FieldSchema? FindSchema(FieldSchema root, JsonNode? dataRoot, string pointer)
     {
         FieldSchema? current = root;
+        JsonNode? data = dataRoot;
+
         foreach (string segment in JsonPointer.Parse(pointer))
         {
+            data = Step(data, segment);
             if (current.Kind == FieldKind.Object)
             {
                 FieldSchema? match = null;
@@ -63,6 +67,10 @@ internal sealed class Validator
             else if (current.Kind == FieldKind.Array)
             {
                 current = current.Items;   // every index shares the element schema
+
+                // a tagged row takes the branch its tag names, so the walk reads the row
+                if (current?.TagKey is not null)
+                    current = current.FindBranch(data) ?? current;
             }
             else
             {
@@ -72,6 +80,20 @@ internal sealed class Validator
                 return null;
         }
         return current;
+    }
+
+    // The value one segment down, or null when the data does not go that way.
+    private static JsonNode? Step(JsonNode? data, string segment)
+    {
+        if (data is JsonObject entries)
+            return entries[segment];
+        if (data is not JsonArray rows)
+            return null;
+        if (!int.TryParse(segment, NumberStyles.Integer, CultureInfo.InvariantCulture, out int index))
+            return null;
+        if (index < 0 || index >= rows.Count)
+            return null;
+        return rows[index];
     }
 
     private static void ValidateNode(JsonNode? data, FieldSchema schema, string pointer, List<ValidationError> errors)
@@ -195,8 +217,25 @@ internal sealed class Validator
         }
         if (schema.Items is null)
             return;
+
         for (int index = 0; index < jsonArray.Count; index++)
-            ValidateNode(jsonArray[index], schema.Items, $"{pointer}/{index}", errors);
+        {
+            string rowPointer = $"{pointer}/{index}";
+            if (schema.Items.TagKey is null)
+            {
+                ValidateNode(jsonArray[index], schema.Items, rowPointer, errors);
+                continue;
+            }
+
+            // a tagged row answers to the branch its tag names, and a tag naming none is wrong
+            FieldSchema? branch = schema.Items.FindBranch(jsonArray[index]);
+            if (branch is null)
+            {
+                errors.Add(new ValidationError(rowPointer, "Must be one of the kinds this list allows"));
+                continue;
+            }
+            ValidateNode(jsonArray[index], branch, rowPointer, errors);
+        }
     }
     
     /// <summary>

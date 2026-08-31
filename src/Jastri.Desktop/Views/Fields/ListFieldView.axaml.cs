@@ -1,4 +1,6 @@
-﻿using Avalonia;
+﻿using System;
+using System.Collections.Generic;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
@@ -31,6 +33,32 @@ public partial class ListFieldView : UserControl
         if (DataContext is not ListFieldViewModel list)
             return;
         list.AddItem(kind);
+    }
+
+    // The branches come from the schema, so the menu is filled when it opens rather than in XAML.
+    private void OnBranchMenuOpening(object? sender, EventArgs e)
+    {
+        if (sender is not MenuFlyout flyout || DataContext is not ListFieldViewModel list)
+            return;
+
+        List<MenuItem> items = new(list.Branches.Count);
+        foreach (ListBranch branch in list.Branches)
+        {
+            MenuItem item = new() { Header = branch.Label, Tag = branch.Tag };
+            item.Click += OnAddBranch;
+            items.Add(item);
+        }
+        flyout.ItemsSource = items;
+    }
+
+    // A flyout item sits in a popup, so it has no visual path back to the list. One view holds one list.
+    private void OnAddBranch(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem item || item.Tag is not string tag)
+            return;
+        if (DataContext is not ListFieldViewModel list)
+            return;
+        list.AddBranch(tag);
     }
 
     private void OnDeleteItem(object? sender, RoutedEventArgs e)

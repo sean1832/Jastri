@@ -131,14 +131,33 @@ internal sealed class SchemaEditor
                     continue;
                 if (node is JsonArray rows)
                 {
+                    FieldSchema? items = _document.FindSchema(pointer)?.Items;
+
                     // a loose list shares no shape between its rows, so an edit reaches the one row
-                    if (_document.FindSchema(pointer)?.Items is null)
+                    if (items is null)
                     {
                         next.Add(JsonPointer.Child(pointer, segment));
                         continue;
                     }
+
+                    // a tagged list shares one shape per branch, so an edit reaches that branch.
+                    // a row whose tag names no branch shares with nobody.
+                    FieldSchema? branch = null;
+                    if (items.TagKey is not null)
+                    {
+                        JsonPointer.TryResolve(_document.Root, JsonPointer.Child(pointer, segment), out JsonNode? row);
+                        branch = items.FindBranch(row);
+                        if (branch is null)
+                        {
+                            next.Add(JsonPointer.Child(pointer, segment));
+                            continue;
+                        }
+                    }
+
                     for (int index = 0; index < rows.Count; index++)
                     {
+                        if (branch is not null && !ReferenceEquals(items.FindBranch(rows[index]), branch))
+                            continue;
                         next.Add(JsonPointer.Child(pointer, index.ToString(CultureInfo.InvariantCulture)));
                     }
                     continue;

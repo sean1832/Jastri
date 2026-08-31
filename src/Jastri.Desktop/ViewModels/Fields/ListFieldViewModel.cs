@@ -8,6 +8,13 @@ using Jastri.Core;
 namespace Jastri.Desktop.ViewModels.Fields;
 
 /// <summary>
+/// One branch a row of a tagged list may take.
+/// </summary>
+/// <param name="Label">The name the add control shows.</param>
+/// <param name="Tag">The value the row pins its tag key to.</param>
+public readonly record struct ListBranch(string Label, string Tag);
+
+/// <summary>
 /// An array shown as rows that can be added, removed, and reordered.
 /// </summary>
 /// <remarks>
@@ -67,7 +74,8 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
     /// <summary>
     /// True when the rows share one shape made of fields, so a new field can land in it.
     /// </summary>
-    public bool HasRowTemplate => Schema.Items?.Kind == FieldKind.Object;
+    /// <remarks>A tagged list holds one shape per branch, and no one row stands for them all.</remarks>
+    public bool HasRowTemplate => Schema.Items?.Kind == FieldKind.Object && Schema.Items.TagKey is null;
 
     /// <summary>
     /// True when the list shows one row template instead of its rows.
@@ -185,6 +193,38 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
     /// <summary>True when the schema says nothing about the rows, so each row is added by kind.</summary>
     public bool IsLoose => Schema.Items is null;
 
+    /// <summary>True when the rows share one shape per branch, so a new row is added by branch.</summary>
+    public bool IsTagged => Schema.Items?.TagKey is not null;
+
+    /// <summary>True when every row shares one shape, so a new row instantiates it.</summary>
+    public bool IsShaped => Schema.Items is not null && Schema.Items.TagKey is null;
+
+    /// <summary>The branches a new row may take, named for the add control. Empty when not tagged.</summary>
+    public IReadOnlyList<ListBranch> Branches
+    {
+        get
+        {
+            if (Schema.Items?.TagKey is not { } tagKey)
+                return [];
+
+            List<ListBranch> named = new(Schema.Items.Branches.Count);
+            foreach (FieldSchema branch in Schema.Items.Branches)
+            {
+                foreach (FieldSchema child in branch.Children)
+                {
+                    if (child.Key != tagKey || child.TagValue is not { } tag)
+                        continue;
+
+                    // a branch with no title of its own is named by the tag it is picked by
+                    string label = branch.Label.Length > 0 ? branch.Label : tag;
+                    named.Add(new ListBranch(label, tag));
+                    break;
+                }
+            }
+            return named;
+        }
+    }
+
     /// <summary>
     /// Appends one row, using the schema default when there is one.
     /// </summary>
@@ -195,6 +235,33 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
             return;
 
         Document.Insert(JsonPointer.Child(Pointer, "-"), NewItem(Schema.Items));
+        OpenNewRow();
+    }
+
+    /// <summary>
+    /// Appends one row taking a branch of a tagged list.
+    /// </summary>
+    /// <param name="tag">The value the new row pins its tag key to.</param>
+    /// <remarks>Does nothing on a list that is not tagged, or when the tag names no branch.</remarks>
+    public void AddBranch(string tag)
+    {
+        if (Schema.Items?.TagKey is not { } tagKey)
+            return;
+
+        JsonObject row = new() { [tagKey] = tag };
+        FieldSchema? branch = Schema.Items.FindBranch(row);
+        if (branch is null)
+            return;
+
+        // a branch is a shape, so the row lands holding a blank of every key the shape names
+        foreach (FieldSchema child in branch.Children)
+        {
+            if (child.Key == tagKey || child.IsSeparator)
+                continue;
+            row[child.Key] = child.Default?.DeepClone() ?? Blank(child.Kind);
+        }
+
+        Document.Insert(JsonPointer.Child(Pointer, "-"), row);
         OpenNewRow();
     }
 
@@ -281,9 +348,15 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
     // other part of the list asks this one method, so a mixed array needs no layout of its own.
     private FieldSchema ResolveItem(JsonNode? value)
     {
-        if (Schema.Items is not null)
-            return Schema.Items;
-        return Document.Describe(value);
+        if (Schema.Items is null)
+            return Document.Describe(value);
+
+        // a tagged row takes the branch its tag names. A tag naming none is still the user's
+        // data, so the row is read from its own value rather than drawn as an empty shape.
+        if (Schema.Items.TagKey is not null)
+            return Schema.Items.FindBranch(value) ?? Document.Describe(value);
+
+        return Schema.Items;
     }
 
     // A row's pointer is its index, so a kept row stays correct as long as its index does. Trimming

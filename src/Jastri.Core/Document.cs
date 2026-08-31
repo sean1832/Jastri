@@ -159,7 +159,7 @@ public sealed class Document
     /// <returns>A read-only list of validation errors for the specified field, or an empty list when the field is valid, optional and missing, or not defined by the schema.</returns>
     public IReadOnlyList<ValidationError> Validate(string pointer)
     {
-        FieldSchema? fieldSchema = Validator.FindSchema(Schema, pointer);
+        FieldSchema? fieldSchema = Validator.FindSchema(Schema, _root, pointer);
         if (fieldSchema is null)
             return [];
         if (!JsonPointer.TryResolve(_root, pointer, out JsonNode? data))
@@ -180,7 +180,7 @@ public sealed class Document
     /// <param name="pointer">The JSON Pointer of the value. An empty pointer returns the root schema.</param>
     public FieldSchema? FindSchema(string pointer)
     {
-        return Validator.FindSchema(Schema, pointer);
+        return Validator.FindSchema(Schema, _root, pointer);
     }
 
     /// <summary>

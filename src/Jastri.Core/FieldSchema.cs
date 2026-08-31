@@ -50,6 +50,40 @@ public sealed class FieldSchema
     /// <summary>The element schema of an array. Null for other kinds.</summary>
     public FieldSchema? Items { get; internal init; }
 
+    /// <summary>The branch shapes of a tagged row, in schema order. Empty when the row is not tagged.</summary>
+    /// <remarks>A tagged list picks the branch of a row by reading its tag key.</remarks>
+    public IReadOnlyList<FieldSchema> Branches { get; internal init; } = [];
+
+    /// <summary>The key every branch pins to a constant, or null when the row is not tagged.</summary>
+    public string? TagKey { get; internal init; }
+
+    /// <summary>The constant this field is pinned to, or null when it is pinned to none.</summary>
+    /// <remarks>A branch of a tagged row pins its tag key, which is how the row is told apart.</remarks>
+    public string? TagValue { get; internal init; }
+
+    /// <summary>
+    /// Finds the branch shape a tagged row takes.
+    /// </summary>
+    /// <param name="row">The row value the tag is read from.</param>
+    /// <returns>The branch, or null when the row is not tagged or its tag names no branch.</returns>
+    public FieldSchema? FindBranch(JsonNode? row)
+    {
+        if (TagKey is null || row is not JsonObject entries)
+            return null;
+        if (entries[TagKey] is not JsonValue tag || !tag.TryGetValue(out string? name))
+            return null;
+
+        foreach (FieldSchema branch in Branches)
+        {
+            foreach (FieldSchema child in branch.Children)
+            {
+                if (child.Key == TagKey && child.TagValue == name)
+                    return branch;
+            }
+        }
+        return null;
+    }
+
     /// <summary>The x-row-label key, which names each row of a list this object shapes, or null.</summary>
     /// <remarks>A shape names its own rows, so each branch of a tagged list names a different key.</remarks>
     public string? RowLabelKey { get; internal init; }

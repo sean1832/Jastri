@@ -116,7 +116,13 @@ description, the default, the constraints, and the child fields. Code branches o
 
 `type`, `title`, `description`, `default`, `required`, `properties`, `items`, `enum`,
 `minimum`, `maximum`, `multipleOf`, `minLength`, `maxLength`, `pattern`, `format`,
-`x-widget`, `x-hidden`, `x-row-label`.
+`oneOf`, `const`, `x-widget`, `x-hidden`, `x-row-label`.
+
+A list is loose, shaped, or tagged, and the state is read from `items` rather than declared.
+Loose is `items` absent, and rows share nothing. Shaped is one schema every row takes. Tagged
+is a `oneOf` whose branches each pin one key to a `const` string, and a row takes the branch
+its tag names. A `oneOf` with no key pinned apart is refused into `UnknownKeywords`, because
+picking a branch by trial matches two as often as none.
 
 Field order comes from the key order in `properties`. There is no order keyword.
 

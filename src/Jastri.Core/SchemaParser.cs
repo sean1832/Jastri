@@ -13,7 +13,7 @@ internal static class SchemaParser
     {
         "type", "title", "description", "default", "required", "properties", "items",
         "enum", "minimum", "maximum", "multipleOf", "minLength", "maxLength",
-        "pattern", "format", "x-widget", "x-hidden", "x-row-label",
+        "pattern", "format", "x-widget", "x-hidden", "x-row-label", "oneOf", "const",
     };
 
     /// <summary>
@@ -29,6 +29,13 @@ internal static class SchemaParser
             return new FieldSchema { Key = key, Kind = FieldKind.String, Label = key, Required = required };
 
         FieldKind kind = ParseKind(node);
+
+        List<FieldSchema> branches = [];
+        string? tagKey = ParseBranches(node, branches);
+
+        // every branch is an object, so a row the editor can tell apart is one whatever it says
+        if (tagKey is not null)
+            kind = FieldKind.Object;
 
         List<FieldSchema> children = [];
         if (kind == FieldKind.Object && node["properties"] is JsonObject properties)
@@ -58,6 +65,11 @@ internal static class SchemaParser
             if (!KnownKeywords.Contains(member.Key))
                 unknownKeywords.Add(member.Key);
         }
+
+        // Picking a branch by trial matches two as often as none, and a valid file that reads as
+        // broken is worse than one the editor declines to shape.
+        if (node.ContainsKey("oneOf") && tagKey is null)
+            unknownKeywords.Add("oneOf");
         
         string? widget = ReadString(node, "x-widget");
         return new FieldSchema
@@ -70,6 +82,9 @@ internal static class SchemaParser
             Required = required,
             Children = children,
             Items = items,
+            Branches = branches,
+            TagKey = tagKey,
+            TagValue = ReadString(node, "const"),
             RowLabelKey = ReadString(node, "x-row-label"),
             EnumValues = enumValues,
             Minimum = ReadDouble(node, "minimum"),
@@ -86,6 +101,61 @@ internal static class SchemaParser
         };
     }
     
+    // Reads the branches of a oneOf and returns the key they tell each other apart by, or null
+    // when the editor cannot find one. A refused oneOf leaves the branch list empty.
+    private static string? ParseBranches(JsonObject node, List<FieldSchema> branches)
+    {
+        if (node["oneOf"] is not JsonArray oneOf || oneOf.Count == 0)
+            return null;
+
+        foreach (JsonNode? entry in oneOf)
+        {
+            if (entry is not JsonObject branchNode)
+                return null;
+            branches.Add(ParseNode(branchNode, key: "", required: false));
+        }
+
+        string? tagKey = FindTagKey(branches);
+        if (tagKey is null)
+            branches.Clear();
+        return tagKey;
+    }
+
+    // The first key every branch pins to a constant string of its own.
+    private static string? FindTagKey(List<FieldSchema> branches)
+    {
+        foreach (FieldSchema candidate in branches[0].Children)
+        {
+            if (candidate.TagValue is null)
+                continue;
+            if (PinsApart(branches, candidate.Key))
+                return candidate.Key;
+        }
+        return null;
+    }
+
+    // True when every branch pins this key to a constant string, and no two pin it to the same one.
+    private static bool PinsApart(List<FieldSchema> branches, string key)
+    {
+        HashSet<string> seen = new(StringComparer.Ordinal);
+        foreach (FieldSchema branch in branches)
+        {
+            string? pinned = null;
+            foreach (FieldSchema child in branch.Children)
+            {
+                if (child.Key == key)
+                {
+                    pinned = child.TagValue;
+                    break;
+                }
+            }
+
+            if (pinned is null || !seen.Add(pinned))
+                return false;
+        }
+        return true;
+    }
+
     private static FieldKind ParseKind(JsonObject node)
     {
         switch (ReadString(node, "type"))

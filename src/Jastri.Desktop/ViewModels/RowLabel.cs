@@ -60,9 +60,10 @@ internal static class RowLabel
         return null;
     }
 
-    // Only a string labels a row, and a separator is a rule in the form rather than a value.
+    // Only a string labels a row. A separator is a rule in the form rather than a value, and a
+    // pinned key holds the same word on every row of its branch, which tells no two rows apart.
     private static bool CanName(FieldSchema child)
     {
-        return child.Kind == FieldKind.String && !child.IsSeparator;
+        return child.Kind == FieldKind.String && !child.IsSeparator && child.TagValue is null;
     }
 }

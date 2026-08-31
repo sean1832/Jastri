@@ -176,13 +176,44 @@ public class ListFieldViewModelTests
     }
 
     [Fact]
-    public void AddItem_ObjectItems_AppendsAnEmptyObject()
+    public void AddItem_ObjectItems_AppendsARowHoldingEveryKey()
     {
+        // a row born empty drifts from the screen, and the first keystroke then makes two rows
+        // disagree, which drops an inferred shape mid edit
         ListFieldViewModel list = List("links", """{ "links": [] }""", out Document document);
 
         list.AddItem();
 
-        Assert.IsType<JsonObject>(Stored(document, "links")[0]);
+        JsonObject row = Assert.IsType<JsonObject>(Stored(document, "links")[0]);
+        Assert.Equal("", row["label"]!.GetValue<string>());
+        Assert.Equal("", row["url"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void AddItem_OnAShapeReadFromTheData_KeepsTheRowsInAgreement()
+    {
+        // the shape is read from the rows, so a new row holding fewer keys would break it
+        Document document = Document.Parse("""{ "list": [ { "text": "", "text2": "" } ] }""");
+        var list = new ListFieldViewModel(
+            document, document.Schema.Children[0], "/list", new HashSet<string>(StringComparer.Ordinal), depth: 0);
+
+        list.AddItem();
+        document.Set("/list/1/text", "hello");
+
+        Assert.True(JsonPointer.TryResolve(document.Root, "/list/1/text2", out _));
+        Assert.NotNull(document.Schema.Children[0].Items);
+    }
+
+    [Fact]
+    public void AddItem_ObjectItemsHoldingAGroup_InstantiatesTheWholeShape()
+    {
+        Document document = Document.Parse("""{ "list": [ { "name": "", "meta": { "tag": "" } } ] }""");
+        var list = new ListFieldViewModel(
+            document, document.Schema.Children[0], "/list", new HashSet<string>(StringComparer.Ordinal), depth: 0);
+
+        list.AddItem();
+
+        Assert.True(JsonPointer.TryResolve(document.Root, "/list/1/meta/tag", out _));
     }
 
     [Fact]

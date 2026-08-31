@@ -84,8 +84,9 @@ public sealed class FieldSchema
         return null;
     }
 
-    /// <summary>The x-row-label key, which names each row of a list this object shapes, or null.</summary>
-    /// <remarks>A shape names its own rows, so each branch of a tagged list names a different key.</remarks>
+    /// <summary>The x-row-label key, which names each row of this list, or null.</summary>
+    /// <remarks>Written on the list node. A row shape from a hand written schema may carry its own,
+    /// so each branch of a tagged list can name a different key.</remarks>
     public string? RowLabelKey { get; internal init; }
 
     /// <summary>The allowed values of a string enum. Empty when the field is not an enum.</summary>

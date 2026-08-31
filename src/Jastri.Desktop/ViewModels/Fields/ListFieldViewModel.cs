@@ -232,7 +232,7 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
     }
 
     /// <summary>
-    /// Appends one row, using the schema default when there is one.
+    /// Appends one row holding every key its shape names.
     /// </summary>
     /// <remarks>Does nothing on a loose list, which has no shape to instantiate.</remarks>
     public void AddItem()
@@ -240,7 +240,7 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
         if (Schema.Items is null)
             return;
 
-        Document.Insert(JsonPointer.Child(Pointer, "-"), NewItem(Schema.Items));
+        Document.Insert(JsonPointer.Child(Pointer, "-"), Instantiate(Schema.Items));
         OpenNewRow();
     }
 
@@ -259,12 +259,12 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
         if (branch is null)
             return;
 
-        // a branch is a shape, so the row lands holding a blank of every key the shape names
+        // a branch is a shape, so the row lands holding every key the shape names
         foreach (FieldSchema child in branch.Children)
         {
             if (child.Key == tagKey || child.IsSeparator)
                 continue;
-            row[child.Key] = child.Default?.DeepClone() ?? Blank(child.Kind);
+            row[child.Key] = Instantiate(child);
         }
 
         Document.Insert(JsonPointer.Child(Pointer, "-"), row);
@@ -491,13 +491,26 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
         return int.TryParse(pointer.AsSpan(cut + 1), NumberStyles.None, CultureInfo.InvariantCulture, out index);
     }
 
-    // A new row starts from the schema default, or from the blank value of its kind.
-    private static JsonNode? NewItem(FieldSchema items)
+    // A new row starts from the schema default, or holds every key its shape names, all the way
+    // down. A row born empty drifts from the screen: the form draws the shape, the file holds
+    // { }, and the first keystroke writes one key alone. The rows then disagree, so a shape read
+    // from the data is dropped mid edit and the other fields fall off the screen.
+    private static JsonNode? Instantiate(FieldSchema schema)
     {
-        if (items.Default is not null)
-            return items.Default.DeepClone();
+        if (schema.Default is not null)
+            return schema.Default.DeepClone();
 
-        return Blank(items.Kind);
+        if (schema.Kind != FieldKind.Object)
+            return Blank(schema.Kind);
+
+        JsonObject values = new();
+        foreach (FieldSchema child in schema.Children)
+        {
+            if (child.IsSeparator)
+                continue;
+            values[child.Key] = Instantiate(child);
+        }
+        return values;
     }
 
     // The empty value of one kind.

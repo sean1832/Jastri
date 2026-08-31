@@ -67,14 +67,14 @@ public class DocumentViewModelRowNameTests
 
     private static string? LooseNamed(Document document)
     {
-        if (!JsonPointer.TryResolve(document.SchemaRoot, "/properties/notes/items/x-row-label", out JsonNode? node))
+        if (!JsonPointer.TryResolve(document.SchemaRoot, "/properties/notes/x-row-label", out JsonNode? node))
             return null;
         return node?.GetValue<string>();
     }
 
     private static string? Named(Document document)
     {
-        if (!JsonPointer.TryResolve(document.SchemaRoot, "/properties/servers/items/x-row-label", out JsonNode? node))
+        if (!JsonPointer.TryResolve(document.SchemaRoot, "/properties/servers/x-row-label", out JsonNode? node))
             return null;
         return node?.GetValue<string>();
     }
@@ -147,7 +147,7 @@ public class DocumentViewModelRowNameTests
     }
 
     [Fact]
-    public void ToggleRowName_Once_WritesTheKeywordOnTheRowShape()
+    public void ToggleRowName_Once_WritesTheKeywordOnTheList()
     {
         using DocumentViewModel form = Sample(designMode: true, out Document document);
 
@@ -157,15 +157,15 @@ public class DocumentViewModelRowNameTests
     }
 
     [Fact]
-    public void ToggleRowName_Once_LeavesTheArrayAlone()
+    public void ToggleRowName_Once_LeavesTheRowShapeAlone()
     {
-        // a shape names its own rows, so each branch of a tagged list can name a different key
+        // the rule sits on the list node, so the shape of a row is not touched
         using DocumentViewModel form = Sample(designMode: true, out Document document);
 
         form.ToggleRowName("/servers/0/host");
 
         Assert.False(JsonPointer.TryResolve(
-            document.SchemaRoot, "/properties/servers/x-row-label", out JsonNode? _));
+            document.SchemaRoot, "/properties/servers/items/x-row-label", out JsonNode? _));
     }
 
     [Fact]
@@ -270,6 +270,46 @@ public class DocumentViewModelRowNameTests
         ListFieldViewModel list = (ListFieldViewModel)Field(form, "/notes");
         Assert.False(list.HasRowTemplate);
         Assert.True(list.ShowRows);
+    }
+
+    [Fact]
+    public void CanNameRow_WhenTheRowsDisagree_StaysOnEveryRow()
+    {
+        // the rule sits on the list node, which every schema holds, so no shape shared
+        // between the rows is asked for
+        Document document = Document.Parse("""{ "list": [ { "text": "" }, { "text": "", "number": 0 } ] }""");
+        using DocumentViewModel form = new(document) { IsDesignMode = true };
+
+        Assert.True(Field(form, "/list/0/text").CanNameRow);
+        Assert.True(Field(form, "/list/1/text").CanNameRow);
+    }
+
+    [Fact]
+    public void ToggleRowName_WhenTheRowsDisagree_StillNamesTheRows()
+    {
+        Document document = Document.Parse("""{ "list": [ { "text": "ada" }, { "text": "ben", "number": 0 } ] }""");
+        using DocumentViewModel form = new(document) { IsDesignMode = false };
+
+        Assert.True(form.ToggleRowName("/list/0/text"));
+
+        ListFieldViewModel list = (ListFieldViewModel)Field(form, "/list");
+        Assert.Equal("ada", list.Children[0].RowName);
+        Assert.Equal("ben", list.Children[1].RowName);
+        Assert.True(Field(form, "/list/0/text").IsRowName);
+    }
+
+    [Fact]
+    public void ToggleRowName_KeywordSurvivesAReshape()
+    {
+        // the keyword rides on a schema read from the data, so a shape edit re-reads the
+        // schema and must carry the keyword over
+        Document document = Document.Parse("""{ "list": [ { "text": "ada" }, { "text": "ben" } ] }""");
+        using DocumentViewModel form = new(document) { IsDesignMode = true };
+        form.ToggleRowName("/list/0/text");
+
+        document.Insert("/list/1/number", 0);
+
+        Assert.True(Field(form, "/list/0/text").IsRowName);
     }
 
     [Fact]

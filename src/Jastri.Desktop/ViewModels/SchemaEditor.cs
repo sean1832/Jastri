@@ -102,6 +102,20 @@ internal sealed class SchemaEditor
     }
 
     /// <summary>
+    /// Names the schema node of one list in the data.
+    /// </summary>
+    /// <param name="dataPointer">The JSON Pointer of the array in the data.</param>
+    /// <param name="schemaPointer">The JSON Pointer of the array in the schema.</param>
+    /// <returns>True when the pointer names an array the schema reaches.</returns>
+    public bool TryListSchemaPointer(string dataPointer, out string schemaPointer)
+    {
+        schemaPointer = "";
+        if (_document.FindSchema(dataPointer)?.Kind != FieldKind.Array)
+            return false;
+        return TrySchemaPointer(dataPointer, out schemaPointer, out _);
+    }
+
+    /// <summary>
     /// The object a drop into a container lands in.
     /// </summary>
     /// <param name="toPointer">The JSON Pointer of the container the drop landed on.</param>
@@ -416,9 +430,10 @@ internal sealed class SchemaEditor
     /// <remarks>The keyword names a key, so a rename must follow it or the rule points at nothing.</remarks>
     public void RenameRowLabel(string objectSchemaPointer, string oldKey, string newKey)
     {
-        if (RowLabelPointer(objectSchemaPointer, oldKey) is not { } pointer)
-            return;
-        _document.Set(pointer, JsonValue.Create(newKey), EditTarget.Schema);
+        foreach (string pointer in RowLabelPointers(objectSchemaPointer, oldKey))
+        {
+            _document.Set(pointer, JsonValue.Create(newKey), EditTarget.Schema);
+        }
     }
 
     /// <summary>
@@ -429,20 +444,30 @@ internal sealed class SchemaEditor
     /// <remarks>A rule naming a key nobody has would leave every row on its index with no reason on screen.</remarks>
     public void DropRowLabel(string objectSchemaPointer, string key)
     {
-        if (RowLabelPointer(objectSchemaPointer, key) is not { } pointer)
-            return;
-        _document.Remove(pointer, EditTarget.Schema);
+        foreach (string pointer in RowLabelPointers(objectSchemaPointer, key))
+        {
+            _document.Remove(pointer, EditTarget.Schema);
+        }
     }
 
-    // The keyword of this row shape, or null when it holds none or names another key.
-    private string? RowLabelPointer(string objectSchemaPointer, string key)
+    // The keywords naming this key, on the row shape or on the list above it. The rule is
+    // written on the list, and a shape from a hand written schema may carry its own.
+    private List<string> RowLabelPointers(string objectSchemaPointer, string key)
     {
-        string pointer = objectSchemaPointer + "/x-row-label";
-        if (!JsonPointer.TryResolve(_document.SchemaRoot, pointer, out JsonNode? node))
-            return null;
-        if (node is not JsonValue value || !value.TryGetValue(out string? named) || named != key)
-            return null;
-        return pointer;
+        List<string> candidates = [objectSchemaPointer];
+        if (JsonPointer.LastSegment(objectSchemaPointer) == "items")
+            candidates.Add(JsonPointer.Parent(objectSchemaPointer));
+
+        List<string> found = [];
+        foreach (string candidate in candidates)
+        {
+            string pointer = candidate + "/x-row-label";
+            if (!JsonPointer.TryResolve(_document.SchemaRoot, pointer, out JsonNode? node))
+                continue;
+            if (node is JsonValue value && value.TryGetValue(out string? named) && named == key)
+                found.Add(pointer);
+        }
+        return found;
     }
 
     // endsOnKey is false when the pointer ends on an array row rather than an object key.

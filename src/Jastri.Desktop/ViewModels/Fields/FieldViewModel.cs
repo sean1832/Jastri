@@ -70,21 +70,34 @@ public abstract class FieldViewModel: ViewModelBase
     public bool IsRequired => Schema.Required;
 
     /// <summary>True when this field could name each row of the list it sits in.</summary>
-    /// <remarks>Only a direct child of a row template, and only a text one, tells one row from another.</remarks>
+    /// <remarks>
+    /// Only a text field held by an object row of a list, and only a plain one. The rule sits on
+    /// the list, so no shape shared between the rows is asked for and rows free to differ keep it.
+    /// </remarks>
     public bool CanNameRow
     {
         get
         {
-            if (Schema.Kind != FieldKind.String || Schema.IsSeparator)
+            if (Schema.Kind != FieldKind.String || Schema.IsSeparator || Schema.TagValue is not null)
                 return false;
-            FieldSchema? list = Document.FindSchema(ListPointer);
-            return list?.Kind == FieldKind.Array && list.Items?.Kind == FieldKind.Object;
+            if (JsonPointer.Resolve(Document.Root, JsonPointer.Parent(Pointer)) is not JsonObject)
+                return false;
+            return JsonPointer.Resolve(Document.Root, ListPointer) is JsonArray;
         }
     }
 
     /// <summary>True when this field names each row of the list it sits in.</summary>
-    public bool IsRowName =>
-        Document.FindSchema(JsonPointer.Parent(Pointer))?.RowLabelKey == JsonPointer.LastSegment(Pointer);
+    /// <remarks>The list answers first. A shape carrying its own keyword answers for its rows.</remarks>
+    public bool IsRowName
+    {
+        get
+        {
+            string key = JsonPointer.LastSegment(Pointer);
+            if (Document.FindSchema(ListPointer)?.RowLabelKey is { } named)
+                return named == key;
+            return Document.FindSchema(JsonPointer.Parent(Pointer))?.RowLabelKey == key;
+        }
+    }
 
     // The list this field would shape the rows of, empty when no list is two steps above it.
     private string ListPointer => JsonPointer.Parent(JsonPointer.Parent(Pointer));

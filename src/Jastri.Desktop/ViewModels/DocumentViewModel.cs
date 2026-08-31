@@ -288,34 +288,36 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     /// <param name="pointer">The JSON Pointer of the field in the data.</param>
     /// <returns>True when the write happened, false when the field or the mode refused it.</returns>
     /// <remarks>
-    /// The rule sits on the list, so picking a new field overwrites one keyword rather than
-    /// taking a write across siblings that could name two winners.
+    /// The rule sits on the list node, which every schema holds whatever the rows look like, so
+    /// rows free to differ keep it. Picking a new field overwrites the one keyword.
     /// </remarks>
     public bool ToggleRowName(string pointer)
     {
-        FieldSchema? list = _document.FindSchema(JsonPointer.Parent(JsonPointer.Parent(pointer)));
-        if (list?.Kind != FieldKind.Array || list.Items?.Kind != FieldKind.Object)
+        string rowPointer = JsonPointer.Parent(pointer);
+        string listPointer = JsonPointer.Parent(rowPointer);
+        FieldSchema? list = _document.FindSchema(listPointer);
+        if (list?.Kind != FieldKind.Array)
+            return false;
+        if (JsonPointer.Resolve(_document.Root, rowPointer) is not JsonObject)
             return false;
 
-        FieldSchema? field = _document.FindSchema(pointer);
-        if (field?.Kind != FieldKind.String || field.IsSeparator)
+        // rows free to differ have no shared shape to ask, so the field is read where it is
+        FieldSchema field = _document.FindSchema(pointer)
+            ?? Document.Describe(JsonPointer.Resolve(_document.Root, pointer));
+        if (field.Kind != FieldKind.String || field.IsSeparator || field.TagValue is not null)
             return false;
 
-        if (!_editor.TrySchemaPointer(pointer, out string schemaPointer))
-            return false;
-
-        string rowPointer = JsonPointer.Parent(JsonPointer.Parent(schemaPointer));
-        if (JsonPointer.LastSegment(rowPointer) != "items")
+        if (!_editor.TryListSchemaPointer(listPointer, out string schemaPointer))
             return false;
 
         string key = JsonPointer.LastSegment(pointer);
         JsonNode? written = JsonValue.Create(key);
 
         // the field already names the rows, so the click turns it off
-        if (list.Items.RowLabelKey == key)
+        if (list.RowLabelKey == key)
             written = null;
 
-        return TryWriteSchema(rowPointer, "x-row-label", written);
+        return TryWriteSchema(schemaPointer, "x-row-label", written);
     }
 
     /// <summary>

@@ -25,12 +25,25 @@ internal static class RowLabel
         // the way the list reads it
         FieldSchema rowSchema = document.FindSchema(rowPointer) ?? Document.Describe(row);
 
-        string? key = NamedKey(rowSchema) ?? FirstTextKey(rowSchema);
+        string? key = ListNamedKey(document, rowPointer, row) ?? NamedKey(rowSchema) ?? FirstTextKey(rowSchema);
         if (key is null)
             return null;
 
         if (row[key] is JsonValue value && value.TryGetValue(out string? text) && text.Length > 0)
             return text;
+        return null;
+    }
+
+    // The key the list names, or null when it names none this row can show. The rule sits on
+    // the list node, which every schema holds, so rows free to differ still read it.
+    private static string? ListNamedKey(Document document, string rowPointer, JsonObject row)
+    {
+        FieldSchema? list = document.FindSchema(JsonPointer.Parent(rowPointer));
+        if (list?.RowLabelKey is not { } key)
+            return null;
+
+        if (row[key] is JsonValue value && value.TryGetValue(out string? _))
+            return key;
         return null;
     }
 

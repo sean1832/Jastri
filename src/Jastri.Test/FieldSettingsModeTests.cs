@@ -368,4 +368,85 @@ public class FieldSettingsModeTests
 
         Assert.True(form.Settings!.CanEditShape);
     }
+
+    // --- Keys on a file that carries no schema ---
+
+    private static DocumentViewModel Inferred(bool designMode, out Document document)
+    {
+        document = Document.Parse(DataJson);
+        return new DocumentViewModel(document) { IsDesignMode = designMode };
+    }
+
+    [Fact]
+    public void CanEditKeys_SchemaFromAFile_FollowsTheMode()
+    {
+        using DocumentViewModel form = Sample(designMode: false, out Document _);
+
+        Assert.False(form.CanEditKeys);
+
+        form.IsDesignMode = true;
+
+        Assert.True(form.CanEditKeys);
+    }
+
+    [Fact]
+    public void CanEditKeys_SchemaReadFromTheData_IsOnInEitherMode()
+    {
+        using DocumentViewModel form = Inferred(designMode: false, out Document document);
+
+        Assert.False(document.IsSchemaDeclared);
+        Assert.True(form.CanEditKeys);
+    }
+
+    [Fact]
+    public void CanEditKey_SchemaReadFromTheData_IsOnWhileTheShapeStaysLocked()
+    {
+        using DocumentViewModel form = Inferred(designMode: false, out Document _);
+        form.SelectField("/title");
+
+        Assert.True(form.Settings!.CanEditKey);
+        Assert.False(form.Settings!.CanEditShape);
+    }
+
+    [Fact]
+    public void RenameField_InEditModeOnAnInferredSchema_Renames()
+    {
+        using DocumentViewModel form = Inferred(designMode: false, out Document document);
+        form.SelectField("/title");
+
+        Assert.True(form.RenameField("heading"));
+        Assert.Equal("Hello", document.Root["heading"]?.GetValue<string>());
+        Assert.Null(document.Root["title"]);
+    }
+
+    [Fact]
+    public void RemoveField_InEditModeOnAnInferredSchema_Removes()
+    {
+        using DocumentViewModel form = Inferred(designMode: false, out Document document);
+        form.SelectField("/count");
+
+        Assert.True(form.RemoveField());
+        Assert.Null(document.Root["count"]);
+    }
+
+    [Fact]
+    public void RenameField_InEditModeOnASchemaFromAFile_IsRefused()
+    {
+        // outside readers hold a supplied schema, so the key stays guarded
+        using DocumentViewModel form = Sample(designMode: false, out Document document);
+        form.SelectField("/title");
+
+        Assert.False(form.RenameField("heading"));
+        Assert.Equal("Hello", document.Root["title"]?.GetValue<string>());
+    }
+
+    [Fact]
+    public void RemoveField_InEditModeOnASchemaFromAFile_IsRefused()
+    {
+        using DocumentViewModel form = Sample(designMode: false, out Document document);
+        form.SelectField("/count");
+
+        Assert.False(form.RemoveField());
+        Assert.NotNull(document.Root["count"]);
+    }
 }

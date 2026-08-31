@@ -57,7 +57,7 @@
                                                         <MenuItem Header="Move field down" InputGesture="Alt+Down" Click="OnMoveFieldDown"
                                                                   IsEnabled="{Binding ActiveDocument.Settings.CanEditShape, TargetNullValue=False, FallbackValue=False}"/>
                                                         <MenuItem Header="Remove field" Click="OnRemoveField"
-                                                                  IsEnabled="{Binding ActiveDocument.Settings.CanEditShape, TargetNullValue=False, FallbackValue=False}"/>
+                                                                  IsEnabled="{Binding ActiveDocument.Settings.CanEditKey, TargetNullValue=False, FallbackValue=False}"/>
                                                 </MenuItem>
 
                                                 <MenuItem Header="View">
@@ -374,8 +374,8 @@
                                             <ContentControl.ContentTemplate>
                                                 <DataTemplate x:DataType="vm:FieldSettingsViewModel">
                                                     <StackPanel Spacing="14">
-                                                        <!-- key, design mode only -->
-                                                        <StackPanel Spacing="6" IsVisible="{Binding CanEditShape}">
+                                                        <!-- key, guarded only while the schema is a contract -->
+                                                        <StackPanel Spacing="6" IsVisible="{Binding CanEditKey}">
                                                             <TextBlock Classes="fieldLabel" Text="Key"/>
                                                             <TextBox Classes="field"
                                                                      Text="{Binding Key, UpdateSourceTrigger=LostFocus}"/>
@@ -506,9 +506,11 @@
                                                                         <LucideIcon Kind="ChevronDown" Size="13"/>
                                                                     </Button>
                                                                 </StackPanel>
-                                                                <Button Classes="outline danger removeField" Content="Remove field" Click="OnRemoveField"/>
                                                             </StackPanel>
                                                         </StackPanel>
+                                                        <!-- remove, follows the key rule rather than the shape rule -->
+                                                        <Button Classes="outline danger removeField" Content="Remove field"
+                                                                Click="OnRemoveField" IsVisible="{Binding CanEditKey}"/>
                                                     </StackPanel>
                                                 </DataTemplate>
                                             </ContentControl.ContentTemplate>

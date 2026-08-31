@@ -66,6 +66,7 @@ public sealed class Document
 
     private JsonNode? _schemaRoot;
     private FieldSchema? _schema;
+    private bool _schemaDeclared;
 
     /// <summary>
     /// Gets the path of the file associated with this document, or <c>null</c> if the document has not been opened from or saved to a file.
@@ -76,6 +77,15 @@ public sealed class Document
     /// Gets a value indicating whether the document contains changes that have not been saved.
     /// </summary>
     public bool IsDirty => !ReferenceEquals(_undoLog.NewestApplied, _savedBatch);
+
+    /// <summary>
+    /// Gets a value indicating whether the schema was supplied rather than read from the data.
+    /// </summary>
+    /// <remarks>
+    /// A supplied schema is a contract that readers outside Jastri hold. An inferred one is a
+    /// reading of the data, so which keys the data holds is a fact about the data alone.
+    /// </remarks>
+    public bool IsSchemaDeclared => _schemaDeclared;
 
     private Document(JsonNode root)
     {
@@ -201,7 +211,10 @@ public sealed class Document
             throw new ArgumentException("The document root cannot be JSON null.", nameof(json));
         var document = new Document(root);
         if (schemaJson is not null)
+        {
             document._schemaRoot = JsonNode.Parse(schemaJson);
+            document._schemaDeclared = true;
+        }
         return document;
     }
 
@@ -258,7 +271,10 @@ public sealed class Document
         Document document = Parse(File.ReadAllText(path));
         string schemaPath = Path.ChangeExtension(path, ".schema.json");
         if (File.Exists(schemaPath))
+        {
             document._schemaRoot = JsonNode.Parse(File.ReadAllText(schemaPath));
+            document._schemaDeclared = true;
+        }
         document._filePath = path;
         return document;
     }

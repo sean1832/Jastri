@@ -174,12 +174,20 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
                 return;
             _isDesignMode = value;
             RaisePropertyChanged();
+            RaisePropertyChanged(nameof(CanEditKeys));
             _tree.IsDesignMode = value;
             MarkFields();
             _settings?.Refresh();
         }
     }
     
+    /// <summary>True when a key may be renamed or removed.</summary>
+    /// <remarks>
+    /// An inferred schema names the keys the data already holds, so the key set is a fact about
+    /// the data and edit mode owns it. A schema read from a file is a contract, so it stays guarded.
+    /// </remarks>
+    public bool CanEditKeys => _isDesignMode || !_document.IsSchemaDeclared;
+
     /// <summary>The authoring settings for the picked field, or null when none is picked.</summary>
     public FieldSettingsViewModel? Settings
     {
@@ -353,7 +361,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     /// <returns>True when the field was removed.</returns>
     public bool RemoveField()
     {
-        if (!_isDesignMode || _settings is null)
+        if (!CanEditKeys || _settings is null)
             return false;
 
         _designer.Remove(_settings.Pointer, _settings.SchemaPointer, _settings.Key);
@@ -371,7 +379,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     /// </remarks>
     public bool RenameField(string newKey)
     {
-        if (!_isDesignMode || _settings is null)
+        if (!CanEditKeys || _settings is null)
             return false;
 
         string? renamed = _designer.Rename(_settings.Pointer, _settings.SchemaPointer, _settings.Key, newKey);

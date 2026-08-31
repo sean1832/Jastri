@@ -75,6 +75,10 @@ public sealed class FieldSettingsViewModel : ViewModelBase
     /// <summary>True when the mode allows the shape of the field to change.</summary>
     public bool CanEditShape => _form.IsDesignMode;
 
+    /// <summary>True when the key of the field may be renamed or removed.</summary>
+    /// <remarks>Wider than the shape rule, because an inferred schema names the data's own keys.</remarks>
+    public bool CanEditKey => _form.CanEditKeys;
+
     /// <summary>
     /// Creates the settings for one field.
     /// </summary>
@@ -336,6 +340,7 @@ public sealed class FieldSettingsViewModel : ViewModelBase
         RaisePropertyChanged(nameof(Label));
         RaisePropertyChanged(nameof(Description));
         RaisePropertyChanged(nameof(CanEditShape));
+        RaisePropertyChanged(nameof(CanEditKey));
         RaisePropertyChanged(nameof(WidgetIndex));
         RaisePropertyChanged(nameof(ShowBounds));
         RaisePropertyChanged(nameof(Minimum));

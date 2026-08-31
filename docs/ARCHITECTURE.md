@@ -1,4 +1,4 @@
-# Jastri Architecture
+﻿# Jastri Architecture
 
 ## Principles
 
@@ -123,9 +123,10 @@ Field order comes from the key order in `properties`. There is no order keyword.
 `x-hidden` takes a field out of the form and leaves it in the tree. The data is untouched
 and the rules still run, so a hidden field cannot become an invisible broken field.
 
-`x-row-label` sits on an array and names a key in the row object. It says how the list draws
-its rows, so it is not a fact about the row and validation skips it. With no key named, the
-first text field of the row names it.
+`x-row-label` sits on the row shape and names one of its keys. It says how a list draws its
+rows rather than what a row holds, so validation skips it. A shape names its own rows, so each
+branch of a tagged list names a different key. With no key named, the first text field of the
+row names it.
 
 ### Widget map
 

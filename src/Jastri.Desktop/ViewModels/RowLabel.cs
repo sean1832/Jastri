@@ -1,4 +1,4 @@
-using System.Text.Json.Nodes;
+﻿using System.Text.Json.Nodes;
 using Jastri.Core;
 
 namespace Jastri.Desktop.ViewModels;
@@ -25,7 +25,7 @@ internal static class RowLabel
         // the way the list reads it
         FieldSchema rowSchema = document.FindSchema(rowPointer) ?? Document.Describe(row);
 
-        string? key = NamedKey(document, rowPointer, rowSchema) ?? FirstTextKey(rowSchema);
+        string? key = NamedKey(rowSchema) ?? FirstTextKey(rowSchema);
         if (key is null)
             return null;
 
@@ -34,12 +34,11 @@ internal static class RowLabel
         return null;
     }
 
-    // The key the list names, or null when it names none this row template has. A keyword left
+    // The key the row shape names, or null when it names none this row has. A keyword left
     // pointing at a key the row lost reads as absent, so the guess takes over.
-    private static string? NamedKey(Document document, string rowPointer, FieldSchema rowSchema)
+    private static string? NamedKey(FieldSchema rowSchema)
     {
-        FieldSchema? list = document.FindSchema(JsonPointer.Parent(rowPointer));
-        if (list?.RowLabelKey is not { } key)
+        if (rowSchema.RowLabelKey is not { } key)
             return null;
 
         foreach (FieldSchema child in rowSchema.Children)

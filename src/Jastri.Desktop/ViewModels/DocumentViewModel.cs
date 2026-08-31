@@ -319,10 +319,10 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         JsonNode? written = JsonValue.Create(key);
 
         // the field already names the rows, so the click turns it off
-        if (list.RowLabelKey == key)
+        if (list.Items.RowLabelKey == key)
             written = null;
 
-        return TryWriteSchema(JsonPointer.Parent(rowPointer), "x-row-label", written);
+        return TryWriteSchema(rowPointer, "x-row-label", written);
     }
 
     /// <summary>

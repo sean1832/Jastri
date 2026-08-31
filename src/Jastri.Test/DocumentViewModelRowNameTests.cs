@@ -1,4 +1,4 @@
-using System.Text.Json.Nodes;
+﻿using System.Text.Json.Nodes;
 using Jastri.Core;
 using Jastri.Desktop.ViewModels;
 using Jastri.Desktop.ViewModels.Fields;
@@ -51,7 +51,7 @@ public class DocumentViewModelRowNameTests
 
     private static string? Named(Document document)
     {
-        if (!JsonPointer.TryResolve(document.SchemaRoot, "/properties/servers/x-row-label", out JsonNode? node))
+        if (!JsonPointer.TryResolve(document.SchemaRoot, "/properties/servers/items/x-row-label", out JsonNode? node))
             return null;
         return node?.GetValue<string>();
     }
@@ -124,13 +124,25 @@ public class DocumentViewModelRowNameTests
     }
 
     [Fact]
-    public void ToggleRowName_Once_WritesTheKeywordOnTheList()
+    public void ToggleRowName_Once_WritesTheKeywordOnTheRowShape()
     {
         using DocumentViewModel form = Sample(designMode: true, out Document document);
 
         form.ToggleRowName("/servers/0/host");
 
         Assert.Equal("host", Named(document));
+    }
+
+    [Fact]
+    public void ToggleRowName_Once_LeavesTheArrayAlone()
+    {
+        // a shape names its own rows, so each branch of a tagged list can name a different key
+        using DocumentViewModel form = Sample(designMode: true, out Document document);
+
+        form.ToggleRowName("/servers/0/host");
+
+        Assert.False(JsonPointer.TryResolve(
+            document.SchemaRoot, "/properties/servers/x-row-label", out JsonNode? _));
     }
 
     [Fact]
@@ -214,7 +226,7 @@ public class DocumentViewModelRowNameTests
     public void RowName_AKeywordNamingANumber_FallsBackToTheGuess()
     {
         using DocumentViewModel form = Sample(designMode: true, out Document document);
-        document.Insert("/properties/servers/x-row-label", JsonValue.Create("port"), EditTarget.Schema);
+        document.Insert("/properties/servers/items/x-row-label", JsonValue.Create("port"), EditTarget.Schema);
 
         Assert.Equal("spare", Row(form, 1).RowName);
     }
@@ -223,7 +235,7 @@ public class DocumentViewModelRowNameTests
     public void RowName_AKeywordNamingAKeyNobodyHas_FallsBackToTheGuess()
     {
         using DocumentViewModel form = Sample(designMode: true, out Document document);
-        document.Insert("/properties/servers/x-row-label", JsonValue.Create("gone"), EditTarget.Schema);
+        document.Insert("/properties/servers/items/x-row-label", JsonValue.Create("gone"), EditTarget.Schema);
 
         Assert.Equal("spare", Row(form, 1).RowName);
     }

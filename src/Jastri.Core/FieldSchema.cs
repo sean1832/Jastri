@@ -50,8 +50,8 @@ public sealed class FieldSchema
     /// <summary>The element schema of an array. Null for other kinds.</summary>
     public FieldSchema? Items { get; internal init; }
 
-    /// <summary>The x-row-label key, which names each row of an array, or null.</summary>
-    /// <remarks>It says how the list draws its rows, so it is not a fact about the row.</remarks>
+    /// <summary>The x-row-label key, which names each row of a list this object shapes, or null.</summary>
+    /// <remarks>A shape names its own rows, so each branch of a tagged list names a different key.</remarks>
     public string? RowLabelKey { get; internal init; }
 
     /// <summary>The allowed values of a string enum. Empty when the field is not an enum.</summary>

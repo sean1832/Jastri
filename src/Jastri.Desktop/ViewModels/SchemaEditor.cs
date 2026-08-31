@@ -415,14 +415,10 @@ internal sealed class SchemaEditor
         _document.Remove(pointer, EditTarget.Schema);
     }
 
-    // The keyword of the list this row template shapes, or null when it names another key or
-    // when the object shapes no row.
+    // The keyword of this row shape, or null when it holds none or names another key.
     private string? RowLabelPointer(string objectSchemaPointer, string key)
     {
-        if (JsonPointer.LastSegment(objectSchemaPointer) != "items")
-            return null;
-
-        string pointer = JsonPointer.Parent(objectSchemaPointer) + "/x-row-label";
+        string pointer = objectSchemaPointer + "/x-row-label";
         if (!JsonPointer.TryResolve(_document.SchemaRoot, pointer, out JsonNode? node))
             return null;
         if (node is not JsonValue value || !value.TryGetValue(out string? named) || named != key)

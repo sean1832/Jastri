@@ -84,7 +84,8 @@ public abstract class FieldViewModel: ViewModelBase
 
     /// <summary>True when this field names each row of the list it sits in.</summary>
     /// <remarks>Design mode draws the row template and no rows, so no bar is on screen to show the name.</remarks>
-    public bool IsRowName => Document.FindSchema(ListPointer)?.RowLabelKey == JsonPointer.LastSegment(Pointer);
+    public bool IsRowName =>
+        Document.FindSchema(JsonPointer.Parent(Pointer))?.RowLabelKey == JsonPointer.LastSegment(Pointer);
 
     // The list this field would shape the rows of, empty when no list is two steps above it.
     private string ListPointer => JsonPointer.Parent(JsonPointer.Parent(Pointer));

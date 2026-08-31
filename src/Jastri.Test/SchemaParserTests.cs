@@ -1,4 +1,4 @@
-using System.Text.Json.Nodes;
+﻿using System.Text.Json.Nodes;
 using Jastri.Core;
 
 namespace Jastri.Test;
@@ -290,24 +290,28 @@ public class SchemaParserTests
     }
 
     [Fact]
-    public void Parse_RowLabel_LandsOnTheArray()
+    public void Parse_RowLabel_LandsOnTheRowShape()
     {
         FieldSchema parsed = SchemaParser.Parse(JsonNode.Parse("""
             {
               "type": "array",
-              "x-row-label": "host",
-              "items": { "type": "object", "properties": { "host": { "type": "string" } } }
+              "items": {
+                "type": "object",
+                "x-row-label": "host",
+                "properties": { "host": { "type": "string" } }
+              }
             }
             """)!);
 
-        Assert.Equal("host", parsed.RowLabelKey);
+        Assert.Null(parsed.RowLabelKey);
+        Assert.Equal("host", parsed.Items?.RowLabelKey);
     }
 
     [Fact]
     public void Parse_RowLabel_IsAKnownKeyword()
     {
         FieldSchema parsed = SchemaParser.Parse(JsonNode.Parse("""
-            { "type": "array", "x-row-label": "host", "items": { "type": "string" } }
+            { "type": "object", "x-row-label": "host", "properties": { "host": { "type": "string" } } }
             """)!);
 
         Assert.Empty(parsed.UnknownKeywords);

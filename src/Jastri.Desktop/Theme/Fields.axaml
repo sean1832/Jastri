@@ -364,35 +364,31 @@
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Cursor" Value="Hand"/>
     </Style>
-    <!-- picks the field that names each row, on the field itself -->
-    <Style Selector="Button.rowNameToggle">
-        <Setter Property="Width" Value="22"/>
-        <Setter Property="Height" Value="22"/>
-        <Setter Property="MinWidth" Value="0"/>
-        <Setter Property="MinHeight" Value="0"/>
-        <Setter Property="Padding" Value="0"/>
-        <Setter Property="Margin" Value="0,4,6,0"/>
+    <!-- the key actions of a slot, on its caption line. One bar, so they line up and share a margin -->
+    <!-- hidden until the slot is hovered, and not hit testable while hidden,
+         or the corner would eat a press meant for the drag -->
+    <Style Selector="StackPanel.keyActions">
         <Setter Property="HorizontalAlignment" Value="Right"/>
         <Setter Property="VerticalAlignment" Value="Top"/>
-        <Setter Property="HorizontalContentAlignment" Value="Center"/>
-        <Setter Property="VerticalContentAlignment" Value="Center"/>
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="Foreground" Value="{StaticResource JastriTextFaintBrush}"/>
-        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Margin" Value="0,6,6,0"/>
     </Style>
-    <Style Selector="Button.rowNameToggle /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="CornerRadius" Value="5"/>
+    <Style Selector="StackPanel.keyActions > Button">
+        <Setter Property="Opacity" Value="0"/>
+        <Setter Property="IsHitTestVisible" Value="False"/>
     </Style>
-    <Style Selector="Button.rowNameToggle:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource JastriSurfaceBrush}"/>
+    <Style Selector="fields|FieldSlot:pointerover StackPanel.keyActions > Button">
+        <Setter Property="Opacity" Value="1"/>
+        <Setter Property="IsHitTestVisible" Value="True"/>
     </Style>
-    <Style Selector="Button.rowNameToggle.on">
-        <Setter Property="Foreground" Value="{StaticResource JastriAccentBrush}"/>
+    <!-- the picked field stays lit, or nothing says which field names the rows -->
+    <Style Selector="StackPanel.keyActions > Button.rowNameToggle.on">
+        <Setter Property="Opacity" Value="1"/>
+        <Setter Property="IsHitTestVisible" Value="True"/>
     </Style>
     <Style Selector="Button.rowNameToggle.on /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{StaticResource JastriAccentSoftBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriAccentBrush}"/>
     </Style>
     <!-- grab handle beside the frame -->
     <Style Selector="TextBlock.grip">
@@ -403,21 +399,6 @@
         <Setter Property="HorizontalAlignment" Value="Left"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="IsHitTestVisible" Value="False"/>
-    </Style>
-    <!-- remove the key, on the caption line of the hovered slot -->
-    <!-- not hit testable while hidden, or the corner would eat a press meant for the drag -->
-    <Style Selector="Button.keyAction">
-        <Setter Property="Width" Value="22"/>
-        <Setter Property="Height" Value="22"/>
-        <Setter Property="HorizontalAlignment" Value="Right"/>
-        <Setter Property="VerticalAlignment" Value="Top"/>
-        <Setter Property="Margin" Value="0,0,4,0"/>
-        <Setter Property="Opacity" Value="0"/>
-        <Setter Property="IsHitTestVisible" Value="False"/>
-    </Style>
-    <Style Selector="fields|FieldSlot:pointerover > Button.keyAction">
-        <Setter Property="Opacity" Value="1"/>
-        <Setter Property="IsHitTestVisible" Value="True"/>
     </Style>
     <!-- drop mark, one per form, placed by the view -->
     <Style Selector="Panel.dropMark">

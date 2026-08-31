@@ -28,10 +28,19 @@
                                        Classes.dropInto="{Binding IsDropTarget}"
                                        IsVisible="{Binding IsDesignMode}"/>
                             <Border Classes="shield" IsVisible="{Binding IsDesignLeaf}"/>
-                            <Button Classes="rowAction danger keyAction" IsVisible="{Binding CanEditKey}"
-                                    Click="OnRemoveKey" ToolTip.Tip="Remove">
-                                <LucideIcon Kind="Trash2" Size="13"/>
-                            </Button>
+                            <!-- last in the slot, so the bar sits above the drag shield.
+                                 The row label is cosmetic, so it is set in either mode. -->
+                            <StackPanel Classes="keyActions" Orientation="Horizontal" Spacing="4">
+                                <Button Classes="rowAction rowNameToggle" Classes.on="{Binding IsRowName}"
+                                        IsVisible="{Binding CanNameRow}" Click="OnToggleRowName"
+                                        ToolTip.Tip="Name each row from this field">
+                                    <LucideIcon Kind="Tag" Size="13"/>
+                                </Button>
+                                <Button Classes="rowAction danger" IsVisible="{Binding CanEditKey}"
+                                        Click="OnRemoveKey" ToolTip.Tip="Remove">
+                                    <LucideIcon Kind="Trash2" Size="13"/>
+                                </Button>
+                            </StackPanel>
                         </fields:FieldSlot>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>

@@ -22,6 +22,13 @@ public partial class GroupFieldView : UserControl
         Find(button)?.RemoveFieldAt(field.Pointer);
     }
 
+    private void OnToggleRowName(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.DataContext is not FieldViewModel field)
+            return;
+        Find(button)?.ToggleRowName(field.Pointer);
+    }
+
     // A key edit lands on the document, so the owner is the nearest ancestor that holds the form.
     private static DocumentViewModel? Find(Control control)
     {

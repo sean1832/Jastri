@@ -65,10 +65,13 @@
                                        Classes.dropInto="{Binding IsDropTarget}"
                                        IsVisible="{Binding IsDesignMode}"/>
                             <Border Classes="shield" IsVisible="{Binding IsDesignLeaf}"/>
-                            <Button Classes="rowAction danger keyAction" IsVisible="{Binding CanEditKey}"
-                                    Click="OnRemoveKey" ToolTip.Tip="Remove">
-                                <LucideIcon Kind="Trash2" Size="13"/>
-                            </Button>
+                            <!-- last in the slot, so the bar sits above the drag shield -->
+                            <StackPanel Classes="keyActions" Orientation="Horizontal" Spacing="4">
+                                <Button Classes="rowAction danger" IsVisible="{Binding CanEditKey}"
+                                        Click="OnRemoveKey" ToolTip.Tip="Remove">
+                                    <LucideIcon Kind="Trash2" Size="13"/>
+                                </Button>
+                            </StackPanel>
                         </fields:FieldSlot>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>

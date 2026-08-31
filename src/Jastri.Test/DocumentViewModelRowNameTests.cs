@@ -43,10 +43,33 @@ public class DocumentViewModelRowNameTests
         }
         """;
 
+    // an untitled file carries no schema, so its rows are read from the data alone
+    private const string LooseJson = """
+        {
+          "notes": [
+            { "note": "", "host": "web-01" },
+            { "note": "spare", "host": "web-02" }
+          ]
+        }
+        """;
+
     private static DocumentViewModel Sample(bool designMode, out Document document)
     {
         document = Document.Parse(DataJson, SchemaJson);
         return new DocumentViewModel(document) { IsDesignMode = designMode };
+    }
+
+    private static DocumentViewModel Loose(bool designMode, out Document document)
+    {
+        document = Document.Parse(LooseJson);
+        return new DocumentViewModel(document) { IsDesignMode = designMode };
+    }
+
+    private static string? LooseNamed(Document document)
+    {
+        if (!JsonPointer.TryResolve(document.SchemaRoot, "/properties/notes/items/x-row-label", out JsonNode? node))
+            return null;
+        return node?.GetValue<string>();
     }
 
     private static string? Named(Document document)
@@ -186,12 +209,54 @@ public class DocumentViewModelRowNameTests
     }
 
     [Fact]
-    public void ToggleRowName_InEditMode_IsRefused()
+    public void ToggleRowName_InEditMode_Writes()
     {
+        // the rule names a row and holds nothing to it, so it is set in either mode
         using DocumentViewModel form = Sample(designMode: false, out Document document);
 
-        Assert.False(form.ToggleRowName("/servers/0/host"));
-        Assert.Null(Named(document));
+        Assert.True(form.ToggleRowName("/servers/0/host"));
+        Assert.Equal("host", Named(document));
+    }
+
+    [Fact]
+    public void CanNameRow_InEditMode_IsTrue()
+    {
+        using DocumentViewModel form = Sample(designMode: false, out _);
+
+        Assert.True(Field(form, "/servers/0/host").CanNameRow);
+    }
+
+    [Fact]
+    public void ToggleRowName_InEditMode_ChangesTheNameTheRowShows()
+    {
+        using DocumentViewModel form = Sample(designMode: false, out _);
+        Assert.Equal("spare", Row(form, 1).RowName);
+
+        form.ToggleRowName("/servers/1/host");
+
+        Assert.Equal("web-02", Row(form, 1).RowName);
+    }
+
+    [Fact]
+    public void ToggleRowName_OnADocumentThatCarriesNoSchema_Writes()
+    {
+        using DocumentViewModel form = Loose(designMode: false, out Document document);
+        Assert.False(document.IsSchemaCarried);
+
+        Assert.True(form.ToggleRowName("/notes/0/host"));
+        Assert.Equal("host", LooseNamed(document));
+    }
+
+    [Fact]
+    public void ToggleRowName_OnADocumentThatCarriesNoSchema_MakesItCarryOne()
+    {
+        // the rule fits nowhere but the schema, so setting it saves one. Design mode then draws
+        // the row template, because the file now declares the shape every row shares.
+        using DocumentViewModel form = Loose(designMode: false, out Document document);
+
+        form.ToggleRowName("/notes/0/host");
+
+        Assert.True(document.IsSchemaCarried);
     }
 
     // --- the name a row shows ---

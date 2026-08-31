@@ -130,17 +130,19 @@
                                                    Classes.dropInto="{Binding IsDropTarget}"
                                                    IsVisible="{Binding IsDesignMode}"/>
                                         <Border Classes="shield" IsVisible="{Binding IsDesignLeaf}"/>
-                                        <Button Classes="rowAction danger keyAction" IsVisible="{Binding CanEditKey}"
-                                                Click="OnRemoveTemplateKey" ToolTip.Tip="Remove">
-                                            <LucideIcon Kind="Trash2" Size="13"/>
-                                        </Button>
-                                        <!-- no row is on screen here, so the button says which field names one.
-                                             Last in the slot, so it sits above the drag shield. -->
-                                        <Button Classes="rowNameToggle" Classes.on="{Binding IsRowName}"
-                                                IsVisible="{Binding CanNameRow}" Click="OnToggleRowName"
-                                                ToolTip.Tip="Name each row from this field">
-                                            <LucideIcon Kind="Tag" Size="12"/>
-                                        </Button>
+                                        <!-- no row is on screen here, so the tag says which field names one.
+                                             Last in the slot, so the bar sits above the drag shield. -->
+                                        <StackPanel Classes="keyActions" Orientation="Horizontal" Spacing="4">
+                                            <Button Classes="rowAction rowNameToggle" Classes.on="{Binding IsRowName}"
+                                                    IsVisible="{Binding CanNameRow}" Click="OnToggleRowName"
+                                                    ToolTip.Tip="Name each row from this field">
+                                                <LucideIcon Kind="Tag" Size="13"/>
+                                            </Button>
+                                            <Button Classes="rowAction danger" IsVisible="{Binding CanEditKey}"
+                                                    Click="OnRemoveTemplateKey" ToolTip.Tip="Remove">
+                                                <LucideIcon Kind="Trash2" Size="13"/>
+                                            </Button>
+                                        </StackPanel>
                                     </fields:FieldSlot>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>

@@ -31,7 +31,11 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     private string? _captionWrite;
 
     // Schema keywords that carry no rule, so writing one cannot change what the file must hold.
-    private static readonly string[] CosmeticKeywords = ["title", "description"];
+    private static readonly string[] CosmeticKeywords = ["title", "description", "x-row-label"];
+
+    // The cosmetic keywords the form redraws in place. A caption is typed, so a rebuild per
+    // keystroke would stall it. The rest are clicked once and take the ordinary rebuild.
+    private static readonly string[] CaptionKeywords = ["title", "description"];
 
     /// <summary>
     /// The pointer of the row the form is showing. Empty means the whole document.
@@ -343,7 +347,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
 
         string pointer = JsonPointer.Child(schemaPointer, keyword);
         bool present = JsonPointer.TryResolve(_document.SchemaRoot, pointer, out _);
-        if (Array.IndexOf(CosmeticKeywords, keyword) >= 0)
+        if (Array.IndexOf(CaptionKeywords, keyword) >= 0)
             _captionWrite = schemaPointer;
 
         try

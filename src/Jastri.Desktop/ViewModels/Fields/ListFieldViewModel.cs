@@ -195,6 +195,7 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
             return;
 
         Document.Insert(JsonPointer.Child(Pointer, "-"), NewItem(Schema.Items));
+        OpenNewRow();
     }
 
     /// <summary>
@@ -208,6 +209,20 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
             return;
 
         Document.Insert(JsonPointer.Child(Pointer, "-"), Blank(kind));
+        OpenNewRow();
+    }
+
+    // A row holding other fields lands empty, and the user added it to put something in it.
+    // A row already open is work in progress, so it keeps the slot.
+    private void OpenNewRow()
+    {
+        if (_selectedItem is not null)
+            return;
+        if (_items.Count == 0)
+            return;
+        if (_items[^1] is not { IsContainer: true })
+            return;
+        SelectedItem = _items[^1];
     }
 
     /// <summary>

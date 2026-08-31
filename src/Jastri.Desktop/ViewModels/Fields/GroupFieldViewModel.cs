@@ -122,27 +122,56 @@ public sealed class GroupFieldViewModel : FieldViewModel, IDisposable
     }
 
     // ----------------HELPERS----------------
+    // A rebuilt field takes a new view, and the new view holds none of what the old one did:
+    // the folds inside it, its scroll and its focus all go. A key landing beside a field says
+    // nothing about that field, so a field still standing on its slot is kept.
     private void BuildChildren()
     {
-        DisposeChildren();
-        _children.Clear();
-
+        int slot = 0;
         foreach (FieldSchema child in Schema.Children)
         {
             if (child.Hidden || child.IsSeparator)
                 continue;
 
             string pointer = JsonPointer.Child(Pointer, child.Key);
+            if (slot < _children.Count
+                && _children[slot].Pointer == pointer
+                && _children[slot].Kind == child.Kind)
+            {
+                _children[slot].RefreshCaption();
+                _children[slot].RefreshValue();
+                _children[slot].RefreshError();
+                slot++;
+                continue;
+            }
+
+            // the slot holds another field, so it and every field after it are built again
+            TruncateChildren(slot);
+
             FieldViewModel? field = FieldFactory.Create(Document, child, pointer, _openFolds, _depth);
             if (field == null)
                 continue;
-            
+
             field.RefreshError();
             field.IsDesignMode = IsDesignMode;
             _children.Add(field);
+            slot++;
         }
+
+        TruncateChildren(slot);
     }
 
+    // Drops the fields from one slot on, which are the ones the new shape did not claim.
+    private void TruncateChildren(int slot)
+    {
+        while (_children.Count > slot)
+        {
+            FieldViewModel stale = _children[^1];
+            _children.RemoveAt(_children.Count - 1);
+            if (stale is IDisposable spent)
+                spent.Dispose();
+        }
+    }
 
     private void DisposeChildren()
     {

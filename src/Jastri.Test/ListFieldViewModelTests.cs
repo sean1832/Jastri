@@ -720,4 +720,44 @@ public class ListFieldViewModelTests
         Assert.Same(rebuilt.Children[1], rebuilt.SelectedItem);
         Assert.True(rebuilt.Children[1].IsOpen);
     }
+
+    [Fact]
+    public void AddItem_AContainerRow_OpensIt()
+    {
+        // the user adds a list to put something in it, so it lands open
+        Document document = Document.Parse("""{ "outer": [] }""");
+        using var form = new DocumentViewModel(document) { IsDesignMode = false };
+        var outer = (ListFieldViewModel)form.Fields[0];
+
+        outer.AddItem(FieldKind.Array);
+
+        Assert.Same(outer.Children[0], outer.SelectedItem);
+        Assert.True(outer.Children[0].IsOpen);
+    }
+
+    [Fact]
+    public void AddItem_AContainerRow_WhileAnotherIsOpen_LeavesTheOpenOneAlone()
+    {
+        Document document = Document.Parse("""{ "outer": [] }""");
+        using var form = new DocumentViewModel(document) { IsDesignMode = false };
+        var outer = (ListFieldViewModel)form.Fields[0];
+        outer.AddItem(FieldKind.Array);
+        FieldViewModel open = outer.Children[0];
+
+        outer.AddItem(FieldKind.Array);
+
+        Assert.Same(open, outer.SelectedItem);
+    }
+
+    [Fact]
+    public void AddItem_AValueRow_OpensNothing()
+    {
+        Document document = Document.Parse("""{ "outer": [] }""");
+        using var form = new DocumentViewModel(document) { IsDesignMode = false };
+        var outer = (ListFieldViewModel)form.Fields[0];
+
+        outer.AddItem(FieldKind.String);
+
+        Assert.Null(outer.SelectedItem);
+    }
 }

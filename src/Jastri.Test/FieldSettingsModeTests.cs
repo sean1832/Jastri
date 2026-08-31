@@ -702,6 +702,40 @@ public class FieldSettingsModeTests
         Assert.True(list.Children[0].IsOpen);
         Assert.Single(list.Children[0].Children);
     }
+
+    [Fact]
+    public void AddKey_BesideAStandingField_KeepsThatField()
+    {
+        // a rebuilt field takes a new view, which holds none of the folds, scroll or focus of
+        // the old one. A key landing beside a list says nothing about the list.
+        Document document = Document.Parse("""{ "group": { "inner": [ "a" ] } }""");
+        using var form = new DocumentViewModel(document) { IsDesignMode = false };
+
+        var inner = (ListFieldViewModel)Field(form, "/group").Children[0];
+        inner.IsExpanded = true;
+
+        form.AddKey("/group", "text");
+
+        Assert.Same(inner, Field(form, "/group").Children[0]);
+        Assert.True(inner.IsExpanded);
+    }
+
+    [Fact]
+    public void RemoveKey_BesideAStandingField_KeepsTheFieldAboveIt()
+    {
+        Document document = Document.Parse("""{ "group": { "inner": [ "a" ], "spare": "x" } }""");
+        using var form = new DocumentViewModel(document) { IsDesignMode = false };
+
+        var inner = (ListFieldViewModel)Field(form, "/group").Children[0];
+        inner.IsExpanded = true;
+        form.SelectField("/group/spare");
+
+        Assert.True(form.RemoveField());
+
+        Assert.Same(inner, Field(form, "/group").Children[0]);
+        Assert.True(inner.IsExpanded);
+        Assert.Single(Field(form, "/group").Children);
+    }
     [Fact]
     public void RemoveField_AfterAShapeEditOnAnInferredSchema_TakesTheKeyOutOfBoth()
     {

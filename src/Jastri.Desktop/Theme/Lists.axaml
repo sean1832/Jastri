@@ -64,6 +64,18 @@
         <Setter Property="BorderBrush" Value="{StaticResource JastriErrorBrush}"/>
         <Setter Property="Foreground" Value="{StaticResource JastriErrorBrush}"/>
     </Style>
+    <!-- the field that names each row. Filled while it is on, or the toggle reads as off -->
+    <Style Selector="Button.rowAction.rowNameToggle.on /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriAccentBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
+        <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <!-- hovering the one that is on offers to turn it off, so the fill drops away -->
+    <Style Selector="Button.rowAction.rowNameToggle.on:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource JastriAccentSoftBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource JastriAccentBrush}"/>
+    </Style>
 
     <!-- wrap switch in a list row -->
     <Style Selector="ToggleButton.rowAction">

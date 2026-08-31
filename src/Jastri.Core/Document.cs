@@ -59,6 +59,10 @@ public sealed class Document
     private UndoBatch? _savedBatch;
 
     private bool _schemaEdited;
+    private bool _shapeEdited;
+
+    // Schema keywords that name or label a field. Writing one cannot change what the file must hold.
+    private static readonly string[] CosmeticKeywords = ["title", "description", "x-row-label"];
 
     private readonly List<UndoRecord> _batchRecords = [];
     private readonly List<DocumentChange> _batchChanges = [];
@@ -87,6 +91,27 @@ public sealed class Document
     /// a key edit must write it. A schema read from the data follows the data on its own.
     /// </remarks>
     public bool IsSchemaCarried => _schemaDeclared || _schemaEdited;
+
+    /// <summary>
+    /// Gets a value indicating whether the file declares the shape of its values rather than the
+    /// shape being read from the data.
+    /// </summary>
+    /// <remarks>
+    /// A cosmetic keyword written onto a schema read from the data saves that schema, but declares
+    /// nothing. The keys and their order are still only what the data happens to hold today, so a
+    /// form drawn from one shape would stand for rows that are free to differ.
+    /// </remarks>
+    public bool IsShapeCarried => _schemaDeclared || _shapeEdited;
+
+    /// <summary>
+    /// Reports whether a schema keyword carries no rule.
+    /// </summary>
+    /// <param name="keyword">The schema keyword.</param>
+    /// <returns>True when writing the keyword cannot change what the file must hold.</returns>
+    public static bool IsCosmeticKeyword(string keyword)
+    {
+        return Array.IndexOf(CosmeticKeywords, keyword) >= 0;
+    }
 
     private Document(JsonNode root)
     {
@@ -249,7 +274,7 @@ public sealed class Document
             New = value?.DeepClone()
         };
         JsonPointer.Write(root, pointer, value?.DeepClone());
-        PushRecord(record, step);
+        PushRecord(record, step, pointer);
         Notify(new DocumentChange(pointer, ChangeKind.Set, target));
     }
     
@@ -345,7 +370,7 @@ public sealed class Document
             default:
                 throw new ArgumentException($"Parent is not a container: {pointer}", nameof(pointer));
         }
-        PushContainerRecord(parentPointer, before, parent, target);
+        PushContainerRecord(parentPointer, pointer, before, parent, target);
         Notify(new DocumentChange(parentPointer, ChangeKind.Insert, target));
     }
 
@@ -379,7 +404,7 @@ public sealed class Document
             default:
                 throw new ArgumentException($"Parent is not a container: {pointer}", nameof(pointer));
         }
-        PushContainerRecord(parentPointer, before, parent, target);
+        PushContainerRecord(parentPointer, pointer, before, parent, target);
         Notify(new DocumentChange(parentPointer, ChangeKind.Remove, target));
     }
 
@@ -413,7 +438,7 @@ public sealed class Document
         if (before is null)
             return;
 
-        PushContainerRecord(fromParentPointer, before, fromParent, target);
+        PushContainerRecord(fromParentPointer, fromPointer, before, fromParent, target);
         Notify(new DocumentChange(fromParentPointer, ChangeKind.Move, target));
     }
 
@@ -573,12 +598,16 @@ public sealed class Document
         return _schemaRoot;
     }
     
-    private void PushRecord(UndoRecord record, UndoStep step)
+    // An insert and a remove undo by putting the container back, so the record names the container
+    // rather than what was written. writePointer is what the caller asked for.
+    private void PushRecord(UndoRecord record, UndoStep step, string writePointer)
     {
         if (record.Target == EditTarget.Schema)
         {
             _schema = null;  // the parsed tree is stale, rebuild it on next read
             _schemaEdited = true; // the sidecar must be written on next save
+            if (!IsCosmeticWrite(writePointer))
+                _shapeEdited = true;
         }
         else
         {
@@ -650,14 +679,63 @@ public sealed class Document
         }
     }
     
+    // True when a schema write lands on a keyword that carries no rule. A key may be named "title"
+    // too, so the parent segment tells a keyword under a schema node from a key under "properties".
+    private static bool IsCosmeticWrite(string pointer)
+    {
+        if (!IsCosmeticKeyword(JsonPointer.LastSegment(pointer)))
+            return false;
+        return JsonPointer.LastSegment(JsonPointer.Parent(pointer)) != "properties";
+    }
+
     // An inferred schema names the keys the data holds, so adding or dropping one rewrites it.
     // A plain value write cannot, and re-reading the whole document on every keystroke is waste.
     private void DropInferredSchema(UndoShape shape)
     {
-        if (_schemaDeclared || _schemaEdited || shape == UndoShape.SetValue)
+        if (_schemaDeclared || _shapeEdited || shape == UndoShape.SetValue)
             return;
-        _schemaRoot = null;
+
+        List<KeyValuePair<string, JsonNode>> kept = [];
+        if (_schemaEdited && _schemaRoot is not null)
+            CollectCosmetic(_schemaRoot, "", kept);
+
         _schema = null;
+        if (kept.Count == 0)
+        {
+            _schemaRoot = null;   // read again on next use
+            return;
+        }
+
+        // a cosmetic keyword rides on a schema read from the data, and the fresh read never held
+        // it. A keyword whose field is gone is dropped with it.
+        _schemaRoot = SchemaInference.Infer(_root);
+        foreach (KeyValuePair<string, JsonNode> write in kept)
+        {
+            if (JsonPointer.Resolve(_schemaRoot, JsonPointer.Parent(write.Key)) is not JsonObject owner)
+                continue;
+            owner[JsonPointer.LastSegment(write.Key)] = write.Value.DeepClone();
+        }
+    }
+
+    // Every cosmetic keyword in a schema, by pointer.
+    private static void CollectCosmetic(JsonNode node, string pointer, List<KeyValuePair<string, JsonNode>> found)
+    {
+        if (node is not JsonObject jsonObject)
+            return;
+
+        foreach (KeyValuePair<string, JsonNode?> entry in jsonObject)
+        {
+            if (entry.Value is null)
+                continue;
+
+            string child = JsonPointer.Child(pointer, entry.Key);
+            if (IsCosmeticWrite(child))
+            {
+                found.Add(new KeyValuePair<string, JsonNode>(child, entry.Value));
+                continue;
+            }
+            CollectCosmetic(entry.Value, child, found);
+        }
     }
 
     /// <summary>Refills the container at the pointer from a snapshot. Never swaps the node, so the root works too.</summary>
@@ -694,7 +772,8 @@ public sealed class Document
         return (parent, parentPointer, segments[^1]);
     }
     
-    private void PushContainerRecord(string containerPointer, JsonNode before, JsonNode container, EditTarget target)
+    private void PushContainerRecord(
+        string containerPointer, string writePointer, JsonNode before, JsonNode container, EditTarget target)
     {
         PushRecord(new UndoRecord
         {
@@ -703,7 +782,7 @@ public sealed class Document
             Pointer = containerPointer,
             Old = before,
             New = container.DeepClone(),
-        }, UndoStep.New);
+        }, UndoStep.New, writePointer);
     }
     
     /// <summary>

@@ -248,15 +248,40 @@ public class DocumentViewModelRowNameTests
     }
 
     [Fact]
-    public void ToggleRowName_OnADocumentThatCarriesNoSchema_MakesItCarryOne()
+    public void ToggleRowName_OnADocumentThatCarriesNoSchema_SavesTheSchemaWithoutDeclaringAShape()
     {
-        // the rule fits nowhere but the schema, so setting it saves one. Design mode then draws
-        // the row template, because the file now declares the shape every row shares.
+        // the rule fits nowhere but the schema, so setting it saves one. It names no key and
+        // holds no row to a shape, so the rows are still the truth.
         using DocumentViewModel form = Loose(designMode: false, out Document document);
 
         form.ToggleRowName("/notes/0/host");
 
         Assert.True(document.IsSchemaCarried);
+        Assert.False(document.IsShapeCarried);
+    }
+
+    [Fact]
+    public void ToggleRowName_OnADocumentThatCarriesNoSchema_KeepsTheRowsOnScreen()
+    {
+        using DocumentViewModel form = Loose(designMode: true, out _);
+
+        form.ToggleRowName("/notes/0/host");
+
+        ListFieldViewModel list = (ListFieldViewModel)Field(form, "/notes");
+        Assert.False(list.HasRowTemplate);
+        Assert.True(list.ShowRows);
+    }
+
+    [Fact]
+    public void AddKey_AfterTheRowNameIsSet_StillDeclaresNoShape()
+    {
+        // a key added to the data alone leaves the file free to hold rows that differ
+        using DocumentViewModel form = Loose(designMode: true, out Document document);
+        form.ToggleRowName("/notes/0/host");
+
+        form.AddKey("/notes/0", "text");
+
+        Assert.False(document.IsShapeCarried);
     }
 
     // --- the name a row shows ---

@@ -75,13 +75,13 @@ public sealed class ListFieldViewModel : FieldViewModel, IDisposable
     /// True when the rows share one shape made of fields, so a new field can land in it.
     /// </summary>
     /// <remarks>
-    /// A template stands for a shape the file carries, which every row is held to. A shape read
+    /// A template stands for a shape the file declares, which every row is held to. A shape read
     /// from the data is only what the rows happen to hold today, so the rows are the truth and
     /// hiding them behind a template would take a group off the screen mid edit. A tagged list
     /// holds one shape per branch, and no one row stands for them all.
     /// </remarks>
     public bool HasRowTemplate =>
-        Document.IsSchemaCarried && Schema.Items?.Kind == FieldKind.Object && Schema.Items.TagKey is null;
+        Document.IsShapeCarried && Schema.Items?.Kind == FieldKind.Object && Schema.Items.TagKey is null;
 
     /// <summary>
     /// True when the list shows one row template instead of its rows.

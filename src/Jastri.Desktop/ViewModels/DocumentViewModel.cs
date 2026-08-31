@@ -30,9 +30,6 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     // the container, so the change alone cannot tell a caption from a shape edit.
     private string? _captionWrite;
 
-    // Schema keywords that carry no rule, so writing one cannot change what the file must hold.
-    private static readonly string[] CosmeticKeywords = ["title", "description", "x-row-label"];
-
     // The cosmetic keywords the form redraws in place. A caption is typed, so a rebuild per
     // keystroke would stall it. The rest are clicked once and take the ordinary rebuild.
     private static readonly string[] CaptionKeywords = ["title", "description"];
@@ -228,7 +225,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
 
         // a carried schema is what the form reads, so a key in an object it shapes lands in it
         // as well. an object it does not shape is read from the data, so the key lands there alone.
-        if (_document.IsSchemaCarried && _editor.TryContainerSchemaPointer(pointer, out _))
+        if (_document.IsShapeCarried && _editor.TryContainerSchemaPointer(pointer, out _))
             return _designer.Add(templateName, pointer, targetKey: null, DropEdge.Into);
 
         return _designer.AddKeyInData(pointer, templateName, targetKey: null, DropEdge.Into);
@@ -260,7 +257,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     {
         if (_isDesignMode)
             return true;
-        return Array.IndexOf(CosmeticKeywords, keyword) >= 0;
+        return Document.IsCosmeticKeyword(keyword);
     }
     
     /// <summary>
@@ -393,7 +390,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         // the same rule the Add key control follows, so a drag from the palette and a click on
         // the control leave the same file. Writing the schema for a document that carries none
         // would turn a reading of it into a contract the next open holds every row to.
-        if (_document.IsSchemaCarried && _editor.TryContainerSchemaPointer(container, out _))
+        if (_document.IsShapeCarried && _editor.TryContainerSchemaPointer(container, out _))
             return _designer.AddAt(templateName, toPointer, edge);
 
         string? targetKey = edge == DropEdge.Into ? null : JsonPointer.LastSegment(toPointer);
@@ -894,7 +891,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
     private bool WritesSchema(string pointer, out string schemaPointer)
     {
         schemaPointer = "";
-        return _document.IsSchemaCarried && _editor.TrySchemaPointer(pointer, out schemaPointer);
+        return _document.IsShapeCarried && _editor.TrySchemaPointer(pointer, out schemaPointer);
     }
 
     // A refused drop says why, because a silent refusal reads as a broken drag.
@@ -1072,7 +1069,7 @@ public sealed class DocumentViewModel: ViewModelBase, IDisposable
         // an inferred schema names the keys an object holds and draws them in the order it holds
         // them, so gaining, losing or reordering one reshapes the form. The change lands on the
         // container, and a container only refreshes its values.
-        if (!_document.IsSchemaCarried
+        if (!_document.IsShapeCarried
             && change.Kind is ChangeKind.Insert or ChangeKind.Remove or ChangeKind.Move
             && JsonPointer.Resolve(_document.Root, change.Pointer) is JsonObject)
         {

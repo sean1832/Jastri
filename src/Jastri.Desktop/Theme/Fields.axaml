@@ -381,14 +381,10 @@
         <Setter Property="IsHitTestVisible" Value="True"/>
     </Style>
     <!-- the picked field stays lit, or nothing says which field names the rows -->
+    <!-- its colours sit with Button.rowAction in Lists.axaml, which loads after this file -->
     <Style Selector="StackPanel.keyActions > Button.rowNameToggle.on">
         <Setter Property="Opacity" Value="1"/>
         <Setter Property="IsHitTestVisible" Value="True"/>
-    </Style>
-    <Style Selector="Button.rowNameToggle.on /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource JastriAccentSoftBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource JastriAccentBrush}"/>
-        <Setter Property="Foreground" Value="{StaticResource JastriAccentBrush}"/>
     </Style>
     <!-- grab handle beside the frame -->
     <Style Selector="TextBlock.grip">

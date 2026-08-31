@@ -18,6 +18,9 @@ dotnet_diagnostic.MA0004.severity = none
 # MA0026: allow todo
 dotnet_diagnostic.MA0026.severity = none
 
+# MA0051: allow line over 60
+dotnet_diagnostic.MA0051.severity = none
+
 [src/Jastri.Test/**.cs]
 
 # MA0074: xUnit asserts have no StringComparison overload, so this is unfixable here.

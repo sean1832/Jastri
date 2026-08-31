@@ -160,7 +160,7 @@
         <Setter Property="BorderBrush" Value="{StaticResource JastriLineBrush}"/>
         <Setter Property="BorderThickness" Value="1,0,0,0"/>
         <Setter Property="Margin" Value="10,2,0,8"/>
-        <Setter Property="Padding" Value="14,4,0,0"/>
+        <Setter Property="Padding" Value="14,4,10,0"/>
     </Style>
 
     <!-- primitive list card -->

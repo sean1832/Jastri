@@ -376,7 +376,15 @@
         <Setter Property="Opacity" Value="0"/>
         <Setter Property="IsHitTestVisible" Value="False"/>
     </Style>
-    <Style Selector="fields|FieldSlot:pointerover StackPanel.keyActions > Button">
+    <!-- the bar of the slot under the pointer, and only that slot. A slot holds the slots of the
+         fields inside it, so a descendant match would light every bar in the group at once -->
+    <Style Selector="fields|FieldSlot:pointerover > StackPanel.keyActions > Button">
+        <Setter Property="Opacity" Value="1"/>
+        <Setter Property="IsHitTestVisible" Value="True"/>
+    </Style>
+    <!-- a press inside the field takes the pointer, which drops pointerover until the release.
+         The press also moves the focus, so the bar rides on that instead of blinking. -->
+    <Style Selector="fields|FieldSlot:focus-within > StackPanel.keyActions > Button">
         <Setter Property="Opacity" Value="1"/>
         <Setter Property="IsHitTestVisible" Value="True"/>
     </Style>

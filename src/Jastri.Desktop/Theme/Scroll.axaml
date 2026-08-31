@@ -1,0 +1,136 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Design.PreviewWith>
+        <Border Padding="20" Background="{DynamicResource JastriPanelBrush}">
+            <ScrollViewer Height="140" Width="220">
+                <StackPanel>
+                    <TextBlock Text="one"/><TextBlock Text="two"/><TextBlock Text="three"/>
+                    <TextBlock Text="four"/><TextBlock Text="five"/><TextBlock Text="six"/>
+                    <TextBlock Text="seven"/><TextBlock Text="eight"/><TextBlock Text="nine"/>
+                    <TextBlock Text="ten"/><TextBlock Text="eleven"/><TextBlock Text="twelve"/>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+    </Design.PreviewWith>
+
+    <!-- pill thumb, sized by the bar theme below -->
+    <ControlTheme x:Key="JastriScrollThumb" TargetType="Thumb">
+        <Setter Property="Background" Value="{DynamicResource JastriTextFaintBrush}"/>
+        <Setter Property="CornerRadius" Value="4"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}"/>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover">
+            <Setter Property="Background" Value="{DynamicResource JastriTextDimBrush}"/>
+        </Style>
+        <Style Selector="^:pressed">
+            <Setter Property="Background" Value="{DynamicResource JastriTextBrush}"/>
+        </Style>
+    </ControlTheme>
+
+    <!-- click the track to page, no paint -->
+    <ControlTheme x:Key="JastriScrollPageButton" TargetType="RepeatButton">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"/>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!-- thin rail, no arrow buttons, thumb grows on hover -->
+    <ControlTheme x:Key="{x:Type ScrollBar}" TargetType="ScrollBar">
+        <Setter Property="Background" Value="Transparent"/>
+
+        <Style Selector="^:vertical">
+            <Setter Property="Width" Value="10"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="Rail" Background="{TemplateBinding Background}">
+                        <Track Name="PART_Track"
+                               Orientation="{TemplateBinding Orientation}"
+                               IsDirectionReversed="True"
+                               Minimum="{TemplateBinding Minimum}"
+                               Maximum="{TemplateBinding Maximum}"
+                               Value="{TemplateBinding Value, Mode=TwoWay}"
+                               ViewportSize="{TemplateBinding ViewportSize}">
+                            <Track.DecreaseButton>
+                                <RepeatButton Name="PART_PageUpButton"
+                                              Theme="{StaticResource JastriScrollPageButton}"/>
+                            </Track.DecreaseButton>
+                            <Track.IncreaseButton>
+                                <RepeatButton Name="PART_PageDownButton"
+                                              Theme="{StaticResource JastriScrollPageButton}"/>
+                            </Track.IncreaseButton>
+                            <Track.Thumb>
+                                <Thumb Name="PART_Thumb" Theme="{StaticResource JastriScrollThumb}"/>
+                            </Track.Thumb>
+                        </Track>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+
+        <Style Selector="^:horizontal">
+            <Setter Property="Height" Value="10"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="Rail" Background="{TemplateBinding Background}">
+                        <Track Name="PART_Track"
+                               Orientation="{TemplateBinding Orientation}"
+                               Minimum="{TemplateBinding Minimum}"
+                               Maximum="{TemplateBinding Maximum}"
+                               Value="{TemplateBinding Value, Mode=TwoWay}"
+                               ViewportSize="{TemplateBinding ViewportSize}">
+                            <Track.DecreaseButton>
+                                <RepeatButton Name="PART_PageLeftButton"
+                                              Theme="{StaticResource JastriScrollPageButton}"/>
+                            </Track.DecreaseButton>
+                            <Track.IncreaseButton>
+                                <RepeatButton Name="PART_PageRightButton"
+                                              Theme="{StaticResource JastriScrollPageButton}"/>
+                            </Track.IncreaseButton>
+                            <Track.Thumb>
+                                <Thumb Name="PART_Thumb" Theme="{StaticResource JastriScrollThumb}"/>
+                            </Track.Thumb>
+                        </Track>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+
+        <!-- thumb size, vertical -->
+        <Style Selector="^:vertical /template/ Thumb#PART_Thumb">
+            <Setter Property="Width" Value="4"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Width" Duration="0:0:0.12"/>
+                    <BrushTransition Property="Background" Duration="0:0:0.12"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="^:vertical:pointerover /template/ Thumb#PART_Thumb">
+            <Setter Property="Width" Value="8"/>
+        </Style>
+
+        <!-- thumb size, horizontal -->
+        <Style Selector="^:horizontal /template/ Thumb#PART_Thumb">
+            <Setter Property="Height" Value="4"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Height" Duration="0:0:0.12"/>
+                    <BrushTransition Property="Background" Duration="0:0:0.12"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="^:horizontal:pointerover /template/ Thumb#PART_Thumb">
+            <Setter Property="Height" Value="8"/>
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

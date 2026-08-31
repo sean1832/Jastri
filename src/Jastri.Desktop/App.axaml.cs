@@ -9,7 +9,8 @@ namespace Jastri.Desktop;
 
 public partial class App : Application
 {
-    private const string SampleJson =
+#if DEBUG
+  private const string SampleJson =
         """
         {
           "title": "My little site",
@@ -163,6 +164,8 @@ public partial class App : Application
           }
         }
         """;
+#endif
+    
     
     public override void Initialize()
     {
@@ -176,8 +179,11 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+
           var shell = new ShellViewModel();
+#if DEBUG
           shell.AddDocument(Document.Parse(SampleJson, SampleSchemaJson));
+#endif
           desktop.MainWindow = new MainWindow
           {
             DataContext = shell

@@ -1,27 +1,44 @@
 # Jastri
-A simple, local JSON Content Management System (CMS), designed to view, edit, and create/save content in JSON format.
+
+A simple, local desktop app for viewing, editing, and creating JSON files through a form.
+
+Jastri is being rebuilt with Tauri and Svelte. It is not ready to use yet.
 
 ## Features
-- View JSON data in a navigable, clear and intuitive UI.
-- Edit JSON data, including nested objects.
-- Custom templates.
-- Strict type checking.
-- Read and Save JSON files in both ways.
+
+Planned for the first release:
+
+- Edit any JSON file in a clear form, including nested groups and lists.
+- Add fields freely, then turn a group you made into a template.
+- Set rules such as required, options, and ranges, and see problems beside the field.
+- Keep the data file plain JSON. Templates and rules are saved in a separate file.
+- Work fully offline.
+
+See [FEATURES.md](FEATURES.md) for the full list and build order.
 
 ## Development
 
 ### Prerequisites
+
 - Node.js
-- cargo (for building the Rust backend)
+- Rust
+- The [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system
 
 ### Installation
+
 ```bash
 git clone https://github.com/sean1832/jastri.git
 cd jastri
 npm install
 ```
 
-### Running the Application
+### Running the app
+
 ```bash
-npm run tarui dev
+npm run tauri dev
 ```
+
+### Documentation
+
+- [Architecture](docs/ARCHITECTURE.md): how the app is built
+- [Conventions](docs/CONVENTIONS.md): where code lives and what to call it

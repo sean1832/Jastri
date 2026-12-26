@@ -6,67 +6,116 @@ ARCHITECTURE.md says what to build. This file says where code lives and what to 
 
 ```
 src/
-  Jastri.Core/       flat
-  Jastri.Desktop/    ViewModels/, Views/, Theme/, Assets/
-  Jastri.Test/       flat
+  app.css            Tailwind theme
+  routes/            one page, no logic
+  lib/disk/          calls to Rust
+  lib/document/      plain TypeScript
+  lib/form/          Svelte components
+  lib/window/        Svelte components
+  lib/controls/      Svelte components
+src-tauri/src/       Rust
 docs/                design docs
+prototypes/          local only, not in git
 ```
 
-- Core stays flat. Everything in it serves `Document`. Add a folder only for a
-  genuinely separate concern, never to sort files by kind.
-- Desktop groups by role: view models under `ViewModels/`, XAML under `Views/`.
-  Namespace follows folder: `Jastri.Desktop.ViewModels`.
-- A field widget lives under `Fields/` in both `ViewModels/` and `Views/`, so a
-  widget and its view sit at matching paths. A type either half shares stays in
-  the parent folder, which the child namespace already sees.
-- `Theme/` holds tokens and styles. `Tokens.axaml` is a `ResourceDictionary` of
-  colours and sizes. A styles file has a `Styles` root and is loaded with
-  `StyleInclude`. Mixing the two roots is the most common paste error.
-- `Assets/` holds files that ship inside the binary, such as fonts.
-- A view names classes. The theme names colours. A view holds no `StaticResource`
-  brush and no literal colour.
+- One concept per file. The file is named after the concept.
+- Each folder stays flat until it is hard to scan.
+- A helper lives beside its only caller. There is no `utils`, `helpers`, or `common`.
+- A component used by one parent sits beside that parent. It moves to `controls/` once it is plain and used in several places.
+- Imports follow the table in ARCHITECTURE.md. An import the other way is a design fault.
 
-## Type placement
-
-- A file is named after its main type.
-- A small supporting type lives in the file of the type that owns it. It moves out
-  when a second file starts using it heavily.
-- Machinery is `internal`. Public is only what Desktop must call.
-- Extract a helper file when a self-contained concern makes its owner hard to
-  navigate. No partial classes.
-
-## Tests
-
-- One test file per type, named `<Type>Tests.cs`.
-- Split by feature with a suffix when one file grows unwieldy: `DocumentUndoTests.cs`.
-- Method names read `Method_Scenario_Expectation`: `Resolve_BadPath_ReturnsNull`.
-
-## Naming grammar
+## File names
 
 | Thing | Rule | Example |
 | --- | --- | --- |
-| Type | singular noun | `Document`, `FieldSchema` |
-| Enum | singular noun, members are nouns or adjectives | `FieldKind.String` |
-| Method | starts with a verb | `Set`, `Open`, `Validate` |
-| Bool property | `Is`, `Can`, or `Has` prefix | `IsDirty`, `CanUndo` |
-| Other property | noun | `Root`, `FilePath` |
-| Event | past-tense verb | `Changed` |
-| Parameter | camelCase, full words | `fromPointer` |
-| Local | full words, no single letters | `itemIndex`, not `i` |
+| Svelte component | PascalCase | `ValueRow.svelte` |
+| TypeScript | kebab-case | `field-types.ts` |
+| TypeScript with runes | kebab-case, `.svelte.ts` | `open-file.svelte.ts` |
+| Test | the file it tests, `.test.ts` | `edits.test.ts` |
+| Rust | snake_case | `text_file.rs` |
 
-No abbreviations: `pointer`, never `ptr`. Acronyms the framework already spells
-stay as-is: `Json`, `IO`.
+## Names
+
+- Use the words of the glossary in ARCHITECTURE.md, in code and on screen.
+- Use the standard software term for a control or setting. Never invent a name when a common one exists.
+- Spell words out: `pointer`, not `ptr`. `Json` and `Id` stay short.
+- Put the unit in the name: `delayMilliseconds`, `sizeBytes`.
+
+| Thing | Rule | Example |
+| --- | --- | --- |
+| Type | singular noun | `Template`, `Shape` |
+| Function | starts with a verb | `renameField`, `readJson` |
+| Boolean | `is`, `has`, or `can` | `isLocked` |
+| Callback prop | `on` and a verb | `onSelect` |
+
+One verb has one meaning:
+
+| Verb | Meaning |
+| --- | --- |
+| `read` | file or text in, value out |
+| `write` | value in, file or text out |
+| `build` | make a new value from inputs |
+| `find` | search, may return nothing |
+| `resolve` | optional or unclear in, definite out |
 
 ## Spelling
 
-- Australian English in docs, UI text, JSON vocabulary, and our identifiers:
-  `x-widget: colour`, `ColourFieldViewModel`.
-- Framework names keep the framework spelling.
+- Australian English in docs and on screen: "Colour".
+- American English in code, comments, and schema keys: `color`.
 
-## Code style
+## Messages
 
-- File-scoped namespaces.
-- A guard clause may drop braces for a single `return` or `throw`. Everything else
-  gets braces.
-- Every public type and member gets a one-sentence doc comment.
-- A comment sourced from a spec, forum, or paper includes the URL.
+- An error reads `<subject> must <constraint>`: "Name must be unique in its group."
+- A range reads as an interval: "Posts per page must be in [1, 50]."
+- Text for the user sits beside the behaviour it describes.
+
+## TypeScript
+
+- Strict mode. No `any`. Check unknown input where it enters.
+- Named exports only. Export what another file needs and nothing else.
+- Data is `readonly` interfaces and plain functions. A class only holds state that changes, such as `OpenFile`.
+- Branch on `kind` with a `switch`. The `default` fails to compile when a case is missing.
+- Return early. Nest two levels at most.
+- Every exported symbol has a one-sentence doc comment.
+- A comment says what in a few words. Code or values from elsewhere name their URL.
+
+## Svelte
+
+- Runes only: `$state`, `$derived`, `$props`. No stores, no `createEventDispatcher`.
+- Props go down, callbacks go up. No `setContext`.
+- `$derived` for anything computed. `$effect` only to reach something outside Svelte, such as focus or scroll.
+- A document is held in `$state.raw`. It is replaced, never changed in place.
+- Every `{#each}` over values is keyed by id.
+- State lives in the lowest component that needs it. State that must survive a redraw lives in `OpenFile`.
+- Logic that can be tested without a component lives in a `.ts` file.
+
+## Style
+
+- Tailwind classes in the markup.
+- Start with a theme colour, such as `bg-sidebar`. It follows light and dark by itself.
+- A palette colour, such as `bg-blue-500`, is for a deliberate exception. Give it a `dark:` pair when it needs one.
+- A component in `controls/` takes a `class` prop. `tailwind-merge` lets the passed class win over the default.
+- Repeated markup becomes a component. `@apply` is not used.
+- A `<style>` block is for what Tailwind says badly, such as pinned headings.
+- Every control works with the keyboard and has a name for screen readers.
+
+## Rust
+
+- A command is a thin function. The work sits in a plain function that tests can call.
+- A command returns a `Result`. The error is an enum the frontend can branch on, not a sentence.
+- No `unwrap` or `expect` outside tests and startup.
+- `cargo fmt` and `cargo clippy` pass with no warnings.
+
+## Tests
+
+- `document/` is tested in full with Vitest, with no window.
+- Rust file code is tested against real temporary folders.
+- Components are tested through what the user does and sees, for flows that can break.
+- A test name is a sentence about behaviour: "keeps key order when a field is renamed".
+- A fixed bug gets a test that failed before the fix.
+
+## Dependencies
+
+- A dependency goes in when it saves more code than it adds to learn.
+- Prefer an official Tauri plugin over our own native code.
+- Nothing that contacts the web while the app runs.

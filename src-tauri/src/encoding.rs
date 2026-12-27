@@ -1,7 +1,7 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// Text encoding of a file, with or without a byte order mark.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum Encoding {
     Utf8,
@@ -51,6 +51,23 @@ pub(crate) fn decode_text(bytes: &[u8]) -> Option<DecodedText> {
     Some(DecodedText { text, encoding })
 }
 
+/// Bytes of a file that holds the text.
+///
+/// ## Arguments
+/// - `text` - Text with no byte order mark.
+/// - `encoding` - Encoding to store the text in.
+///
+/// ## Returns
+/// Whole content of the file, starting with the byte order mark if the encoding has one.
+pub(crate) fn encode_text(text: &str, encoding: Encoding) -> Vec<u8> {
+    let content: Vec<u8> = match encoding {
+        Encoding::Utf8 | Encoding::Utf8WithMark => text.as_bytes().to_vec(),
+        Encoding::Utf16LittleEndian => encode_utf16(text, u16::to_le_bytes),
+        Encoding::Utf16BigEndian => encode_utf16(text, u16::to_be_bytes),
+    };
+    [encoding.byte_order_mark(), &content].concat()
+}
+
 /// Encoding named by the byte order mark.
 fn resolve_encoding(bytes: &[u8]) -> Encoding {
     let marked_encodings: [Encoding; 3] = [
@@ -74,6 +91,10 @@ fn decode_utf16(content: &[u8], read_unit: fn([u8; 2]) -> u16) -> Option<String>
 
     let units: Vec<u16> = pairs.iter().map(|pair| read_unit(*pair)).collect();
     String::from_utf16(&units).ok()
+}
+
+fn encode_utf16(text: &str, write_unit: fn(u16) -> [u8; 2]) -> Vec<u8> {
+    text.encode_utf16().flat_map(write_unit).collect()
 }
 
 #[cfg(test)]
@@ -142,5 +163,19 @@ mod tests {
     #[test]
     fn reads_an_empty_file_as_empty_text() {
         assert_eq!(decode_text(b""), build_expected("", Encoding::Utf8));
+    }
+
+    #[test]
+    fn writes_back_the_bytes_it_read() {
+        let files: [&[u8]; 4] = [
+            b"{\"name\": \"Zo\xC3\xAB\"}\r\n",
+            b"\xEF\xBB\xBF[1]",
+            b"\xFF\xFE[\x00\x3D\xD8\x00\xDE]\x00", // U+1F600 between brackets
+            b"\xFE\xFF\x00[\xD8\x3D\xDE\x00\x00]",
+        ];
+        for bytes in files {
+            let decoded: DecodedText = decode_text(bytes).unwrap();
+            assert_eq!(encode_text(&decoded.text, decoded.encoding), bytes);
+        }
     }
 }

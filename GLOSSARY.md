@@ -1,0 +1,83 @@
+# Jastri
+
+Jastri edits JSON files through a form. These terms are used in the code, in the docs, and on screen.
+
+## Data
+
+**Value**:
+One piece of JSON: text, number, boolean, null, a **Group**, or a **List**.
+_Avoid_: Node, element
+
+**Group**:
+A JSON object. It holds **Fields** in file order.
+_Avoid_: Object, dictionary, map
+_Reference_: https://www.rfc-editor.org/rfc/rfc8259#section-4
+
+**List**:
+A JSON array. It holds **Items** in file order.
+_Avoid_: Array, collection
+_Reference_: https://www.rfc-editor.org/rfc/rfc8259#section-5
+
+**Field**:
+A **Key** and its **Value**, inside a **Group**.
+_Avoid_: Property, member, attribute
+
+**Key**:
+The name of a **Field** in the file.
+_Avoid_: Property name
+
+**Item**:
+One **Value** inside a **List**.
+_Avoid_: Element, row
+
+**Entry**:
+A **Field** of a **Group** or an **Item** of a **List**.
+_Avoid_: Child, member
+
+**Spacing**:
+The spaces, line breaks, and comments around an **Entry** or inside a pair of brackets, exactly as the file has them.
+_Avoid_: Trivia, whitespace
+
+**Blank**:
+Said of a **Field** with nothing filled in.
+_Avoid_: Empty, unset
+
+## Structure
+
+**Label**:
+The name of a **Field** on screen, when it differs from the **Key**.
+_Avoid_: Caption, display name
+
+**Field type**:
+What the user picks when adding a **Value**, such as Date. Several field types can store the same kind of JSON.
+_Avoid_: Widget, control
+
+**Item type**:
+What every **Item** of a **List** is: any type, one **Field type**, or one **Template**.
+_Avoid_: Element type
+
+**Template**:
+A named **Group** or **List**, copied to make new **Items**.
+_Avoid_: Preset, model
+
+**Extra field**:
+A **Field** that the **Template** of its **Item** does not have.
+_Avoid_: Unknown field
+
+**Shape**:
+The settings of one place in the data, such as its **Label** and **Item type**.
+_Avoid_: Schema, definition
+
+**Lock**:
+A setting of a file that stops changes to **Keys**, types, and **Templates**.
+_Avoid_: Read-only, protection
+
+## Editing
+
+**Visit**:
+One stay in a box, from entering it to leaving it. All typing in one visit is one undo step.
+_Avoid_: Session, transaction
+
+**Project folder**:
+The folder that holds `.jastri/`. Its files share **Templates**.
+_Avoid_: Workspace, root

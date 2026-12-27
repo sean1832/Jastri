@@ -1,0 +1,390 @@
+import { readIndentation } from "./indentation";
+import { buildId } from "./value";
+import type { BracketSpacing, Entry, EntrySpacing, Field, JsonValue } from "./value";
+
+const DEPTH_MAX = 500;
+const WHITESPACE = /[ \t\r\n]*/y;
+const LINE_COMMENT = /\/\/[^\r\n]*/y;
+const NUMBER = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
+
+// spaces and comments up to a line break
+const REST_OF_LINE = /^(?:[ \t]|\/\*(?:[^*\r\n]|\*(?!\/))*\*\/)*(?:\/\/[^\r\n]*)?(?=[\r\n])/;
+// ending in a // comment
+const ENDS_IN_LINE_COMMENT = /^(?:[ \t]|\/\*(?:[^*\r\n]|\*(?!\/))*\*\/)*\/\//;
+
+/** Text that is not JSON, with the line to fix in the message. */
+export class JsonError extends Error {}
+
+/** The content of one JSON file. */
+export interface JsonFile {
+    readonly before: string; // text above the root
+    readonly root: JsonValue;
+    readonly after: string; // text below the root
+    readonly indentation: string;
+    readonly lineEnding: string;
+}
+
+/**
+ * Content of a JSON file, with everything needed to write the same text again.
+ *
+ * @param text - Whole text of the file, without a byte order mark.
+ * @returns Root value, with the text around it.
+ * @throws JsonError for text that is not JSON. Comments and trailing commas are allowed.
+ */
+export function readJson(text: string): JsonFile {
+    return new JsonReader(text).readJsonFile();
+}
+
+/**
+ * Text of a JSON file, with the original text for every part that did not change.
+ *
+ * @param file - File to write.
+ * @returns Whole text of the file, without a byte order mark.
+ */
+export function writeJson(file: JsonFile): string {
+    const place: Place = {
+        lineEnding: file.lineEnding,
+        indentationUnit: file.indentation,
+        indentation: "",
+        isOneLine: false,
+    };
+    return file.before + writeValue(file.root, place) + file.after;
+}
+
+// ==========================
+// reader
+// ==========================
+
+class JsonReader {
+    private readonly text: string;
+    private position = 0;
+    private depth = 0;
+
+    constructor(text: string) {
+        this.text = text;
+    }
+
+    readJsonFile(): JsonFile {
+        const before = this.takeGap();
+        const root = this.readValue();
+        const after = this.takeGap();
+        if (this.position < this.text.length) {
+            throw this.buildError("must not have anything after the end of the data");
+        }
+        let lineEnding = "\n";
+        if (/^[^\n]*\r\n/.test(this.text)) {
+            lineEnding = "\r\n";
+        }
+        return { before, root, after, indentation: readIndentation(this.text), lineEnding };
+    }
+
+    private readValue(): JsonValue {
+        switch (this.text[this.position]) {
+            case "{": {
+                const id = buildId();
+                const { entries, spacing } = this.readEntries("}", () => this.readField());
+                return { kind: "group", id, fields: entries, spacing };
+            }
+            case "[": {
+                const id = buildId();
+                const { entries, spacing } = this.readEntries("]", () => ({ value: this.readValue() }));
+                return { kind: "list", id, items: entries, spacing };
+            }
+            case '"':
+                return { kind: "text", id: buildId(), ...this.readText() };
+            default:
+                return this.readWord();
+        }
+    }
+
+    // true, false, null, or a number
+    private readWord(): JsonValue {
+        if (this.take("true")) {
+            return { kind: "boolean", id: buildId(), isTrue: true };
+        }
+        if (this.take("false")) {
+            return { kind: "boolean", id: buildId(), isTrue: false };
+        }
+        if (this.take("null")) {
+            return { kind: "null", id: buildId() };
+        }
+        const numberText = this.takePattern(NUMBER);
+        if (numberText === "") {
+            throw this.buildError("must have a value: text in double quotes, a number, true, false, null, { or [");
+        }
+        return { kind: "number", id: buildId(), text: numberText };
+    }
+
+    private readField(): Field {
+        if (this.text[this.position] !== '"') {
+            throw this.buildError("must have a key in double quotes");
+        }
+        const { text: key, source: keySource } = this.readText();
+        const colonStart = this.position;
+        this.takeGap();
+        if (!this.take(":")) {
+            throw this.buildError("must have a colon after the key");
+        }
+        this.takeGap();
+        const colon = this.text.slice(colonStart, this.position);
+        return { key, keySource, colon, value: this.readValue() };
+    }
+
+    // all fields or items, and the text around each
+    private readEntries<Entry>(closing: "}" | "]", readEntry: () => Entry) {
+        this.depth += 1;
+        if (this.depth > DEPTH_MAX) {
+            throw this.buildError(`must be nested at most ${DEPTH_MAX} levels deep`);
+        }
+        this.position += 1; // opening bracket
+        let gap = this.takeGap();
+        const afterOpening = findRestOfLine(gap);
+        let before = gap.slice(afterOpening.length);
+        let hasTrailingComma = false;
+        const entries: (Entry & { readonly spacing: EntrySpacing })[] = [];
+
+        while (!this.take(closing)) {
+            const entry = readEntry();
+            const entryEnd = this.position;
+            let beforeComma = "";
+            gap = this.takeGap();
+            hasTrailingComma = this.take(",");
+            if (hasTrailingComma) {
+                beforeComma = gap;
+                gap = this.takeGap();
+            } else if (this.text[this.position] !== closing) {
+                throw this.buildError(`must have a comma or ${closing} after the value`, entryEnd);
+            }
+            const afterComma = findRestOfLine(gap);
+            entries.push({ ...entry, spacing: { before, beforeComma, afterComma } });
+            before = gap.slice(afterComma.length);
+        }
+
+        this.depth -= 1;
+        const spacing: BracketSpacing = { afterOpening, beforeClosing: before, hasTrailingComma };
+        return { entries, spacing };
+    }
+
+    // source only when writing the text again would differ
+    private readText(): { text: string; source?: string } {
+        const start = this.position;
+        this.position += 1;
+        while (this.text[this.position] !== '"') {
+            if (this.position >= this.text.length || this.text[this.position] === "\n") {
+                throw this.buildError("must close its text with a double quote", start);
+            }
+            if (this.text[this.position] === "\\") {
+                this.position += 1; // escaped character
+            }
+            this.position += 1;
+        }
+        this.position += 1;
+        const source = this.text.slice(start, this.position);
+        let text: string;
+        try {
+            text = JSON.parse(source); // decodes escapes
+        } catch {
+            throw this.buildError("must escape every tab and backslash inside text", start);
+        }
+        if (JSON.stringify(text) === source) {
+            return { text };
+        }
+        return { text, source };
+    }
+
+    // moves past spaces, line breaks, and comments
+    private takeGap(): string {
+        const start = this.position;
+        this.takePattern(WHITESPACE);
+        while (this.takeComment()) {
+            this.takePattern(WHITESPACE);
+        }
+        return this.text.slice(start, this.position);
+    }
+
+    private takeComment(): boolean {
+        if (this.takePattern(LINE_COMMENT) !== "") {
+            return true;
+        }
+        if (!this.text.startsWith("/*", this.position)) {
+            return false;
+        }
+        const end = this.text.indexOf("*/", this.position + 2);
+        if (end === -1) {
+            throw this.buildError("must close its comment with */");
+        }
+        this.position = end + 2;
+        return true;
+    }
+
+    // moves past the word when it is next
+    private take(word: string): boolean {
+        if (!this.text.startsWith(word, this.position)) {
+            return false;
+        }
+        this.position += word.length;
+        return true;
+    }
+
+    // moves past the match, "" when nothing matches
+    private takePattern(pattern: RegExp): string {
+        pattern.lastIndex = this.position;
+        const match = pattern.exec(this.text);
+        if (match === null) {
+            return "";
+        }
+        this.position += match[0].length;
+        return match[0];
+    }
+
+    private buildError(rule: string, position = this.position): JsonError {
+        const line = this.text.slice(0, position).split("\n").length;
+        return new JsonError(`Line ${line} ${rule}.`);
+    }
+}
+
+// "" when more data follows on the same line
+function findRestOfLine(gap: string): string {
+    return REST_OF_LINE.exec(gap)?.[0] ?? "";
+}
+
+// ==========================
+// writer
+// ==========================
+
+
+// where a value is written
+interface Place {
+    readonly lineEnding: string;
+    readonly indentationUnit: string; // one level
+    readonly indentation: string; // of the current line
+    readonly isOneLine: boolean;
+}
+
+function writeValue(value: JsonValue, place: Place): string {
+    switch (value.kind) {
+        case "text":
+            return value.source ?? JSON.stringify(value.text);
+        case "number":
+            return value.text;
+        case "boolean":
+            return String(value.isTrue);
+        case "null":
+            return "null";
+        case "group":
+            return `{${writeEntries(value.fields, value.spacing, place)}}`;
+        case "list":
+            return `[${writeEntries(value.items, value.spacing, place)}]`;
+        default:
+            return value satisfies never;
+    }
+}
+
+// everything between the brackets
+function writeEntries(entries: readonly Entry[], spacing: BracketSpacing | undefined, outer: Place): string {
+    const inner = resolveInnerPlace(entries, outer);
+    // [{ may open on one line while the group itself spans several
+    const isValueOneLine = inner.isOneLine && !entries.some((entry) => hasLineBreak(entry.value));
+    let text = "";
+    let restOfLine = spacing?.afterOpening ?? "";
+
+    for (const [index, entry] of entries.entries()) {
+        const before = entry.spacing?.before ?? buildBefore(entries, index, inner);
+        text += endLine(restOfLine, before, outer.lineEnding) + before;
+        if ("key" in entry) {
+            text += entry.keySource ?? JSON.stringify(entry.key);
+            text += entry.colon ?? buildColon(entries);
+        }
+        const indentation = findIndentation(before) ?? inner.indentation;
+        text += writeValue(entry.value, { ...inner, indentation, isOneLine: isValueOneLine });
+        text += entry.spacing?.beforeComma ?? "";
+        if (index < entries.length - 1 || spacing?.hasTrailingComma) {
+            text += ",";
+        }
+        restOfLine = entry.spacing?.afterComma ?? "";
+    }
+
+    const beforeClosing = resolveBeforeClosing(entries, spacing, inner, outer);
+    return text + endLine(restOfLine, beforeClosing, outer.lineEnding) + beforeClosing;
+}
+
+// new entries are laid out like the original ones beside them
+function resolveInnerPlace(entries: readonly Entry[], outer: Place): Place {
+    for (const entry of entries) {
+        const indentation = findIndentation(entry.spacing?.before ?? "");
+        if (indentation !== undefined) {
+            return { ...outer, indentation, isOneLine: false };
+        }
+    }
+    if (outer.isOneLine || hasOriginalEntry(entries)) {
+        return { ...outer, isOneLine: true };
+    }
+    return { ...outer, indentation: outer.indentation + outer.indentationUnit };
+}
+
+function buildBefore(entries: readonly Entry[], index: number, inner: Place): string {
+    if (!inner.isOneLine) {
+        return inner.lineEnding + inner.indentation;
+    }
+    if (index === 0) {
+        return "";
+    }
+    const neighbor = entries.slice(1).find((entry) => entry.spacing?.before.trim() === "");
+    return neighbor?.spacing?.before ?? " ";
+}
+
+function buildColon(entries: readonly Entry[]): string {
+    for (const entry of entries) {
+        if ("key" in entry && entry.colon?.trim() === ":") {
+            return entry.colon;
+        }
+    }
+    return ": ";
+}
+
+function resolveBeforeClosing(
+    entries: readonly Entry[],
+    spacing: BracketSpacing | undefined,
+    inner: Place,
+    outer: Place,
+): string {
+    const original = spacing?.beforeClosing ?? "";
+    if (entries.length === 0 || inner.isOneLine || hasOriginalEntry(entries)) {
+        return original;
+    }
+    if (original.trim() !== "" || findIndentation(original) !== undefined) {
+        return original; // comment or line break
+    }
+    return outer.lineEnding + outer.indentation;
+}
+
+// whether a group or list spans several lines
+function hasLineBreak(value: JsonValue): boolean {
+    let entries: readonly Entry[] = [];
+    if (value.kind === "group") {
+        entries = value.fields;
+    }
+    if (value.kind === "list") {
+        entries = value.items;
+    }
+    return entries.some((entry) => {
+        return findIndentation(entry.spacing?.before ?? "") !== undefined || hasLineBreak(entry.value);
+    });
+}
+
+function hasOriginalEntry(entries: readonly Entry[]): boolean {
+    return entries.some((entry) => entry.spacing !== undefined);
+}
+
+// adds a line break when a // comment would hide what comes next
+function endLine(restOfLine: string, next: string, lineEnding: string): string {
+    if (ENDS_IN_LINE_COMMENT.test(restOfLine) && !/^[\r\n]/.test(next)) {
+        return restOfLine + lineEnding;
+    }
+    return restOfLine;
+}
+
+// undefined when the text has no line break
+function findIndentation(before: string): string | undefined {
+    return /[\r\n]([ \t]*)[^\r\n]*$/.exec(before)?.[1];
+}

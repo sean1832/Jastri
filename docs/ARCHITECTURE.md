@@ -1,333 +1,288 @@
-﻿# Jastri Architecture
+# Jastri Architecture
+
+Jastri is a desktop app that edits a JSON file through a form. Terms are defined in [GLOSSARY.md](../GLOSSARY.md).
 
 ## Principles
 
-- `JsonNode` is the document. There is no parallel data model.
-- One path vocabulary: RFC 6901 JSON Pointer, such as `/items/0/title`.
-- Core knows nothing about Avalonia.
-- Nothing in the app uses reflection. See Native AOT below.
+- The data file stays plain JSON. Jastri adds no keys to it.
+- Only what the user changed differs in the saved file. Everything else stays character for character.
+- Jastri never guesses what repeats. The user marks it.
+- Adding is free. Structure is optional and comes after the data.
+- No web access. The app works on local files only.
 
-## Who uses the app
+## Parts
 
-Two people, and they are often not the same person.
+```
+src/lib/disk/       calls to Rust
+src/lib/document/   data, edits, undo, templates, schema, checks
+src/lib/form/       rows, tables, boxes, add menu
+src/lib/window/     toolbar, outline, panel, search, start screen
+src/lib/controls/   button, menu, dialog, and other plain controls
+src-tauri/          files, encodings, recent files
+```
 
-| Person | What they do | How often |
-| --- | --- | --- |
-| Author | Defines the fields | Once per project |
-| Editor | Fills the form | Every day |
+Imports go one way:
 
-The form is the product. The editor never sees JSON. Every design choice serves that.
+| Part | May import |
+| --- | --- |
+| `document/` | nothing |
+| `disk/` | nothing |
+| `controls/` | nothing |
+| `form/` | `document/`, `controls/` |
+| `window/` | all of the above |
 
-## Projects
+- `document/` is plain TypeScript. It imports no Svelte and no Tauri, so tests need no window.
+- `disk/` is the only part that calls Rust.
+- Only `document/` creates changed data. Undo and checks then cover every feature.
 
-| Project | Depends on | Job |
-| --- | --- | --- |
-| `Jastri.Core` | `System.Text.Json` only | Document, schema, validation |
-| `Jastri.Desktop` | Core, Avalonia | View models and views |
-| `Jastri.Test` | Core, Desktop | Unit tests, no window |
+## Rust backend
 
-All code lives under `src/`. Add a fourth project only when a real need appears.
+Rust reads and writes text. It never parses the JSON.
 
-Tests reach into Desktop because a field view model holds no Avalonia type, so a test can
-construct one. Views stay thin and stay untested.
+| Command | Job |
+| --- | --- |
+| `read_text_file` | Return the text, encoding, and stamp of a file |
+| `write_text_file` | Write text safely, return the new stamp |
+| `read_stamp` | Return the stamp of a file, to spot outside changes |
+| `find_project_folder` | Return the nearest folder above a file that holds `.jastri/`, or nothing |
+| `read_recent_files` | Return the recent file list |
+| `write_recent_files` | Store the recent file list |
+
+- A stamp is the modified time and the size of a file.
+- Every command takes the path it works on. Rust remembers no current file.
+- A write goes to a temporary file in the same folder, then replaces the target. A crash cannot leave half a file.
+- A write creates the folders it needs.
+- A write takes the stamp from the last read. When the file on disk differs, the write is refused and the user decides.
+- The window asks for the stamp when it regains focus. Version 0.1 has no file watcher.
+- Open and save dialogs come from the official Tauri dialog plugin.
+
+### Encoding
+
+- UTF-8 is read with or without a byte order mark (hidden bytes that name the encoding). UTF-16 needs one.
+- A file is saved in the encoding it was read with.
+- Rust never changes line endings. The text holds them, so a file that mixes them stays mixed.
+- A new file is UTF-8 with no byte order mark.
+- Bytes that do not fit the encoding refuse the open. Characters are never replaced silently.
 
 ## The document
 
-`Document` owns the data `JsonNode`, the schema, the file path, and the undo log.
+A document is one immutable record. An edit returns a new document and shares every unchanged part with the old one.
 
-```csharp
-var doc = Document.Open("content.json");   // loads data plus sidecar schema
-doc.Set("/site/title", "Hello");
-doc.Undo();
-var errors = doc.Validate();               // list of (pointer, message)
-doc.Save();
+```ts
+interface JastriDocument {
+  readonly root: JsonValue;
+  readonly rootShape: Shape;
+  readonly templates: readonly Template[];
+  readonly isLocked: boolean;
+}
 ```
 
-Four mutators, all undoable: `Set`, `Insert`, `Remove`, `Move`.
+- Every value holds an id. The id survives edits, so the form keeps open rows, selection, and focus.
+- A number holds its text from the file, not a computed number. `1.0` and long ids stay exact.
+- A group holds its fields in file order.
+- A value, field, or item read from a file holds its original text and the text around it: spaces, line breaks, and comments.
+- An edit is a function in `document/`: document in, new document out.
+- A component redraws only when the value it received is a different record.
 
-Each takes an edit target, data or schema. Data is the default, so an editor-facing call
-reads the same as before. `Move` reorders inside one array, or reorders the keys of one
-object, which is how a field is dragged into place.
+### Blank values
 
-Three rules keep undo honest:
+A blank value is a missing key where a template remembers the field, and `null` where nothing does.
 
-- `Document` is the only writer. Every edit, data or schema, goes through the four
-  mutators. Nothing else writes to the DOM.
-- A mutator clones any node it is given. The caller keeps no live reference into
-  the document.
-- One event, `Changed`, fires after every mutation, undo, and redo. It carries the
-  pointer, the kind of change, and the target. The UI listens and refreshes. Nothing polls.
-
-`Save` writes to a temp file in the same folder, then renames it over the target.
-A crash mid-save cannot destroy the file. An edited schema is written beside the data as
-`name.schema.json`. A schema nobody edited is left alone.
-
-Using the DOM gives four features at no cost:
-
-| Feature | Reason |
+| The user clears | Result |
 | --- | --- |
-| Key order kept | `JsonObject` keeps insert order |
-| Unknown keys kept | The app never touches them |
-| Number form kept | A parsed `JsonValue` holds the raw text |
-| No reflection | The DOM needs none |
+| Text | `""` |
+| Any other single value, in an item that follows a template | The key is removed. The form still shows the empty field |
+| Any other single value, elsewhere | `null` |
 
-### Number backing
+- This happens on the edit, not on save. The JSON view always matches what will be saved.
+- Filling the field again puts the key back in template order.
+- A `null` or `""` read from the file stays until the user changes it.
 
-A `JsonValue` carries its number two ways, and a reader must allow for both.
+### Undo
 
-- A value parsed from a file holds raw text, so it reads back as any number type.
-- A value the app writes holds the CLR type it was made from, so one made from a `long`
-  does not read back as a `double`.
-- A reader of a number tries `double`, then `long`. Otherwise a whole number written in the
-  session is lost until the file is reopened.
+- History is a list of past documents and a list of undone ones.
+- One visit to a box is one undo step, however much is typed.
+- Adding a field and naming it is one undo step.
+- Data, templates, and settings share one history.
 
-## Undo
+### Reading and writing JSON
 
-One record type, two shapes.
+Jastri has its own JSON reader and writer. The browser reader changes number text, reorders keys that look like numbers, and drops the spacing.
 
-- `SetValue` stores the pointer, the old node, and the new node.
-- `ReplaceContainer` stores the pointer and a clone of the array or object, before and after.
+- Reading a file and writing it with no edits gives the same text, character for character.
+- An edit changes the text of the part it touches. The parts beside it keep their spacing, number text, and escapes.
+- A new part uses the indentation and line ending of the file.
+- A new part added to a list or group written on one line stays on that line.
+- A repeated key is kept. A check reports it.
+- A file with no edits is not written.
 
-Scalar edits use `SetValue`, so a large array is never cloned for a keystroke.
-Structural edits use `ReplaceContainer`. This is correct for any structure change.
-The UI debounces typing, so a word of text makes one undo entry, not one per key.
+JSON has no comments, but some programs allow them in their files.
 
-Schema edits share this one stack. The author tunes a field, presses undo, and the
-schema change reverts, in order with the data edits.
+- A file with comments or trailing commas opens, and both are kept.
+- The form does not show comments, and nothing in Jastri adds one.
+- A comment belongs to the field or item it is beside or above. It moves with it, and is removed with it.
 
-`BeginBatch` groups edits into one step. Adding a field writes the schema and the data,
-and one undo must revert both. `Changed` is held back until the batch closes, so no
-listener sees a half finished edit.
+## The open file
 
-The record shapes are internal to Core. Callers see only `Undo` and `Redo`. If large
-arrays make `ReplaceContainer` too costly, it can swap to inverse operations, which
-store one node instead of two clones. That swap breaks nothing.
+`OpenFile` holds one document, its history, its path, and what is on screen: open rows, selection, and the page shown.
 
-## The schema
+- It is passed to components as a prop. There is no global current file.
+- A new file has no path until its first save.
+- The window shows one open file. Tabs and folders later hold several.
 
-The file on disk is a JSON Schema subset. It is read as a `JsonNode` and parsed once
-into a `FieldSchema` tree. Nothing after the parser sees JSON Schema.
+## Templates
 
-`FieldSchema` is one type. It holds the key, a `FieldKind` enum, the label, the
-description, the default, the constraints, and the child fields. Code branches on
-`FieldKind` with an exhaustive switch.
+- A user makes a template from any group or list. The data does not change.
+- A list whose item type is a template follows it. Labels, settings, and checks come from the template and reach every item.
+- A new item is a copy of the template, with its default values. A field with no default starts blank.
+- Changing a template never changes existing values.
+- A single value that an item lacks shows as an empty field. A group or list that it lacks is offered.
+- An item may hold extra fields. They are marked, not refused.
+- Dropping a template into a group copies it. The copy has no link back.
+- Settings belong to a shape. A field inside an item of any type has no shape, so its settings need a template first.
 
-### Supported keywords
+## Project folder
 
-`type`, `title`, `description`, `default`, `required`, `properties`, `items`, `enum`,
-`minimum`, `maximum`, `multipleOf`, `minLength`, `maxLength`, `pattern`, `format`,
-`oneOf`, `const`, `x-widget`, `x-hidden`, `x-row-label`.
+Templates and settings are saved in `.jastri/`, away from the data. A program that loads every JSON file in a data folder then never loads them as data.
 
-A list is loose, shaped, or tagged, and the state is read from `items` rather than declared.
-Loose is `items` absent, and rows share nothing. Shaped is one schema every row takes. Tagged
-is a `oneOf` whose branches each pin one key to a `const` string, and a row takes the branch
-its tag names. A `oneOf` with no key pinned apart is refused into `UnknownKeywords`, because
-picking a branch by trial matches two as often as none.
+```
+my-site/
+  .jastri/
+    templates.json             templates, shared by every file in the project
+    schemas/
+      data/menu.schema.json    settings of data/menu.json
+  data/
+    menu.json
+```
 
-Field order comes from the key order in `properties`. There is no order keyword.
+- Jastri looks for `.jastri/` in the folder of the file, then in each parent. The nearest one wins.
+- The first save that has templates or settings to keep asks where to create the folder. The folder of the data file is the default.
+- The user may choose not to keep them. Jastri says they are lost when the file closes, and does not ask again until then.
+- With nothing to keep, Jastri asks nothing and creates nothing.
+- A changed template does not rewrite other files. They show the change when they are next opened.
+- Save As copies the settings to the new path. In another project, it also copies the templates the file uses.
+- A data file moved or renamed outside Jastri loses its settings until the user reconnects it.
+- The folder is safe to commit. Personal data, such as recent files, stays in the settings folder of the app.
 
-`x-hidden` takes a field out of the form and leaves it in the tree. The data is untouched
-and the rules still run, so a hidden field cannot become an invisible broken field.
+## Schema files
 
-`x-row-label` sits on the row shape and names one of its keys. It says how a list draws its
-rows rather than what a row holds, so validation skips it. A shape names its own rows, so each
-branch of a tagged list names a different key. With no key named, the first text field of the
-row names it.
+Both kinds of file in `.jastri/` use a subset of JSON Schema 2020-12, so other tools can read them.
 
-### Widget map
-
-| Schema | Widget |
+| Jastri | JSON Schema |
 | --- | --- |
-| `string` | Single line |
-| `string` + `x-widget: text` | Multi-line |
-| `string` + `enum` | Dropdown |
-| `string` + `format: date-time` | Date and time picker |
-| `string` + `x-widget: colour` | Colour swatch |
-| `string` + `x-widget: image` | Image path with thumbnail |
-| `string` + `x-widget: file` | File path with dialog |
-| `integer` or `number` | Number box with min, max, step |
-| `boolean` | Toggle |
-| `object` | Folding group |
-| `array` | Rows with add, remove, reorder |
-| `array` of `object` | Repeated sub-forms |
-| `x-widget: separator` | Titled rule, no value |
+| Template | `$defs` in `templates.json` |
+| Template name | `title` |
+| Item type | `items`, with `$ref` for a template |
+| Label | `title` |
+| Description | `description` |
+| Default value | `default` |
+| Options of a Choice | `enum` |
+| Min, Max | `minimum`, `maximum` |
+| Date | `format: date` |
+| Required | key in `required`, and `minLength: 1` for text |
+| Multiline, Colour | `x-input: multiline`, `x-input: color` |
+| Item title | `x-title: true` |
+| One heading per item | `x-layout: items` |
+| Lock | `x-locked: true` |
 
-A separator is a property with no data value. Validation skips it.
+- A template keeps its `$defs` key when renamed, so references from other files still work.
+- A list whose template is gone takes any type, and the form says so.
+- A schema file is written only when it changed. The data file is written last.
+- `document/schema.ts` turns schema files into shapes. Nothing else knows JSON Schema.
+- Keywords outside the table are ignored and kept. The form names them in one notice.
+- The lock prevents mistakes. It is not security.
 
-### Unsupported keywords
+## Checks
 
-Keywords outside the list above are ignored, not an error. The app shows one warning
-banner that names them. They stay in the file when the schema is saved.
+- A check takes a value and its shape, and returns one message or none.
+- Checks run on open and after every edit.
+- A problem never blocks typing or saving. Saving says how many are left.
+- A blank field is a problem only when it is required.
+- A problem names its field by label and shows the path to it. Choosing it opens the field.
 
-## How the author gets a schema
+## Growth points
 
-Three steps, cheapest first.
+Three things grow, so each is a plain list with one entry per thing. Everything else is direct code.
 
-1. **Guess it.** Open any `.json` file. The app reads the types and builds a form at once.
-   No authoring at all.
-2. **Tune one field.** Click a field in the form. A side panel shows label, description,
-   widget, default, and required. Editing it rewrites that one node in the schema `JsonNode`,
-   then rebuilds that one field view model. Edit mode opens the same panel with the contract
-   settings read only.
-3. **Design mode.** Add, remove, rename, reorder, and nest fields on the form itself.
+### Field types
 
-The mode is app wide, held by the shell, and pushed down to every open document. An editor
-who never opens design mode sees no authoring tool anywhere, on any tab.
+```ts
+{ name: "date", label: "Date", icon: CalendarIcon, kind: "text", shape: { format: "date" }, Box: DateBox, settings: ["required"] }
+```
 
-Steps 2 and 3 need no new machinery beyond the edit target and the batch. The schema is
-already a `JsonNode`, and the form already rebuilds a subtree on a structural change.
+- The add menu, the form, and the settings panel read this list.
+- A new field type is one entry and one box component.
 
-One case is refused: dragging a field across the boundary of a repeated sub-form. The items
-share one template, so crossing it is a migration, not a move. See docs/DESKTOP-PLAN.md.
+### Commands
 
-### Mode boundary
+- A command has a label, an optional shortcut, a test for when it is allowed, and an action.
+- Buttons, menus, and shortcuts run the same command.
+- Row commands live in `form/`. File commands live in `window/`.
 
-- Edit mode writes data freely. In the schema it writes `title` and `description`, nothing else.
-- Design mode writes either target without restriction.
-- A schema keyword outside that pair changes what the file must hold, so an outside reader of the file can break. That is the risk the boundary removes.
-- `x-widget` and `x-hidden` stay in design mode. A widget change can turn a field into a separator, which drops the data value, and hiding a required field leaves the editor unable to fill it.
-- An object property is shape. Only design mode adds, removes, renames, or moves one, so the answer to which mode never depends on what the file has been through.
-- The reach decides what a key edit writes, not who may make it. A key the schema names is written there, so every row sharing that shape follows. A key it does not name lands in the data alone, because writing the schema would turn a reading of the file into a contract.
-- A move carries a key between two objects, and a drag is how it is made. One gesture, one mode.
-- An array item is data. Both modes add, remove, and reorder rows, because filling a list is the editor's daily job.
-- One gate on `DocumentViewModel` refuses a schema write the mode does not allow. Every settings control and every structural command routes through it, so no view can forget the rule.
-- A refused write returns false rather than throwing. The gate is the rule and a disabled control is only the hint.
+### Settings and checks
 
-## Validation
+- A setting has a name, a control, and a schema keyword.
+- A setting that limits the value has one check function.
 
-A pure function. Data plus schema in, an error list out. No observers and no framework.
+There is no plugin system, event bus, or state library. Two of a thing is an `if`, not a list.
 
-- One field on each edit, for the inline message under that field.
-- The whole document on load and on every change, for the problems panel.
-- A rule can break away from the edit, so the panel is rebuilt, never patched.
-- Typing is debounced, so a walk of the document costs one pause, not one keystroke.
+## Form
 
-### Problem naming
+- The whole file is one page. Groups and lists open in place.
+- One guide line marks each open level. Width lost per level stays small, and no level draws a box.
+- An open heading stays at the top while its content scrolls. It shows its parents once they are out of view.
+- Every Add button opens a menu of field types. The chosen field appears in place, ready to name or fill.
+- A list puts its item type, or the type of its last item, first in that menu.
+- A list whose template holds only single values shows as a table.
+- A long list scrolls in its own area, with its Add button below.
+- Only the first part of a very long list is drawn, until the user asks for more.
+- The side panel follows the selected field and never takes the focus.
 
-A raw pointer does not say which field broke. Every problem carries a name instead.
+## Look
 
-- The field is named by its schema label, falling back to its key.
-- Above it sits the trail of named steps, rooted at the file name.
-- A list step is named by its row, the same rule the breadcrumb uses.
-- The pointer stays on the row as a tooltip, for anyone editing the file by hand.
-- A hidden field leaves the form but still validates and still lists in the panel.
+- Bits UI supplies the behaviour of menus, dialogs, and tooltips: keyboard, focus, and position.
+- Tailwind supplies the style. `src/app.css` holds the theme: colours, sizes, and fonts.
+- Theme colours are named by role, with the names shadcn uses: `background`, `foreground`, `muted`, `border`, `primary`, `destructive`, `sidebar`.
+- Theme colours are CSS variables. A theme or one area can set them again.
+- The full Tailwind palette stays available, such as `bg-blue-500`.
+- A control has a default look and takes a `class` that overrides it.
+- Colours start from the VS Code default themes, light and dark. `app.css` names the source and licence.
 
-### Refusals
+## Security
 
-A refusal is not a problem. The panel lists what the file holds, not what a click failed
-to do.
+- The content security policy allows the files of the app and nothing from the web.
+- The window gets only the Tauri permissions it uses.
+- Text from a file is always shown as text. `{@html}` is not used.
+- A web link opens in the browser of the user, and only on a click.
 
-- A problem is a state. The file is wrong until the value is fixed, and its row opens the
-  field it names.
-- A refusal is an event. Nothing was written, so there is nothing to open and nothing to
-  clear.
-- A refusal never joins the problems list. The list closes the save door when the guard is
-  set to block, so a refused click would stop a save it has no business stopping.
-- A refused setting speaks in the settings panel. A refused drag speaks in the status bar,
-  because a drag in the air has no box to speak from.
+## Browser differences
 
-## UI layer
+Tauri draws with the browser of each system: Edge on Windows, WebKit on macOS and Linux.
 
-The form is built at run time, but no binding is dynamic.
+- A CSS or browser feature that WebKit lacks may improve the look. It must not carry a function.
+- The path in a pinned heading and boxes that grow with their text are such features.
+- The build runs on all three systems from the start.
 
-- One view model type per editor.
-- An `ItemsControl` holds them. Avalonia matches the template by view model type.
-- Every template sets `x:DataType`. All bindings compile. No `ReflectionBinding`.
+## Room for later
 
-A field view model holds its JSON Pointer. It reads the DOM directly, so there is no
-cached value and no sync bug. It writes only through `Document.Set`, never straight
-into the DOM, so undo and validation see every edit. It refreshes when `Changed`
-reports its pointer.
-A structural change rebuilds the child view models of that array or object only.
+| Feature | What it needs |
+| --- | --- |
+| Tabs | A list of open files in `window/`, and one shared copy of the templates of a project |
+| Folder | Tabs, a Rust command that lists a folder, and a file tree |
+| Folder as a table | A folder, and a table that takes each row from a different file |
+| Batch edit across files | A folder, and one undo step that covers several open files |
+| File watcher | A Rust watcher that reports a changed path. The stamp still guards each write |
+| File association | An entry in the Tauri settings, and a path taken at launch |
+| Links between files | A setting that marks a field as a link, and a command that opens its target |
+| Changes since the last commit | A Rust command that returns the committed text of a file. The reader and form do the rest |
+| Custom layout | A file in `.jastri/` that says what is shown and where. It never changes the data or its order |
+| Image, video, audio | One field type each, and read access to the folder of the data file |
+| Base64 image | A row command, and a Rust command that encodes a file |
+| Schema file beside the data | A setting that picks `.jastri/`, beside the data, or not at all, and a rule for when both exist |
+| Older encodings | A choice of encoding when opening |
+| Web previews | Web access as a setting, off by default |
 
-### Form depth
-
-- An object shows inline as a folding group, at any depth.
-- An array of scalars shows inline as rows, at any depth.
-- An array of objects shows one row per item. The top list of a page opens its picked row in a
-  detail pane beside the rows. A list inside a row folds its picked row open under the bar.
-- Indent stops growing past the third level, and so do the rows. A list whose rows sit deeper
-  draws its bars and no fields, and a bar there opens the row on a page of its own.
-- A pick never leaves the page. A control on the row bar dives, and only that.
-
-`DocumentViewModel` holds the pointer the form is showing, empty for the root. A breadcrumb
-above the form walks back up, and a step beside it takes the page above. The explorer tree
-reads the same pointer, so navigation needs no second mechanism.
-
-`Reveal` drives that rule from a pointer instead of a click. It returns to the root and walks
-down: groups unfold, a list opens the row that holds the field, and a row too deep to fold
-takes a page of its own with the walk starting again from there. A problem row calls it, so a
-broken rule always lands on its field. An explorer pick calls `RevealOnPage`, which is the same
-walk with the dive left out.
-
-### Explorer tree
-
-The tree shows the file, not the schema, so a key no schema describes still gets a row.
-
-- A row is built from the DOM and re-reads its own value, the same way a field does.
-- A scalar edit refreshes one row. Anything that changes the shape rebuilds the tree.
-- Which rows are open is held by pointer, so a rebuild keeps the shape the user left.
-- Picking a row opens its field on the page the row is already on, and climbs when the field
-  sits above that page. A row of an object list carries its own dive, because a pick never dives.
-- A broken rule marks its row, from the same list the problems panel is built from.
-- The eye writes `x-hidden` in the schema. Only an object key carries one, because an array
-  row shares the item schema and hiding it would hide every row.
-- Showing a field drops the keyword rather than writing `false`, so the author's schema file
-  gains nothing it did not need.
-
-The tree view is also the editor for a file with no schema. One component, two uses.
-
-## Native AOT
-
-Native AOT is a hard commitment, from the first release. There is no fallback.
-
-What it buys: the app opens in about a fifth of the time, and the binary is small.
-It does not make the app run faster once open. Startup is the point.
-
-What it costs: no reflection, anywhere. That cost is already paid. The DOM needs none,
-the compiled bindings need none, and the typed view models need none. So the constraint
-is close to free for this design.
-
-Rules that follow from the commitment:
-
-- A dependency that is not AOT clean does not go in. There is no exception.
-- CI runs an AOT publish on Windows, macOS, and Linux. A red job blocks the merge.
-- Build new `JsonNode` values from JSON text, not from a CLR object. `JsonValue.Create<T>`
-  can warn when trimming. Parsing a literal never does.
-
-### What AOT means for plugins
-
-AOT forbids one plugin style: loading a .NET assembly into the process at run time.
-There is no JIT to compile it with. Out-of-process plugins, WebAssembly modules, and
-native libraries all still work.
-
-That is the right trade for a data editor. An in-process plugin holds a direct reference
-to the document `JsonNode`, so it can skip the four mutators. Undo would miss the change
-and validation would never run. An out-of-process plugin has no such reference. It can
-only send a message, which we apply through the same four mutators. It also cannot crash
-the app or ignore the local-only rule.
-
-It also keeps the public surface small. In-process plugins would freeze `Document` and
-`FieldSchema` as a binary contract we could never refactor.
-
-One case does lose out: a plugin that draws its own field widget. That cannot cross a
-process boundary. For now a new widget is one view model plus one template, so a pull
-request is cheaper than a plugin API.
-
-### The exit
-
-The AOT decision is reversible in the cheap direction. Removing `PublishAot` is one line,
-and every rule above still holds under JIT. Adding AOT later would not be cheap.
-
-Reopen this only when three separate people ask for a widget that does not belong in the
-main app. Until then, add the widget.
-
-## Known limits
-
-- A number the user edits may lose its form, so `1.0` can save as `1`. Numbers nobody
-  edits round trip exactly.
-- Comments are read and dropped.
-
-## Open items
-
-- Where a shared schema lives when many data files use one schema.
+- A form component takes a value and its shape, and never assumes where on the page it is drawn. Tables and custom layouts reuse it.
+- A batch edit is a list of ordinary edits saved as one undo step.
+- Long text is never drawn in full in a one-line box, so a Base64 value cannot slow the form.
+- Save As to another folder breaks relative paths. Jastri must say so and offer to update them once media fields exist.

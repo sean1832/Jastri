@@ -1,6 +1,6 @@
 # Jastri Architecture
 
-Jastri is a desktop app that edits a JSON file through a form.
+Jastri is a desktop app that edits a JSON file through a form. Terms are defined in [GLOSSARY.md](../GLOSSARY.md).
 
 ## Principles
 
@@ -9,26 +9,6 @@ Jastri is a desktop app that edits a JSON file through a form.
 - Jastri never guesses what repeats. The user marks it.
 - Adding is free. Structure is optional and comes after the data.
 - No web access. The app works on local files only.
-
-## Glossary
-
-| Term | Meaning |
-| --- | --- |
-| Value | One piece of JSON: text, number, boolean, null, group, or list |
-| Group | A JSON object |
-| List | A JSON array |
-| Field | A key and its value, inside a group |
-| Key | The name of a field in the file |
-| Label | The name of a field on screen, when it differs from the key |
-| Item | One value inside a list |
-| Field type | What the user picks when adding, such as Date. Several field types can store the same JSON kind |
-| Item type | What every item of a list is: any type, one field type, or one template |
-| Template | A named group or list, copied to make new items |
-| Shape | What the schema file says about one place in the data |
-| Project folder | The folder that holds `.jastri/` |
-| Blank | A field with nothing filled in |
-| Extra field | A field that the template of its item does not have |
-| Lock | A file setting that stops changes to keys, types, and templates |
 
 ## Parts
 

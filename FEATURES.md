@@ -4,7 +4,7 @@ Jastri edits JSON files through a form. The user adds and fills in fields. The a
 
 Target use: any JSON file. Examples are application settings, game configuration, machine learning experiments, translations, and website content.
 
-Terms are defined in docs/ARCHITECTURE.md.
+Terms are defined in [GLOSSARY.md](GLOSSARY.md).
 
 ## Files
 

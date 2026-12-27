@@ -40,5 +40,6 @@ npm run tauri dev
 
 ### Documentation
 
+- [Glossary](GLOSSARY.md): what each term means
 - [Architecture](docs/ARCHITECTURE.md): how the app is built
 - [Conventions](docs/CONVENTIONS.md): where code lives and what to call it

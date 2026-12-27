@@ -36,7 +36,7 @@ prototypes/          local only, not in git
 
 ## Names
 
-- Use the words of the glossary in ARCHITECTURE.md, in code and on screen.
+- Use the words of [GLOSSARY.md](../GLOSSARY.md), in code and on screen. A new term goes there first.
 - Use the standard software term for a control or setting. Never invent a name when a common one exists.
 - Spell words out: `pointer`, not `ptr`. `Json` and `Id` stay short.
 - Put the unit in the name: `delayMilliseconds`, `sizeBytes`.

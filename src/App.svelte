@@ -81,15 +81,12 @@
 </script>
 
 <div class="flex h-screen flex-col">
-    {#if errorMessage !== ""}
-        <p role="alert" class="text-destructive border-b px-4 py-2 wrap-break-word">{errorMessage}</p>
-    {/if}
-
     {#if openFile === null}
         <div class="flex-1 overflow-auto">
             <StartScreen
                 {recentFiles}
                 {isFileOver}
+                {errorMessage}
                 onNew={openNewFile}
                 onChoose={chooseFile}
                 onOpen={openPath}
@@ -101,6 +98,9 @@
             <h1 class="font-semibold">{openFile.name}</h1>
             <Button onclick={() => (openFile = null)}>Close</Button>
         </header>
+        {#if errorMessage !== ""}
+            <p role="alert" class="text-destructive border-b px-4 py-2 wrap-break-word">{errorMessage}</p>
+        {/if}
         <pre class="flex-1 overflow-auto p-4 font-mono">{writeJson(openFile.json)}</pre>
     {/if}
 </div>

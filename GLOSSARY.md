@@ -80,4 +80,8 @@ _Avoid_: Session, transaction
 
 **Project folder**:
 The folder that holds `.jastri/`. Its files share **Templates**.
-_Avoid_: Workspace, root
+*Avoid*: Workspace, root
+
+**Stamp**:
+The modified time and size of a file. A different stamp means another program changed the file.
+*Avoid*: Version, hash, checksum

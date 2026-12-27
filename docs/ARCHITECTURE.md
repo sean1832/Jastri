@@ -18,7 +18,7 @@ src/lib/document/   data, edits, undo, templates, schema, checks
 src/lib/form/       rows, tables, boxes, add menu
 src/lib/window/     toolbar, outline, panel, search, start screen
 src/lib/controls/   button, menu, dialog, and other plain controls
-src-tauri/          files, encodings, recent files
+src-tauri/          files, encodings
 ```
 
 Imports go one way:
@@ -45,8 +45,6 @@ Rust reads and writes text. It never parses the JSON.
 | `write_text_file` | Write text safely, return the new stamp |
 | `read_stamp` | Return the stamp of a file, to spot outside changes |
 | `find_project_folder` | Return the nearest folder above a file that holds `.jastri/`, or nothing |
-| `read_recent_files` | Return the recent file list |
-| `write_recent_files` | Store the recent file list |
 
 - A stamp is the modified time and the size of a file.
 - Every command takes the path it works on. Rust remembers no current file.
@@ -55,6 +53,7 @@ Rust reads and writes text. It never parses the JSON.
 - A write takes the stamp from the last read. When the file on disk differs, the write is refused and the user decides.
 - The window asks for the stamp when it regains focus. Version 0.1 has no file watcher.
 - Open and save dialogs come from the official Tauri dialog plugin.
+- The recent file list is a text file in the settings folder of the app. `disk/` reads and writes it with the same commands.
 
 ### Encoding
 

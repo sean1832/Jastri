@@ -1,9 +1,10 @@
-import { readTextFile } from "../disk/text-file";
+import { FileError, readStamp, readTextFile, writeTextFile } from "../disk/text-file";
 import type { Encoding, Stamp } from "../disk/text-file";
-import { buildHistory } from "../document/history";
+import { buildHistory, recordEdit } from "../document/history";
 import type { History } from "../document/history";
-import { readJson } from "../document/json";
+import { readJson, writeJson } from "../document/json";
 import type { JsonFile } from "../document/json";
+import type { JsonValue } from "../document/value";
 import { splitPath } from "./path-parts";
 
 /** Where a file is on disk, and what is needed to save it there again. */
@@ -13,11 +14,19 @@ export interface DiskPlace {
     readonly stamp: Stamp;
 }
 
+/** What another program did to a file since the last read or save. */
+export type OutsideChange = "changed" | "missing";
+
 /** The file on screen, with its undo history. */
 export class OpenFile {
-    private readonly history: History<JsonFile>;
+    private history: History<JsonFile>;
+    private savedJson: JsonFile; // content on disk
     /** Null until the first save of a new file. */
-    readonly place: DiskPlace | null;
+    place: DiskPlace | null;
+    /** Null when the file on disk is as Jastri left it. */
+    outsideChange: OutsideChange | null = $state(null);
+    /** Whether a save is running. */
+    isSaving = $state(false);
 
     /**
      * @param json - Content to start from.
@@ -25,6 +34,7 @@ export class OpenFile {
      */
     constructor(json: JsonFile, place: DiskPlace | null) {
         this.history = $state.raw(buildHistory(json));
+        this.savedJson = $state.raw(json);
         this.place = $state.raw(place);
     }
 
@@ -39,6 +49,106 @@ export class OpenFile {
             return "Untitled";
         }
         return splitPath(this.place.path).name;
+    }
+
+    /** Whether closing the file would lose changes. */
+    get isUnsaved(): boolean {
+        return this.json !== this.savedJson;
+    }
+
+    /** Whether a save has anything to write. */
+    get canSave(): boolean {
+        return this.place === null || this.isUnsaved || this.outsideChange !== null;
+    }
+
+    /**
+     * Record an edit.
+     *
+     * @param root - Root value after the edit.
+     * @param visit - Id of the visit. Edits in a row with the same id are one undo step.
+     */
+    edit(root: JsonValue, visit?: number): void {
+        if (root === this.json.root) {
+            return; // nothing changed
+        }
+        this.history = recordEdit(this.history, { ...this.json, root }, visit);
+    }
+
+    /**
+     * Save to the current place. Does nothing for a new file or a file with nothing to save.
+     *
+     * @throws FileError when the file cannot be written, or another program changed it.
+     */
+    async save(): Promise<void> {
+        if (this.place === null || !this.canSave) {
+            return;
+        }
+        const { path, stamp } = this.place;
+        try {
+            await this.write(path, stamp);
+        } catch (error) {
+            if (error instanceof FileError && error.kind === "notFound") {
+                await this.write(path, null); // deleted by another program, nothing to protect
+                return;
+            }
+            throw error;
+        }
+    }
+
+    /**
+     * Save to a path and work on that file from now on. Replaces any file at the path.
+     *
+     * @param path - File to write.
+     * @throws FileError when the file cannot be written.
+     */
+    async saveAs(path: string): Promise<void> {
+        await this.write(path, null);
+    }
+
+    /**
+     * Take the content from disk. Undo brings the replaced content back.
+     *
+     * @throws FileError when the file cannot be read.
+     * @throws JsonError when its text is not JSON.
+     */
+    async reload(): Promise<void> {
+        if (this.place === null) {
+            return;
+        }
+        const { path } = this.place;
+        const { text, encoding, stamp } = await readTextFile(path);
+        const json = readJson(text);
+        this.history = recordEdit(this.history, json);
+        this.savedJson = json;
+        this.place = { path, encoding, stamp };
+        this.outsideChange = null;
+    }
+
+    /** Look for changes that another program made on disk. */
+    async checkDisk(): Promise<void> {
+        const place = this.place;
+        if (place === null || this.isSaving) {
+            return;
+        }
+        const outsideChange = await findOutsideChange(place);
+        if (place !== this.place || this.isSaving) {
+            return; // saved or reloaded meanwhile, the answer is about the old file
+        }
+        this.outsideChange = outsideChange;
+    }
+
+    private async write(path: string, expectedStamp: Stamp | null): Promise<void> {
+        const json = this.json; // later edits stay unsaved
+        const encoding = this.place?.encoding ?? "utf8";
+        this.isSaving = true;
+        try {
+            const stamp = await writeTextFile(path, writeJson(json), encoding, expectedStamp);
+            this.place = { path, encoding, stamp };
+            this.savedJson = json;
+            this.outsideChange = null;
+        } finally {
+            this.isSaving = false;
+        }
     }
 }
 
@@ -62,4 +172,19 @@ export function buildNewFile(): OpenFile {
 export async function readOpenFile(path: string): Promise<OpenFile> {
     const { text, encoding, stamp } = await readTextFile(path);
     return new OpenFile(readJson(text), { path, encoding, stamp });
+}
+
+async function findOutsideChange(place: DiskPlace): Promise<OutsideChange | null> {
+    try {
+        const stamp = await readStamp(place.path);
+        const isSame =
+            stamp.modifiedMicroseconds === place.stamp.modifiedMicroseconds &&
+            stamp.sizeBytes === place.stamp.sizeBytes;
+        return isSame ? null : "changed";
+    } catch (error) {
+        if (error instanceof FileError && error.kind === "notFound") {
+            return "missing";
+        }
+        return null; // cannot tell, a save still checks
+    }
 }

@@ -30,14 +30,14 @@ Before `1.0.0`, a minor version may also change the format of `.jastri/` files.
 
 ### 1. Files
 
-- [ ] New, Open, Save, and Save As.
+- [x] New, Open, Save, and Save As.
 - [x] Open by dropping a file on the window.
 - [x] Recent files.
 - [ ] Change only what the user changed. The rest of the file stays character for character, so `1.0` does not become `1`.
-- [ ] Open files with comments or trailing commas, and keep both. Comments are not shown.
-- [ ] Keep the encoding. UTF-8 and UTF-16.
+- [x] Open files with comments or trailing commas, and keep both. Comments are not shown.
+- [x] Keep the encoding. UTF-8 and UTF-16.
 - [ ] Mark unsaved changes, and ask before losing them.
-- [ ] Notice a change made outside the app, and offer to reload.
+- [x] Notice a change made outside the app, and offer to reload.
 - [x] Explain why a file cannot be opened, with the line.
 
 ### 2. Adding and editing

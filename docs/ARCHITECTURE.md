@@ -127,6 +127,10 @@ JSON has no comments, but some programs allow them in their files.
 
 - It is passed to components as a prop. There is no global current file.
 - A new file has no path until its first save.
+- A file is unsaved while its document is not the one last read or written. Undoing back to that one clears the mark.
+- Closing the file or the window, or opening another, asks first when the file is unsaved.
+- When another program changed the file, a notice offers to reload it. A save then asks before it overwrites.
+- When the file was moved or deleted, a save puts it back.
 - The window shows one open file. Tabs and folders later hold several.
 
 ## Templates

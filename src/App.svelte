@@ -13,6 +13,7 @@
     import { findFileCommand } from "./lib/window/file-shortcuts";
     import { buildNewFile, readOpenFile } from "./lib/window/open-file.svelte";
     import type { OpenFile } from "./lib/window/open-file.svelte";
+    import { startTimer, stopAfterPaint } from "./lib/window/profile";
     import StartScreen from "./lib/window/StartScreen.svelte";
 
     let openFile = $state.raw<OpenFile | null>(null);
@@ -66,6 +67,9 @@
         errorMessage = "";
         try {
             openFile = await readOpenFile(path);
+            if (import.meta.env.MODE !== "production") {
+                stopAfterPaint(startTimer("draw form"));
+            }
         } catch (error) {
             errorMessage = buildOpenErrorMessage(path, error);
             return;

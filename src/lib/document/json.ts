@@ -24,12 +24,23 @@ export interface JsonFile {
     readonly lineEnding: string;
 }
 
-/** Reads JSON text and keeps everything needed to write the same text again. */
+/**
+ * Content of a JSON file, with everything needed to write the same text again.
+ *
+ * @param text - Whole text of the file, without a byte order mark.
+ * @returns Root value, with the text around it.
+ * @throws JsonError for text that is not JSON. Comments and trailing commas are allowed.
+ */
 export function readJson(text: string): JsonFile {
     return new JsonReader(text).readJsonFile();
 }
 
-/** Writes a file, with the original text for every part that did not change. */
+/**
+ * Text of a JSON file, with the original text for every part that did not change.
+ *
+ * @param file - File to write.
+ * @returns Whole text of the file, without a byte order mark.
+ */
 export function writeJson(file: JsonFile): string {
     const place: Place = {
         lineEnding: file.lineEnding,

@@ -5,12 +5,28 @@ import type { Entry, GroupValue, JsonValue, ListValue } from "./value";
 
 type ChangeEntries = <E extends Entry>(entries: readonly E[]) => readonly E[];
 
-/** Replaces a value and keeps its id, key, and place. Pass a duplicate through `copyValue` first. */
+/**
+ * Root with one value replaced. The id, key, and place stay.
+ *
+ * @param root - Root of the document.
+ * @param id - Id of the value to replace.
+ * @param newValue - Value to put in its place. Pass a duplicate through `copyValue` first.
+ * @returns New root, or the same root when no value has the id.
+ */
 export function replaceValue(root: JsonValue, id: number, newValue: JsonValue): JsonValue {
     return changeValue(root, id, () => ({ ...newValue, id }));
 }
 
-/** Adds a field to a group so that it ends up at the index. Pass a duplicate through `copyValue` first. */
+/**
+ * Root with a field added to a group.
+ *
+ * @param root - Root of the document.
+ * @param groupId - Id of the group.
+ * @param index - Place of the new field, in [0, number of fields].
+ * @param key - Key of the new field.
+ * @param value - Value of the new field. Pass a duplicate through `copyValue` first.
+ * @returns New root, or the same root when no group has the id.
+ */
 export function addField(root: JsonValue, groupId: number, index: number, key: string, value: JsonValue): JsonValue {
     return changeValue(root, groupId, (group) => {
         if (group.kind !== "group") {
@@ -21,7 +37,15 @@ export function addField(root: JsonValue, groupId: number, index: number, key: s
     });
 }
 
-/** Adds an item to a list so that it ends up at the index. Pass a duplicate through `copyValue` first. */
+/**
+ * Root with an item added to a list.
+ *
+ * @param root - Root of the document.
+ * @param listId - Id of the list.
+ * @param index - Place of the new item, in [0, number of items].
+ * @param value - Value of the new item. Pass a duplicate through `copyValue` first.
+ * @returns New root, or the same root when no list has the id.
+ */
 export function addItem(root: JsonValue, listId: number, index: number, value: JsonValue): JsonValue {
     return changeValue(root, listId, (list) => {
         if (list.kind !== "list") {
@@ -32,7 +56,14 @@ export function addItem(root: JsonValue, listId: number, index: number, value: J
     });
 }
 
-/** Renames the field that holds a value. */
+/**
+ * Root with one field renamed. A key that another field already has is not refused.
+ *
+ * @param root - Root of the document.
+ * @param valueId - Id of the value in the field.
+ * @param key - New key.
+ * @returns New root, or the same root when no field holds the value.
+ */
 export function renameField(root: JsonValue, valueId: number, key: string): JsonValue {
     const group = findParent(root, valueId);
     if (group?.kind !== "group") {
@@ -47,12 +78,25 @@ export function renameField(root: JsonValue, valueId: number, key: string): Json
     return changeValue(root, group.id, () => ({ ...group, fields }));
 }
 
-/** Removes the field or item that holds a value, with its comments. */
+/**
+ * Root without one field or item. Its comments go with it.
+ *
+ * @param root - Root of the document.
+ * @param valueId - Id of the value in the field or item.
+ * @returns New root, or the same root when no field or item holds the value.
+ */
 export function removeEntry(root: JsonValue, valueId: number): JsonValue {
     return changeSiblings(root, valueId, (entries) => entries.filter((entry) => entry.value.id !== valueId));
 }
 
-/** Moves a field or item inside its group or list so that it ends up at the index. */
+/**
+ * Root with one field or item moved inside its group or list. Its comments go with it.
+ *
+ * @param root - Root of the document.
+ * @param valueId - Id of the value in the field or item.
+ * @param index - Final place, in [0, number of entries - 1].
+ * @returns New root, or the same root when the place does not change or no field or item holds the value.
+ */
 export function moveEntry(root: JsonValue, valueId: number, index: number): JsonValue {
     return changeSiblings(root, valueId, (entries) => {
         const entry = entries.find((sibling) => sibling.value.id === valueId);
@@ -64,7 +108,13 @@ export function moveEntry(root: JsonValue, valueId: number, index: number): Json
     });
 }
 
-/** Returns the group or list that holds a value, or undefined for the root. */
+/**
+ * Group or list that directly holds a value.
+ *
+ * @param root - Root of the document.
+ * @param valueId - Id of the value.
+ * @returns Group or list, undefined for the root and for an unknown id.
+ */
 export function findParent(root: JsonValue, valueId: number): GroupValue | ListValue | undefined {
     if (root.kind !== "group" && root.kind !== "list") {
         return undefined;

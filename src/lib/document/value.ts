@@ -79,7 +79,11 @@ export interface Field {
 
 let lastId = 0;
 
-/** Returns an id that no other value has. */
+/**
+ * Id for a new value.
+ *
+ * @returns Id that no other value has.
+ */
 export function buildId(): number {
     lastId += 1;
     return lastId;

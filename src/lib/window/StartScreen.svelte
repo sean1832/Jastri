@@ -103,7 +103,7 @@
                     </Button>
                 </li>
             {:else}
-                <li class="text-muted-foreground px-2.5 py-1.75 text-xs">Opened files...</li>
+                <li class="text-muted-foreground px-2.5 py-1.75 text-xs">Files you open appear here.</li>
             {/each}
         </ol>
     </section>

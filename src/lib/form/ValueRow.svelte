@@ -1,25 +1,33 @@
-<script lang="ts" module>
-    let lastVisit = 0;
-</script>
-
 <script lang="ts">
+    import type { Snippet } from "svelte";
     import Checkbox from "../controls/Checkbox.svelte";
     import { replaceValue } from "../document/edits";
     import type { Edit } from "../document/edits";
     import type { BooleanValue, JsonValue, NullValue, NumberValue, TextValue } from "../document/value";
+    import NullButton from "./NullButton.svelte";
     import NumberBox from "./NumberBox.svelte";
     import TextBox from "./TextBox.svelte";
+    import { buildVisit } from "./visit";
 
     interface Props {
         label: string;
         /** Whether the value is an item. Its label is then a plain number. */
         isItem: boolean;
         value: TextValue | NumberValue | BooleanValue | NullValue;
+        isSelected: boolean;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
+        /** Receives the first value of the type picked for a null. */
+        onConvert: (newValue: JsonValue) => void;
+        /** Visit that added the item. Filling it in is then part of the same undo step. */
+        addVisit?: number;
+        /** Box that renames the field. The label shows without it. */
+        nameBox?: Snippet;
+        /** Buttons at the end of the row. */
+        actions?: Snippet;
     }
 
-    let { label, isItem, value, onEdit }: Props = $props();
+    let { label, isItem, value, isSelected, onEdit, onConvert, addVisit, nameBox, actions }: Props = $props();
 
     let visit = 0;
     let isNumberVisited = $state(false);
@@ -29,8 +37,7 @@
     const isNumber = $derived(value.kind === "number" || (value.kind === "null" && isNumberVisited));
 
     function startVisit(): void {
-        lastVisit += 1;
-        visit = lastVisit;
+        visit = addVisit ?? buildVisit();
         isNumberVisited = isNumber;
     }
 
@@ -52,17 +59,30 @@
 
 <!-- reaches past the text on both sides, so the hover color does not touch it -->
 <div
-    class="hover:bg-muted/50 focus-within:bg-muted -mx-3.5 grid grid-cols-[170px_minmax(0,1fr)] gap-2.5 rounded-sm px-3.5 py-1"
+    class={[
+        "hover:bg-accent -mx-3.5 grid grid-cols-[170px_minmax(0,1fr)_auto] gap-2.5 rounded-sm px-3.5 py-1",
+        isSelected && "bg-muted",
+    ]}
 >
-    <label
-        for={boxId}
-        class={[
-            "flex min-h-7 items-center self-start wrap-anywhere",
-            isItem ? "text-muted-foreground" : "text-accent-foreground font-semibold",
-        ]}
-    >
-        {label}
-    </label>
+    {#if nameBox}
+        <!-- the box border and padding stay left of the text column. A long name covers the value while in use -->
+        <div
+            class="relative -ml-2 focus-within:z-10 focus-within:w-max focus-within:max-w-[100cqw] focus-within:min-w-[calc(100%+8px)]"
+        >
+            <label for={boxId} class="sr-only">{label}</label>
+            {@render nameBox()}
+        </div>
+    {:else}
+        <label
+            for={boxId}
+            class={[
+                "flex min-h-7 items-center self-start wrap-anywhere",
+                isItem ? "text-muted-foreground" : "text-accent-foreground font-semibold",
+            ]}
+        >
+            {label}
+        </label>
+    {/if}
     <div class="grid min-h-7 content-center gap-1" onfocusin={startVisit} onfocusout={endVisit}>
         {#if isNumber}
             <NumberBox id={boxId} {label} text={value.kind === "number" ? value.text : ""} onInput={replaceNumber} />
@@ -78,8 +98,9 @@
                 checked={value.isTrue}
                 onchange={(event) => replace({ kind: "boolean", id: value.id, isTrue: event.currentTarget.checked })}
             />
-        {:else}
-            <span class="text-muted-foreground font-mono text-xs">null</span>
+        {:else if value.kind === "null"}
+            <NullButton id={boxId} {value} {onConvert} />
         {/if}
     </div>
+    {@render actions?.()}
 </div>

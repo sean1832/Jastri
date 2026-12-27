@@ -1,0 +1,117 @@
+import BracesIcon from "@lucide/svelte/icons/braces";
+import BracketsIcon from "@lucide/svelte/icons/brackets";
+import CircleSlashIcon from "@lucide/svelte/icons/circle-slash";
+import HashIcon from "@lucide/svelte/icons/hash";
+import ToggleLeftIcon from "@lucide/svelte/icons/toggle-left";
+import TypeIcon from "@lucide/svelte/icons/type";
+import type { Component } from "svelte";
+import { isNumberText } from "../document/json";
+import { buildId } from "../document/value";
+import type { JsonValue } from "../document/value";
+
+/** What the user picks when adding a value. */
+export type FieldType = JsonValue["kind"];
+
+/** How a field type looks in a menu. */
+export interface FieldTypeLook {
+    readonly type: FieldType;
+    readonly label: string;
+    readonly icon: Component;
+}
+
+/** Every field type, in menu order. */
+export const FIELD_TYPES: readonly FieldTypeLook[] = [
+    { type: "text", label: "Text", icon: TypeIcon },
+    { type: "number", label: "Number", icon: HashIcon },
+    { type: "boolean", label: "Boolean", icon: ToggleLeftIcon },
+    { type: "group", label: "Group", icon: BracesIcon },
+    { type: "list", label: "List", icon: BracketsIcon },
+    { type: "null", label: "Null", icon: CircleSlashIcon },
+];
+
+/**
+ * First value of a new field or item.
+ *
+ * @param type - Field type to start with.
+ * @returns New value with nothing filled in. A number is 0, since a null would not be a number.
+ */
+export function buildFirstValue(type: FieldType): JsonValue {
+    const id = buildId();
+    switch (type) {
+        case "text":
+            return { kind: "text", id, text: "" };
+        case "number":
+            return { kind: "number", id, text: "0" };
+        case "boolean":
+            return { kind: "boolean", id, isTrue: false };
+        case "null":
+            return { kind: "null", id };
+        case "group":
+            return { kind: "group", id, fields: [] };
+        case "list":
+            return { kind: "list", id, items: [] };
+        default:
+            return type satisfies never;
+    }
+}
+
+/**
+ * Value in another field type, such as the text `39` as a number.
+ *
+ * @param value - Value to convert.
+ * @param type - Field type to convert to.
+ * @returns New value, null when the change would lose data.
+ */
+export function convertValue(value: JsonValue, type: FieldType): JsonValue | null {
+    const text = readAsText(value);
+    if (type === "text" && text !== null) {
+        return { kind: "text", id: buildId(), text };
+    }
+    if (type === "number" && text !== null && isNumberText(text.trim())) {
+        return { kind: "number", id: buildId(), text: text.trim() };
+    }
+    if (type === "boolean" && (text === "true" || text === "false")) {
+        return { kind: "boolean", id: buildId(), isTrue: text === "true" };
+    }
+    if (type === "list" && text !== null && text !== "") {
+        return { kind: "list", id: buildId(), items: [{ value: { ...value, id: buildId() } }] };
+    }
+    return isUnfilled(value) ? buildFirstValue(type) : null;
+}
+
+// null for a value without a text of its own
+function readAsText(value: JsonValue): string | null {
+    switch (value.kind) {
+        case "text":
+        case "number":
+            return value.text;
+        case "boolean":
+            return String(value.isTrue);
+        case "null":
+        case "group":
+        case "list":
+            return null;
+        default:
+            return value satisfies never;
+    }
+}
+
+// holds no more than a value that was just added
+function isUnfilled(value: JsonValue): boolean {
+    switch (value.kind) {
+        case "text":
+            return value.text === "";
+        case "number":
+            return value.text === "0";
+        case "boolean":
+            return !value.isTrue;
+        case "null":
+            return true;
+        case "group":
+            return value.fields.length === 0;
+        case "list":
+            return value.items.length === 0;
+        default:
+            return value satisfies never;
+    }
+}

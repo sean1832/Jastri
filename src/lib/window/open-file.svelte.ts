@@ -32,6 +32,8 @@ export class OpenFile {
     isSaving = $state(false);
     /** Ids of the groups and lists that are open on screen. */
     readonly openIds = new SvelteSet<number>();
+    /** Id of the value in the selected row. Null when no row is selected. */
+    selectedId: number | null = $state(null);
 
     /**
      * @param json - Content to start from.
@@ -87,7 +89,9 @@ export class OpenFile {
         if (root === this.json.root) {
             return; // nothing changed
         }
-        this.history = recordEdit(this.history, { ...this.json, root }, visit);
+        const previous = this.history.past.at(-1);
+        const isBack = previous !== undefined && previous.root === root; // a new field that was taken back
+        this.history = recordEdit(this.history, isBack ? previous : { ...this.json, root }, visit);
     }
 
     /** Take back the last edit. Does nothing when there is none. */
@@ -148,7 +152,8 @@ export class OpenFile {
         this.savedJson = json;
         this.place = { path, encoding, stamp };
         this.outsideChange = null;
-        this.openTopRows(); // values read again have new ids
+        this.selectedId = null; // values read again have new ids
+        this.openTopRows();
     }
 
     /** Look for changes that another program made on disk. */

@@ -113,6 +113,8 @@
         <Form
             root={file.json.root}
             openIds={file.openIds}
+            selectedId={file.selectedId}
+            onSelect={(id) => (file.selectedId = id)}
             onEdit={(edit, visit) => file.edit(edit(file.json.root), visit)}
         />
     </main>

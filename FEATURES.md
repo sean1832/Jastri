@@ -42,23 +42,23 @@ Before `1.0.0`, a minor version may also change the format of `.jastri/` files.
 
 ### 2. Adding and editing
 
-- [ ] Add a field or item from a menu of types.
-- [ ] Add another of the same type with Enter.
-- [ ] Rename, retype, duplicate, move, and remove.
-- [ ] Paste JSON as a field or item.
+- [x] Add a field or item from a menu of types.
+- [x] Add another of the same type with Enter.
+- [x] Rename, retype, duplicate, move, and remove.
+- [x] Paste JSON as a field or item.
 - [x] Undo and redo.
-- [ ] Work with the keyboard alone.
+- [x] Work with the keyboard alone.
 
 ### 3. Field types
 
 - [ ] Text, single line and multiline.
 - [ ] Number, with min and max.
-- [ ] Boolean.
+- [x] Boolean.
 - [ ] Choice, from a list of options.
 - [ ] Date.
 - [ ] Colour, stored as a hex string.
-- [ ] Null.
-- [ ] Group.
+- [x] Null.
+- [x] Group.
 - [ ] List, of any type, one type, or a template. Lists of lists included.
 
 ### 4. Form

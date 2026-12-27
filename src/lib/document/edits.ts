@@ -65,9 +65,10 @@ export function addItem(root: JsonValue, listId: number, index: number, value: J
  * @param root - Root of the document.
  * @param valueId - Id of the value in the field.
  * @param key - New key.
+ * @param keySource - Original quoted key, to go back to the exact text of the file.
  * @returns New root, or the same root when no field holds the value.
  */
-export function renameField(root: JsonValue, valueId: number, key: string): JsonValue {
+export function renameField(root: JsonValue, valueId: number, key: string, keySource?: string): JsonValue {
     const group = findParent(root, valueId);
     if (group?.kind !== "group") {
         return root;
@@ -76,7 +77,7 @@ export function renameField(root: JsonValue, valueId: number, key: string): Json
         if (field.value.id !== valueId) {
             return field;
         }
-        return { ...field, key, keySource: undefined };
+        return { ...field, key, keySource };
     });
     return changeValue(root, group.id, () => ({ ...group, fields }));
 }

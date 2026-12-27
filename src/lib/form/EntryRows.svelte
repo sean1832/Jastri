@@ -1,30 +1,81 @@
 <script lang="ts">
     import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
+    import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
+    import { tick } from "svelte";
     import type { SvelteSet } from "svelte/reactivity";
+    import Button from "../controls/Button.svelte";
+    import { addField, addItem, moveEntry, removeEntry, replaceValue } from "../document/edits";
     import type { Edit } from "../document/edits";
-    import type { Entry, GroupValue, ListValue } from "../document/value";
+    import { copyValue } from "../document/value";
+    import type { Entry, GroupValue, JsonValue, ListValue } from "../document/value";
+    import AddButton from "./AddButton.svelte";
     import { buildLabel, buildSummary } from "./entry-labels";
     import EntryRows from "./EntryRows.svelte"; // groups and lists nest
+    import { buildNewName } from "./field-name";
+    import { buildFirstValue } from "./field-types";
+    import type { FieldType } from "./field-types";
+    import NameBox from "./NameBox.svelte";
+    import { findRowCommand } from "./row-shortcuts";
+    import RowMenu from "./RowMenu.svelte";
     import ValueRow from "./ValueRow.svelte";
+    import { buildVisit } from "./visit";
 
     interface Props {
         /** Group or list whose fields or items are shown. */
         container: GroupValue | ListValue;
         /** Ids of the open groups and lists. */
         openIds: SvelteSet<number>;
+        /** Id of the value in the selected row. Null when no row is selected. */
+        selectedId: number | null;
+        onSelect: (id: number) => void;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
     }
 
-    const ROWS_STEP = 200; // more at once makes the page slow
+    /** A field without its own name yet, or an item the user has not left yet. */
+    interface NewEntry {
+        readonly value: JsonValue; // as added
+        readonly isFilled: boolean; // a copy or pasted
+        readonly visit: number;
+        readonly rootBefore: JsonValue;
+    }
 
-    let { container, openIds, onEdit }: Props = $props();
+    const ROWS_STEP = 200; // more at once makes the page slow
+    const CHEVRON_CLASS = "text-muted-foreground size-4 shrink-0 data-[open=true]:rotate-90";
+
+    let { container, openIds, selectedId, onSelect, onEdit }: Props = $props();
 
     let shownCount = $state(ROWS_STEP);
+    let addedCount = $state(0); // rows at the end that show even when rows before them do not
+    let namingId = $state<number | null>(null); // group or list whose name is a box
+    let newEntry = $state.raw<NewEntry | null>(null);
+    let menuId = $state<number | null>(null); // row the menu was last opened for
+    let menuAnchor = $state.raw<HTMLElement | null>(null);
 
     const isList = $derived(container.kind === "list");
     const entries: readonly Entry[] = $derived(container.kind === "group" ? container.fields : container.items);
-    const shownEntries = $derived(entries.slice(0, shownCount));
+    const hiddenCount = $derived(Math.max(0, entries.length - shownCount - addedCount));
+    const shownEntries = $derived(
+        hiddenCount === 0 ? entries : [...entries.slice(0, shownCount), ...entries.slice(shownCount + hiddenCount)],
+    );
+
+    // the new entry was undone
+    $effect.pre(() => {
+        if (newEntry !== null && findIndex(newEntry.value.id) === -1) {
+            newEntry = null;
+        }
+    });
+
+    const menuIndex = $derived(menuId === null ? -1 : findIndex(menuId));
+
+    function findIndex(id: number): number {
+        return entries.findIndex((entry) => entry.value.id === id);
+    }
+
+    // place in the group or list, from the place on screen
+    function toIndex(place: number): number {
+        return place < shownCount ? place : place + hiddenCount;
+    }
 
     function toggle(id: number): void {
         if (openIds.has(id)) {
@@ -33,45 +84,468 @@
         }
         openIds.add(id);
     }
+
+    async function openName(id: number): Promise<void> {
+        if (isList) {
+            return; // items have no name
+        }
+        namingId = id;
+        await tick();
+        const box = document.getElementById(`name-${id}`);
+        if (box instanceof HTMLInputElement) {
+            box.focus();
+            box.select();
+        }
+    }
+
+    // on to the value, or to the heading of a group or list
+    async function leaveName(id: number): Promise<void> {
+        const newValue = newEntry?.value.id === id ? newEntry.value : null;
+        namingId = null;
+        newEntry = null;
+        if (newValue === null) {
+            await focusValue(id);
+            return;
+        }
+        await focusNewValue(newValue);
+    }
+
+    function add(type: FieldType): void {
+        append(buildFirstValue(type), false);
+    }
+
+    function append(value: JsonValue, isFilled: boolean): void {
+        addedCount += 1;
+        if (value.kind === "group" || value.kind === "list") {
+            openIds.add(value.id);
+        }
+        const newName = container.kind === "group" ? buildNewName(container) : "";
+        insert(entries.length, value, newName, isFilled);
+    }
+
+    function duplicate(index: number): void {
+        const entry = entries[index];
+        if (index < shownCount) {
+            shownCount += 1;
+        } else {
+            addedCount += 1;
+        }
+        const value = copyValue(entry.value);
+        if (openIds.has(entry.value.id)) {
+            openIds.add(value.id);
+        }
+        const newName = container.kind === "group" && "key" in entry ? buildNewName(container, entry.key) : "";
+        insert(index + 1, value, newName, true);
+    }
+
+    // an item has no name
+    function insert(index: number, value: JsonValue, name: string, isFilled: boolean): void {
+        const { id: containerId } = container;
+        const visit = buildVisit();
+        onEdit((root) => {
+            newEntry = { value, isFilled, visit, rootBefore: root };
+            if (isList) {
+                return addItem(root, containerId, index, value);
+            }
+            return addField(root, containerId, index, name, value);
+        }, visit);
+        if (isList) {
+            void focusNewValue(value);
+            return;
+        }
+        void openName(value.id);
+    }
+
+    async function cancelName(id: number): Promise<void> {
+        if (newEntry?.value.id === id) {
+            await cancelNewEntry();
+            return;
+        }
+        namingId = null;
+        await focusFirst(`row-${id}`);
+    }
+
+    // leaves no undo step behind
+    async function cancelNewEntry(): Promise<void> {
+        if (newEntry === null) {
+            return;
+        }
+        const { visit, rootBefore } = newEntry;
+        namingId = null;
+        newEntry = null;
+        onEdit(() => rootBefore, visit);
+        await focusFirst(`add-${container.id}`);
+    }
+
+    async function convert(id: number, newValue: JsonValue): Promise<void> {
+        if (newValue.kind === "group" || newValue.kind === "list") {
+            openIds.add(id);
+        }
+        onEdit((root) => replaceValue(root, id, newValue));
+        await focusValue(id);
+    }
+
+    async function move(index: number, step: -1 | 1): Promise<void> {
+        const target = index + step;
+        if (target < 0 || target >= entries.length) {
+            return;
+        }
+        // the row stays on screen when its new place was hidden
+        if (index < shownCount && target >= shownCount) {
+            shownCount += 1;
+        }
+        if (index >= shownCount + hiddenCount && target < shownCount + hiddenCount) {
+            addedCount += 1;
+        }
+        const { id } = entries[index].value;
+        const focused = document.activeElement;
+        onEdit((root) => moveEntry(root, id, target));
+        await tick();
+        if (focused instanceof HTMLElement) {
+            focused.focus(); // a moved box loses the focus
+        }
+    }
+
+    function moveFromMenu(index: number, step: -1 | 1): void {
+        document.getElementById(`menu-${entries[index].value.id}`)?.focus(); // the closing menu still has it
+        void move(index, step);
+    }
+
+    async function remove(index: number): Promise<void> {
+        const { id } = entries[index].value;
+        const neighbor = entries.at(index + 1) ?? entries[index - 1];
+        onEdit((root) => removeEntry(root, id));
+        if (neighbor === undefined) {
+            await focusFirst(`add-${container.id}`);
+            return;
+        }
+        await focusFirst(`row-${neighbor.value.id}`);
+    }
+
+    function toggleMenu(id: number): void {
+        menuAnchor = menuAnchor !== null && menuId === id ? null : document.getElementById(`menu-${id}`);
+        menuId = id;
+    }
+
+    // the Add button is next after a null, and in a new group or list
+    async function focusNewValue(value: JsonValue): Promise<void> {
+        const isEmpty =
+            (value.kind === "group" && value.fields.length === 0) ||
+            (value.kind === "list" && value.items.length === 0);
+        if (isEmpty) {
+            await focusFirst(`add-${value.id}`);
+            return;
+        }
+        if (value.kind === "null") {
+            await focusFirst(`add-${container.id}`);
+            return;
+        }
+        await focusValue(value.id);
+    }
+
+    async function focusValue(id: number): Promise<void> {
+        await focusFirst(`value-${id}`, `heading-${id}`);
+    }
+
+    // first element on screen among the ids, with its text selected as Tab does
+    async function focusFirst(...ids: string[]): Promise<void> {
+        await tick();
+        for (const id of ids) {
+            const element = document.getElementById(id);
+            if (element === null) {
+                continue;
+            }
+            element.focus();
+            if (element instanceof HTMLInputElement) {
+                element.select();
+            }
+            return;
+        }
+    }
+
+    function endNaming(): void {
+        namingId = null;
+        newEntry = null;
+    }
+
+    function endNewItem(event: FocusEvent, id: number): void {
+        if (isList && newEntry?.value.id === id && document.activeElement !== event.target) {
+            newEntry = null; // still active when only the window lost the focus
+        }
+    }
+
+    // F2 as in file lists, Alt+Up and Ctrl+. as in VS Code
+    function runRowKey(event: KeyboardEvent, value: JsonValue): void {
+        if (event.isComposing) {
+            return;
+        }
+        const command = findRowCommand(event);
+        if (command === null) {
+            runValueKey(event, value);
+            return;
+        }
+        event.preventDefault();
+        switch (command) {
+            case "rename":
+                void openName(value.id);
+                break;
+            case "openMenu":
+                toggleMenu(value.id);
+                break;
+            case "moveUp":
+                void move(findIndex(value.id), -1);
+                break;
+            case "moveDown":
+                void move(findIndex(value.id), 1);
+                break;
+            default:
+                command satisfies never;
+        }
+    }
+
+    function runValueKey(event: KeyboardEvent, value: JsonValue): void {
+        const { key, target: box, currentTarget: row } = event;
+        if (box === row && (key === "Enter" || key === " ")) {
+            event.preventDefault();
+            activate(event, value);
+            return;
+        }
+        if (!(box instanceof HTMLElement)) {
+            return;
+        }
+        const isOnRow = box === row || box.id === `heading-${value.id}`;
+        if (isOnRow && (key === "ArrowLeft" || key === "ArrowRight")) {
+            runSideArrow(event, value);
+            return;
+        }
+        if (isOnRow && key === "Delete" && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
+            event.preventDefault();
+            if (!event.repeat) {
+                void remove(findIndex(value.id)); // a held key would clear the whole group
+            }
+            return;
+        }
+        if (box.id !== `value-${value.id}`) {
+            return;
+        }
+        const isNewItem = isList && newEntry?.value.id === value.id && !newEntry.isFilled;
+        const isBlankItem = isNewItem && isBlank(value, newEntry?.value);
+        if (key === "Escape" && isBlankItem) {
+            event.preventDefault();
+            void cancelNewEntry();
+            return;
+        }
+        if (key === "Escape" && row instanceof HTMLElement) {
+            event.preventDefault();
+            row.focus(); // out of the box, the arrow keys then move between rows
+            return;
+        }
+        const isLast = entries.at(-1)?.value.id === value.id;
+        if (key !== "Enter" || !isLast || !(box instanceof HTMLInputElement)) {
+            return;
+        }
+        event.preventDefault();
+        const isUnfinished = value.kind === "number" && box.value !== value.text;
+        if (event.repeat || isUnfinished) {
+            return;
+        }
+        continueAfter(value, isBlankItem);
+    }
+
+    // left to the name, right to the content
+    function runSideArrow(event: KeyboardEvent, value: JsonValue): void {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+            return;
+        }
+        event.preventDefault();
+        if (event.key === "ArrowLeft") {
+            void openName(value.id);
+            return;
+        }
+        if (value.kind === "group" || value.kind === "list") {
+            openIds.add(value.id);
+            return;
+        }
+        void focusValue(value.id);
+    }
+
+    // opens or closes a group or list, goes into the box of a single value
+    function activate(event: KeyboardEvent, value: JsonValue): void {
+        if (event.repeat) {
+            return;
+        }
+        if (value.kind === "group" || value.kind === "list") {
+            toggle(value.id);
+            return;
+        }
+        void focusValue(value.id);
+    }
+
+    // a list gets the next item, a group goes on to its Add button
+    function continueAfter(value: JsonValue, isBlankItem: boolean): void {
+        if (!isList) {
+            document.getElementById(`add-${container.id}`)?.focus();
+            return;
+        }
+        if (isBlankItem && value.kind !== "boolean") {
+            void cancelNewEntry(); // ends the run, an unchecked box is an answer though
+            return;
+        }
+        add(value.kind === "null" ? "number" : value.kind); // only a cleared number is a null with a box
+    }
+
+    // untouched, or typed in and cleared again
+    function isBlank(value: JsonValue, firstValue?: JsonValue): boolean {
+        return value === firstValue || value.kind === "null" || (value.kind === "text" && value.text === "");
+    }
 </script>
 
-{#each shownEntries as entry, index (entry.value.id)}
+{#snippet showMore()}
+    <button
+        type="button"
+        class="text-link hover:bg-accent -mx-3.5 h-8 cursor-pointer rounded-sm px-3.5"
+        data-stop
+        onclick={() => (shownCount += ROWS_STEP)}
+    >
+        Show more ({hiddenCount} left)
+    </button>
+{/snippet}
+
+{#each shownEntries as entry, place (entry.value.id)}
+    {#snippet nameBox()}
+        {#if container.kind === "group" && "key" in entry}
+            <NameBox
+                field={entry}
+                group={container}
+                {onEdit}
+                addVisit={newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
+                onDone={() => void leaveName(entry.value.id)}
+                onCancel={() => void cancelName(entry.value.id)}
+                onLeave={endNaming}
+            />
+        {/if}
+    {/snippet}
+
+    {#snippet menuButton()}
+        <Button
+            id={`menu-${entry.value.id}`}
+            variant="ghost"
+            class="text-muted-foreground relative size-6.5 p-0"
+            title="More actions (Ctrl+.)"
+            aria-label={`Actions for ${buildLabel(entry, toIndex(place))}`}
+            aria-haspopup="menu"
+            aria-expanded={menuAnchor !== null && menuId === entry.value.id}
+            tabindex={-1}
+            onclick={() => toggleMenu(entry.value.id)}
+        >
+            <EllipsisIcon />
+        </Button>
+    {/snippet}
+
+    {#if hiddenCount > 0 && place === shownCount}
+        {@render showMore()}
+    {/if}
+
     {#if entry.value.kind === "group" || entry.value.kind === "list"}
         <section>
-            <button
-                type="button"
-                class="hover:bg-sidebar -mx-3.5 flex h-9 w-[calc(100%+28px)] cursor-pointer items-center gap-1.5 border-t px-1.5 text-left whitespace-nowrap"
-                aria-expanded={openIds.has(entry.value.id)}
-                onclick={() => toggle(entry.value.id)}
+            <div
+                role="presentation"
+                id={`row-${entry.value.id}`}
+                class={[
+                    "hover:bg-accent relative -mx-3.5 flex h-9 items-center border-t pr-3.5 whitespace-nowrap outline-none",
+                    selectedId === entry.value.id && "bg-muted",
+                ]}
+                tabindex="-1"
+                data-stop
+                onfocusin={() => onSelect(entry.value.id)}
+                onkeydown={(event) => runRowKey(event, entry.value)}
             >
-                <ChevronRightIcon
-                    class={["text-muted-foreground size-4 shrink-0", openIds.has(entry.value.id) && "rotate-90"]}
-                />
-                <span class="text-accent-foreground truncate font-semibold">{buildLabel(entry, index)}</span>
-                <span class="text-muted-foreground ml-1 min-w-0 flex-1 truncate">
-                    {buildSummary(entry.value, isList)}
-                </span>
-            </button>
+                <!-- covers the heading, the name and the menu button lie on top -->
+                <button
+                    type="button"
+                    id={`heading-${entry.value.id}`}
+                    class="absolute inset-0 cursor-pointer"
+                    aria-label={`${buildLabel(entry, toIndex(place))}, ${buildSummary(entry.value, isList)}`}
+                    aria-expanded={openIds.has(entry.value.id)}
+                    onclick={() => toggle(entry.value.id)}
+                ></button>
+                <div class="pointer-events-none relative flex min-w-0 flex-1 items-center gap-1.5 pl-1.5">
+                    <ChevronRightIcon class={CHEVRON_CLASS} data-open={openIds.has(entry.value.id)} />
+                    {#if namingId === entry.value.id}
+                        <div class="pointer-events-auto -ml-2 min-w-60">{@render nameBox()}</div>
+                    {:else if isList}
+                        <span class="text-accent-foreground truncate font-semibold">
+                            {buildLabel(entry, toIndex(place))}
+                        </span>
+                    {:else}
+                        <!-- same size and place as the name box -->
+                        <button
+                            type="button"
+                            class="text-accent-foreground hover:border-input pointer-events-auto -ml-2 h-7 cursor-text truncate rounded-sm border border-transparent px-1.75 font-semibold"
+                            title="Rename (F2)"
+                            tabindex={-1}
+                            onclick={() => void openName(entry.value.id)}
+                        >
+                            {buildLabel(entry, toIndex(place))}
+                        </button>
+                    {/if}
+                    <span class="text-muted-foreground min-w-0 flex-1 truncate">
+                        {buildSummary(entry.value, isList)}
+                    </span>
+                </div>
+                {@render menuButton()}
+            </div>
             {#if openIds.has(entry.value.id)}
                 <!-- guide line under the chevron, 17px per level -->
-                <div class="mb-3 ml-0.5 border-l pl-3.5">
-                    <EntryRows container={entry.value} {openIds} {onEdit} />
+                <div class="@container mb-3 ml-0.5 border-l pl-3.5">
+                    <EntryRows container={entry.value} {openIds} {selectedId} {onSelect} {onEdit} />
                 </div>
             {/if}
         </section>
     {:else}
-        <ValueRow label={buildLabel(entry, index)} isItem={isList} value={entry.value} {onEdit} />
+        <div
+            role="presentation"
+            id={`row-${entry.value.id}`}
+            class="outline-none"
+            tabindex="-1"
+            data-stop
+            onfocusin={() => onSelect(entry.value.id)}
+            onkeydown={(event) => runRowKey(event, entry.value)}
+            onfocusout={(event) => endNewItem(event, entry.value.id)}
+        >
+            <ValueRow
+                label={buildLabel(entry, toIndex(place))}
+                isItem={isList}
+                value={entry.value}
+                isSelected={selectedId === entry.value.id}
+                {onEdit}
+                onConvert={(newValue) => void convert(entry.value.id, newValue)}
+                addVisit={isList && newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
+                nameBox={isList ? undefined : nameBox}
+                actions={menuButton}
+            />
+        </div>
     {/if}
-{:else}
-    <p class="text-muted-foreground py-1.5 text-xs">{isList ? "No items yet." : "No fields yet."}</p>
 {/each}
 
-{#if entries.length > shownCount}
-    <button
-        type="button"
-        class="text-link hover:bg-accent -mx-3.5 h-8 cursor-pointer rounded-sm px-3.5"
-        onclick={() => (shownCount += ROWS_STEP)}
-    >
-        Show more ({entries.length - shownCount} left)
-    </button>
+{#if hiddenCount > 0 && addedCount === 0}
+    {@render showMore()}
+{/if}
+
+<AddButton {container} onAdd={add} onPaste={(value) => append(value, true)} />
+
+{#if menuIndex !== -1}
+    <RowMenu
+        anchor={menuAnchor}
+        value={entries[menuIndex].value}
+        isItem={isList}
+        isFirst={menuIndex === 0}
+        isLast={menuIndex === entries.length - 1}
+        onClose={() => (menuAnchor = null)}
+        onRename={() => void openName(entries[menuIndex].value.id)}
+        onConvert={(newValue) => void convert(entries[menuIndex].value.id, newValue)}
+        onDuplicate={() => duplicate(menuIndex)}
+        onMove={(step) => moveFromMenu(menuIndex, step)}
+        onRemove={() => void remove(menuIndex)}
+    />
 {/if}

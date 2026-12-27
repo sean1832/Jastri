@@ -236,10 +236,22 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - One guide line marks each open level. Width lost per level stays small, and no level draws a box.
 - An open heading stays at the top while its content scrolls. It shows its parents once they are out of view.
 - Every Add button opens a menu of field types. The chosen field appears in place, ready to name or fill.
+- A new number starts at 0. A null there would lose the type the user picked.
+- Adding a field and naming it is one undo step. Escape on the first name takes the field back.
+- Enter in the last item of a list adds another of its type. Enter in a new item with nothing typed takes it back and ends the run.
+- Adding an item and filling it in is one undo step.
+- Pasted JSON takes the indentation of the file. Its comments are left out.
+- The type of a value changes only when no data is lost. Other types are off in the menu.
+- A null shows as a button that opens the list of types.
+- The rows of a group or list share one row menu, so a long list stays quick to draw.
 - A list puts its item type, or the type of its last item, first in that menu.
 - A list whose template holds only single values shows as a table.
 - A long list scrolls in its own area, with its Add button below.
 - Only the first part of a very long list is drawn, until the user asks for more.
+- A click anywhere in a row selects it. The row stays selected and takes the row shortcuts until another row or an Add button is.
+- The up and down arrows move the selection through the rows and Add buttons on screen. Enter or Space opens or closes a group or list, and goes into the box of a single value.
+- On a selected row, left goes to the name and right to the content. Escape leaves either box for the row.
+- Del removes the selected row and selects the next one. It does not ask, since undo brings the row back.
 - The side panel follows the selected field and never takes the focus.
 
 ## Look

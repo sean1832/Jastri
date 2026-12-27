@@ -31,7 +31,7 @@
     /** A field without its own name yet, or an item the user has not left yet. */
     interface NewEntry {
         readonly value: JsonValue; // as added
-        readonly isCopy: boolean;
+        readonly isFilled: boolean; // a copy or pasted
         readonly visit: number;
         readonly rootBefore: JsonValue;
     }
@@ -107,13 +107,16 @@
     }
 
     function add(type: FieldType): void {
-        const value = buildFirstValue(type);
+        append(buildFirstValue(type), false);
+    }
+
+    function append(value: JsonValue, isFilled: boolean): void {
         addedCount += 1;
         if (value.kind === "group" || value.kind === "list") {
             openIds.add(value.id);
         }
         const newName = container.kind === "group" ? buildNewName(container) : "";
-        insert(entries.length, value, newName, false);
+        insert(entries.length, value, newName, isFilled);
     }
 
     function duplicate(index: number): void {
@@ -132,11 +135,11 @@
     }
 
     // an item has no name
-    function insert(index: number, value: JsonValue, name: string, isCopy: boolean): void {
+    function insert(index: number, value: JsonValue, name: string, isFilled: boolean): void {
         const { id: containerId } = container;
         const visit = buildVisit();
         onEdit((root) => {
-            newEntry = { value, isCopy, visit, rootBefore: root };
+            newEntry = { value, isFilled, visit, rootBefore: root };
             if (isList) {
                 return addItem(root, containerId, index, value);
             }
@@ -287,7 +290,7 @@
         if (!isInBox || entries.at(-1)?.value.id !== value.id) {
             return;
         }
-        const isNewItem = isList && newEntry?.value.id === value.id && !newEntry.isCopy;
+        const isNewItem = isList && newEntry?.value.id === value.id && !newEntry.isFilled;
         const isBlankItem = isNewItem && isBlank(value, newEntry?.value);
         if (event.key === "Escape" && isBlankItem) {
             event.preventDefault();
@@ -431,7 +434,7 @@
     {@render showMore()}
 {/if}
 
-<AddButton {container} onAdd={add} />
+<AddButton {container} onAdd={add} onPaste={(value) => append(value, true)} />
 
 {#if menuIndex !== -1}
     <RowMenu

@@ -240,6 +240,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - Adding a field and naming it is one undo step. Escape on the first name takes the field back.
 - Enter in the last item of a list adds another of its type. Enter in a new item with nothing typed takes it back and ends the run.
 - Adding an item and filling it in is one undo step.
+- Pasted JSON takes the indentation of the file. Its comments are left out.
 - The type of a value changes only when no data is lost. Other types are off in the menu.
 - The rows of a group or list share one row menu, so a long list stays quick to draw.
 - A list puts its item type, or the type of its last item, first in that menu.

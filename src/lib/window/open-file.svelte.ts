@@ -1,3 +1,4 @@
+import { SvelteSet } from "svelte/reactivity";
 import { FileError, readStamp, readTextFile, writeTextFile } from "../disk/text-file";
 import type { Encoding, Stamp } from "../disk/text-file";
 import { buildHistory, recordEdit } from "../document/history";
@@ -6,6 +7,8 @@ import { readJson, writeJson } from "../document/json";
 import type { JsonFile } from "../document/json";
 import type { JsonValue } from "../document/value";
 import { splitPath } from "./path-parts";
+
+const OPEN_ENTRIES_MAX = 50;
 
 /** Where a file is on disk, and what is needed to save it there again. */
 export interface DiskPlace {
@@ -27,6 +30,8 @@ export class OpenFile {
     outsideChange: OutsideChange | null = $state(null);
     /** Whether a save is running. */
     isSaving = $state(false);
+    /** Ids of the groups and lists that are open on screen. */
+    readonly openIds = new SvelteSet<number>();
 
     /**
      * @param json - Content to start from.
@@ -36,6 +41,7 @@ export class OpenFile {
         this.history = $state.raw(buildHistory(json));
         this.savedJson = $state.raw(json);
         this.place = $state.raw(place);
+        this.openTopRows();
     }
 
     /** Content with every edit so far. */
@@ -122,6 +128,7 @@ export class OpenFile {
         this.savedJson = json;
         this.place = { path, encoding, stamp };
         this.outsideChange = null;
+        this.openTopRows(); // values read again have new ids
     }
 
     /** Look for changes that another program made on disk. */
@@ -135,6 +142,21 @@ export class OpenFile {
             return; // saved or reloaded meanwhile, the answer is about the old file
         }
         this.outsideChange = outsideChange;
+    }
+
+    // the first look shows the values of a small file, without a wall of rows for a large one
+    private openTopRows(): void {
+        const { root } = this.json;
+        if (root.kind !== "group") {
+            return;
+        }
+        for (const { value } of root.fields) {
+            const isShortGroup = value.kind === "group" && value.fields.length <= OPEN_ENTRIES_MAX;
+            const isShortList = value.kind === "list" && value.items.length <= OPEN_ENTRIES_MAX;
+            if (isShortGroup || isShortList) {
+                this.openIds.add(value.id);
+            }
+        }
     }
 
     private async write(path: string, expectedStamp: Stamp | null): Promise<void> {

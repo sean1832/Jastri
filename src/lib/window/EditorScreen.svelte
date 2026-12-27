@@ -1,5 +1,6 @@
 <script lang="ts">
     import Button from "../controls/Button.svelte";
+    import Form from "../form/Form.svelte";
     import { writeJson } from "../document/json";
     import { SHORTCUT_KEY } from "./file-shortcuts";
     import type { OpenFile } from "./open-file.svelte";
@@ -86,5 +87,7 @@
         </p>
     {/if}
 
-    <pre class="flex-1 overflow-auto p-4 font-mono">{writeJson(file.json)}</pre>
+    <main class="flex-1 overflow-auto">
+        <Form root={file.json.root} openIds={file.openIds} />
+    </main>
 </div>

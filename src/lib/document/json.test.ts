@@ -1,5 +1,8 @@
 import { expect, test } from "vitest";
-import { readJson } from "./json";
+import { readJson, writeJson } from "./json";
+import type { JsonFile } from "./json";
+import { buildId } from "./value";
+import type { Field, JsonValue } from "./value";
 
 test("keeps a number exactly as written", () => {
     expect(readJson("1.0").root).toMatchObject({ kind: "number", text: "1.0" });
@@ -87,3 +90,62 @@ test.each([
 ])("refuses %j", (text, message) => {
     expect(() => readJson(text)).toThrow(message);
 });
+
+test.each([
+    ["numbers", "[1.0, 1E+5, -0, 12345678901234567890]"],
+    ["escapes", '{"caf\\u00e9": "a\\/b"}'],
+    ["repeated keys", '{"a": 1, "a": 2}'],
+    ["uneven spacing", '{ "a" :1,\n\n\n      "b":   [1,2 , 3] }\n\n'],
+    ["mixed line endings", '{\r\n  "a": 1,\n  "b": 2\r\n}'],
+    ["comments", '// top\n{ // shop\n  /* old */ "a": 1, // one\n  // two\n  "b": 2 // last\n  // end\n}\n// bottom'],
+    ["trailing commas", '{\n  "a": [1, 2,],\n}'],
+    ["empty groups and lists", '{ "a": {}, "b": [ ], "c": {\n  } }'],
+])("writes %s exactly as they were read", (_name, text) => {
+    expect(writeJson(readJson(text))).toBe(text);
+});
+
+test("changes only the edited value", () => {
+    const file = readJson('{\n  "price": 1.0, // with tax\n  "stock":3\n}');
+    const edited = changeFields(file, ([price, stock]) => [{ ...price, value: buildNumber("2.50") }, stock]);
+    expect(writeJson(edited)).toBe('{\n  "price": 2.50, // with tax\n  "stock":3\n}');
+});
+
+test("adds a field in the style of the fields beside it", () => {
+    const newField: Field = { key: "new", value: buildNumber("3") };
+    const lines = readJson('{\n\t"a": 1, // one\n\t"b": 2 // two\n}');
+    expect(writeJson(changeFields(lines, (fields) => [...fields, newField]))).toBe(
+        '{\n\t"a": 1, // one\n\t"b": 2, // two\n\t"new": 3\n}',
+    );
+    const oneLine = readJson('{"a":1,"b":2}');
+    expect(writeJson(changeFields(oneLine, (fields) => [...fields, newField]))).toBe('{"a":1,"b":2,"new":3}');
+});
+
+test("gives new groups and lists the indentation and line ending of the file", () => {
+    const file = readJson('{\r\n    "a": 1\r\n}');
+    const list: JsonValue = { kind: "list", id: buildId(), items: [{ value: buildNumber("1") }] };
+    expect(writeJson(changeFields(file, (fields) => [...fields, { key: "list", value: list }]))).toBe(
+        '{\r\n    "a": 1,\r\n    "list": [\r\n        1\r\n    ]\r\n}',
+    );
+});
+
+test("opens up an empty group when it gets a field", () => {
+    const file = readJson("{}");
+    expect(writeJson(changeFields(file, () => [{ key: "a", value: buildNumber("1") }]))).toBe('{\n  "a": 1\n}');
+});
+
+test("never lets a moved comment hide data", () => {
+    const file = readJson('{"a": 1, // one\n"b": 2, "c": 3}');
+    const moved = writeJson(changeFields(file, ([a, b, c]) => [b, a, c]));
+    expect(readJson(moved).root).toMatchObject({ fields: [{ key: "b" }, { key: "a" }, { key: "c" }] });
+});
+
+function buildNumber(text: string): JsonValue {
+    return { kind: "number", id: buildId(), text };
+}
+
+function changeFields(file: JsonFile, change: (fields: readonly Field[]) => readonly Field[]): JsonFile {
+    if (file.root.kind !== "group") {
+        throw new Error("The root must be a group.");
+    }
+    return { ...file, root: { ...file.root, fields: change(file.root.fields) } };
+}

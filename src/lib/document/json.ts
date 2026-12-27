@@ -1,6 +1,6 @@
 import { readIndentation } from "./indentation";
 import { buildId } from "./value";
-import type { BracketSpacing, EntrySpacing, Field, JsonValue } from "./value";
+import type { BracketSpacing, EntrySpacing, Field, Item, JsonValue } from "./value";
 
 const DEPTH_MAX = 500;
 const WHITESPACE = /[ \t\r\n]*/y;
@@ -9,6 +9,8 @@ const NUMBER = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
 
 // spaces and comments up to a line break
 const REST_OF_LINE = /^(?:[ \t]|\/\*(?:[^*\r\n]|\*(?!\/))*\*\/)*(?:\/\/[^\r\n]*)?(?=[\r\n])/;
+// ending in a // comment
+const ENDS_IN_LINE_COMMENT = /^(?:[ \t]|\/\*(?:[^*\r\n]|\*(?!\/))*\*\/)*\/\//;
 
 /** Text that is not JSON, with the line to fix in the message. */
 export class JsonError extends Error {}
@@ -25,6 +27,17 @@ export interface JsonFile {
 /** Reads JSON text and keeps everything needed to write the same text again. */
 export function readJson(text: string): JsonFile {
     return new JsonReader(text).readJsonFile();
+}
+
+/** Writes a file, with the original text for every part that did not change. */
+export function writeJson(file: JsonFile): string {
+    const place: Place = {
+        lineEnding: file.lineEnding,
+        indentationUnit: file.indentation,
+        indentation: "",
+        isOneLine: false,
+    };
+    return file.before + writeValue(file.root, place) + file.after;
 }
 
 // ==========================
@@ -222,4 +235,129 @@ class JsonReader {
 // "" when more data follows on the same line
 function findRestOfLine(gap: string): string {
     return REST_OF_LINE.exec(gap)?.[0] ?? "";
+}
+
+// ==========================
+// writer
+// ==========================
+type Entry = Field | Item;
+
+// where a value is written
+interface Place {
+    readonly lineEnding: string;
+    readonly indentationUnit: string; // one level
+    readonly indentation: string; // of the current line
+    readonly isOneLine: boolean;
+}
+
+function writeValue(value: JsonValue, place: Place): string {
+    switch (value.kind) {
+        case "text":
+            return value.source ?? JSON.stringify(value.text);
+        case "number":
+            return value.text;
+        case "boolean":
+            return String(value.isTrue);
+        case "null":
+            return "null";
+        case "group":
+            return `{${writeEntries(value.fields, value.spacing, place)}}`;
+        case "list":
+            return `[${writeEntries(value.items, value.spacing, place)}]`;
+        default:
+            return value satisfies never;
+    }
+}
+
+// everything between the brackets
+function writeEntries(entries: readonly Entry[], spacing: BracketSpacing | undefined, outer: Place): string {
+    const inner = resolveInnerPlace(entries, outer);
+    let text = "";
+    let restOfLine = spacing?.afterOpening ?? "";
+
+    for (const [index, entry] of entries.entries()) {
+        const before = entry.spacing?.before ?? buildBefore(entries, index, inner);
+        text += endLine(restOfLine, before, outer.lineEnding) + before;
+        if ("key" in entry) {
+            text += entry.keySource ?? JSON.stringify(entry.key);
+            text += entry.colon ?? buildColon(entries);
+        }
+        const indentation = findIndentation(before) ?? inner.indentation;
+        text += writeValue(entry.value, { ...inner, indentation });
+        text += entry.spacing?.beforeComma ?? "";
+        if (index < entries.length - 1 || spacing?.hasTrailingComma) {
+            text += ",";
+        }
+        restOfLine = entry.spacing?.afterComma ?? "";
+    }
+
+    const beforeClosing = resolveBeforeClosing(entries, spacing, inner, outer);
+    return text + endLine(restOfLine, beforeClosing, outer.lineEnding) + beforeClosing;
+}
+
+// new entries are laid out like the original ones beside them
+function resolveInnerPlace(entries: readonly Entry[], outer: Place): Place {
+    for (const entry of entries) {
+        const indentation = findIndentation(entry.spacing?.before ?? "");
+        if (indentation !== undefined) {
+            return { ...outer, indentation, isOneLine: false };
+        }
+    }
+    if (outer.isOneLine || hasOriginalEntry(entries)) {
+        return { ...outer, isOneLine: true };
+    }
+    return { ...outer, indentation: outer.indentation + outer.indentationUnit };
+}
+
+function buildBefore(entries: readonly Entry[], index: number, inner: Place): string {
+    if (!inner.isOneLine) {
+        return inner.lineEnding + inner.indentation;
+    }
+    if (index === 0) {
+        return "";
+    }
+    const neighbor = entries.slice(1).find((entry) => entry.spacing?.before.trim() === "");
+    return neighbor?.spacing?.before ?? " ";
+}
+
+function buildColon(entries: readonly Entry[]): string {
+    for (const entry of entries) {
+        if ("key" in entry && entry.colon?.trim() === ":") {
+            return entry.colon;
+        }
+    }
+    return ": ";
+}
+
+function resolveBeforeClosing(
+    entries: readonly Entry[],
+    spacing: BracketSpacing | undefined,
+    inner: Place,
+    outer: Place,
+): string {
+    const original = spacing?.beforeClosing ?? "";
+    if (entries.length === 0 || inner.isOneLine || hasOriginalEntry(entries)) {
+        return original;
+    }
+    if (original.trim() !== "" || findIndentation(original) !== undefined) {
+        return original; // comment or line break
+    }
+    return outer.lineEnding + outer.indentation;
+}
+
+function hasOriginalEntry(entries: readonly Entry[]): boolean {
+    return entries.some((entry) => entry.spacing !== undefined);
+}
+
+// adds a line break when a // comment would hide what comes next
+function endLine(restOfLine: string, next: string, lineEnding: string): string {
+    if (ENDS_IN_LINE_COMMENT.test(restOfLine) && !/^[\r\n]/.test(next)) {
+        return restOfLine + lineEnding;
+    }
+    return restOfLine;
+}
+
+// undefined when the text has no line break
+function findIndentation(before: string): string | undefined {
+    return /[\r\n]([ \t]*)[^\r\n]*$/.exec(before)?.[1];
 }

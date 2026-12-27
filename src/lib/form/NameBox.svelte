@@ -1,0 +1,133 @@
+<script lang="ts">
+    import Input from "../controls/Input.svelte";
+    import { renameField } from "../document/edits";
+    import type { Edit } from "../document/edits";
+    import type { Field, GroupValue } from "../document/value";
+    import { findNameProblem } from "./field-name";
+    import { buildVisit } from "./visit";
+
+    interface Props {
+        /** Field to rename. */
+        field: Field;
+        /** Group that holds the field. */
+        group: GroupValue;
+        /** Edits with the same visit are one undo step. */
+        onEdit: (edit: Edit, visit?: number) => void;
+        /** The user pressed Enter or Escape. */
+        onDone: () => void;
+        /** The box lost the focus. */
+        onLeave?: () => void;
+    }
+
+    interface Draft {
+        readonly typed: string;
+        readonly key: string; // key in the document while this is typed
+        readonly problem: string | null;
+    }
+
+    let { field, group, onEdit, onDone, onLeave }: Props = $props();
+
+    let visit = 0;
+    let start: Field | null = null; // as it was when the visit started
+    let draft = $state.raw<Draft | null>(null);
+
+    // an undo changes the key, the typed text is then out of date
+    const currentDraft = $derived(draft !== null && draft.key === field.key ? draft : null);
+    const problem = $derived(currentDraft?.problem ?? null);
+    const boxId = $derived(`name-${field.value.id}`);
+
+    function startVisit(): void {
+        if (start !== null) {
+            return; // back from another window
+        }
+        visit = buildVisit();
+        start = field;
+    }
+
+    function endVisit(event: FocusEvent): void {
+        if (document.activeElement === event.currentTarget) {
+            return; // only the window lost the focus
+        }
+        if (problem !== null) {
+            restore(); // not the half of a name that was typed before the problem
+        }
+        draft = null;
+        start = null;
+        onLeave?.();
+    }
+
+    function update(typed: string): void {
+        const key = typed.trim();
+        const newProblem = findNameProblem(key, field, group);
+        if (newProblem !== null) {
+            draft = { typed, key: field.key, problem: newProblem };
+            return;
+        }
+        rename(key);
+        draft = { typed, key, problem: null };
+    }
+
+    function rename(key: string): void {
+        if (key === field.key) {
+            return;
+        }
+        const { id } = field.value;
+        const keySource = key === start?.key ? start.keySource : undefined;
+        onEdit((root) => renameField(root, id, key, keySource), visit);
+    }
+
+    function restore(): void {
+        rename(start?.key ?? field.key);
+        draft = null;
+    }
+
+    function runKey(event: KeyboardEvent): void {
+        const isUndo = (event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "z";
+        if (isUndo && problem !== null) {
+            // the problem is not in the document, the undo of the app would change something else too
+            event.preventDefault();
+            event.stopPropagation();
+            restore();
+            return;
+        }
+        if (event.isComposing || (event.key !== "Enter" && event.key !== "Escape")) {
+            return;
+        }
+        event.preventDefault();
+        if (event.key === "Escape") {
+            restore();
+        }
+        if (problem === null) {
+            onDone();
+        }
+    }
+</script>
+
+<div class="relative min-w-0">
+    <Input
+        id={boxId}
+        class="text-accent-foreground hover:border-input focus:bg-box aria-invalid:border-destructive border-transparent bg-transparent font-semibold text-ellipsis"
+        value={currentDraft?.typed ?? field.key}
+        placeholder={'""'}
+        title={field.key}
+        aria-label={`Name of ${field.key}`}
+        aria-invalid={problem !== null}
+        aria-describedby={problem === null ? undefined : `${boxId}-message`}
+        autocomplete="off"
+        spellcheck="false"
+        tabindex={-1}
+        onfocus={startVisit}
+        onblur={endVisit}
+        oninput={(event) => update(event.currentTarget.value)}
+        onkeydown={runKey}
+    />
+    {#if problem !== null}
+        <p
+            id={`${boxId}-message`}
+            role="alert"
+            class="border-destructive bg-popover text-popover-foreground absolute top-full left-0 z-10 mt-0.5 w-max max-w-60 rounded-sm border px-2 py-1 whitespace-normal"
+        >
+            {problem}
+        </p>
+    {/if}
+</div>

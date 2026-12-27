@@ -1,14 +1,12 @@
-<script lang="ts" module>
-    let lastVisit = 0;
-</script>
-
 <script lang="ts">
+    import type { Snippet } from "svelte";
     import Checkbox from "../controls/Checkbox.svelte";
     import { replaceValue } from "../document/edits";
     import type { Edit } from "../document/edits";
     import type { BooleanValue, JsonValue, NullValue, NumberValue, TextValue } from "../document/value";
     import NumberBox from "./NumberBox.svelte";
     import TextBox from "./TextBox.svelte";
+    import { buildVisit } from "./visit";
 
     interface Props {
         label: string;
@@ -17,9 +15,11 @@
         value: TextValue | NumberValue | BooleanValue | NullValue;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
+        /** Box that renames the field. The label shows without it. */
+        nameBox?: Snippet;
     }
 
-    let { label, isItem, value, onEdit }: Props = $props();
+    let { label, isItem, value, onEdit, nameBox }: Props = $props();
 
     let visit = 0;
     let isNumberVisited = $state(false);
@@ -29,8 +29,7 @@
     const isNumber = $derived(value.kind === "number" || (value.kind === "null" && isNumberVisited));
 
     function startVisit(): void {
-        lastVisit += 1;
-        visit = lastVisit;
+        visit = buildVisit();
         isNumberVisited = isNumber;
     }
 
@@ -54,15 +53,23 @@
 <div
     class="hover:bg-muted/50 focus-within:bg-muted -mx-3.5 grid grid-cols-[170px_minmax(0,1fr)] gap-2.5 rounded-sm px-3.5 py-1"
 >
-    <label
-        for={boxId}
-        class={[
-            "flex min-h-7 items-center self-start wrap-anywhere",
-            isItem ? "text-muted-foreground" : "text-accent-foreground font-semibold",
-        ]}
-    >
-        {label}
-    </label>
+    {#if nameBox}
+        <!-- the box border and padding stay left of the text column -->
+        <div class="-ml-2">
+            <label for={boxId} class="sr-only">{label}</label>
+            {@render nameBox()}
+        </div>
+    {:else}
+        <label
+            for={boxId}
+            class={[
+                "flex min-h-7 items-center self-start wrap-anywhere",
+                isItem ? "text-muted-foreground" : "text-accent-foreground font-semibold",
+            ]}
+        >
+            {label}
+        </label>
+    {/if}
     <div class="grid min-h-7 content-center gap-1" onfocusin={startVisit} onfocusout={endVisit}>
         {#if isNumber}
             <NumberBox id={boxId} {label} text={value.kind === "number" ? value.text : ""} onInput={replaceNumber} />

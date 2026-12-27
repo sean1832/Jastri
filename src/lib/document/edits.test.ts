@@ -33,6 +33,17 @@ test("renames a field and keeps its place and comments", () => {
     );
 });
 
+test("renames a field back to the exact key of the file", () => {
+    const text = '{ "caf\\u00e9": 1 }';
+    const { root } = readJson(text);
+    if (root.kind !== "group") {
+        throw new Error("Text must hold a group.");
+    }
+    const { key, keySource, value } = root.fields[0];
+    const back = (renamed: JsonValue) => renameField(renamed, value.id, key, keySource);
+    expect(writeJson({ ...readJson(text), root: back(renameField(root, value.id, "bar")) })).toBe(text);
+});
+
 test("removes a field with its comments", () => {
     expect(editFile(SHOP, (root) => removeEntry(root, findValue(root, "price").id))).toBe(
         '{\n  "stock": 3,\n  "tags": ["a", "b", "c"]\n}\n',

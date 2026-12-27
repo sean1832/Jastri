@@ -5,52 +5,62 @@
 /* https://github.com/microsoft/vscode/tree/main/extensions/theme-defaults/themes */
 /* MIT License, Copyright (c) 2015 - present Microsoft Corporation */
 @theme {
-  /* page */
-  --color-background: light-dark(#ffffff, #121314);
-  --color-foreground: light-dark(#202020, #bfbfbf);
-  --color-muted: light-dark(#0000000c, #ffffff0c);
-  --color-muted-foreground: light-dark(#606060, #8c8c8c);
+    /* page */
+    --color-background: light-dark(#ffffff, #121314);
+    --color-foreground: light-dark(#202020, #bfbfbf);
+    --color-muted: light-dark(#0000000c, #ffffff0c);
+    --color-muted-foreground: light-dark(#606060, #8c8c8c);
+    --color-link: light-dark(#0069cc, #48a0c7);
 
-  /* hovered or selected */
-  --color-accent: light-dark(#00000014, #ffffff14);
-  --color-accent-foreground: light-dark(#202020, #ededed);
+    /* hovered or selected */
+    --color-accent: light-dark(#00000014, #ffffff14);
+    --color-accent-foreground: light-dark(#202020, #ededed);
 
-  /* menus, dialogs */
-  --color-popover: light-dark(#fafafd, #202122);
-  --color-popover-foreground: light-dark(#202020, #bfbfbf);
+    /* menus, dialogs */
+    --color-popover: light-dark(#fafafd, #202122);
+    --color-popover-foreground: light-dark(#202020, #bfbfbf);
 
-  /* buttons */
-  --color-primary: light-dark(#0069cc, #297aa0);
-  --color-primary-foreground: #ffffff;
-  --color-secondary: light-dark(#eaeaea, #242526);
-  --color-secondary-foreground: light-dark(#202020, #bfbfbf);
-  --color-destructive: light-dark(#ad0707, #f48771);
+    /* buttons */
+    --color-primary: light-dark(#0069cc, #297aa0);
+    --color-primary-foreground: #ffffff;
+    --color-secondary: light-dark(#eaeaea, transparent);
+    --color-secondary-border: light-dark(#eaeaea, #333536);
+    --color-secondary-foreground: light-dark(#202020, #bfbfbf);
+    --color-destructive: light-dark(#ad0707, #f48771);
+    --color-destructive-foreground: light-dark(#ffffff, #121314);
 
-  /* lines */
-  --color-border: light-dark(#e2e2e5, #2a2b2c);
-  --color-input: light-dark(#d8d8d8, #333536); /* box border */
-  --color-ring: light-dark(#0069cc, #3994bcb3); /* focus outline */
+    /* lines */
+    --color-border: light-dark(#e2e2e5, #2a2b2c);
+    --color-input: light-dark(#d8d8d8, #333536); /* box border */
+    --color-checkbox-border: light-dark(#868686, #707070);
+    --color-ring: light-dark(#0069cc, #3994bcb3); /* focus outline */
 
-  /* outline, side panel */
-  --color-sidebar: light-dark(#fafafd, #191a1b);
-  --color-sidebar-foreground: light-dark(#202020, #bfbfbf);
-  --color-sidebar-border: light-dark(#f0f1f2, #2a2b2c);
+    /* outline, side panel */
+    --color-sidebar: light-dark(#fafafd, #191a1b);
+    --color-sidebar-foreground: light-dark(#202020, #bfbfbf);
+    --color-sidebar-border: light-dark(#f0f1f2, #2a2b2c);
 
-  /* text */
-  --font-sans: "Segoe WPC", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-mono: Consolas, "SF Mono", Menlo, "Ubuntu Mono", monospace;
-  --text-sm: 13px; /* normal size in the app */
-  --text-sm--line-height: 1.4;
+    /* text */
+    --font-sans: "Segoe WPC", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --font-mono: Consolas, "SF Mono", Menlo, "Ubuntu Mono", monospace;
+    --text-sm: 13px; /* normal size in the app */
+    --text-sm--line-height: 1.4;
 }
 
 @layer base {
-  :root {
-    color-scheme: light dark; /* follow the system */
-  }
+    :root {
+        color-scheme: light dark; /* follow the system */
+    }
 
-  *,
-  ::before,
-  ::after {
-    border-color: var(--color-border);
-  }
+    *,
+    ::before,
+    ::after {
+        border-color: var(--color-border);
+    }
+
+    /* one focus look for everything */
+    :focus-visible {
+        outline: 1px solid var(--color-ring);
+        outline-offset: -1px;
+    }
 }

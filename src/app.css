@@ -1,5 +1,6 @@
-/* scan src only, docs mention class names too */
+/* scan src and index.html only, docs mention class names too */
 @import "tailwindcss" source("../src");
+@source "../index.html";
 
 /* colors from VS Code, themes Light 2026 and Dark 2026 */
 /* https://github.com/microsoft/vscode/tree/main/extensions/theme-defaults/themes */

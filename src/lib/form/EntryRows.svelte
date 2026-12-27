@@ -15,6 +15,7 @@
     import { buildFirstValue } from "./field-types";
     import type { FieldType } from "./field-types";
     import NameBox from "./NameBox.svelte";
+    import { findRowCommand } from "./row-shortcuts";
     import RowMenu from "./RowMenu.svelte";
     import ValueRow from "./ValueRow.svelte";
     import { buildVisit } from "./visit";
@@ -24,6 +25,9 @@
         container: GroupValue | ListValue;
         /** Ids of the open groups and lists. */
         openIds: SvelteSet<number>;
+        /** Id of the value in the selected row. Null when no row is selected. */
+        selectedId: number | null;
+        onSelect: (id: number) => void;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
     }
@@ -39,7 +43,7 @@
     const ROWS_STEP = 200; // more at once makes the page slow
     const CHEVRON_CLASS = "text-muted-foreground size-4 shrink-0 data-[open=true]:rotate-90";
 
-    let { container, openIds, onEdit }: Props = $props();
+    let { container, openIds, selectedId, onSelect, onEdit }: Props = $props();
 
     let shownCount = $state(ROWS_STEP);
     let addedCount = $state(0); // rows at the end that show even when rows before them do not
@@ -269,27 +273,37 @@
         if (event.isComposing) {
             return;
         }
-        const { key } = event;
-        if (key === "F2" && !isList) {
-            event.preventDefault();
-            void openName(value.id);
+        const command = findRowCommand(event);
+        if (command === null) {
+            runValueKey(event, value);
             return;
         }
-        if (key === "." && (event.ctrlKey || event.metaKey)) {
-            event.preventDefault();
-            toggleMenu(value.id);
-            return;
+        event.preventDefault();
+        switch (command) {
+            case "rename":
+                void openName(value.id);
+                break;
+            case "openMenu":
+                toggleMenu(value.id);
+                break;
+            case "moveUp":
+                void move(findIndex(value.id), -1);
+                break;
+            case "moveDown":
+                void move(findIndex(value.id), 1);
+                break;
+            default:
+                command satisfies never;
         }
-        if (event.altKey && (key === "ArrowUp" || key === "ArrowDown")) {
-            event.preventDefault();
-            void move(findIndex(value.id), key === "ArrowUp" ? -1 : 1);
-            return;
-        }
-        runValueKey(event, value);
     }
 
     function runValueKey(event: KeyboardEvent, value: JsonValue): void {
         const box = event.target;
+        if (box === event.currentTarget && event.key === "Enter") {
+            event.preventDefault();
+            void focusValue(value.id); // from the selected row into its box
+            return;
+        }
         const isInBox = box instanceof HTMLInputElement && box.id === `value-${value.id}`;
         if (!isInBox || entries.at(-1)?.value.id !== value.id) {
             return;
@@ -380,7 +394,13 @@
         <section>
             <div
                 role="presentation"
-                class="hover:bg-sidebar relative -mx-3.5 flex h-9 items-center border-t pr-3.5 whitespace-nowrap"
+                id={`row-${entry.value.id}`}
+                class={[
+                    "hover:bg-accent relative -mx-3.5 flex h-9 items-center border-t pr-3.5 whitespace-nowrap outline-none",
+                    selectedId === entry.value.id && "bg-muted",
+                ]}
+                tabindex="-1"
+                onfocusin={() => onSelect(entry.value.id)}
                 onkeydown={(event) => runRowKey(event, entry.value)}
             >
                 <!-- covers the heading, the name and the menu button lie on top -->
@@ -421,13 +441,17 @@
             {#if openIds.has(entry.value.id)}
                 <!-- guide line under the chevron, 17px per level -->
                 <div class="@container mb-3 ml-0.5 border-l pl-3.5">
-                    <EntryRows container={entry.value} {openIds} {onEdit} />
+                    <EntryRows container={entry.value} {openIds} {selectedId} {onSelect} {onEdit} />
                 </div>
             {/if}
         </section>
     {:else}
         <div
             role="presentation"
+            id={`row-${entry.value.id}`}
+            class="outline-none"
+            tabindex="-1"
+            onfocusin={() => onSelect(entry.value.id)}
             onkeydown={(event) => runRowKey(event, entry.value)}
             onfocusout={(event) => endNewItem(event, entry.value.id)}
         >
@@ -435,6 +459,7 @@
                 label={buildLabel(entry, toIndex(place))}
                 isItem={isList}
                 value={entry.value}
+                isSelected={selectedId === entry.value.id}
                 {onEdit}
                 onConvert={(newValue) => void convert(entry.value.id, newValue)}
                 addVisit={isList && newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}

@@ -14,6 +14,7 @@
         /** Whether the value is an item. Its label is then a plain number. */
         isItem: boolean;
         value: TextValue | NumberValue | BooleanValue | NullValue;
+        isSelected: boolean;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
         /** Receives the first value of the type picked for a null. */
@@ -26,7 +27,7 @@
         actions?: Snippet;
     }
 
-    let { label, isItem, value, onEdit, onConvert, addVisit, nameBox, actions }: Props = $props();
+    let { label, isItem, value, isSelected, onEdit, onConvert, addVisit, nameBox, actions }: Props = $props();
 
     let visit = 0;
     let isNumberVisited = $state(false);
@@ -58,7 +59,10 @@
 
 <!-- reaches past the text on both sides, so the hover color does not touch it -->
 <div
-    class="hover:bg-muted/50 focus-within:bg-muted -mx-3.5 grid grid-cols-[170px_minmax(0,1fr)_auto] gap-2.5 rounded-sm px-3.5 py-1"
+    class={[
+        "hover:bg-accent -mx-3.5 grid grid-cols-[170px_minmax(0,1fr)_auto] gap-2.5 rounded-sm px-3.5 py-1",
+        isSelected && "bg-muted",
+    ]}
 >
     {#if nameBox}
         <!-- the box border and padding stay left of the text column. A long name covers the value while in use -->

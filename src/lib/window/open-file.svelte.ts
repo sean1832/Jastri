@@ -32,6 +32,8 @@ export class OpenFile {
     isSaving = $state(false);
     /** Ids of the groups and lists that are open on screen. */
     readonly openIds = new SvelteSet<number>();
+    /** Id of the value in the selected row. Null when no row is selected. */
+    selectedId: number | null = $state(null);
 
     /**
      * @param json - Content to start from.
@@ -150,7 +152,8 @@ export class OpenFile {
         this.savedJson = json;
         this.place = { path, encoding, stamp };
         this.outsideChange = null;
-        this.openTopRows(); // values read again have new ids
+        this.selectedId = null; // values read again have new ids
+        this.openTopRows();
     }
 
     /** Look for changes that another program made on disk. */

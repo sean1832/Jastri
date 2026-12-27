@@ -248,6 +248,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - A list whose template holds only single values shows as a table.
 - A long list scrolls in its own area, with its Add button below.
 - Only the first part of a very long list is drawn, until the user asks for more.
+- A click anywhere in a row selects it. The row stays selected and takes the row shortcuts until another row is selected.
 - The side panel follows the selected field and never takes the focus.
 
 ## Look

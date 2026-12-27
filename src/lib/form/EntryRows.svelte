@@ -360,7 +360,7 @@
         <Button
             id={`menu-${entry.value.id}`}
             variant="ghost"
-            class="text-muted-foreground size-6.5 p-0"
+            class="text-muted-foreground relative size-6.5 p-0"
             title="More actions (Ctrl+.)"
             aria-label={`Actions for ${buildLabel(entry, toIndex(place))}`}
             aria-haspopup="menu"
@@ -380,37 +380,47 @@
         <section>
             <div
                 role="presentation"
-                class="hover:bg-sidebar -mx-3.5 flex h-9 items-center border-t pr-3.5 whitespace-nowrap"
+                class="hover:bg-sidebar relative -mx-3.5 flex h-9 items-center border-t pr-3.5 whitespace-nowrap"
                 onkeydown={(event) => runRowKey(event, entry.value)}
             >
-                {#if namingId === entry.value.id}
-                    <div class="flex flex-1 items-center gap-1.5 pl-1.5">
-                        <ChevronRightIcon class={CHEVRON_CLASS} data-open={openIds.has(entry.value.id)} />
-                        <div class="-ml-2 w-60">{@render nameBox()}</div>
-                    </div>
-                {:else}
-                    <button
-                        type="button"
-                        id={`heading-${entry.value.id}`}
-                        class="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 self-stretch pl-1.5 text-left"
-                        aria-expanded={openIds.has(entry.value.id)}
-                        onclick={() => toggle(entry.value.id)}
-                        ondblclick={() => void openName(entry.value.id)}
-                    >
-                        <ChevronRightIcon class={CHEVRON_CLASS} data-open={openIds.has(entry.value.id)} />
+                <!-- covers the heading, the name and the menu button lie on top -->
+                <button
+                    type="button"
+                    id={`heading-${entry.value.id}`}
+                    class="absolute inset-0 cursor-pointer"
+                    aria-label={`${buildLabel(entry, toIndex(place))}, ${buildSummary(entry.value, isList)}`}
+                    aria-expanded={openIds.has(entry.value.id)}
+                    onclick={() => toggle(entry.value.id)}
+                ></button>
+                <div class="pointer-events-none relative flex min-w-0 flex-1 items-center gap-1.5 pl-1.5">
+                    <ChevronRightIcon class={CHEVRON_CLASS} data-open={openIds.has(entry.value.id)} />
+                    {#if namingId === entry.value.id}
+                        <div class="pointer-events-auto -ml-2 min-w-60">{@render nameBox()}</div>
+                    {:else if isList}
                         <span class="text-accent-foreground truncate font-semibold">
                             {buildLabel(entry, toIndex(place))}
                         </span>
-                        <span class="text-muted-foreground ml-1 min-w-0 flex-1 truncate">
-                            {buildSummary(entry.value, isList)}
-                        </span>
-                    </button>
-                {/if}
+                    {:else}
+                        <!-- same size and place as the name box -->
+                        <button
+                            type="button"
+                            class="text-accent-foreground hover:border-input pointer-events-auto -ml-2 h-7 cursor-text truncate rounded-sm border border-transparent px-1.75 font-semibold"
+                            title="Rename (F2)"
+                            tabindex={-1}
+                            onclick={() => void openName(entry.value.id)}
+                        >
+                            {buildLabel(entry, toIndex(place))}
+                        </button>
+                    {/if}
+                    <span class="text-muted-foreground min-w-0 flex-1 truncate">
+                        {buildSummary(entry.value, isList)}
+                    </span>
+                </div>
                 {@render menuButton()}
             </div>
             {#if openIds.has(entry.value.id)}
                 <!-- guide line under the chevron, 17px per level -->
-                <div class="mb-3 ml-0.5 border-l pl-3.5">
+                <div class="@container mb-3 ml-0.5 border-l pl-3.5">
                     <EntryRows container={entry.value} {openIds} {onEdit} />
                 </div>
             {/if}

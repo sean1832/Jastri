@@ -61,8 +61,10 @@
     class="hover:bg-muted/50 focus-within:bg-muted -mx-3.5 grid grid-cols-[170px_minmax(0,1fr)_auto] gap-2.5 rounded-sm px-3.5 py-1"
 >
     {#if nameBox}
-        <!-- the box border and padding stay left of the text column -->
-        <div class="-ml-2">
+        <!-- the box border and padding stay left of the text column. A long name covers the value while in use -->
+        <div
+            class="relative -ml-2 focus-within:z-10 focus-within:w-max focus-within:max-w-[100cqw] focus-within:min-w-[calc(100%+8px)]"
+        >
             <label for={boxId} class="sr-only">{label}</label>
             {@render nameBox()}
         </div>

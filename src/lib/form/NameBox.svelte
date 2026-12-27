@@ -38,6 +38,7 @@
 
     // an undo changes the key, the typed text is then out of date
     const currentDraft = $derived(draft !== null && draft.key === field.key ? draft : null);
+    const shownName = $derived(currentDraft?.typed ?? field.key);
     const problem = $derived(currentDraft?.problem ?? null);
     const boxId = $derived(`name-${field.value.id}`);
 
@@ -114,11 +115,18 @@
     }
 </script>
 
-<div class="relative min-w-0">
+<div class="relative grid grid-cols-[minmax(0,1fr)]">
+    <!-- gives the box the width of its text, not every web view has field-sizing -->
+    <span
+        class="invisible col-start-1 row-start-1 h-7 overflow-hidden border pr-3 pl-1.75 font-semibold whitespace-pre"
+        aria-hidden="true"
+    >
+        {shownName}
+    </span>
     <Input
         id={boxId}
-        class="text-accent-foreground hover:border-input focus:bg-box aria-invalid:border-destructive border-transparent bg-transparent font-semibold text-ellipsis"
-        value={currentDraft?.typed ?? field.key}
+        class="text-accent-foreground hover:border-input focus:bg-box aria-invalid:border-destructive col-start-1 row-start-1 border-transparent bg-transparent font-semibold text-ellipsis"
+        value={shownName}
         placeholder={'""'}
         title={field.key}
         aria-label={`Name of ${field.key}`}

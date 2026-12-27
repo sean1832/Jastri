@@ -27,7 +27,8 @@
     }
 </script>
 
-<div class="mx-auto max-w-[900px] px-9.5 pt-6 pb-[45vh]">
+<!-- a container at every level, so a long name can take the width of its row -->
+<div class="@container mx-auto max-w-[900px] px-9.5 pt-6 pb-[45vh]">
     {#if root.kind === "group" || root.kind === "list"}
         <!-- another root is another file, start at its first rows -->
         {#key root.id}

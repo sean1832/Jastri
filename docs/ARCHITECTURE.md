@@ -232,6 +232,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 ## Form
 
 - The whole file is one page. Groups and lists open in place.
+- A box changes the document on every key. A number box keeps the last valid number until the typed text is one.
 - One guide line marks each open level. Width lost per level stays small, and no level draws a box.
 - An open heading stays at the top while its content scrolls. It shows its parents once they are out of view.
 - Every Add button opens a menu of field types. The chosen field appears in place, ready to name or fill.

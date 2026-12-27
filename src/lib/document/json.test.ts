@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { readJson, writeJson } from "./json";
+import { isNumberText, readJson, writeJson } from "./json";
 import type { JsonFile } from "./json";
 import { buildId } from "./value";
 import type { Field, JsonValue } from "./value";
@@ -159,3 +159,8 @@ function changeFields(file: JsonFile, change: (fields: readonly Field[]) => read
     }
     return { ...file, root: { ...file.root, fields: change(file.root.fields) } };
 }
+
+test("tells a JSON number from other text", () => {
+    const texts = ["0", "-1.50", "1e5", "", "-", "1.", ".5", "007", "1,000", "12 kg"];
+    expect(texts.filter((text) => isNumberText(text))).toEqual(["0", "-1.50", "1e5"]);
+});

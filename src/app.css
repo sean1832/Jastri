@@ -33,6 +33,8 @@
     /* lines */
     --color-border: light-dark(#e2e2e5, #2a2b2c);
     --color-input: light-dark(#d8d8d8, #333536); /* box border */
+    --color-box: light-dark(#ffffff, #191a1b); /* box background */
+    --color-checkbox: light-dark(#eaeaea, #242526);
     --color-checkbox-border: light-dark(#868686, #707070);
     --color-ring: light-dark(#0069cc, #3994bcb3); /* focus outline */
 

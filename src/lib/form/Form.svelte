@@ -1,0 +1,29 @@
+<script lang="ts">
+    import type { SvelteSet } from "svelte/reactivity";
+    import type { Edit } from "../document/edits";
+    import type { JsonValue } from "../document/value";
+    import EntryRows from "./EntryRows.svelte";
+    import ValueRow from "./ValueRow.svelte";
+
+    interface Props {
+        /** Root value of the file. */
+        root: JsonValue;
+        /** Ids of the open groups and lists. */
+        openIds: SvelteSet<number>;
+        /** Edits with the same visit are one undo step. */
+        onEdit: (edit: Edit, visit?: number) => void;
+    }
+
+    let { root, openIds, onEdit }: Props = $props();
+</script>
+
+<div class="mx-auto max-w-[900px] px-9.5 pt-6 pb-[45vh]">
+    {#if root.kind === "group" || root.kind === "list"}
+        <!-- another root is another file, start at its first rows -->
+        {#key root.id}
+            <EntryRows container={root} {openIds} {onEdit} />
+        {/key}
+    {:else}
+        <ValueRow label="Value" isItem={false} value={root} {onEdit} />
+    {/if}
+</div>

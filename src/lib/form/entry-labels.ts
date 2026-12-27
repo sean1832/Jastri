@@ -1,0 +1,86 @@
+import type { Entry, Field, GroupValue, JsonValue, ListValue } from "../document/value";
+
+const PREVIEW_FIELDS_MAX = 3;
+
+/**
+ * Name of a field or item, for showing on screen.
+ *
+ * @param entry - Field or item.
+ * @param index - Place in its group or list, from 0.
+ * @returns Key of a field. Title or number of an item.
+ */
+export function buildLabel(entry: Entry, index: number): string {
+    if ("key" in entry) {
+        return entry.key === "" ? '""' : entry.key; // JSON allows an empty key
+    }
+    const { value } = entry;
+    if (value.kind !== "group" && value.kind !== "list") {
+        return String(index + 1);
+    }
+    return findTitle(value) ?? `Item ${index + 1}`;
+}
+
+/**
+ * Short look at what a closed group or list holds.
+ *
+ * @param value - Group or list.
+ * @param isItem - Whether it is an item. The first values then tell the items of a list apart.
+ * @returns First values, or the number of fields or items.
+ */
+export function buildSummary(value: GroupValue | ListValue, isItem: boolean): string {
+    if (value.kind === "list") {
+        return buildCount(value.items.length, "item");
+    }
+    const preview = isItem ? buildPreview(value) : "";
+    return preview || buildCount(value.fields.length, "field");
+}
+
+function findTitle(value: GroupValue | ListValue): string | undefined {
+    if (value.kind === "list") {
+        return undefined;
+    }
+    const titleField = findTitleField(value);
+    return titleField && readSingleValue(titleField.value);
+}
+
+// first filled text, most items start with a name
+function findTitleField(group: GroupValue): Field | undefined {
+    return group.fields.find((field) => field.value.kind === "text" && field.value.text.trim() !== "");
+}
+
+function buildPreview(group: GroupValue): string {
+    const titleField = findTitleField(group); // already the label
+    const parts: string[] = [];
+    for (const field of group.fields) {
+        const text = readSingleValue(field.value);
+        if (field === titleField || text === undefined || text === "") {
+            continue;
+        }
+        parts.push(`${field.key}: ${text}`);
+        if (parts.length === PREVIEW_FIELDS_MAX) {
+            break;
+        }
+    }
+    return parts.join(", ");
+}
+
+// undefined for a group, a list, and null
+function readSingleValue(value: JsonValue): string | undefined {
+    switch (value.kind) {
+        case "text":
+        case "number":
+            return value.text;
+        case "boolean":
+            return String(value.isTrue);
+        case "null":
+        case "group":
+        case "list":
+            return undefined;
+        default:
+            return value satisfies never;
+    }
+}
+
+function buildCount(count: number, noun: string): string {
+    return count === 1 ? `1 ${noun}` : `${count} ${noun}s`;
+}

@@ -1,5 +1,8 @@
 <script lang="ts">
+    import Redo2Icon from "@lucide/svelte/icons/redo-2";
+    import Undo2Icon from "@lucide/svelte/icons/undo-2";
     import Button from "../controls/Button.svelte";
+    import Form from "../form/Form.svelte";
     import { writeJson } from "../document/json";
     import { SHORTCUT_KEY } from "./file-shortcuts";
     import type { OpenFile } from "./open-file.svelte";
@@ -51,6 +54,26 @@
             </h1>
         </div>
 
+        <Button
+            variant="ghost"
+            class="w-6.5 p-0"
+            title={`Undo (${SHORTCUT_KEY}+Z)`}
+            aria-label="Undo"
+            disabled={!file.canUndo}
+            onclick={() => file.undo()}
+        >
+            <Undo2Icon />
+        </Button>
+        <Button
+            variant="ghost"
+            class="w-6.5 p-0"
+            title={`Redo (${SHORTCUT_KEY}+Y)`}
+            aria-label="Redo"
+            disabled={!file.canRedo}
+            onclick={() => file.redo()}
+        >
+            <Redo2Icon />
+        </Button>
         <Button variant="ghost" title={`Save as another file (${SHORTCUT_KEY}+Shift+S)`} onclick={() => onSaveAs(file)}>
             Save as...
         </Button>
@@ -86,5 +109,11 @@
         </p>
     {/if}
 
-    <pre class="flex-1 overflow-auto p-4 font-mono">{writeJson(file.json)}</pre>
+    <main class="flex-1 overflow-auto">
+        <Form
+            root={file.json.root}
+            openIds={file.openIds}
+            onEdit={(edit, visit) => file.edit(edit(file.json.root), visit)}
+        />
+    </main>
 </div>

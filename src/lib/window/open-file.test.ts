@@ -3,8 +3,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import type { Stamp } from "../disk/text-file";
 import { replaceValue } from "../document/edits";
 import { JsonError, readJson, writeJson } from "../document/json";
-import { buildNewFile, readOpenFile } from "./open-file.svelte";
-import type { OpenFile } from "./open-file.svelte";
+import { buildNewFile, readOpenFile, OpenFile } from "./open-file.svelte";
 
 vi.stubGlobal("window", globalThis); // Tauri keeps its calls on window, which Node lacks
 afterEach(clearMocks);
@@ -31,6 +30,31 @@ test("starts a new file with an empty group and no place on disk", () => {
     expect(file.name).toBe("Untitled");
     expect(file.place).toBeNull();
     expect(writeJson(file.json)).toBe("{}\n");
+});
+
+test("opens the short groups and lists at the top of a file", () => {
+    const text = `{"seo": {"deep": {}}, "tags": [1], "long": [${"1,".repeat(50)}1], "title": "x"}`;
+    const file = new OpenFile(readJson(text), null);
+    const { root } = file.json;
+    const openKeys = root.kind === "group" ? root.fields.filter(({ value }) => file.openIds.has(value.id)) : [];
+
+    expect(openKeys.map(({ key }) => key)).toEqual(["seo", "tags"]);
+    expect(file.openIds.size).toBe(2); // not the group inside seo
+});
+
+test("undoes and redoes an edit", () => {
+    const file = new OpenFile(readJson("[1.0]"), null);
+    expect(file.canUndo).toBe(false);
+    editRoot(file, "[2]");
+
+    file.undo();
+    expect(writeJson(file.json)).toBe("[1.0]");
+    expect(file.isUnsaved).toBe(false);
+    expect([file.canUndo, file.canRedo]).toEqual([false, true]);
+
+    file.redo();
+    expect(writeJson(file.json)).toBe("[2]");
+    expect([file.canUndo, file.canRedo]).toEqual([true, false]);
 });
 
 // ============ saving ============

@@ -1,7 +1,10 @@
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, expect, test, vi } from "vitest";
-import { JsonError, writeJson } from "../document/json";
+import type { Stamp } from "../disk/text-file";
+import { replaceValue } from "../document/edits";
+import { JsonError, readJson, writeJson } from "../document/json";
 import { buildNewFile, readOpenFile } from "./open-file.svelte";
+import type { OpenFile } from "./open-file.svelte";
 
 vi.stubGlobal("window", globalThis); // Tauri keeps its calls on window, which Node lacks
 afterEach(clearMocks);
@@ -28,4 +31,172 @@ test("starts a new file with an empty group and no place on disk", () => {
     expect(file.name).toBe("Untitled");
     expect(file.place).toBeNull();
     expect(writeJson(file.json)).toBe("{}\n");
+});
+
+// ============ saving ============
+
+const PATH = "D:\\cafe\\menu.json";
+
+/** One file on a pretend disk, with the same rules as the Rust commands. */
+class PretendDisk {
+    text: string | null;
+    writeCount = 0;
+    private revision = 1;
+
+    constructor(text: string) {
+        this.text = text;
+        mockIPC((command, values) => this.answer(command, values as Record<string, unknown>));
+    }
+
+    changeOutside(text: string | null): void {
+        this.text = text;
+        this.revision += 1;
+    }
+
+    private get stamp(): Stamp {
+        return { modifiedMicroseconds: this.revision, sizeBytes: this.text?.length ?? 0 };
+    }
+
+    private answer(command: string, values: Record<string, unknown>): unknown {
+        const expectedStamp = values.expectedStamp as Stamp | null | undefined;
+        const isStampNeeded = command !== "write_text_file" || expectedStamp !== null;
+        if (this.text === null && isStampNeeded) {
+            throw { kind: "notFound" };
+        }
+        switch (command) {
+            case "read_text_file":
+                return { text: this.text, encoding: "utf16LittleEndian", stamp: this.stamp };
+            case "read_stamp":
+                return this.stamp;
+            case "write_text_file":
+                if (expectedStamp && expectedStamp.modifiedMicroseconds !== this.revision) {
+                    throw { kind: "changedOnDisk" };
+                }
+                expect(values.encoding).toBe("utf16LittleEndian");
+                this.changeOutside(values.text as string);
+                this.writeCount += 1;
+                return this.stamp;
+            default:
+                throw new Error(`unexpected command ${command}`);
+        }
+    }
+}
+
+function editRoot(file: OpenFile, text: string): void {
+    file.edit(replaceValue(file.json.root, file.json.root.id, readJson(text).root));
+}
+
+test("is unsaved from an edit until the save", async () => {
+    const disk = new PretendDisk("[1.0]\n");
+    const file = await readOpenFile(PATH);
+    expect(file.isUnsaved).toBe(false);
+
+    editRoot(file, "[2.0]");
+    expect(file.isUnsaved).toBe(true);
+
+    await file.save();
+    expect(file.isUnsaved).toBe(false);
+    expect(disk.text).toBe("[2.0]\n");
+});
+
+test("does not write a file with nothing to save", async () => {
+    const disk = new PretendDisk("[1]");
+    const file = await readOpenFile(PATH);
+    file.edit(file.json.root);
+
+    await file.save();
+
+    expect(disk.writeCount).toBe(0);
+});
+
+test("saves twice in a row without taking its own save for an outside change", async () => {
+    const disk = new PretendDisk("[1]");
+    const file = await readOpenFile(PATH);
+
+    editRoot(file, "[2]");
+    await file.save();
+    await file.checkDisk();
+    expect(file.outsideChange).toBeNull();
+
+    editRoot(file, "[3]");
+    await file.save();
+    expect(disk.text).toBe("[3]");
+});
+
+test("keeps an edit made during a save as unsaved", async () => {
+    const disk = new PretendDisk("[1]");
+    const file = await readOpenFile(PATH);
+    editRoot(file, "[2]");
+
+    const saving = file.save();
+    editRoot(file, "[3]");
+    await saving;
+
+    expect(disk.text).toBe("[2]");
+    expect(file.isUnsaved).toBe(true);
+});
+
+test("refuses to save over an outside change, until told to replace it", async () => {
+    const disk = new PretendDisk("[1]");
+    const file = await readOpenFile(PATH);
+    editRoot(file, "[2]");
+    disk.changeOutside("[9]");
+
+    await expect(file.save()).rejects.toMatchObject({ kind: "changedOnDisk" });
+    expect(disk.text).toBe("[9]");
+    expect(file.isUnsaved).toBe(true);
+    expect(file.isSaving).toBe(false);
+
+    await file.saveAs(PATH);
+    expect(disk.text).toBe("[2]");
+});
+
+test("notices an outside change and reloads it", async () => {
+    const disk = new PretendDisk("[1]");
+    const file = await readOpenFile(PATH);
+    disk.changeOutside("[9]");
+
+    await file.checkDisk();
+    expect(file.outsideChange).toBe("changed");
+
+    await file.reload();
+    expect(writeJson(file.json)).toBe("[9]");
+    expect(file.outsideChange).toBeNull();
+    expect(file.isUnsaved).toBe(false);
+});
+
+test("keeps the open content when the changed file is not JSON", async () => {
+    const disk = new PretendDisk("[1]");
+    const file = await readOpenFile(PATH);
+    disk.changeOutside("[9");
+
+    await expect(file.reload()).rejects.toThrow(JsonError);
+    expect(writeJson(file.json)).toBe("[1]");
+});
+
+test("notices a deleted file and puts it back on save", async () => {
+    const disk = new PretendDisk("[1]");
+    const file = await readOpenFile(PATH);
+    disk.changeOutside(null);
+
+    await file.checkDisk();
+    expect(file.outsideChange).toBe("missing");
+
+    await file.save();
+    expect(disk.text).toBe("[1]");
+    expect(file.outsideChange).toBeNull();
+});
+
+test("gives a new file its place on the first save", async () => {
+    mockIPC((command, values) => {
+        expect(command).toBe("write_text_file");
+        expect(values).toEqual({ path: PATH, text: "{}\n", encoding: "utf8", expectedStamp: null });
+        return stamp;
+    });
+    const file = buildNewFile();
+
+    await file.saveAs(PATH);
+
+    expect(file.name).toBe("menu.json");
+    expect(file.canSave).toBe(false);
 });

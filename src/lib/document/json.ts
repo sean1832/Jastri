@@ -6,6 +6,7 @@ const DEPTH_MAX = 500;
 const WHITESPACE = /[ \t\r\n]*/y;
 const LINE_COMMENT = /\/\/[^\r\n]*/y;
 const NUMBER = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
+const ONLY_A_NUMBER = new RegExp(`^(?:${NUMBER.source})$`);
 
 // spaces and comments up to a line break
 const REST_OF_LINE = /^(?:[ \t]|\/\*(?:[^*\r\n]|\*(?!\/))*\*\/)*(?:\/\/[^\r\n]*)?(?=[\r\n])/;
@@ -49,6 +50,16 @@ export function writeJson(file: JsonFile): string {
         isOneLine: false,
     };
     return file.before + writeValue(file.root, place) + file.after;
+}
+
+/**
+ * Whether a text is a number that JSON allows. `007`, `.5`, and `1,000` are not.
+ *
+ * @param text - Text without spaces around it.
+ * @returns True for a JSON number.
+ */
+export function isNumberText(text: string): boolean {
+    return ONLY_A_NUMBER.test(text);
 }
 
 // ==========================

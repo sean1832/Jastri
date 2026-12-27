@@ -3,6 +3,9 @@ import type { Entry, GroupValue, JsonValue, ListValue } from "./value";
 // Every edit takes the root and returns a new one, which shares all unchanged parts.
 // An edit with nothing to change returns the root it was given.
 
+/** One change to a document. Takes the root and returns the new one. */
+export type Edit = (root: JsonValue) => JsonValue;
+
 type ChangeEntries = <E extends Entry>(entries: readonly E[]) => readonly E[];
 
 /**

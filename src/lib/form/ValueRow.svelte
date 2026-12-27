@@ -1,32 +1,85 @@
+<script lang="ts" module>
+    let lastVisit = 0;
+</script>
+
 <script lang="ts">
-    import type { BooleanValue, NullValue, NumberValue, TextValue } from "../document/value";
+    import Checkbox from "../controls/Checkbox.svelte";
+    import { replaceValue } from "../document/edits";
+    import type { Edit } from "../document/edits";
+    import type { BooleanValue, JsonValue, NullValue, NumberValue, TextValue } from "../document/value";
+    import NumberBox from "./NumberBox.svelte";
+    import TextBox from "./TextBox.svelte";
 
     interface Props {
         label: string;
+        /** Whether the value is an item. Its label is then a plain number. */
         isItem: boolean;
         value: TextValue | NumberValue | BooleanValue | NullValue;
+        /** Edits with the same visit are one undo step. */
+        onEdit: (edit: Edit, visit?: number) => void;
     }
 
-    let { label, isItem, value }: Props = $props();
+    let { label, isItem, value, onEdit }: Props = $props();
+
+    let visit = 0;
+    let isNumberVisited = $state(false);
+
+    const boxId = $derived(`value-${value.id}`);
+    // a cleared number is null, its box stays until the user leaves
+    const isNumber = $derived(value.kind === "number" || (value.kind === "null" && isNumberVisited));
+
+    function startVisit(): void {
+        lastVisit += 1;
+        visit = lastVisit;
+        isNumberVisited = isNumber;
+    }
+
+    function endVisit(event: FocusEvent): void {
+        if (document.activeElement !== event.target) {
+            isNumberVisited = false; // still active when only the window lost the focus
+        }
+    }
+
+    function replace(newValue: JsonValue, editVisit?: number): void {
+        onEdit((root) => replaceValue(root, value.id, newValue), editVisit);
+    }
+
+    function replaceNumber(text: string): void {
+        const { id } = value;
+        replace(text === "" ? { kind: "null", id } : { kind: "number", id, text }, visit);
+    }
 </script>
 
 <!-- reaches past the text on both sides, so the hover color does not touch it -->
-<div class="hover:bg-muted -mx-3.5 grid grid-cols-[170px_minmax(0,1fr)] gap-2.5 rounded-sm px-3.5 py-1">
-    <span
+<div
+    class="hover:bg-muted/50 focus-within:bg-muted -mx-3.5 grid grid-cols-[170px_minmax(0,1fr)] gap-2.5 rounded-sm px-3.5 py-1"
+>
+    <label
+        for={boxId}
         class={[
-            "flex min-h-7 items-center wrap-anywhere",
+            "flex min-h-7 items-center self-start wrap-anywhere",
             isItem ? "text-muted-foreground" : "text-accent-foreground font-semibold",
         ]}
     >
         {label}
-    </span>
-    <span class="flex min-h-7 items-center wrap-anywhere whitespace-pre-wrap">
-        {#if value.kind === "null"}
-            <span class="text-muted-foreground font-mono text-xs">null</span>
+    </label>
+    <div class="grid min-h-7 content-center gap-1" onfocusin={startVisit} onfocusout={endVisit}>
+        {#if isNumber}
+            <NumberBox id={boxId} {label} text={value.kind === "number" ? value.text : ""} onInput={replaceNumber} />
+        {:else if value.kind === "text"}
+            <TextBox
+                id={boxId}
+                text={value.text}
+                onInput={(text) => replace({ kind: "text", id: value.id, text }, visit)}
+            />
         {:else if value.kind === "boolean"}
-            {value.isTrue}
+            <Checkbox
+                id={boxId}
+                checked={value.isTrue}
+                onchange={(event) => replace({ kind: "boolean", id: value.id, isTrue: event.currentTarget.checked })}
+            />
         {:else}
-            {value.text}
+            <span class="text-muted-foreground font-mono text-xs">null</span>
         {/if}
-    </span>
+    </div>
 </div>

@@ -1,6 +1,7 @@
 <script lang="ts">
     import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
     import type { SvelteSet } from "svelte/reactivity";
+    import type { Edit } from "../document/edits";
     import type { Entry, GroupValue, ListValue } from "../document/value";
     import { buildLabel, buildSummary } from "./entry-labels";
     import EntryRows from "./EntryRows.svelte"; // groups and lists nest
@@ -11,11 +12,13 @@
         container: GroupValue | ListValue;
         /** Ids of the open groups and lists. */
         openIds: SvelteSet<number>;
+        /** Edits with the same visit are one undo step. */
+        onEdit: (edit: Edit, visit?: number) => void;
     }
 
     const ROWS_STEP = 200; // more at once makes the page slow
 
-    let { container, openIds }: Props = $props();
+    let { container, openIds, onEdit }: Props = $props();
 
     let shownCount = $state(ROWS_STEP);
 
@@ -52,12 +55,12 @@
             {#if openIds.has(entry.value.id)}
                 <!-- guide line under the chevron, 17px per level -->
                 <div class="mb-3 ml-0.5 border-l pl-3.5">
-                    <EntryRows container={entry.value} {openIds} />
+                    <EntryRows container={entry.value} {openIds} {onEdit} />
                 </div>
             {/if}
         </section>
     {:else}
-        <ValueRow label={buildLabel(entry, index)} isItem={isList} value={entry.value} />
+        <ValueRow label={buildLabel(entry, index)} isItem={isList} value={entry.value} {onEdit} />
     {/if}
 {:else}
     <p class="text-muted-foreground py-1.5 text-xs">{isList ? "No items yet." : "No fields yet."}</p>

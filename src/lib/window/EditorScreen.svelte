@@ -88,6 +88,10 @@
     {/if}
 
     <main class="flex-1 overflow-auto">
-        <Form root={file.json.root} openIds={file.openIds} />
+        <Form
+            root={file.json.root}
+            openIds={file.openIds}
+            onEdit={(edit, visit) => file.edit(edit(file.json.root), visit)}
+        />
     </main>
 </div>

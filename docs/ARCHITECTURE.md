@@ -249,7 +249,8 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - A long list scrolls in its own area, with its Add button below.
 - Only the first part of a very long list is drawn, until the user asks for more.
 - A click anywhere in a row selects it. The row stays selected and takes the row shortcuts until another row or an Add button is.
-- The up and down arrows move the selection through the rows and Add buttons on screen. Enter or Space opens or closes a group or list, and goes into the box of a single value. Escape leaves the box.
+- The up and down arrows move the selection through the rows and Add buttons on screen. Enter or Space opens or closes a group or list, and goes into the box of a single value.
+- On a selected row, left goes to the name and right to the content. Escape leaves either box for the row.
 - The side panel follows the selected field and never takes the focus.
 
 ## Look

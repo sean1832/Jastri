@@ -16,10 +16,10 @@
         onEdit: (edit: Edit, visit?: number) => void;
         /** Visit that added the field. Naming it is then part of the same undo step. */
         addVisit?: number;
-        /** The user pressed Enter, or Escape without an `onCancel`. */
+        /** The user pressed Enter. */
         onDone: () => void;
-        /** The user pressed Escape. */
-        onCancel?: () => void;
+        /** The user pressed Escape. The name is back as it was. */
+        onCancel: () => void;
         /** The box lost the focus or went away. */
         onLeave?: () => void;
     }
@@ -102,12 +102,10 @@
             return;
         }
         event.preventDefault();
-        if (event.key === "Escape" && onCancel) {
-            onCancel();
-            return;
-        }
         if (event.key === "Escape") {
             restore();
+            onCancel();
+            return;
         }
         if (problem === null) {
             onDone();

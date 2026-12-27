@@ -156,6 +156,15 @@
         void openName(value.id);
     }
 
+    async function cancelName(id: number): Promise<void> {
+        if (newEntry?.value.id === id) {
+            await cancelNewEntry();
+            return;
+        }
+        namingId = null;
+        await focusFirst(`row-${id}`);
+    }
+
     // leaves no undo step behind
     async function cancelNewEntry(): Promise<void> {
         if (newEntry === null) {
@@ -304,7 +313,15 @@
             activate(event, value);
             return;
         }
-        if (!(box instanceof HTMLElement) || box.id !== `value-${value.id}`) {
+        if (!(box instanceof HTMLElement)) {
+            return;
+        }
+        const isOnRow = box === row || box.id === `heading-${value.id}`;
+        if (isOnRow && (key === "ArrowLeft" || key === "ArrowRight")) {
+            runSideArrow(event, value);
+            return;
+        }
+        if (box.id !== `value-${value.id}`) {
             return;
         }
         const isNewItem = isList && newEntry?.value.id === value.id && !newEntry.isFilled;
@@ -329,6 +346,23 @@
             return;
         }
         continueAfter(value, isBlankItem);
+    }
+
+    // left to the name, right to the content
+    function runSideArrow(event: KeyboardEvent, value: JsonValue): void {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+            return;
+        }
+        event.preventDefault();
+        if (event.key === "ArrowLeft") {
+            void openName(value.id);
+            return;
+        }
+        if (value.kind === "group" || value.kind === "list") {
+            openIds.add(value.id);
+            return;
+        }
+        void focusValue(value.id);
     }
 
     // opens or closes a group or list, goes into the box of a single value
@@ -382,7 +416,7 @@
                 {onEdit}
                 addVisit={newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
                 onDone={() => void leaveName(entry.value.id)}
-                onCancel={newEntry?.value.id === entry.value.id ? () => void cancelNewEntry() : undefined}
+                onCancel={() => void cancelName(entry.value.id)}
                 onLeave={endNaming}
             />
         {/if}

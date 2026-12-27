@@ -21,6 +21,8 @@
         onEdit: (edit: Edit, visit?: number) => void;
     }
 
+    const ROW_KEYS = ["Enter", " ", "ArrowLeft", "ArrowRight"];
+
     let { root, openIds, selectedId, onSelect, onEdit }: Props = $props();
 
     let form: HTMLElement;
@@ -76,8 +78,8 @@
 
     // the selected row takes its keys while the focus is elsewhere, such as on the Undo button
     function runSelectedRowKey(event: KeyboardEvent, target: Element): void {
-        const isActivation = target === document.body && (event.key === "Enter" || event.key === " ");
-        if (!isActivation && findRowCommand(event) === null) {
+        const isRowKey = target === document.body && ROW_KEYS.includes(event.key);
+        if (!isRowKey && findRowCommand(event) === null) {
             return;
         }
         const row = document.getElementById(`row-${selectedId}`);
@@ -86,8 +88,8 @@
         }
         event.preventDefault();
         row.focus();
-        const { key, altKey, ctrlKey, metaKey } = event;
-        row.dispatchEvent(new KeyboardEvent("keydown", { key, altKey, ctrlKey, metaKey, bubbles: true }));
+        const { key, altKey, ctrlKey, metaKey, shiftKey } = event;
+        row.dispatchEvent(new KeyboardEvent("keydown", { key, altKey, ctrlKey, metaKey, shiftKey, bubbles: true }));
     }
 </script>
 

@@ -44,8 +44,11 @@
     /* text */
     --font-sans: "Segoe WPC", "Segoe UI", system-ui, -apple-system, sans-serif;
     --font-mono: Consolas, "SF Mono", Menlo, "Ubuntu Mono", monospace;
+    /* names used as in shadcn, sizes from VS Code. xs (12px) and lg (18px) stay as in Tailwind */
     --text-sm: 13px; /* normal size in the app */
     --text-sm--line-height: 1.4;
+    --text-base: 15px;
+    --text-base--line-height: 1.4;
 }
 
 @layer base {

@@ -96,10 +96,19 @@ One verb has one meaning:
 - Tailwind classes in the markup.
 - Start with a theme colour, such as `bg-sidebar`. It follows light and dark by itself.
 - A palette colour, such as `bg-blue-500`, is for a deliberate exception. Give it a `dark:` pair when it needs one.
+- Text uses one of the four sizes below. No sizes in brackets, such as `text-[15px]`.
+- Emphasis is `font-semibold`. `font-medium` looks like normal text in Segoe UI, the Windows font.
 - A component in `controls/` takes a `class` prop. `tailwind-merge` lets the passed class win over the default.
 - Repeated markup becomes a component. `@apply` is not used.
 - A `<style>` block is for what Tailwind says badly, such as pinned headings.
 - Every control works with the keyboard and has a name for screen readers.
+
+| Text size | Pixels | Use |
+| --- | --- | --- |
+| `text-xs` | 12 | Buttons, menu headings, tooltips, status bar |
+| `text-sm` | 13 | Everything else. Set on the page, so it needs no class |
+| `text-base` | 15 | Title of a dialog or box |
+| `text-lg` | 18 | Heading of a page or section |
 
 ## Rust
 

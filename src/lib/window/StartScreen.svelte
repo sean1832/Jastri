@@ -33,13 +33,13 @@
         ]}
         onclick={onChoose}
     >
-        <span class="text-link text-[15px] font-semibold">Open a JSON file</span>
+        <span class="text-link text-base font-semibold">Open a JSON file</span>
         <span class="text-muted-foreground">Click to choose one, or drop it here</span>
     </button>
 
     <section>
         <div class="mb-2 flex items-center justify-between">
-            <h2 class="text-[18px]">Recent files</h2>
+            <h2 class="text-lg">Recent files</h2>
             <!--New File Button-->
             <Button onclick={onNew}><PlusIcon />New file</Button>
         </div>

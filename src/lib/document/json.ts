@@ -1,6 +1,6 @@
 import { readIndentation } from "./indentation";
 import { buildId } from "./value";
-import type { BracketSpacing, EntrySpacing, Field, Item, JsonValue } from "./value";
+import type { BracketSpacing, Entry, EntrySpacing, Field, JsonValue } from "./value";
 
 const DEPTH_MAX = 500;
 const WHITESPACE = /[ \t\r\n]*/y;
@@ -240,7 +240,7 @@ function findRestOfLine(gap: string): string {
 // ==========================
 // writer
 // ==========================
-type Entry = Field | Item;
+
 
 // where a value is written
 interface Place {

@@ -48,6 +48,9 @@ export interface Item {
     readonly spacing?: EntrySpacing;
 }
 
+/** A field of a group or an item of a list. */
+export type Entry = Field | Item;
+
 /** The original spaces, line breaks, and comments around a field or item. */
 export interface EntrySpacing {
     readonly before: string;

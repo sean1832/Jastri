@@ -6,7 +6,7 @@ export interface TextValue {
     readonly source?: string; // original quoted text, when its escapes are unusual
 }
 
-/** A number, held as written so that `1.0` as long ids stay exact. */
+/** A number, held as written so that `1.0` and long ids stay exact. */
 export interface NumberValue {
     readonly kind: "number";
     readonly id: number;
@@ -76,6 +76,7 @@ export interface Field {
     readonly value: JsonValue;
     readonly spacing?: EntrySpacing;
 }
+
 let lastId = 0;
 
 /** Returns an id that no other value has. */

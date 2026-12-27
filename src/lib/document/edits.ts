@@ -5,7 +5,7 @@ import type { Entry, GroupValue, JsonValue, ListValue } from "./value";
 
 type ChangeEntries = <E extends Entry>(entries: readonly E[]) => readonly E[];
 
-/** Replaces a value and keeps its id, key, and place. */
+/** Replaces a value and keeps its id, key, and place. Pass a duplicate through `copyValue` first. */
 export function replaceValue(root: JsonValue, id: number, newValue: JsonValue): JsonValue {
     return changeValue(root, id, () => ({ ...newValue, id }));
 }

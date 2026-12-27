@@ -128,6 +128,16 @@ test("gives new groups and lists the indentation and line ending of the file", (
     );
 });
 
+test("spreads a new group over several lines when the groups beside it are", () => {
+    const file = readJson('[{\n  "a": 1\n}, {\n  "a": 2\n}]');
+    if (file.root.kind !== "list") {
+        throw new Error("The root must be a list.");
+    }
+    const newGroup: JsonValue = { kind: "group", id: buildId(), fields: [{ key: "a", value: buildNumber("3") }] };
+    const root = { ...file.root, items: [...file.root.items, { value: newGroup }] };
+    expect(writeJson({ ...file, root })).toBe('[{\n  "a": 1\n}, {\n  "a": 2\n}, {\n  "a": 3\n}]');
+});
+
 test("opens up an empty group when it gets a field", () => {
     const file = readJson("{}");
     expect(writeJson(changeFields(file, () => [{ key: "a", value: buildNumber("1") }]))).toBe('{\n  "a": 1\n}');

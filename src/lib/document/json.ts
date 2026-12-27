@@ -272,6 +272,8 @@ function writeValue(value: JsonValue, place: Place): string {
 // everything between the brackets
 function writeEntries(entries: readonly Entry[], spacing: BracketSpacing | undefined, outer: Place): string {
     const inner = resolveInnerPlace(entries, outer);
+    // [{ may open on one line while the group itself spans several
+    const isValueOneLine = inner.isOneLine && !entries.some((entry) => hasLineBreak(entry.value));
     let text = "";
     let restOfLine = spacing?.afterOpening ?? "";
 
@@ -283,7 +285,7 @@ function writeEntries(entries: readonly Entry[], spacing: BracketSpacing | undef
             text += entry.colon ?? buildColon(entries);
         }
         const indentation = findIndentation(before) ?? inner.indentation;
-        text += writeValue(entry.value, { ...inner, indentation });
+        text += writeValue(entry.value, { ...inner, indentation, isOneLine: isValueOneLine });
         text += entry.spacing?.beforeComma ?? "";
         if (index < entries.length - 1 || spacing?.hasTrailingComma) {
             text += ",";
@@ -343,6 +345,20 @@ function resolveBeforeClosing(
         return original; // comment or line break
     }
     return outer.lineEnding + outer.indentation;
+}
+
+// whether a group or list spans several lines
+function hasLineBreak(value: JsonValue): boolean {
+    let entries: readonly Entry[] = [];
+    if (value.kind === "group") {
+        entries = value.fields;
+    }
+    if (value.kind === "list") {
+        entries = value.items;
+    }
+    return entries.some((entry) => {
+        return findIndentation(entry.spacing?.before ?? "") !== undefined || hasLineBreak(entry.value);
+    });
 }
 
 function hasOriginalEntry(entries: readonly Entry[]): boolean {

@@ -1,5 +1,5 @@
 import { defineConfig } from "vitest/config";
-import { sveltekit } from "@sveltejs/kit/vite";
+import { svelte } from "@sveltejs/vite-plugin-svelte";
 import tailwindcss from "@tailwindcss/vite";
 // @ts-expect-error type error without @types/node package
 import process from "node:process";
@@ -7,7 +7,8 @@ const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
 export default defineConfig(() => ({
-  plugins: [tailwindcss(), sveltekit()],
+  plugins: [tailwindcss(), svelte()],
+  build: { outDir: "build" }, // tauri.conf.json reads this folder
 
   test:{
     include: ["src/**/*.test.ts"], // only in src folder

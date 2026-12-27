@@ -8,7 +8,7 @@
     import Menu from "../controls/Menu.svelte";
     import type { MenuItem, Submenu } from "../controls/Menu.svelte";
     import type { JsonValue } from "../document/value";
-    import { FIELD_TYPES, convertValue } from "./field-types";
+    import { buildTypeItems } from "./type-items";
 
     interface Props {
         /** Button the menu hangs from. The menu is open while there is one. */
@@ -32,7 +32,11 @@
 
     const groups = $derived.by((): (MenuItem | Submenu)[][] => {
         const rename: MenuItem = { label: "Rename", icon: PencilIcon, hint: "F2", onSelect: props.onRename };
-        const changeType: Submenu = { label: "Change type", icon: ShapesIcon, items: buildTypeItems(props.value) };
+        const changeType: Submenu = {
+            label: "Change type",
+            icon: ShapesIcon,
+            items: buildTypeItems(props.value, props.onConvert),
+        };
         return [
             props.isItem ? [changeType] : [rename, changeType],
             [
@@ -55,17 +59,6 @@
             [{ label: "Remove", icon: Trash2Icon, isDestructive: true, onSelect: props.onRemove }],
         ];
     });
-
-    function buildTypeItems(value: JsonValue): MenuItem[] {
-        const looks = FIELD_TYPES.filter(({ type }) => type !== value.kind);
-        return looks.map(({ type, label, icon }) => {
-            const newValue = convertValue(value, type);
-            if (newValue === null) {
-                return { label, icon, hint: "Would lose data", isDisabled: true, onSelect: () => {} };
-            }
-            return { label, icon, onSelect: () => props.onConvert(newValue) };
-        });
-    }
 </script>
 
 <Menu anchor={props.anchor} {groups} onClose={props.onClose} />

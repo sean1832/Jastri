@@ -242,6 +242,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - Adding an item and filling it in is one undo step.
 - Pasted JSON takes the indentation of the file. Its comments are left out.
 - The type of a value changes only when no data is lost. Other types are off in the menu.
+- A null shows as a button that opens the list of types.
 - The rows of a group or list share one row menu, so a long list stays quick to draw.
 - A list puts its item type, or the type of its last item, first in that menu.
 - A list whose template holds only single values shows as a table.

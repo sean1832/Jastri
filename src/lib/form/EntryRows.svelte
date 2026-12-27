@@ -226,11 +226,15 @@
             await focusFirst(`add-${value.id}`);
             return;
         }
-        await focusFirst(`value-${value.id}`, `heading-${value.id}`, `add-${container.id}`);
+        if (value.kind === "null") {
+            await focusFirst(`add-${container.id}`);
+            return;
+        }
+        await focusValue(value.id);
     }
 
     async function focusValue(id: number): Promise<void> {
-        await focusFirst(`value-${id}`, `heading-${id}`, `menu-${id}`);
+        await focusFirst(`value-${id}`, `heading-${id}`);
     }
 
     // first element on screen among the ids, with its text selected as Tab does
@@ -361,7 +365,7 @@
             aria-label={`Actions for ${buildLabel(entry, toIndex(place))}`}
             aria-haspopup="menu"
             aria-expanded={menuAnchor !== null && menuId === entry.value.id}
-            tabindex={entry.value.kind === "null" ? 0 : -1}
+            tabindex={-1}
             onclick={() => toggleMenu(entry.value.id)}
         >
             <EllipsisIcon />
@@ -422,6 +426,7 @@
                 isItem={isList}
                 value={entry.value}
                 {onEdit}
+                onConvert={(newValue) => void convert(entry.value.id, newValue)}
                 addVisit={isList && newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
                 nameBox={isList ? undefined : nameBox}
                 actions={menuButton}

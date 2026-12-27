@@ -4,6 +4,7 @@
     import { replaceValue } from "../document/edits";
     import type { Edit } from "../document/edits";
     import type { BooleanValue, JsonValue, NullValue, NumberValue, TextValue } from "../document/value";
+    import NullButton from "./NullButton.svelte";
     import NumberBox from "./NumberBox.svelte";
     import TextBox from "./TextBox.svelte";
     import { buildVisit } from "./visit";
@@ -15,6 +16,8 @@
         value: TextValue | NumberValue | BooleanValue | NullValue;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
+        /** Receives the first value of the type picked for a null. */
+        onConvert: (newValue: JsonValue) => void;
         /** Visit that added the item. Filling it in is then part of the same undo step. */
         addVisit?: number;
         /** Box that renames the field. The label shows without it. */
@@ -23,7 +26,7 @@
         actions?: Snippet;
     }
 
-    let { label, isItem, value, onEdit, addVisit, nameBox, actions }: Props = $props();
+    let { label, isItem, value, onEdit, onConvert, addVisit, nameBox, actions }: Props = $props();
 
     let visit = 0;
     let isNumberVisited = $state(false);
@@ -89,8 +92,8 @@
                 checked={value.isTrue}
                 onchange={(event) => replace({ kind: "boolean", id: value.id, isTrue: event.currentTarget.checked })}
             />
-        {:else}
-            <span class="text-muted-foreground font-mono text-xs">null</span>
+        {:else if value.kind === "null"}
+            <NullButton id={boxId} {value} {onConvert} />
         {/if}
     </div>
     {@render actions?.()}

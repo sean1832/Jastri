@@ -251,6 +251,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - A click anywhere in a row selects it. The row stays selected and takes the row shortcuts until another row or an Add button is.
 - The up and down arrows move the selection through the rows and Add buttons on screen. Enter or Space opens or closes a group or list, and goes into the box of a single value.
 - On a selected row, left goes to the name and right to the content. Escape leaves either box for the row.
+- Del removes the selected row and selects the next one. It does not ask, since undo brings the row back.
 - The side panel follows the selected field and never takes the focus.
 
 ## Look

@@ -214,15 +214,12 @@
     async function remove(index: number): Promise<void> {
         const { id } = entries[index].value;
         const neighbor = entries.at(index + 1) ?? entries[index - 1];
-        if (index >= shownCount + hiddenCount) {
-            addedCount = Math.max(0, addedCount - 1);
-        }
         onEdit((root) => removeEntry(root, id));
         if (neighbor === undefined) {
             await focusFirst(`add-${container.id}`);
             return;
         }
-        await focusValue(neighbor.value.id);
+        await focusFirst(`row-${neighbor.value.id}`);
     }
 
     function toggleMenu(id: number): void {
@@ -319,6 +316,13 @@
         const isOnRow = box === row || box.id === `heading-${value.id}`;
         if (isOnRow && (key === "ArrowLeft" || key === "ArrowRight")) {
             runSideArrow(event, value);
+            return;
+        }
+        if (isOnRow && key === "Delete" && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
+            event.preventDefault();
+            if (!event.repeat) {
+                void remove(findIndex(value.id)); // a held key would clear the whole group
+            }
             return;
         }
         if (box.id !== `value-${value.id}`) {

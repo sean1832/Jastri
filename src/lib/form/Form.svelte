@@ -21,7 +21,7 @@
         onEdit: (edit: Edit, visit?: number) => void;
     }
 
-    const ROW_KEYS = ["Enter", " ", "ArrowLeft", "ArrowRight"];
+    const ROW_KEYS = ["Enter", " ", "ArrowLeft", "ArrowRight", "Delete"];
 
     let { root, openIds, selectedId, onSelect, onEdit }: Props = $props();
 

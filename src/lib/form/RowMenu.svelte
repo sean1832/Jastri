@@ -56,7 +56,7 @@
                     onSelect: () => props.onMove(1),
                 },
             ],
-            [{ label: "Remove", icon: Trash2Icon, isDestructive: true, onSelect: props.onRemove }],
+            [{ label: "Remove", icon: Trash2Icon, hint: "Del", isDestructive: true, onSelect: props.onRemove }],
         ];
     });
 </script>

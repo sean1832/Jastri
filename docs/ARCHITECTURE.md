@@ -238,6 +238,8 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - Every Add button opens a menu of field types. The chosen field appears in place, ready to name or fill.
 - A new number starts at 0. A null there would lose the type the user picked.
 - Adding a field and naming it is one undo step. Escape on the first name takes the field back.
+- Enter in the last item of a list adds another of its type. Enter in a new item with nothing typed takes it back and ends the run.
+- Adding an item and filling it in is one undo step.
 - A list puts its item type, or the type of its last item, first in that menu.
 - A list whose template holds only single values shows as a table.
 - A long list scrolls in its own area, with its Add button below.

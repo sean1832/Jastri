@@ -24,9 +24,9 @@
         onEdit: (edit: Edit, visit?: number) => void;
     }
 
-    /** A field that was just added and has no name yet. */
-    interface NewField {
-        readonly id: number;
+    /** A field without its own name yet, or an item the user has not left yet. */
+    interface NewEntry {
+        readonly value: JsonValue; // as added
         readonly visit: number;
         readonly rootBefore: JsonValue;
     }
@@ -39,7 +39,7 @@
     let shownCount = $state(ROWS_STEP);
     let addedCount = $state(0); // rows at the end that show even when rows before them do not
     let namingId = $state<number | null>(null); // group or list whose name is a box
-    let newField = $state.raw<NewField | null>(null);
+    let newEntry = $state.raw<NewEntry | null>(null);
 
     const isList = $derived(container.kind === "list");
     const entries: readonly Entry[] = $derived(container.kind === "group" ? container.fields : container.items);
@@ -47,6 +47,13 @@
     const shownEntries = $derived(
         hiddenCount === 0 ? entries : [...entries.slice(0, shownCount), ...entries.slice(shownCount + hiddenCount)],
     );
+
+    // new entries go last, so this one was undone
+    $effect.pre(() => {
+        if (newEntry !== null && entries.at(-1)?.value.id !== newEntry.value.id) {
+            newEntry = null;
+        }
+    });
 
     // place in the group or list, from the place on screen
     function toIndex(place: number): number {
@@ -85,9 +92,9 @@
 
     // on to the value, or to the heading of a group or list
     async function leaveName(id: number): Promise<void> {
-        const isNew = newField?.id === id;
+        const isNew = newEntry?.value.id === id;
         namingId = null;
-        newField = null;
+        newEntry = null;
         if (isNew) {
             await focusNewValue(id);
             return;
@@ -111,28 +118,31 @@
         }
         if (container.kind === "list") {
             const index = container.items.length;
-            onEdit((root) => addItem(root, containerId, index, value), visit);
+            onEdit((root) => {
+                newEntry = { value, visit, rootBefore: root };
+                return addItem(root, containerId, index, value);
+            }, visit);
             void focusNewValue(value.id);
             return;
         }
         const index = container.fields.length;
         const name = buildNewName(container);
         onEdit((root) => {
-            newField = { id: value.id, visit, rootBefore: root };
+            newEntry = { value, visit, rootBefore: root };
             return addField(root, containerId, index, name, value);
         }, visit);
         void openName(value.id);
     }
 
-    // Escape on the first name takes the field back
-    async function cancelNewField(): Promise<void> {
-        if (newField === null) {
+    // leaves no undo step behind
+    async function cancelNewEntry(): Promise<void> {
+        if (newEntry === null) {
             return;
         }
-        const { visit, rootBefore } = newField;
+        const { visit, rootBefore } = newEntry;
         const { id: containerId } = container;
         namingId = null;
-        newField = null;
+        newEntry = null;
         onEdit(() => rootBefore, visit);
         await tick();
         document.getElementById(`add-${containerId}`)?.focus();
@@ -153,7 +163,56 @@
 
     function endNaming(): void {
         namingId = null;
-        newField = null;
+        newEntry = null;
+    }
+
+    function endNewItem(event: FocusEvent, id: number): void {
+        if (isList && newEntry?.value.id === id && document.activeElement !== event.target) {
+            newEntry = null; // still active when only the window lost the focus
+        }
+    }
+
+    function runRowKey(event: KeyboardEvent, value: JsonValue): void {
+        startNaming(event, value.id);
+        const box = event.target;
+        const isInBox = box instanceof HTMLInputElement && box.id === `value-${value.id}`;
+        const isLast = entries.at(-1)?.value.id === value.id;
+        if (!isInBox || !isLast || event.isComposing) {
+            return;
+        }
+        const isBlankItem = isList && newEntry !== null && isBlank(value, newEntry.value);
+        if (event.key === "Escape" && isBlankItem) {
+            event.preventDefault();
+            void cancelNewEntry();
+            return;
+        }
+        if (event.key !== "Enter") {
+            return;
+        }
+        event.preventDefault();
+        const isUnfinished = value.kind === "number" && box.value !== value.text;
+        if (event.repeat || isUnfinished) {
+            return;
+        }
+        continueAfter(value, isBlankItem);
+    }
+
+    // a list gets the next item, a group goes on to its Add button
+    function continueAfter(value: JsonValue, isBlankItem: boolean): void {
+        if (!isList) {
+            document.getElementById(`add-${container.id}`)?.focus();
+            return;
+        }
+        if (isBlankItem && value.kind !== "boolean") {
+            void cancelNewEntry(); // ends the run, an unchecked box is an answer though
+            return;
+        }
+        add(value.kind === "null" ? "number" : value.kind); // only a cleared number is a null with a box
+    }
+
+    // untouched, or typed in and cleared again
+    function isBlank(value: JsonValue, firstValue: JsonValue): boolean {
+        return value === firstValue || value.kind === "null" || (value.kind === "text" && value.text === "");
     }
 </script>
 
@@ -174,9 +233,9 @@
                 field={entry}
                 group={container}
                 {onEdit}
-                addVisit={newField?.id === entry.value.id ? newField.visit : undefined}
+                addVisit={newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
                 onDone={() => void leaveName(entry.value.id)}
-                onCancel={newField?.id === entry.value.id ? () => void cancelNewField() : undefined}
+                onCancel={newEntry?.value.id === entry.value.id ? () => void cancelNewEntry() : undefined}
                 onLeave={endNaming}
             />
         {/if}
@@ -224,12 +283,17 @@
             {/if}
         </section>
     {:else}
-        <div role="presentation" onkeydown={(event) => startNaming(event, entry.value.id)}>
+        <div
+            role="presentation"
+            onkeydown={(event) => runRowKey(event, entry.value)}
+            onfocusout={(event) => endNewItem(event, entry.value.id)}
+        >
             <ValueRow
                 label={buildLabel(entry, toIndex(place))}
                 isItem={isList}
                 value={entry.value}
                 {onEdit}
+                addVisit={isList && newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
                 nameBox={isList ? undefined : nameBox}
             />
         </div>

@@ -15,11 +15,13 @@
         value: TextValue | NumberValue | BooleanValue | NullValue;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
+        /** Visit that added the item. Filling it in is then part of the same undo step. */
+        addVisit?: number;
         /** Box that renames the field. The label shows without it. */
         nameBox?: Snippet;
     }
 
-    let { label, isItem, value, onEdit, nameBox }: Props = $props();
+    let { label, isItem, value, onEdit, addVisit, nameBox }: Props = $props();
 
     let visit = 0;
     let isNumberVisited = $state(false);
@@ -29,7 +31,7 @@
     const isNumber = $derived(value.kind === "number" || (value.kind === "null" && isNumberVisited));
 
     function startVisit(): void {
-        visit = buildVisit();
+        visit = addVisit ?? buildVisit();
         isNumberVisited = isNumber;
     }
 

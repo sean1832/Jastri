@@ -6,8 +6,9 @@ ARCHITECTURE.md says what to build. This file says where code lives and what to 
 
 ```
 src/
+  main.ts            starts the app
+  App.svelte         picks the page to show
   app.css            Tailwind theme
-  routes/            one page, no logic
   lib/disk/          calls to Rust
   lib/document/      plain TypeScript
   lib/form/          Svelte components

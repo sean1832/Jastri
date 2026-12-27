@@ -1,7 +1,3 @@
-<script lang="ts">
-  import "../app.css";
-</script>
-
 <main class="flex h-screen">
   <aside class="w-60 border-r border-sidebar-border bg-sidebar p-4">Outline</aside>
   <section class="flex-1 space-y-2 p-4">

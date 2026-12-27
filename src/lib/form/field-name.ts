@@ -15,3 +15,18 @@ export function findNameProblem(name: string, field: Field, group: GroupValue): 
     const isTaken = group.fields.some((other) => other.key === name && other.value.id !== field.value.id);
     return isTaken ? "Name must be unique in its group." : null;
 }
+
+/**
+ * Name for a new field, until the user types one.
+ *
+ * @param group - Group that gets the field.
+ * @returns Name that no field in the group has.
+ */
+export function buildNewName(group: GroupValue): string {
+    const takenNames = new Set(group.fields.map((field) => field.key));
+    let name = "new_field";
+    for (let number = 2; takenNames.has(name); number++) {
+        name = `new_field_${number}`;
+    }
+    return name;
+}

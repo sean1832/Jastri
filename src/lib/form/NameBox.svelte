@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { onDestroy } from "svelte";
     import Input from "../controls/Input.svelte";
     import { renameField } from "../document/edits";
     import type { Edit } from "../document/edits";
@@ -13,9 +14,13 @@
         group: GroupValue;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
-        /** The user pressed Enter or Escape. */
+        /** Visit that added the field. Naming it is then part of the same undo step. */
+        addVisit?: number;
+        /** The user pressed Enter, or Escape without an `onCancel`. */
         onDone: () => void;
-        /** The box lost the focus. */
+        /** The user pressed Escape. */
+        onCancel?: () => void;
+        /** The box lost the focus or went away. */
         onLeave?: () => void;
     }
 
@@ -25,7 +30,7 @@
         readonly problem: string | null;
     }
 
-    let { field, group, onEdit, onDone, onLeave }: Props = $props();
+    let { field, group, onEdit, addVisit, onDone, onCancel, onLeave }: Props = $props();
 
     let visit = 0;
     let start: Field | null = null; // as it was when the visit started
@@ -36,11 +41,13 @@
     const problem = $derived(currentDraft?.problem ?? null);
     const boxId = $derived(`name-${field.value.id}`);
 
+    onDestroy(() => onLeave?.()); // an undo can remove the field while its name is open
+
     function startVisit(): void {
         if (start !== null) {
             return; // back from another window
         }
-        visit = buildVisit();
+        visit = addVisit ?? buildVisit();
         start = field;
     }
 
@@ -94,6 +101,10 @@
             return;
         }
         event.preventDefault();
+        if (event.key === "Escape" && onCancel) {
+            onCancel();
+            return;
+        }
         if (event.key === "Escape") {
             restore();
         }

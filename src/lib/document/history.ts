@@ -31,6 +31,9 @@ export function recordEdit<State>(history: History<State>, present: State, visit
         return history; // nothing changed
     }
     if (visit !== undefined && visit === history.visit) {
+        if (present === history.past.at(-1)) {
+            return { past: history.past.slice(0, -1), present, future: [] }; // back at the start, no step left
+        }
         return { ...history, present };
     }
     const past = [...history.past, history.present].slice(-UNDO_STEPS_MAX);

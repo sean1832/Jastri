@@ -19,6 +19,13 @@ test("undoes every edit of one visit in one step", () => {
     expect(redo(undo(typed)).present).toBe("hi");
 });
 
+test("leaves no step when a visit goes back to its start", () => {
+    const first = recordEdit(buildHistory("a"), "b", 1);
+    const back = recordEdit(recordEdit(first, "c", 2), "b", 2);
+    expect(back.present).toBe("b");
+    expect(undo(back).present).toBe("a");
+});
+
 test("keeps edits of different visits as separate steps", () => {
     const edited = recordEdit(recordEdit(buildHistory("a"), "b", 1), "c", 2);
     expect(undo(edited).present).toBe("b");

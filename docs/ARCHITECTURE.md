@@ -236,6 +236,8 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - One guide line marks each open level. Width lost per level stays small, and no level draws a box.
 - An open heading stays at the top while its content scrolls. It shows its parents once they are out of view.
 - Every Add button opens a menu of field types. The chosen field appears in place, ready to name or fill.
+- A new number starts at 0. A null there would lose the type the user picked.
+- Adding a field and naming it is one undo step. Escape on the first name takes the field back.
 - A list puts its item type, or the type of its last item, first in that menu.
 - A list whose template holds only single values shows as a table.
 - A long list scrolls in its own area, with its Add button below.

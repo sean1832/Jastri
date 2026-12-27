@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { readJson } from "../document/json";
 import type { Field, GroupValue } from "../document/value";
-import { findNameProblem } from "./field-name";
+import { buildNewName, findNameProblem } from "./field-name";
 
 function readGroup(text: string): GroupValue {
     const { root } = readJson(text);
@@ -29,4 +29,9 @@ test("refuses an empty name", () => {
 
 test("refuses the name of another field", () => {
     expect(findNameProblem("price", NAME_FIELD, GROUP)).toBe("Name must be unique in its group.");
+});
+
+test("numbers a new name when it is taken", () => {
+    expect(buildNewName(GROUP)).toBe("new_field");
+    expect(buildNewName(readGroup('{ "new_field": 1, "new_field_2": 2 }'))).toBe("new_field_3");
 });

@@ -42,7 +42,7 @@ Before `1.0.0`, a minor version may also change the format of `.jastri/` files.
 
 ### 2. Adding and editing
 
-- [ ] Add a field or item from a menu of types.
+- [x] Add a field or item from a menu of types.
 - [ ] Add another of the same type with Enter.
 - [ ] Rename, retype, duplicate, move, and remove.
 - [ ] Paste JSON as a field or item.

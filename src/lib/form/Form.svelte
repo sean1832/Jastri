@@ -15,12 +15,15 @@
         openIds: SvelteSet<number>;
         /** Id of the value in the selected row. Null when no row is selected. */
         selectedId: number | null;
-        onSelect: (id: number) => void;
+        /** Receives null when the focus goes to an Add button, which is not a row. */
+        onSelect: (id: number | null) => void;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
     }
 
     let { root, openIds, selectedId, onSelect, onEdit }: Props = $props();
+
+    let form: HTMLElement;
 
     async function convertRoot(newValue: JsonValue): Promise<void> {
         const { id } = root;
@@ -30,17 +33,55 @@
         next?.focus();
     }
 
-    // the selected row takes its shortcuts while the focus is elsewhere, such as on the Undo button
-    function runSelectedRowKey(event: KeyboardEvent): void {
-        const { target } = event;
-        if (event.defaultPrevented || selectedId === null || findRowCommand(event) === null) {
-            return;
+    // a stop is what the arrow keys move between: a row, or a button at the end of rows
+    function clearSelection(event: FocusEvent): void {
+        const isRow = event.target instanceof Element && event.target.closest("[id^=row-]") !== null;
+        if (!isRow) {
+            onSelect(null);
         }
-        const row = document.getElementById(`row-${selectedId}`);
-        if (row === null || !(target instanceof Element) || row.contains(target)) {
+    }
+
+    function runKey(event: KeyboardEvent): void {
+        const { target } = event;
+        if (event.defaultPrevented || event.isComposing || !(target instanceof Element)) {
             return;
         }
         if (target.closest("[role=menu], [role=dialog], [role=alertdialog]") !== null) {
+            return;
+        }
+        const isPlain = !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
+        if (isPlain && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+            runArrow(event, target);
+            return;
+        }
+        runSelectedRowKey(event, target);
+    }
+
+    function runArrow(event: KeyboardEvent, target: Element): void {
+        if (target.matches("input:not([type=checkbox]), textarea")) {
+            return; // moves the caret
+        }
+        const stops = [...form.querySelectorAll<HTMLElement>("[data-stop]")];
+        if (stops.length === 0) {
+            return;
+        }
+        event.preventDefault(); // no scrolling
+        const current = target.closest("[data-stop]") ?? document.getElementById(`row-${selectedId}`);
+        const index = stops.findIndex((stop) => stop === current);
+        const isDown = event.key === "ArrowDown";
+        const next = index === -1 ? stops.at(isDown ? 0 : -1) : stops[index + (isDown ? 1 : -1)];
+        next?.focus({ preventScroll: true });
+        next?.scrollIntoView({ block: "nearest" });
+    }
+
+    // the selected row takes its keys while the focus is elsewhere, such as on the Undo button
+    function runSelectedRowKey(event: KeyboardEvent, target: Element): void {
+        const isActivation = target === document.body && (event.key === "Enter" || event.key === " ");
+        if (!isActivation && findRowCommand(event) === null) {
+            return;
+        }
+        const row = document.getElementById(`row-${selectedId}`);
+        if (row === null || row.contains(target)) {
             return;
         }
         event.preventDefault();
@@ -50,10 +91,15 @@
     }
 </script>
 
-<svelte:window onkeydown={runSelectedRowKey} />
+<svelte:window onkeydown={runKey} />
 
 <!-- a container at every level, so a long name can take the width of its row -->
-<div class="@container mx-auto max-w-[900px] px-9.5 pt-6 pb-[45vh]">
+<div
+    bind:this={form}
+    role="presentation"
+    class="@container mx-auto max-w-[900px] px-9.5 pt-6 pb-[45vh]"
+    onfocusin={clearSelection}
+>
     {#if root.kind === "group" || root.kind === "list"}
         <!-- another root is another file, start at its first rows -->
         {#key root.id}

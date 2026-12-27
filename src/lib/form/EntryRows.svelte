@@ -298,24 +298,29 @@
     }
 
     function runValueKey(event: KeyboardEvent, value: JsonValue): void {
-        const box = event.target;
-        if (box === event.currentTarget && event.key === "Enter") {
+        const { key, target: box, currentTarget: row } = event;
+        if (box === row && (key === "Enter" || key === " ")) {
             event.preventDefault();
-            void focusValue(value.id); // from the selected row into its box
+            activate(event, value);
             return;
         }
-        const isInBox = box instanceof HTMLInputElement && box.id === `value-${value.id}`;
-        if (!isInBox || entries.at(-1)?.value.id !== value.id) {
+        if (!(box instanceof HTMLElement) || box.id !== `value-${value.id}`) {
             return;
         }
         const isNewItem = isList && newEntry?.value.id === value.id && !newEntry.isFilled;
         const isBlankItem = isNewItem && isBlank(value, newEntry?.value);
-        if (event.key === "Escape" && isBlankItem) {
+        if (key === "Escape" && isBlankItem) {
             event.preventDefault();
             void cancelNewEntry();
             return;
         }
-        if (event.key !== "Enter") {
+        if (key === "Escape" && row instanceof HTMLElement) {
+            event.preventDefault();
+            row.focus(); // out of the box, the arrow keys then move between rows
+            return;
+        }
+        const isLast = entries.at(-1)?.value.id === value.id;
+        if (key !== "Enter" || !isLast || !(box instanceof HTMLInputElement)) {
             return;
         }
         event.preventDefault();
@@ -324,6 +329,18 @@
             return;
         }
         continueAfter(value, isBlankItem);
+    }
+
+    // opens or closes a group or list, goes into the box of a single value
+    function activate(event: KeyboardEvent, value: JsonValue): void {
+        if (event.repeat) {
+            return;
+        }
+        if (value.kind === "group" || value.kind === "list") {
+            toggle(value.id);
+            return;
+        }
+        void focusValue(value.id);
     }
 
     // a list gets the next item, a group goes on to its Add button
@@ -349,6 +366,7 @@
     <button
         type="button"
         class="text-link hover:bg-accent -mx-3.5 h-8 cursor-pointer rounded-sm px-3.5"
+        data-stop
         onclick={() => (shownCount += ROWS_STEP)}
     >
         Show more ({hiddenCount} left)
@@ -400,6 +418,7 @@
                     selectedId === entry.value.id && "bg-muted",
                 ]}
                 tabindex="-1"
+                data-stop
                 onfocusin={() => onSelect(entry.value.id)}
                 onkeydown={(event) => runRowKey(event, entry.value)}
             >
@@ -451,6 +470,7 @@
             id={`row-${entry.value.id}`}
             class="outline-none"
             tabindex="-1"
+            data-stop
             onfocusin={() => onSelect(entry.value.id)}
             onkeydown={(event) => runRowKey(event, entry.value)}
             onfocusout={(event) => endNewItem(event, entry.value.id)}

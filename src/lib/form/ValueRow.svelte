@@ -19,9 +19,11 @@
         addVisit?: number;
         /** Box that renames the field. The label shows without it. */
         nameBox?: Snippet;
+        /** Buttons at the end of the row. */
+        actions?: Snippet;
     }
 
-    let { label, isItem, value, onEdit, addVisit, nameBox }: Props = $props();
+    let { label, isItem, value, onEdit, addVisit, nameBox, actions }: Props = $props();
 
     let visit = 0;
     let isNumberVisited = $state(false);
@@ -53,7 +55,7 @@
 
 <!-- reaches past the text on both sides, so the hover color does not touch it -->
 <div
-    class="hover:bg-muted/50 focus-within:bg-muted -mx-3.5 grid grid-cols-[170px_minmax(0,1fr)] gap-2.5 rounded-sm px-3.5 py-1"
+    class="hover:bg-muted/50 focus-within:bg-muted -mx-3.5 grid grid-cols-[170px_minmax(0,1fr)_auto] gap-2.5 rounded-sm px-3.5 py-1"
 >
     {#if nameBox}
         <!-- the box border and padding stay left of the text column -->
@@ -91,4 +93,5 @@
             <span class="text-muted-foreground font-mono text-xs">null</span>
         {/if}
     </div>
+    {@render actions?.()}
 </div>

@@ -20,13 +20,14 @@ export function findNameProblem(name: string, field: Field, group: GroupValue): 
  * Name for a new field, until the user types one.
  *
  * @param group - Group that gets the field.
+ * @param start - Name to use when it is free, and to number when it is taken.
  * @returns Name that no field in the group has.
  */
-export function buildNewName(group: GroupValue): string {
+export function buildNewName(group: GroupValue, start = "new_field"): string {
     const takenNames = new Set(group.fields.map((field) => field.key));
-    let name = "new_field";
+    let name = start;
     for (let number = 2; takenNames.has(name); number++) {
-        name = `new_field_${number}`;
+        name = `${start}_${number}`;
     }
     return name;
 }

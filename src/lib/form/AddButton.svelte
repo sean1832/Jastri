@@ -14,6 +14,8 @@
 
     let { container, onAdd }: Props = $props();
 
+    let anchor = $state.raw<HTMLElement | null>(null);
+
     // most lists hold one type, so the type of the last item comes first
     const lastType = $derived(container.kind === "list" ? container.items.at(-1)?.value.kind : undefined);
     const likelyItems = $derived(buildItems((type) => type === lastType, "Same as last"));
@@ -26,11 +28,15 @@
     }
 </script>
 
-<Menu
+<button
+    type="button"
     id={`add-${container.id}`}
-    {groups}
-    class="text-link hover:bg-accent data-[state=open]:bg-accent -mx-3.5 flex h-8 cursor-pointer items-center gap-2 rounded-sm pr-3.5 pl-2"
+    class="text-link hover:bg-accent aria-expanded:bg-accent -mx-3.5 flex h-8 cursor-pointer items-center gap-2 rounded-sm pr-3.5 pl-2"
+    aria-haspopup="menu"
+    aria-expanded={anchor !== null}
+    onclick={(event) => (anchor = anchor === null ? event.currentTarget : null)}
 >
     <PlusIcon class="size-4" />
     {container.kind === "list" ? "Add item" : "Add field"}
-</Menu>
+</button>
+<Menu {anchor} {groups} onClose={() => (anchor = null)} />

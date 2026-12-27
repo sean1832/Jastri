@@ -34,4 +34,5 @@ test("refuses the name of another field", () => {
 test("numbers a new name when it is taken", () => {
     expect(buildNewName(GROUP)).toBe("new_field");
     expect(buildNewName(readGroup('{ "new_field": 1, "new_field_2": 2 }'))).toBe("new_field_3");
+    expect(buildNewName(GROUP, "price")).toBe("price_2");
 });

@@ -10,7 +10,7 @@ export function replaceValue(root: JsonValue, id: number, newValue: JsonValue): 
     return changeValue(root, id, () => ({ ...newValue, id }));
 }
 
-/** Adds a field to a group so that it ends up at the index. */
+/** Adds a field to a group so that it ends up at the index. Pass a duplicate through `copyValue` first. */
 export function addField(root: JsonValue, groupId: number, index: number, key: string, value: JsonValue): JsonValue {
     return changeValue(root, groupId, (group) => {
         if (group.kind !== "group") {
@@ -21,7 +21,7 @@ export function addField(root: JsonValue, groupId: number, index: number, key: s
     });
 }
 
-/** Adds an item to a list so that it ends up at the index. */
+/** Adds an item to a list so that it ends up at the index. Pass a duplicate through `copyValue` first. */
 export function addItem(root: JsonValue, listId: number, index: number, value: JsonValue): JsonValue {
     return changeValue(root, listId, (list) => {
         if (list.kind !== "list") {

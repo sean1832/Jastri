@@ -83,3 +83,56 @@ export function buildId(): number {
     lastId += 1;
     return lastId;
 }
+
+const SPACES = /^[ \t]*$/;
+const COLON_AND_SPACES = /^[ \t]*:[ \t]*$/;
+
+/**
+ * Copy of a value, ready to add to the same document.
+ *
+ * @param value - Value to copy.
+ * @returns Same data with new ids, without comments or original line breaks.
+ */
+export function copyValue(value: JsonValue): JsonValue {
+    const id = buildId();
+    switch (value.kind) {
+        case "text":
+        case "number":
+        case "boolean":
+        case "null":
+            return { ...value, id };
+        case "group": {
+            if (!isOneLine(value.fields, value.spacing)) {
+                return { kind: "group", id, fields: value.fields.map((field) => copyField(field)) };
+            }
+            const fields = value.fields.map((field) => copyField(field, field.spacing));
+            return { ...value, id, fields };
+        }
+        case "list": {
+            if (!isOneLine(value.items, value.spacing)) {
+                return { kind: "list", id, items: value.items.map((item) => ({ value: copyValue(item.value) })) };
+            }
+            const items = value.items.map((item) => ({ ...item, value: copyValue(item.value) }));
+            return { ...value, id, items };
+        }
+        default:
+            return value satisfies never;
+    }
+}
+
+function copyField(field: Field, spacing?: EntrySpacing): Field {
+    const copy = { ...field, value: copyValue(field.value), spacing };
+    if (COLON_AND_SPACES.test(field.colon ?? ":")) {
+        return copy;
+    }
+    return { ...copy, colon: undefined }; // comment or line break
+}
+
+// line breaks hold the indentation of the old place, so only one-line spacing fits a new place
+function isOneLine(entries: readonly Entry[], spacing: BracketSpacing | undefined): boolean {
+    const gaps = [spacing?.afterOpening, spacing?.beforeClosing];
+    for (const entry of entries) {
+        gaps.push(entry.spacing?.before, entry.spacing?.beforeComma, entry.spacing?.afterComma);
+    }
+    return gaps.every((gap) => SPACES.test(gap ?? ""));
+}

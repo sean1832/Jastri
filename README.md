@@ -6,7 +6,7 @@ Jastri is being rebuilt with Tauri and Svelte. It is not ready to use yet.
 
 ## Features
 
-Planned for the first release:
+Planned for 0.1, the first release:
 
 - Edit any JSON file in a clear form, including nested groups and lists.
 - Add fields freely, then turn a group you made into a template.

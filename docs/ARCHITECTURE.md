@@ -5,7 +5,7 @@ Jastri is a desktop app that edits a JSON file through a form.
 ## Principles
 
 - The data file stays plain JSON. Jastri adds no keys to it.
-- Data nobody touched is saved as it was read.
+- Only what the user changed differs in the saved file. Everything else stays character for character.
 - Jastri never guesses what repeats. The user marks it.
 - Adding is free. Structure is optional and comes after the data.
 - No web access. The app works on local files only.
@@ -61,7 +61,7 @@ Rust reads and writes text. It never parses the JSON.
 
 | Command | Job |
 | --- | --- |
-| `read_text_file` | Return the text, encoding, line ending, and stamp of a file |
+| `read_text_file` | Return the text, encoding, and stamp of a file |
 | `write_text_file` | Write text safely, return the new stamp |
 | `read_stamp` | Return the stamp of a file, to spot outside changes |
 | `find_project_folder` | Return the nearest folder above a file that holds `.jastri/`, or nothing |
@@ -73,13 +73,14 @@ Rust reads and writes text. It never parses the JSON.
 - A write goes to a temporary file in the same folder, then replaces the target. A crash cannot leave half a file.
 - A write creates the folders it needs.
 - A write takes the stamp from the last read. When the file on disk differs, the write is refused and the user decides.
-- The window asks for the stamp when it regains focus. There is no file watcher.
+- The window asks for the stamp when it regains focus. Version 0.1 has no file watcher.
 - Open and save dialogs come from the official Tauri dialog plugin.
 
 ### Encoding
 
 - UTF-8 is read with or without a byte order mark (hidden bytes that name the encoding). UTF-16 needs one.
-- A file is saved in the encoding and line ending it was read with.
+- A file is saved in the encoding it was read with.
+- Rust never changes line endings. The text holds them, so a file that mixes them stays mixed.
 - A new file is UTF-8 with no byte order mark.
 - Bytes that do not fit the encoding refuse the open. Characters are never replaced silently.
 
@@ -99,6 +100,7 @@ interface JastriDocument {
 - Every value holds an id. The id survives edits, so the form keeps open rows, selection, and focus.
 - A number holds its text from the file, not a computed number. `1.0` and long ids stay exact.
 - A group holds its fields in file order.
+- A value, field, or item read from a file holds its original text and the text around it: spaces, line breaks, and comments.
 - An edit is a function in `document/`: document in, new document out.
 - A component redraws only when the value it received is a different record.
 
@@ -125,12 +127,20 @@ A blank value is a missing key where a template remembers the field, and `null` 
 
 ### Reading and writing JSON
 
-Jastri has its own JSON reader and writer. The browser reader changes number text and reorders keys that look like numbers.
+Jastri has its own JSON reader and writer. The browser reader changes number text, reorders keys that look like numbers, and drops the spacing.
 
-- Values, number text, keys, and key order are kept.
-- Indentation is read from the file and used for the whole file on save. Other spacing is not kept.
+- Reading a file and writing it with no edits gives the same text, character for character.
+- An edit changes the text of the part it touches. The parts beside it keep their spacing, number text, and escapes.
+- A new part uses the indentation and line ending of the file.
+- A new part added to a list or group written on one line stays on that line.
+- A repeated key is kept. A check reports it.
 - A file with no edits is not written.
-- Comments are refused with a message that names the line.
+
+JSON has no comments, but some programs allow them in their files.
+
+- A file with comments or trailing commas opens, and both are kept.
+- The form does not show comments, and nothing in Jastri adds one.
+- A comment belongs to the field or item it is beside or above. It moves with it, and is removed with it.
 
 ## The open file
 
@@ -279,11 +289,20 @@ Tauri draws with the browser of each system: Edge on Windows, WebKit on macOS an
 | --- | --- |
 | Tabs | A list of open files in `window/`, and one shared copy of the templates of a project |
 | Folder | Tabs, a Rust command that lists a folder, and a file tree |
+| Folder as a table | A folder, and a table that takes each row from a different file |
+| Batch edit across files | A folder, and one undo step that covers several open files |
+| File watcher | A Rust watcher that reports a changed path. The stamp still guards each write |
+| File association | An entry in the Tauri settings, and a path taken at launch |
+| Links between files | A setting that marks a field as a link, and a command that opens its target |
+| Changes since the last commit | A Rust command that returns the committed text of a file. The reader and form do the rest |
+| Custom layout | A file in `.jastri/` that says what is shown and where. It never changes the data or its order |
 | Image, video, audio | One field type each, and read access to the folder of the data file |
 | Base64 image | A row command, and a Rust command that encodes a file |
 | Schema file beside the data | A setting that picks `.jastri/`, beside the data, or not at all, and a rule for when both exist |
 | Older encodings | A choice of encoding when opening |
 | Web previews | Web access as a setting, off by default |
 
+- A form component takes a value and its shape, and never assumes where on the page it is drawn. Tables and custom layouts reuse it.
+- A batch edit is a list of ordinary edits saved as one undo step.
 - Long text is never drawn in full in a one-line box, so a Base64 value cannot slow the form.
 - Save As to another folder breaks relative paths. Jastri must say so and offer to update them once media fields exist.

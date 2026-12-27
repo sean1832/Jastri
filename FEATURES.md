@@ -2,7 +2,7 @@
 
 Jastri edits JSON files through a form. The user adds and fills in fields. The app writes plain JSON.
 
-Target use: config files, small website content, and tool data kept as JSON.
+Target use: any JSON file. Examples are application settings, game configuration, machine learning experiments, translations, and website content.
 
 Terms are defined in docs/ARCHITECTURE.md.
 
@@ -14,15 +14,28 @@ Terms are defined in docs/ARCHITECTURE.md.
 | Templates | `.jastri/templates.json` | Templates, shared by every file in the project. Optional. |
 | Settings | `.jastri/schemas/content.schema.json` | Labels, rules, and item types of one data file. Optional. |
 
-## First release
+## Versions
+
+Versions read major, minor, patch, such as `0.1.0`.
+
+| Part | Goes up for |
+| --- | --- |
+| Major | A change that breaks existing `.jastri/` files. `1.0.0` is the first version with a stable format |
+| Minor | New features |
+| Patch | Fixes only |
+
+Before `1.0.0`, a minor version may also change the format of `.jastri/` files.
+
+## 0.1: one file
 
 ### 1. Files
 
 - [ ] New, Open, Save, and Save As.
 - [ ] Open by dropping a file on the window.
 - [ ] Recent files.
-- [ ] Keep key order and number text, so `1.0` does not become `1`.
-- [ ] Keep encoding, line ending, and indentation. UTF-8 and UTF-16.
+- [ ] Change only what the user changed. The rest of the file stays character for character, so `1.0` does not become `1`.
+- [ ] Open files with comments or trailing commas, and keep both. Comments are not shown.
+- [ ] Keep the encoding. UTF-8 and UTF-16.
 - [ ] Mark unsaved changes, and ask before losing them.
 - [ ] Notice a change made outside the app, and offer to reload.
 - [ ] Explain why a file cannot be opened, with the line.
@@ -84,6 +97,7 @@ Terms are defined in docs/ARCHITECTURE.md.
 - [ ] Outline of groups and lists.
 - [ ] Search by name or value.
 - [ ] JSON view beside the form, marking the selected field.
+- [ ] Replace in all search results, with a preview of each change and one undo step.
 
 ### 9. Platform
 
@@ -91,11 +105,23 @@ Terms are defined in docs/ARCHITECTURE.md.
 - [ ] Light and dark theme.
 - [ ] No web access.
 
+## 0.2: many files
+
+- Open a folder as a workspace, with a file tree.
+- Several open files in tabs.
+- Search and replace across files, with a preview, as in VS Code.
+- Select several fields and edit them together.
+- Folder as a table: one row per file, one column per field.
+- Watch open files for changes made outside the app.
+- Open with Jastri from the file manager. Jastri does not take over `.json` files.
+
 ## Backlog
 
-- Several open files in tabs.
+- Links between files. The user marks which fields are links.
+- Show what changed since the last Git commit.
+- Compare two files and list missing keys, such as two translations.
+- Custom layout, with the standard form as the default.
 - Settings screen, with a choice of where schema files go: `.jastri/`, beside the data, or not at all.
-- Open a folder.
 - Image, video, and audio fields, stored as a path or link. Preview for local files.
 - Embed an image as Base64.
 - File path field, picked by dialog.
@@ -109,18 +135,18 @@ Terms are defined in docs/ARCHITECTURE.md.
 
 ## Not planned
 
-- Comments in JSON.
+- Showing or adding comments.
 - Full JSON Schema support.
 - YAML and TOML.
 - Server sync or several users at once.
-- Git integration.
+- Git commits, branches, and pushes.
 - A plugin system.
 
-## Build order
+## Build order of 0.1
 
 1. Clean app: starter code removed, permissions set, Tailwind theme, builds and tests on all three systems.
 2. Document: JSON reader and writer, edits, undo.
 3. Files: open, save, encodings, recent files, start screen.
 4. Form: rows, groups, lists, add menu, long lists.
 5. Templates, settings panel, and project folder.
-6. Problems, search, JSON view, and lock.
+6. Problems, search and replace, JSON view, and lock.

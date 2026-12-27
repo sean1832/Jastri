@@ -1,5 +1,5 @@
 /** File command with a keyboard shortcut. */
-export type FileCommand = "new" | "open" | "save" | "saveAs";
+export type FileCommand = "new" | "open" | "save" | "saveAs" | "undo" | "redo";
 
 const IS_MAC = navigator.userAgent.includes("Mac");
 
@@ -23,7 +23,7 @@ export function findFileCommand(press: KeyPress, isMac: boolean = IS_MAC): FileC
     }
     const key = press.key.toLowerCase(); // uppercase with Shift or Caps Lock
     if (press.shiftKey) {
-        return key === "s" ? "saveAs" : null;
+        return findShiftCommand(key);
     }
     switch (key) {
         case "n":
@@ -32,6 +32,21 @@ export function findFileCommand(press: KeyPress, isMac: boolean = IS_MAC): FileC
             return "open";
         case "s":
             return "save";
+        case "z":
+            return "undo";
+        case "y":
+            return "redo";
+        default:
+            return null;
+    }
+}
+
+function findShiftCommand(key: string): FileCommand | null {
+    switch (key) {
+        case "s":
+            return "saveAs";
+        case "z":
+            return "redo";
         default:
             return null;
     }

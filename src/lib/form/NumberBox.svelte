@@ -38,6 +38,17 @@
             draft = null; // still active when only the window lost the focus
         }
     }
+
+    // a draft is not in the document, so the undo of the app would skip it and change another value
+    function undoDraft(event: KeyboardEvent): void {
+        const isUndo = (event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "z";
+        if (!isUndo || shownText === text) {
+            return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        draft = null;
+    }
 </script>
 
 <Input
@@ -50,6 +61,7 @@
     aria-describedby={isWrong ? `${id}-message` : undefined}
     oninput={(event) => update(event.currentTarget.value)}
     onblur={dropDraft}
+    onkeydown={undoDraft}
 />
 {#if isWrong}
     <p

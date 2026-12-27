@@ -9,6 +9,12 @@ test("finds the command of each shortcut", () => {
     expect(findFileCommand({ ...plainPress, key: "o", ctrlKey: true }, false)).toBe("open");
     expect(findFileCommand({ ...plainPress, ctrlKey: true }, false)).toBe("save");
     expect(findFileCommand({ ...plainPress, key: "S", ctrlKey: true, shiftKey: true }, false)).toBe("saveAs");
+    expect(findFileCommand({ ...plainPress, key: "z", ctrlKey: true }, false)).toBe("undo");
+});
+
+test("redoes with both common shortcuts", () => {
+    expect(findFileCommand({ ...plainPress, key: "y", ctrlKey: true }, false)).toBe("redo");
+    expect(findFileCommand({ ...plainPress, key: "Z", ctrlKey: true, shiftKey: true }, false)).toBe("redo");
 });
 
 test("saves with Caps Lock on", () => {

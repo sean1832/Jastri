@@ -42,6 +42,21 @@ test("opens the short groups and lists at the top of a file", () => {
     expect(file.openIds.size).toBe(2); // not the group inside seo
 });
 
+test("undoes and redoes an edit", () => {
+    const file = new OpenFile(readJson("[1.0]"), null);
+    expect(file.canUndo).toBe(false);
+    editRoot(file, "[2]");
+
+    file.undo();
+    expect(writeJson(file.json)).toBe("[1.0]");
+    expect(file.isUnsaved).toBe(false);
+    expect([file.canUndo, file.canRedo]).toEqual([false, true]);
+
+    file.redo();
+    expect(writeJson(file.json)).toBe("[2]");
+    expect([file.canUndo, file.canRedo]).toEqual([true, false]);
+});
+
 // ============ saving ============
 
 const PATH = "D:\\cafe\\menu.json";

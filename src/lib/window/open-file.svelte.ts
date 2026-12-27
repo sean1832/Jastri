@@ -1,7 +1,7 @@
 import { SvelteSet } from "svelte/reactivity";
 import { FileError, readStamp, readTextFile, writeTextFile } from "../disk/text-file";
 import type { Encoding, Stamp } from "../disk/text-file";
-import { buildHistory, recordEdit } from "../document/history";
+import { buildHistory, recordEdit, redo, undo } from "../document/history";
 import type { History } from "../document/history";
 import { readJson, writeJson } from "../document/json";
 import type { JsonFile } from "../document/json";
@@ -62,6 +62,16 @@ export class OpenFile {
         return this.json !== this.savedJson;
     }
 
+    /** Whether there is an edit to undo. */
+    get canUndo(): boolean {
+        return this.history.past.length > 0;
+    }
+
+    /** Whether there is an undone edit to redo. */
+    get canRedo(): boolean {
+        return this.history.future.length > 0;
+    }
+
     /** Whether a save has anything to write. */
     get canSave(): boolean {
         return this.place === null || this.isUnsaved || this.outsideChange !== null;
@@ -78,6 +88,16 @@ export class OpenFile {
             return; // nothing changed
         }
         this.history = recordEdit(this.history, { ...this.json, root }, visit);
+    }
+
+    /** Take back the last edit. Does nothing when there is none. */
+    undo(): void {
+        this.history = undo(this.history);
+    }
+
+    /** Bring back the last undone edit. Does nothing when there is none. */
+    redo(): void {
+        this.history = redo(this.history);
     }
 
     /**

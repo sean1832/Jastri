@@ -33,10 +33,10 @@ Before `1.0.0`, a minor version may also change the format of `.jastri/` files.
 - [x] New, Open, Save, and Save As.
 - [x] Open by dropping a file on the window.
 - [x] Recent files.
-- [ ] Change only what the user changed. The rest of the file stays character for character, so `1.0` does not become `1`.
+- [x] Change only what the user changed. The rest of the file stays character for character, so `1.0` does not become `1`.
 - [x] Open files with comments or trailing commas, and keep both. Comments are not shown.
 - [x] Keep the encoding. UTF-8 and UTF-16.
-- [ ] Mark unsaved changes, and ask before losing them.
+- [x] Mark unsaved changes, and ask before losing them.
 - [x] Notice a change made outside the app, and offer to reload.
 - [x] Explain why a file cannot be opened, with the line.
 
@@ -46,7 +46,7 @@ Before `1.0.0`, a minor version may also change the format of `.jastri/` files.
 - [ ] Add another of the same type with Enter.
 - [ ] Rename, retype, duplicate, move, and remove.
 - [ ] Paste JSON as a field or item.
-- [ ] Undo and redo.
+- [x] Undo and redo.
 - [ ] Work with the keyboard alone.
 
 ### 3. Field types
@@ -63,7 +63,7 @@ Before `1.0.0`, a minor version may also change the format of `.jastri/` files.
 
 ### 4. Form
 
-- [ ] Whole file on one page, with groups and lists that open in place.
+- [x] Whole file on one page, with groups and lists that open in place.
 - [ ] Pinned headings that show where the user is.
 - [ ] Table for a list whose items hold single values.
 - [ ] Own scroll area for a long list.

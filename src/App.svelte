@@ -192,7 +192,8 @@
             return;
         }
         event.preventDefault(); // the web view has its own, such as saving the page
-        if (question !== null || event.repeat) {
+        const isHeld = event.repeat && command !== "undo" && command !== "redo";
+        if (question !== null || isHeld) {
             return;
         }
         switch (command) {
@@ -211,6 +212,12 @@
                 if (openFile !== null) {
                     void saveFileAs(openFile);
                 }
+                break;
+            case "undo":
+                openFile?.undo();
+                break;
+            case "redo":
+                openFile?.redo();
                 break;
             default:
                 command satisfies never;

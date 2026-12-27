@@ -7,6 +7,7 @@ import { readJson, writeJson } from "../document/json";
 import type { JsonFile } from "../document/json";
 import type { JsonValue } from "../document/value";
 import { splitPath } from "./path-parts";
+import { startTimer } from "./profile";
 
 const OPEN_ENTRIES_MAX = 50;
 
@@ -189,7 +190,14 @@ export class OpenFile {
         const encoding = this.place?.encoding ?? "utf8";
         this.isSaving = true;
         try {
-            const stamp = await writeTextFile(path, writeJson(json), encoding, expectedStamp);
+            const stopWritingJson = import.meta.env.MODE !== "production" ? startTimer("write JSON") : null;
+            const text = writeJson(json);
+            stopWritingJson?.();
+
+            const stopWritingFile = import.meta.env.MODE !== "production" ? startTimer("write file") : null;
+            const stamp = await writeTextFile(path, text, encoding, expectedStamp);
+            stopWritingFile?.();
+
             this.place = { path, encoding, stamp };
             this.savedJson = json;
             this.outsideChange = null;
@@ -217,8 +225,15 @@ export function buildNewFile(): OpenFile {
  * @throws JsonError when its text is not JSON.
  */
 export async function readOpenFile(path: string): Promise<OpenFile> {
+    const stopReadingFile = import.meta.env.MODE !== "production" ? startTimer("read file") : null;
     const { text, encoding, stamp } = await readTextFile(path);
-    return new OpenFile(readJson(text), { path, encoding, stamp });
+    stopReadingFile?.();
+
+    const stopReadingJson = import.meta.env.MODE !== "production" ? startTimer("read JSON") : null;
+    const json = readJson(text);
+    stopReadingJson?.();
+
+    return new OpenFile(json, { path, encoding, stamp });
 }
 
 async function findOutsideChange(place: DiskPlace): Promise<OutsideChange | null> {

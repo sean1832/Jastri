@@ -3,9 +3,10 @@
     import Undo2Icon from "@lucide/svelte/icons/undo-2";
     import Button from "../controls/Button.svelte";
     import Form from "../form/Form.svelte";
-    import { writeJson } from "../document/json";
+    import type { Edit } from "../document/edits";
     import { SHORTCUT_KEY } from "./file-shortcuts";
     import type { OpenFile } from "./open-file.svelte";
+    import { startTimer } from "./profile";
 
     interface Props {
         file: OpenFile;
@@ -20,6 +21,12 @@
     }
 
     let { file, errorMessage, onLeave, onSave, onSaveAs, onReload }: Props = $props();
+
+    function runEdit(edit: Edit, visit?: number): void {
+        const stop = import.meta.env.MODE !== "production" ? startTimer("edit document") : null;
+        file.edit(edit(file.json.root), visit);
+        stop?.();
+    }
 </script>
 
 <svelte:window onfocus={() => void file.checkDisk()} />
@@ -115,7 +122,7 @@
             openIds={file.openIds}
             selectedId={file.selectedId}
             onSelect={(id) => (file.selectedId = id)}
-            onEdit={(edit, visit) => file.edit(edit(file.json.root), visit)}
+            onEdit={runEdit}
         />
     </main>
 </div>

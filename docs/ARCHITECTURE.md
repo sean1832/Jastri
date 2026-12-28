@@ -91,7 +91,7 @@ A blank value is a missing key where a template remembers the field, and `""` or
 | --- | --- |
 | Text or Multiline | `""` |
 | Any other primitive value, in an item that follows a template | The key is removed. The form still shows the empty field |
-| Date, Colour, or Choice, elsewhere | `""`, so the value stays a text |
+| Any other text type, elsewhere | `""`, so the value stays a text |
 | Any other primitive value, elsewhere | `null` |
 
 - This happens on the edit, not on save. The JSON view always matches what will be saved.
@@ -184,8 +184,9 @@ Both kinds of file in `.jastri/` use a subset of JSON Schema 2020-12, so other t
 | Options of a Choice | `enum` |
 | Min, Max | `minimum`, `maximum` |
 | Date | `format: date` |
+| Date and time | `format: date-time` |
 | Required | key in `required`, and `minLength: 1` for text |
-| Multiline, Colour | `x-input: multiline`, `x-input: color` |
+| Multiline, Time, Colour | `x-input: multiline`, `x-input: time`, `x-input: color` |
 | Item title | `x-title: true` |
 | One heading per item | `x-layout: items` |
 | Lock | `x-locked: true` |
@@ -221,12 +222,24 @@ Three things grow, so each is a plain list with one entry per thing. Everything 
 
 | Values | Kinds | Text types |
 | --- | --- | --- |
-| Primitive | Text | Multiline, Date, Colour, Choice |
+| Primitive | Text | Multiline, Date, Time, Date and time, Colour, Choice |
 | Primitive | Number, Boolean, Null | |
 | Structured | Group, List | |
 
 - A change between Text and a text type, or between two text types, changes the shape and never the text. It loses no data, so it does not ask.
 - A text that does not fit its text type, such as `red` for a Date, is kept as it is. A note beside the box says so, such as "Not a date".
+
+Dates and times are saved in ISO 8601 form:
+
+| Text type | Saved as |
+| --- | --- |
+| Date | `2026-12-28` |
+| Time | `14:30:00` |
+| Date and time | `2026-12-28T14:30:00+11:00` |
+
+- A new date and time takes the UTC offset that the computer has on that date. JSON Schema requires an offset in `date-time`.
+- A time has no offset, since it belongs to no date. JSON Schema requires one in `time`, so Jastri uses its own keyword.
+- A change to a date and time read from the file keeps its offset, or the lack of one. A text with no offset still counts as a date and time.
 
 ### Commands
 

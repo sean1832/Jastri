@@ -63,7 +63,7 @@ What the user picks when adding a **Value**, such as Date. Several field types c
 _Avoid_: Widget, control
 
 **Text type**:
-A **Field type** derived from Text: Multiline, Date, Colour, or Choice. The file holds plain text for each of them.
+A **Field type** derived from Text: Multiline, Date, Time, Date and time, Colour, or Choice. The file holds plain text for each of them.
 _Avoid_: Advanced type, subtype, format
 
 **Item type**:

@@ -197,7 +197,8 @@
         }
         event.preventDefault(); // the web view has its own, such as saving the page
         const isHeld = event.repeat && command !== "undo" && command !== "redo";
-        if (question !== null || isHeld) {
+        const isAsking = document.querySelector("[role=alertdialog]") !== null; // the form asks questions too
+        if (isAsking || isHeld) {
             return;
         }
         switch (command) {

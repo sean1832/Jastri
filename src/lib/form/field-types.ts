@@ -30,6 +30,21 @@ export const FIELD_TYPES: readonly FieldTypeLook[] = [
 ];
 
 /**
+ * Look of one field type.
+ *
+ * @param type - Field type to look up.
+ * @returns Its entry in the list of field types.
+ * @throws Error for a type that is not in the list.
+ */
+export function getFieldTypeLook(type: FieldType): FieldTypeLook {
+    const look = FIELD_TYPES.find((entry) => entry.type === type);
+    if (look === undefined) {
+        throw new Error(`Field type must be in FIELD_TYPES: ${type}.`);
+    }
+    return look;
+}
+
+/**
  * First value of a new field or item.
  *
  * @param type - Field type to start with.

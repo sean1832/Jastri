@@ -4,6 +4,7 @@
     import { replaceValue } from "../document/edits";
     import type { Edit } from "../document/edits";
     import type { BooleanValue, JsonValue, NullValue, NumberValue, TextValue } from "../document/value";
+    import type { FieldType } from "./field-types";
     import NullButton from "./NullButton.svelte";
     import NumberBox from "./NumberBox.svelte";
     import TextBox from "./TextBox.svelte";
@@ -17,8 +18,8 @@
         isSelected: boolean;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
-        /** Receives the first value of the type picked for a null. */
-        onConvert: (newValue: JsonValue) => void;
+        /** Receives the type picked for a null. */
+        onConvert: (type: FieldType) => void;
         /** Visit that added the item. Filling it in is then part of the same undo step. */
         addVisit?: number;
         /** Box that renames the field. The label shows without it. */

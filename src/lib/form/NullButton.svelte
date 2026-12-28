@@ -2,14 +2,15 @@
     import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
     import Button from "../controls/Button.svelte";
     import Menu from "../controls/Menu.svelte";
-    import type { JsonValue, NullValue } from "../document/value";
+    import type { NullValue } from "../document/value";
+    import type { FieldType } from "./field-types";
     import { buildTypeItems } from "./type-items";
 
     interface Props {
         id: string;
         value: NullValue;
-        /** Receives the first value of the picked type. */
-        onConvert: (newValue: JsonValue) => void;
+        /** Receives the picked type. */
+        onConvert: (type: FieldType) => void;
     }
 
     let { id, value, onConvert }: Props = $props();

@@ -241,10 +241,11 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - Enter in the last item of a list adds another of its type. Enter in a new item with nothing typed takes it back and ends the run.
 - Adding an item and filling it in is one undo step.
 - Pasted JSON takes the indentation of the file. Its comments are left out.
-- The type of a value changes only when no data is lost. Other types are off in the menu.
-- A null shows as a button that opens the list of types.
-- The rows of a group or list share one row menu, so a long list stays quick to draw.
-- A list puts its item type, or the type of its last item, first in that menu.
+- A type change that loses data is marked in the menu, and asks first. Undo brings the data back.
+- Every field and item shows the icon of its type. A click on it opens the list of types.
+- A null shows as a button that opens the same list.
+- The rows of a group or list share one row menu and one menu of types, so a long list stays quick to draw.
+- A list puts its item type, or the type of its last item, first in its Add menu.
 - A list whose template holds only single values shows as a table.
 - A long list scrolls in its own area, with its Add button below.
 - Only the first part of a very long list is drawn, until the user asks for more.

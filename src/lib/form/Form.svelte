@@ -1,10 +1,15 @@
 <script lang="ts">
     import type { SvelteSet } from "svelte/reactivity";
     import { tick } from "svelte";
+    import QuestionDialog from "../controls/QuestionDialog.svelte";
+    import type { Question } from "../controls/QuestionDialog.svelte";
     import { replaceValue } from "../document/edits";
     import type { Edit } from "../document/edits";
     import type { JsonValue } from "../document/value";
+    import { buildSummary } from "./entry-labels";
     import EntryRows from "./EntryRows.svelte";
+    import { buildFirstValue, convertValue, getFieldTypeLook } from "./field-types";
+    import type { FieldType } from "./field-types";
     import { findRowCommand } from "./row-shortcuts";
     import ValueRow from "./ValueRow.svelte";
 
@@ -26,13 +31,49 @@
     let { root, openIds, selectedId, onSelect, onEdit }: Props = $props();
 
     let form: HTMLElement;
+    let question = $state.raw<Question | null>(null);
 
-    async function convertRoot(newValue: JsonValue): Promise<void> {
-        const { id } = root;
+    // asks first when the change loses data
+    function convert(value: JsonValue, type: FieldType): void {
+        const newValue = convertValue(value, type);
+        if (newValue !== null) {
+            void replace(value.id, newValue);
+            return;
+        }
+        const isContainer = value.kind === "group" || value.kind === "list";
+        const loss = isContainer ? `everything in it (${buildSummary(value, false)})` : "its current value";
+        question = {
+            title: `Change ${getFieldTypeLook(value.kind).label} to ${getFieldTypeLook(type).label}?`,
+            text: `This removes ${loss}.`,
+            choices: [{ label: "Change", answer: "change", variant: "destructive" }],
+            onAnswer: (answer) => {
+                question = null;
+                if (answer === null) {
+                    void focusFirst(`row-${value.id}`, `value-${value.id}`);
+                    return;
+                }
+                void replace(value.id, buildFirstValue(type));
+            },
+        };
+    }
+
+    async function replace(id: number, newValue: JsonValue): Promise<void> {
+        if (newValue.kind === "group" || newValue.kind === "list") {
+            openIds.add(id);
+        }
         onEdit((oldRoot) => replaceValue(oldRoot, id, newValue));
+        await focusFirst(`value-${id}`, `heading-${id}`, `add-${id}`); // a root has no heading
+    }
+
+    // first element on screen among the ids, with its text selected as Tab does
+    async function focusFirst(...ids: string[]): Promise<void> {
         await tick();
-        const next = document.getElementById(`value-${id}`) ?? document.getElementById(`add-${id}`);
-        next?.focus();
+        const elements = ids.map((id) => document.getElementById(id));
+        const element = elements.find((candidate) => candidate !== null);
+        element?.focus();
+        if (element instanceof HTMLInputElement) {
+            element.select();
+        }
     }
 
     // a stop is what the arrow keys move between: a row, or a button at the end of rows
@@ -105,7 +146,7 @@
     {#if root.kind === "group" || root.kind === "list"}
         <!-- another root is another file, start at its first rows -->
         {#key root.id}
-            <EntryRows container={root} {openIds} {selectedId} {onSelect} {onEdit} />
+            <EntryRows container={root} {openIds} {selectedId} {onSelect} onConvert={convert} {onEdit} />
         {/key}
     {:else}
         <ValueRow
@@ -114,7 +155,9 @@
             value={root}
             isSelected={false}
             {onEdit}
-            onConvert={(newValue) => void convertRoot(newValue)}
+            onConvert={(type) => convert(root, type)}
         />
     {/if}
 </div>
+
+<QuestionDialog {question} />

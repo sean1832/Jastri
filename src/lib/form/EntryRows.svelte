@@ -4,7 +4,8 @@
     import { tick } from "svelte";
     import type { SvelteSet } from "svelte/reactivity";
     import Button from "../controls/Button.svelte";
-    import { addField, addItem, moveEntry, removeEntry, replaceValue } from "../document/edits";
+    import Menu from "../controls/Menu.svelte";
+    import { addField, addItem, moveEntry, removeEntry } from "../document/edits";
     import type { Edit } from "../document/edits";
     import { copyValue } from "../document/value";
     import type { Entry, GroupValue, JsonValue, ListValue } from "../document/value";
@@ -17,6 +18,8 @@
     import NameBox from "./NameBox.svelte";
     import { findRowCommand } from "./row-shortcuts";
     import RowMenu from "./RowMenu.svelte";
+    import { buildTypeItems } from "./type-items";
+    import TypeButton from "./TypeButton.svelte";
     import ValueRow from "./ValueRow.svelte";
     import { buildVisit } from "./visit";
 
@@ -28,6 +31,8 @@
         /** Id of the value in the selected row. Null when no row is selected. */
         selectedId: number | null;
         onSelect: (id: number) => void;
+        /** Receives a value and the type picked for it. */
+        onConvert: (value: JsonValue, type: FieldType) => void;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
     }
@@ -43,7 +48,7 @@
     const ROWS_STEP = 200; // more at once makes the page slow
     const CHEVRON_CLASS = "text-muted-foreground size-4 shrink-0 data-[open=true]:rotate-90";
 
-    let { container, openIds, selectedId, onSelect, onEdit }: Props = $props();
+    let { container, openIds, selectedId, onSelect, onConvert, onEdit }: Props = $props();
 
     let shownCount = $state(ROWS_STEP);
     let addedCount = $state(0); // rows at the end that show even when rows before them do not
@@ -51,6 +56,8 @@
     let newEntry = $state.raw<NewEntry | null>(null);
     let menuId = $state<number | null>(null); // row the menu was last opened for
     let menuAnchor = $state.raw<HTMLElement | null>(null);
+    let typeMenuId = $state<number | null>(null); // row the menu of types was last opened for
+    let typeMenuAnchor = $state.raw<HTMLElement | null>(null);
 
     const isList = $derived(container.kind === "list");
     const entries: readonly Entry[] = $derived(container.kind === "group" ? container.fields : container.items);
@@ -67,6 +74,7 @@
     });
 
     const menuIndex = $derived(menuId === null ? -1 : findIndex(menuId));
+    const typeMenuIndex = $derived(typeMenuId === null ? -1 : findIndex(typeMenuId));
 
     function findIndex(id: number): number {
         return entries.findIndex((entry) => entry.value.id === id);
@@ -177,14 +185,6 @@
         await focusFirst(`add-${container.id}`);
     }
 
-    async function convert(id: number, newValue: JsonValue): Promise<void> {
-        if (newValue.kind === "group" || newValue.kind === "list") {
-            openIds.add(id);
-        }
-        onEdit((root) => replaceValue(root, id, newValue));
-        await focusValue(id);
-    }
-
     async function move(index: number, step: -1 | 1): Promise<void> {
         const target = index + step;
         if (target < 0 || target >= entries.length) {
@@ -225,6 +225,12 @@
     function toggleMenu(id: number): void {
         menuAnchor = menuAnchor !== null && menuId === id ? null : document.getElementById(`menu-${id}`);
         menuId = id;
+    }
+
+    function toggleTypeMenu(id: number): void {
+        const isOpen = typeMenuAnchor !== null && typeMenuId === id;
+        typeMenuAnchor = isOpen ? null : document.getElementById(`type-${id}`);
+        typeMenuId = id;
     }
 
     // the Add button is next after a null, and in a new group or list
@@ -426,20 +432,29 @@
         {/if}
     {/snippet}
 
-    {#snippet menuButton()}
-        <Button
-            id={`menu-${entry.value.id}`}
-            variant="ghost"
-            class="text-muted-foreground relative size-6.5 p-0"
-            title="More actions (Ctrl+.)"
-            aria-label={`Actions for ${buildLabel(entry, toIndex(place))}`}
-            aria-haspopup="menu"
-            aria-expanded={menuAnchor !== null && menuId === entry.value.id}
-            tabindex={-1}
-            onclick={() => toggleMenu(entry.value.id)}
-        >
-            <EllipsisIcon />
-        </Button>
+    {#snippet rowButtons()}
+        <div class="relative flex items-start">
+            <TypeButton
+                id={`type-${entry.value.id}`}
+                type={entry.value.kind}
+                rowLabel={buildLabel(entry, toIndex(place))}
+                isOpen={typeMenuAnchor !== null && typeMenuId === entry.value.id}
+                onclick={() => toggleTypeMenu(entry.value.id)}
+            />
+            <Button
+                id={`menu-${entry.value.id}`}
+                variant="ghost"
+                class="text-muted-foreground size-6.5 p-0"
+                title="More actions (Ctrl+.)"
+                aria-label={`Actions for ${buildLabel(entry, toIndex(place))}`}
+                aria-haspopup="menu"
+                aria-expanded={menuAnchor !== null && menuId === entry.value.id}
+                tabindex={-1}
+                onclick={() => toggleMenu(entry.value.id)}
+            >
+                <EllipsisIcon />
+            </Button>
+        </div>
     {/snippet}
 
     {#if hiddenCount > 0 && place === shownCount}
@@ -460,7 +475,7 @@
                 onfocusin={() => onSelect(entry.value.id)}
                 onkeydown={(event) => runRowKey(event, entry.value)}
             >
-                <!-- covers the heading, the name and the menu button lie on top -->
+                <!-- covers the heading, the name and the row buttons lie on top -->
                 <button
                     type="button"
                     id={`heading-${entry.value.id}`}
@@ -493,12 +508,12 @@
                         {buildSummary(entry.value, isList)}
                     </span>
                 </div>
-                {@render menuButton()}
+                {@render rowButtons()}
             </div>
             {#if openIds.has(entry.value.id)}
                 <!-- guide line under the chevron, 17px per level -->
                 <div class="@container mb-3 ml-0.5 border-l pl-3.5">
-                    <EntryRows container={entry.value} {openIds} {selectedId} {onSelect} {onEdit} />
+                    <EntryRows container={entry.value} {openIds} {selectedId} {onSelect} {onConvert} {onEdit} />
                 </div>
             {/if}
         </section>
@@ -519,10 +534,10 @@
                 value={entry.value}
                 isSelected={selectedId === entry.value.id}
                 {onEdit}
-                onConvert={(newValue) => void convert(entry.value.id, newValue)}
+                onConvert={(type) => onConvert(entry.value, type)}
                 addVisit={isList && newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
                 nameBox={isList ? undefined : nameBox}
-                actions={menuButton}
+                actions={rowButtons}
             />
         </div>
     {/if}
@@ -543,9 +558,17 @@
         isLast={menuIndex === entries.length - 1}
         onClose={() => (menuAnchor = null)}
         onRename={() => void openName(entries[menuIndex].value.id)}
-        onConvert={(newValue) => void convert(entries[menuIndex].value.id, newValue)}
+        onConvert={(type) => onConvert(entries[menuIndex].value, type)}
         onDuplicate={() => duplicate(menuIndex)}
         onMove={(step) => moveFromMenu(menuIndex, step)}
         onRemove={() => void remove(menuIndex)}
+    />
+{/if}
+
+{#if typeMenuIndex !== -1}
+    <Menu
+        anchor={typeMenuAnchor}
+        groups={[buildTypeItems(entries[typeMenuIndex].value, (type) => onConvert(entries[typeMenuIndex].value, type))]}
+        onClose={() => (typeMenuAnchor = null)}
     />
 {/if}

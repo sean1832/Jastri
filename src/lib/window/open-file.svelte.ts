@@ -30,7 +30,7 @@ export interface DiskPlace {
 /** Whether the settings go into a sidecar. Asked on the first save that has settings to keep. */
 export type SidecarChoice = "ask" | "save" | "skip";
 
-/** The file on screen, with its undo history. */
+/** An open file, with its undo history and what its tab shows. */
 export class OpenFile {
     private history: History<JastriDocument>;
     private savedRoot: JsonValue; // in the data file
@@ -45,12 +45,16 @@ export class OpenFile {
     sidecarChoice: SidecarChoice = $state("ask");
     /** Null when the file on disk is as Jastri left it. */
     outsideChange: OutsideChange | null = $state(null);
+    /** Why the last save or reload did not work. Empty when there is nothing to report. */
+    errorMessage = $state("");
     /** Whether a save is running. */
     isSaving = $state(false);
     /** Ids of the groups and lists that are open on screen. */
     readonly openIds = new SvelteSet<number>();
     /** Id of the value in the selected row. Null when no row is selected. */
     selectedId: number | null = $state(null);
+    /** Distance the page is scrolled down, in pixels. */
+    scrollTop = 0;
 
     /**
      * @param json - Content to start from.

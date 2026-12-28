@@ -5,6 +5,22 @@ export interface PathParts {
     readonly name: string;
 }
 
+const WINDOWS_PATH = /^(?:[a-z]:|\\\\)/i; // drive letter or network share
+
+/**
+ * Whether two paths lead to the same file. Windows ignores the case of letters.
+ *
+ * @param path - Full path.
+ * @param otherPath - Full path from the same system.
+ * @returns True for the same path. Links are not followed.
+ */
+export function isSamePath(path: string, otherPath: string): boolean {
+    if (WINDOWS_PATH.test(path)) {
+        return path.toLowerCase() === otherPath.toLowerCase();
+    }
+    return path === otherPath;
+}
+
 /**
  * Folder and name of a file, for showing on screen.
  *

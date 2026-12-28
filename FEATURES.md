@@ -40,7 +40,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] Mark unsaved changes, and ask before losing them.
 - [x] Notice a change made outside the app, and offer to reload.
 - [x] Explain why a file cannot be opened, with the line.
-- [ ] Several open files, each in a tab.
+- [x] Several open files, each in a tab.
 - [ ] Close button on each tab. It asks first when the file is unsaved.
 
 ### 2. Adding and editing

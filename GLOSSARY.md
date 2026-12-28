@@ -88,6 +88,11 @@ _Avoid_: Read-only, protection
 
 ## Editing
 
+**Tab**:
+An open file in the bar at the top of the window. One tab at a time is on screen.
+_Avoid_: Page, buffer
+_Reference_: https://code.visualstudio.com/docs/getstarted/userinterface
+
 **Visit**:
 One stay in a box, from entering it to leaving it. All typing in one visit is one undo step.
 _Avoid_: Session, transaction

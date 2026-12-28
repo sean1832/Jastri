@@ -124,15 +124,25 @@ JSON has no comments, but some programs allow them in their files.
 
 ## The open file
 
-`OpenFile` holds one document, its history, its path, and what is on screen: open rows, selection, and the page shown.
+`OpenFile` holds one document, its history, its path, and what its tab shows: open rows, selection, scroll position, and messages.
 
 - It is passed to components as a prop. There is no global current file.
 - A new file has no path until its first save.
 - A file is unsaved while its data or settings are not the ones last read or written. Undoing back to that one clears the mark.
-- Closing the file or the window, or opening another, asks first when the file is unsaved.
+- Closing the file or the window asks first when the file is unsaved. Opening another file adds a tab and asks nothing.
 - When another program changed the file, a notice offers to reload it. A save then asks before it overwrites.
 - When the file was moved or deleted, a save puts it back.
-- The window shows one open file. Tabs come after the sidecar, then the window holds several. Folders follow in 0.2.
+
+### Tabs
+
+`Tabs` holds the open files and the one on screen. They work as in VS Code.
+
+- A file opens in a new tab, right of the current one. A file that is already open shows its tab instead.
+- The start screen shows while no tab does. The tabs stay.
+- Only the form on screen is drawn. Going back to a tab draws it again, in the state that `OpenFile` holds.
+- A list that showed more rows than at first starts again with its first rows.
+- Save As does not replace a file that is open in another tab. Two tabs would then overwrite each other.
+- Changes by other programs are looked for in the tab on screen, when the window regains focus and when the tab is shown.
 
 ## Templates
 
@@ -349,8 +359,7 @@ Tauri draws with the browser of each system: Edge on Windows, WebKit on macOS an
 
 | Feature | What it needs |
 | --- | --- |
-| Tabs | A list of open files in `window/`, and the one on screen |
-| Folder | Tabs, one shared copy of the templates of a project, a Rust command that lists a folder, a file tree, and settings in `.jastri/` |
+| Folder | One shared copy of the templates of a project, a Rust command that lists a folder, a file tree, and settings in `.jastri/` |
 | Folder as a table | A folder, and a table that takes each row from a different file |
 | Batch edit across files | A folder, and one undo step that covers several open files |
 | File watcher | A Rust watcher that reports a changed path. The stamp still guards each write |

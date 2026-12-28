@@ -597,6 +597,7 @@
                 isItem={isList}
                 value={entry.value}
                 type={findEntryType(entry)}
+                shape={findEntryShape(entry)}
                 isSelected={selectedId === entry.value.id}
                 {onEdit}
                 addVisit={isList && newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}

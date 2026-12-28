@@ -63,7 +63,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
   - [x] Picker for the time.
   - [x] Colour, stored as hex or RGB text.
   - [ ] Choice, from a list of options.
-- [ ] Number, with min and max.
+- [x] Number, with min and max.
   - [ ] Slider for a number with both a min and a max, turned on in the settings form.
 - [x] Boolean.
 - [x] Null.

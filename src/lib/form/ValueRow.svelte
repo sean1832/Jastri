@@ -1,8 +1,10 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
     import Checkbox from "../controls/Checkbox.svelte";
+    import { checkLimits } from "../document/checks";
     import { replaceValue } from "../document/edits";
     import type { Edit } from "../document/edits";
+    import type { Shape } from "../document/shape";
     import type { BooleanValue, JsonValue, NullValue, NumberValue, TextValue } from "../document/value";
     import ColorBox from "./ColorBox.svelte";
     import DateTimeBox from "./DateTimeBox.svelte";
@@ -18,6 +20,8 @@
         value: TextValue | NumberValue | BooleanValue | NullValue;
         /** Number for a cleared number, which is a null. */
         type: FieldType;
+        /** Settings of the value. Undefined inside a list. */
+        shape: Shape | undefined;
         isSelected: boolean;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
@@ -29,12 +33,13 @@
         actions?: Snippet;
     }
 
-    let { label, isItem, value, type, isSelected, onEdit, addVisit, nameBox, actions }: Props = $props();
+    let { label, isItem, value, type, shape, isSelected, onEdit, addVisit, nameBox, actions }: Props = $props();
 
     let visit = 0;
     let isNumberVisited = $state(false);
 
     const boxId = $derived(`value-${value.id}`);
+    const problem = $derived(checkLimits(value, shape, label));
     // a cleared number without limits is null, its box stays until the user leaves
     const isNumber = $derived(type === "number" || (type === "null" && isNumberVisited));
 
@@ -91,7 +96,15 @@
     {/if}
     <div class="grid min-h-7 content-center gap-1" onfocusin={startVisit} onfocusout={endVisit}>
         {#if isNumber}
-            <NumberBox id={boxId} {label} text={value.kind === "number" ? value.text : ""} onInput={replaceNumber} />
+            <NumberBox
+                id={boxId}
+                {label}
+                text={value.kind === "number" ? value.text : ""}
+                problem={problem?.message}
+                nearestNumber={problem?.nearestNumber}
+                onInput={replaceNumber}
+                onFix={(text) => replace({ kind: "number", id: value.id, text })}
+            />
         {:else if value.kind === "text" && type === "dateTime"}
             <DateTimeBox id={boxId} {label} text={value.text} onInput={replaceText} />
         {:else if value.kind === "text" && type === "color"}

@@ -253,6 +253,7 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 
 - A check takes a value and its shape, and returns one message or none.
 - Checks run on open and after every edit.
+- A problem never changes the value by itself. The message of a number outside its limits offers the closest one, such as "Set to 50".
 - A problem never blocks typing or saving. Saving says how many are left.
 - A blank field is a problem only when it is required.
 - A problem names its field by label and shows the path to it. Choosing it opens the field.

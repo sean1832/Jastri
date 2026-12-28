@@ -1,3 +1,11 @@
+<script lang="ts" module>
+    /** Button in a message that puts the content of the box right. */
+    export interface Fix {
+        readonly label: string;
+        readonly onSelect: () => void;
+    }
+</script>
+
 <script lang="ts">
     import type { Snippet } from "svelte";
     import { twMerge } from "tailwind-merge";
@@ -7,6 +15,8 @@
         id: string;
         /** What is wrong with the content of the box. Null when nothing is. */
         text: string | null;
+        /** Shows while the focus is in the box. */
+        fix?: Fix;
         /** Class of the area around the box. */
         class?: string;
         /** Class of the message, such as its largest width. As wide as the area by default. */
@@ -15,7 +25,7 @@
         children: Snippet;
     }
 
-    let { id, text, class: className, messageClass, children }: Props = $props();
+    let { id, text, fix, class: className, messageClass, children }: Props = $props();
 </script>
 
 <!-- the message floats, so nothing below it moves. It shows only while the box is used, as it covers the next row -->
@@ -32,6 +42,17 @@
             )}
         >
             {text}
+            {#if fix}
+                <!-- a press leaves the cursor in the box, or the message would close first -->
+                <button
+                    type="button"
+                    class="text-link pointer-events-auto ml-1 hidden cursor-pointer whitespace-nowrap group-focus-within/validation:inline hover:underline"
+                    onmousedown={(event) => event.preventDefault()}
+                    onclick={fix.onSelect}
+                >
+                    {fix.label}
+                </button>
+            {/if}
         </p>
     {/if}
 </div>

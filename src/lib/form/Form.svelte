@@ -189,6 +189,7 @@
             isItem={false}
             value={root}
             type={getFieldType(root, rootShape)}
+            shape={rootShape}
             isSelected={false}
             {onEdit}
             actions={typeButton}

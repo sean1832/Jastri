@@ -43,7 +43,7 @@ export const FIELD_TYPES: readonly FieldTypeLook[] = [
         label: "Number",
         icon: HashIcon,
         kind: "number",
-        settings: ["minimum", "maximum", "isSlider", "step"],
+        settings: ["minimum", "maximum", "isInteger", "isSlider", "step"],
     },
     { type: "boolean", label: "Boolean", icon: ToggleLeftIcon, kind: "boolean" },
     { type: "group", label: "Group", icon: BracesIcon, kind: "group" },
@@ -77,8 +77,8 @@ export function getFieldType(value: JsonValue, shape: Shape | undefined): FieldT
     if (value.kind === "text" && shape?.textType !== undefined) {
         return shape.textType;
     }
-    const hasLimit = shape?.minimum !== undefined || shape?.maximum !== undefined;
-    if (value.kind === "null" && hasLimit) {
+    const isLimited = shape?.minimum !== undefined || shape?.maximum !== undefined || shape?.isInteger === true;
+    if (value.kind === "null" && isLimited) {
         return "number"; // cleared
     }
     return value.kind;

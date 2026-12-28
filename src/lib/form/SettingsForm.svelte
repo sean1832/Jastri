@@ -29,6 +29,7 @@
     const LABELS: Readonly<Record<SettingName, string>> = {
         minimum: "Min",
         maximum: "Max",
+        isInteger: "Integer only",
         isSlider: "Show as slider",
         step: "Step",
     };
@@ -43,7 +44,21 @@
     );
     const sliderRange = $derived(findSliderRange(shape));
     const hasBothLimits = $derived(shape.minimum !== undefined && shape.maximum !== undefined);
-    const sliderNeed = $derived(hasBothLimits ? "Needs a max above the min" : "Needs a min and a max");
+    const sliderNeed = $derived.by(() => {
+        if (!hasBothLimits) {
+            return "Needs a min and a max";
+        }
+        return shape.isInteger && !isCrossed ? "Needs two integers in range" : "Needs a max above the min";
+    });
+    const stepProblem = $derived.by(() => {
+        if (shape.step === undefined) {
+            return null;
+        }
+        if (Number(shape.step) <= 0) {
+            return "Step must be more than 0.";
+        }
+        return shape.isInteger && !Number.isInteger(Number(shape.step)) ? "Step must be an integer." : null;
+    });
     const defaultStep = $derived(findSliderRange({ ...shape, step: undefined })?.step);
 
     function change(settings: Settings, editVisit?: number): void {
@@ -70,6 +85,18 @@
     </div>
 {/snippet}
 
+{#snippet checkboxSetting(name: "isInteger" | "isSlider", isDisabled: boolean, className: string)}
+    <label class={["flex h-7 items-center gap-2", isDisabled && "text-muted-foreground", className]}>
+        <Checkbox
+            id={`settings-${valueId}-${name}`}
+            checked={shape[name] === true}
+            disabled={isDisabled}
+            onchange={(event) => change({ [name]: event.currentTarget.checked || undefined })}
+        />
+        {LABELS[name]}
+    </label>
+{/snippet}
+
 {#if settings.length > 0}
     <Popover {anchor} align="end" label={`Settings of ${label}`} class="p-2.5" {onEscape} {onClose}>
         <div
@@ -82,24 +109,14 @@
                     {@render numberSetting(name, "None", isCrossed ? "Min must not be more than Max." : null)}
                 {:else if name === "maximum"}
                     {@render numberSetting(name, "None", isCrossed ? "Max must not be less than Min." : null)}
+                {:else if name === "isInteger"}
+                    {@render checkboxSetting(name, false, "col-span-2")}
                 {:else if name === "isSlider"}
-                    <label class={["flex h-7 items-center gap-2", sliderRange === null && "text-muted-foreground"]}>
-                        <Checkbox
-                            id={`settings-${valueId}-${name}`}
-                            checked={shape.isSlider === true}
-                            disabled={sliderRange === null}
-                            onchange={(event) => change({ isSlider: event.currentTarget.checked || undefined })}
-                        />
-                        {LABELS[name]}
-                    </label>
+                    {@render checkboxSetting(name, sliderRange === null, "")}
                 {:else if name === "step" && sliderRange === null}
                     <span class="text-muted-foreground flex items-center justify-end">{sliderNeed}</span>
                 {:else if name === "step" && shape.isSlider}
-                    {@render numberSetting(
-                        name,
-                        defaultStep ?? "",
-                        shape.step !== undefined && Number(shape.step) <= 0 ? "Step must be more than 0." : null,
-                    )}
+                    {@render numberSetting(name, defaultStep ?? "", stepProblem)}
                 {/if}
             {/each}
         </div>

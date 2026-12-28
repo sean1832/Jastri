@@ -14,6 +14,8 @@ export interface Shape {
     readonly minimum?: string;
     /** Largest number the place takes, as written in a schema file. Undefined for no limit. */
     readonly maximum?: string;
+    /** Whether the place takes only integers. Undefined for any number. */
+    readonly isInteger?: boolean;
     /** Whether a number with both limits shows a slider. Undefined for no. */
     readonly isSlider?: boolean;
     /** Distance between two places of the slider, as written in a schema file. Undefined for the default. */

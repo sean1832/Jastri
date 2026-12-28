@@ -92,7 +92,7 @@ A blank value is a missing key where a template remembers the field, and `""` or
 | Text or Multiline | `""` |
 | Any other primitive value, in an item that follows a template | The key is removed. The form still shows the empty field |
 | Any other text type, elsewhere | `""`, so the value stays a text |
-| Any other primitive value, elsewhere | `null`. A number with a min or max keeps its box |
+| Any other primitive value, elsewhere | `null`. A number with a min, a max, or integers only keeps its box |
 
 - This happens on the edit, not on save. The JSON view always matches what will be saved.
 - Filling the field again puts the key back in template order.
@@ -231,6 +231,7 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 | Default value | `default` |
 | Options of a Choice | `enum` |
 | Min, Max | `minimum`, `maximum` |
+| Integer only | `multipleOf: 1` |
 | Slider | `x-input: slider` |
 | Step | `x-step` |
 | Required | key in `required`, and `minLength: 1` for text |
@@ -255,7 +256,7 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 
 - A check takes a value and its shape, and returns one message or none.
 - Checks run on open and after every edit.
-- A problem never changes the value by itself. The message of a number outside its limits offers the closest one, such as "Set to 50".
+- A problem never changes the value by itself. The message of a number that does not fit offers the closest one that does, such as "Set to 50".
 - A problem never blocks typing or saving. Saving says how many are left.
 - A blank field is a problem only when it is required.
 - A problem names its field by label and shows the path to it. Choosing it opens the field.
@@ -353,9 +354,10 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - Del removes the selected row and selects the next one. It does not ask, since undo brings the row back.
 - The settings of a field open from the row menu, as a small form that floats over the page. Escape or a click elsewhere closes it.
 - A setting applies as it is typed. One visit to its box is one undo step.
+- A number can be limited to integers. `5.0` is one, as in JSON Schema, and stays as written.
 - A number with both limits can show a slider beside its box. Without both, the slider hides and its setting stays.
 - One drag of the slider is one undo step. The step only affects the slider, so any number can be typed.
-- A blank step is 1, or 0.01 when the range is 1 or less.
+- A blank step is 1, or 0.01 when the range is 1 or less. For integers it is always 1.
 - Inside a list, the Settings entry is off, with the note "Needs a template".
 - The side panel follows the selected field and never takes the focus. It shows the same settings form.
 

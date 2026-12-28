@@ -58,6 +58,7 @@ function readShape(schema: JsonValue, subject: string): Shape {
     let textType: TextType | undefined;
     let minimum: string | undefined;
     let maximum: string | undefined;
+    let isInteger: boolean | undefined;
     let step: string | undefined;
     let isSlider: boolean | undefined;
     let fields: ReadonlyMap<string, Shape> | undefined;
@@ -83,6 +84,10 @@ function readShape(schema: JsonValue, subject: string): Shape {
                 maximum = numberText;
                 isRead = maximum !== undefined;
                 break;
+            case "multipleOf":
+                isInteger = Number(numberText) === 1 ? true : undefined; // a multiple of 1 is an integer
+                isRead = isInteger !== undefined;
+                break;
             case STEP_KEYWORD:
                 step = numberText;
                 isRead = step !== undefined;
@@ -94,7 +99,7 @@ function readShape(schema: JsonValue, subject: string): Shape {
             otherKeywords.push({ key, value: copyValue(value) });
         }
     }
-    return { textType, minimum, maximum, isSlider, step, fields, otherKeywords };
+    return { textType, minimum, maximum, isInteger, isSlider, step, fields, otherKeywords };
 }
 
 function readFieldShapes(properties: JsonValue): ReadonlyMap<string, Shape> {
@@ -131,13 +136,16 @@ function isSchemaVersion({ key, value }: Field): boolean {
 // ==========================
 
 function buildSchema({ fields, otherKeywords = [], ...shape }: Shape): GroupValue {
-    const { textType, minimum, maximum, isSlider, step } = shape;
+    const { textType, minimum, maximum, isInteger, isSlider, step } = shape;
     const settings: Field[] = [];
     if (minimum !== undefined) {
         settings.push({ key: "minimum", value: buildNumber(minimum) });
     }
     if (maximum !== undefined) {
         settings.push({ key: "maximum", value: buildNumber(maximum) });
+    }
+    if (isInteger) {
+        settings.push({ key: "multipleOf", value: buildNumber("1") });
     }
     if (textType !== undefined) {
         settings.push({ key: INPUT_KEYWORD, value: buildText(TEXT_TYPE_NAMES[textType]) });

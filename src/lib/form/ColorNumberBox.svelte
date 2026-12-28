@@ -6,10 +6,10 @@
         label: string;
         /** Short name below the box. */
         mark: string;
-        /** Whole number from 0 to `max`. */
+        /** Integer from 0 to `max`. */
         value: number;
         max: number;
-        /** Receives a whole number from 0 to `max`. */
+        /** Receives an integer from 0 to `max`. */
         onChange: (value: number) => void;
     }
 

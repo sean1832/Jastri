@@ -19,7 +19,7 @@ export interface Color {
     readonly opacity: number;
 }
 
-/** The red, green and blue of a color, each a whole number from 0 to 255. */
+/** The red, green and blue of a color, each an integer from 0 to 255. */
 export interface Channels {
     readonly red: number;
     readonly green: number;
@@ -125,7 +125,7 @@ export function writeColor(color: Color, notation: ColorNotation): string {
  * Red, green and blue of a color.
  *
  * @param color - Color to convert.
- * @returns Whole numbers from 0 to 255.
+ * @returns Integers from 0 to 255.
  */
 export function toChannels({ hue, saturation, brightness }: Color): Channels {
     // https://en.wikipedia.org/wiki/HSL_and_HSV#HSV_to_RGB_alternative
@@ -140,7 +140,7 @@ export function toChannels({ hue, saturation, brightness }: Color): Channels {
 /**
  * Hue, saturation and brightness of red, green and blue.
  *
- * @param channels - Whole numbers from 0 to 255.
+ * @param channels - Integers from 0 to 255.
  * @returns Parts of a color. A gray has the hue 0.
  */
 export function fromChannels({ red, green, blue }: Channels): Omit<Color, "opacity"> {

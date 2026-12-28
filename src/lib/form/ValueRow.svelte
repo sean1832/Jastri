@@ -2,7 +2,7 @@
     import type { Snippet } from "svelte";
     import Checkbox from "../controls/Checkbox.svelte";
     import Slider from "../controls/Slider.svelte";
-    import { checkLimits } from "../document/checks";
+    import { checkNumber } from "../document/checks";
     import { replaceValue } from "../document/edits";
     import type { Edit } from "../document/edits";
     import type { Shape } from "../document/shape";
@@ -42,7 +42,7 @@
 
     const boxId = $derived(`value-${value.id}`);
     const sliderRange = $derived(shape?.isSlider ? findSliderRange(shape) : null);
-    const problem = $derived(checkLimits(value, shape, label));
+    const problem = $derived(checkNumber(value, shape, label));
     // a cleared number without limits is null, its box stays until the user leaves
     const isNumber = $derived(type === "number" || (type === "null" && isNumberVisited));
 

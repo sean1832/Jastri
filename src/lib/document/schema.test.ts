@@ -124,6 +124,13 @@ ${VERSION_LINE},
     expect(writeSchema(shape)).toBe(text);
 });
 
+test("reads and writes the limit to integers", () => {
+    const text = `{\n${VERSION_LINE},\n  "multipleOf": 1\n}\n`;
+    expect(readSchema(text).isInteger).toBe(true);
+    expect(writeSchema(readSchema(text))).toBe(text);
+    expect(writeSchema({ isInteger: undefined })).not.toContain("multipleOf");
+});
+
 test("reads and writes a slider with its step", () => {
     const text = `{
 ${VERSION_LINE},

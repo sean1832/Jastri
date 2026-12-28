@@ -75,8 +75,8 @@ ${VERSION_LINE},
   },
   "properties": {
     "price": {
-      "minimum": 1.0,
-      "enum": [1.0, 2.50]
+      "enum": [1.0, 2.50],
+      "multipleOf": 0.50
     },
     "opened": {
       "title": "Opened on",
@@ -99,13 +99,91 @@ test("writes the same layout whatever the layout was", () => {
 });
 
 test("keeps a text type it does not know until another one is set", () => {
-    const shape = readSchema('{ "x-input": "slider" }');
+    const shape = readSchema('{ "x-input": "rating" }');
     expect(shape.textType).toBeUndefined();
-    expect(writeSchema(shape)).toContain('"x-input": "slider"');
+    expect(writeSchema(shape)).toContain('"x-input": "rating"');
 
     const text = writeSchema({ ...shape, textType: "color" });
     expect(text).toContain('"x-input": "color"');
-    expect(text).not.toContain("slider");
+    expect(text).not.toContain("rating");
+});
+
+test("reads and writes the limits of a number as they are written", () => {
+    const text = `{
+${VERSION_LINE},
+  "properties": {
+    "price": {
+      "minimum": 1.0,
+      "maximum": 2e3
+    }
+  }
+}
+`;
+    const shape = readSchema(text);
+    expect(findShape(shape, ["price"])).toMatchObject({ minimum: "1.0", maximum: "2e3" });
+    expect(writeSchema(shape)).toBe(text);
+});
+
+test("reads and writes the options of a choice", () => {
+    const text = `{
+${VERSION_LINE},
+  "enum": [
+    "light",
+    "dark"
+  ],
+  "x-input": "choice"
+}
+`;
+    expect(readSchema(text)).toMatchObject({ textType: "choice", options: ["light", "dark"] });
+    expect(writeSchema(readSchema(text))).toBe(text);
+});
+
+test("takes options from another tool for a choice, unless something else is set", () => {
+    expect(readSchema('{ "enum": ["light"] }').textType).toBe("choice");
+    expect(readSchema('{ "enum": ["light"], "x-input": "color" }').textType).toBe("color");
+    expect(readSchema('{ "enum": ["light"], "x-input": "rating" }').textType).toBeUndefined();
+});
+
+test.each(['["light", 1]', "[]", '["two\\nlines"]', '"light"'])(
+    "keeps options it cannot show, such as %s",
+    (options) => {
+        const shape = readSchema(`{ "enum": ${options} }`);
+        expect(shape.options).toBeUndefined();
+        expect(shape.otherKeywords).toHaveLength(1);
+    },
+);
+
+test("reads and writes the limit to integers", () => {
+    const text = `{\n${VERSION_LINE},\n  "multipleOf": 1\n}\n`;
+    expect(readSchema(text).isInteger).toBe(true);
+    expect(writeSchema(readSchema(text))).toBe(text);
+    expect(writeSchema({ isInteger: undefined })).not.toContain("multipleOf");
+});
+
+test("reads and writes a slider with its step", () => {
+    const text = `{
+${VERSION_LINE},
+  "properties": {
+    "volume": {
+      "minimum": 0,
+      "maximum": 1,
+      "x-input": "slider",
+      "x-step": 0.10
+    }
+  }
+}
+`;
+    const shape = readSchema(text);
+    expect(findShape(shape, ["volume"])).toMatchObject({ isSlider: true, step: "0.10", textType: undefined });
+    expect(writeSchema(shape)).toBe(text);
+    expect(writeSchema(replaceShape(shape, ["volume"], { isSlider: undefined }))).toBe(`{\n${VERSION_LINE}\n}\n`);
+});
+
+test("keeps a limit that is not a number until another one is set", () => {
+    const shape = readSchema('{ "minimum": "low" }');
+    expect(shape.minimum).toBeUndefined();
+    expect(writeSchema(shape)).toContain('"minimum": "low"');
+    expect(writeSchema({ ...shape, minimum: "0" })).toBe(`{\n${VERSION_LINE},\n  "minimum": 0\n}\n`);
 });
 
 test("refuses text that is not JSON", () => {

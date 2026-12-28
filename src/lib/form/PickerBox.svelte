@@ -1,9 +1,8 @@
 <script lang="ts">
-    import { Popover } from "bits-ui";
     import type { Snippet } from "svelte";
-    import { twMerge } from "tailwind-merge";
     import Button from "../controls/Button.svelte";
     import Input from "../controls/Input.svelte";
+    import Popover from "../controls/Popover.svelte";
 
     interface Props {
         id: string;
@@ -189,28 +188,16 @@
     </Input>
 </div>
 {#if isOpen && box}
-    <Popover.Root open onOpenChange={(isStillOpen) => !isStillOpen && closePicker()}>
-        <Popover.Portal>
-            <!-- no focus trap, so the text can be typed while the picker is open -->
-            <Popover.Content
-                id={`${id}-picker`}
-                customAnchor={box}
-                align="start"
-                sideOffset={4}
-                collisionPadding={8}
-                trapFocus={false}
-                aria-label={`Pick a ${noun} for ${label}`}
-                onOpenAutoFocus={focusOnOpen}
-                onCloseAutoFocus={(event) => event.preventDefault()}
-                onEscapeKeydown={leavePicker}
-                onFocusOutside={closeOnFocusOutside}
-                class={twMerge(
-                    "bg-popover text-popover-foreground z-30 rounded-lg border p-1.5 shadow-lg outline-none",
-                    pickerClass,
-                )}
-            >
-                {@render picker(leavePicker)}
-            </Popover.Content>
-        </Popover.Portal>
-    </Popover.Root>
+    <Popover
+        id={`${id}-picker`}
+        label={`Pick a ${noun} for ${label}`}
+        anchor={box}
+        class={pickerClass}
+        onOpenFocus={focusOnOpen}
+        onFocusOutside={closeOnFocusOutside}
+        onEscape={leavePicker}
+        onClose={closePicker}
+    >
+        {@render picker(leavePicker)}
+    </Popover>
 {/if}

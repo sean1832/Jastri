@@ -1,0 +1,103 @@
+import type { Settings, Shape } from "./shape";
+import type { JsonValue } from "./value";
+
+/** What is wrong with a value. */
+export interface Problem {
+    /** One sentence for the user. */
+    readonly message: string;
+    /** Closest number without the problem, as text. Undefined when no number fits. */
+    readonly nearestNumber?: string;
+}
+
+/** Smallest and largest number that a place takes, as text. Undefined for no limit. */
+export type Limits = Pick<Settings, "minimum" | "maximum">;
+
+/**
+ * Problem of a number that does not fit its settings.
+ *
+ * @param value - Value to check.
+ * @param shape - Settings of its place, undefined inside a list.
+ * @param label - Name of the value, for the message.
+ * @returns Problem, null for a number that fits and for any other value. Null too for a number with a max below the min.
+ */
+export function checkNumber(value: JsonValue, shape: Shape | undefined, label: string): Problem | null {
+    if (value.kind !== "number" || shape === undefined) {
+        return null;
+    }
+    const { minimum, maximum, isInteger } = shape;
+    const number = Number(value.text);
+    const isBelow = minimum !== undefined && number < Number(minimum);
+    const isAbove = maximum !== undefined && number > Number(maximum);
+    const hasBothLimits = minimum !== undefined && maximum !== undefined;
+    if (hasBothLimits && Number(minimum) > Number(maximum)) {
+        return null; // the settings form reports it
+    }
+    if (hasBothLimits && (isBelow || isAbove)) {
+        const message = `${label} must be from ${minimum} to ${maximum}.`;
+        return { message, nearestNumber: findNearestNumber(value.text, shape) };
+    }
+    if (isBelow) {
+        return { message: `${label} must be ${minimum} or more.`, nearestNumber: findNearestNumber(value.text, shape) };
+    }
+    if (isAbove) {
+        return { message: `${label} must be ${maximum} or less.`, nearestNumber: findNearestNumber(value.text, shape) };
+    }
+    if (isInteger && Number.isFinite(number) && !Number.isInteger(number)) {
+        return { message: `${label} must be an integer.`, nearestNumber: findNearestNumber(value.text, shape) };
+    }
+    return null;
+}
+
+/**
+ * Problem of a choice whose text is none of its options.
+ *
+ * @param value - Value to check.
+ * @param shape - Settings of its place, undefined inside a list.
+ * @param label - Name of the value, for the message.
+ * @returns Problem, null for an option, for a blank text, for a choice without options, and for any other value.
+ */
+export function checkChoice(value: JsonValue, shape: Shape | undefined, label: string): Problem | null {
+    if (value.kind !== "text" || shape?.textType !== "choice" || shape.options === undefined) {
+        return null;
+    }
+    if (value.text === "" || shape.options.includes(value.text)) {
+        return null;
+    }
+    return { message: `${label} must be one of its options.` };
+}
+
+/**
+ * Limits that a number can reach. Where only integers fit, a limit such as 9.5 moves inwards to 9.
+ *
+ * @param settings - Settings of the number.
+ * @returns Limits. The max is below the min when no number fits.
+ */
+export function resolveLimits({ minimum, maximum, isInteger }: Settings): Limits {
+    if (!isInteger) {
+        return { minimum, maximum };
+    }
+    return { minimum: roundLimit(minimum, Math.ceil), maximum: roundLimit(maximum, Math.floor) };
+}
+
+// a limit that is an integer stays as written
+function roundLimit(limit: string | undefined, round: (number: number) => number): string | undefined {
+    if (limit === undefined || Number.isInteger(Number(limit))) {
+        return limit;
+    }
+    return String(round(Number(limit)));
+}
+
+function findNearestNumber(text: string, settings: Settings): string | undefined {
+    const { minimum, maximum } = resolveLimits(settings);
+    if (minimum !== undefined && maximum !== undefined && Number(minimum) > Number(maximum)) {
+        return undefined;
+    }
+    const number = settings.isInteger ? Math.round(Number(text)) : Number(text);
+    if (minimum !== undefined && number < Number(minimum)) {
+        return minimum;
+    }
+    if (maximum !== undefined && number > Number(maximum)) {
+        return maximum;
+    }
+    return String(number);
+}

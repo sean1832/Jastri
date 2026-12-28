@@ -3,6 +3,7 @@
     import { tick } from "svelte";
     import Button from "../controls/Button.svelte";
     import Select from "../controls/Select.svelte";
+    import ValidationMessage from "../controls/ValidationMessage.svelte";
     import { changeParts, completeDate, completeTime, joinDateTime, splitDateTime } from "./date-time-text";
     import { isDateStart, isTimeStart } from "./date-time-text";
     import DateCalendar from "./DateCalendar.svelte";
@@ -127,18 +128,14 @@
 {/snippet}
 
 {#if parts === null || isTextInUse}
-    <div role="presentation" onfocusin={() => (isTextInUse = true)} onfocusout={leaveText}>
-        <TextBox {id} {text} messageId={parts === null ? `${id}-message` : undefined} {onInput} />
-    </div>
-    {#if parts === null}
-        <p
-            id={`${id}-message`}
-            role="status"
-            class="border-destructive bg-destructive/10 w-fit max-w-full rounded-sm border px-2 py-1 wrap-anywhere"
-        >
-            Not a date or time. A date looks like 2026-12-28, a time like 14:30:00.
-        </p>
-    {/if}
+    <ValidationMessage
+        id={`${id}-message`}
+        text={parts === null ? "Not a date or time. A date looks like 2026-12-28, a time like 14:30:00." : null}
+    >
+        <div role="presentation" onfocusin={() => (isTextInUse = true)} onfocusout={leaveText}>
+            <TextBox {id} {text} messageId={parts === null ? `${id}-message` : undefined} {onInput} />
+        </div>
+    </ValidationMessage>
 {:else}
     <div role="group" aria-label={label} class="flex min-w-0 flex-wrap items-start gap-1.5">
         {#if hasDateBox}

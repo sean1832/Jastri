@@ -220,7 +220,7 @@
         }
         const { name } = splitPath(buildSidecarPath(path));
         const isReplacing = file.sidecar.kind === "unreadable" && path === file.place?.path;
-        let title = `Save field types in ${name}?`;
+        let title = `Save field settings in ${name}?`;
         let saveChoice: Choice = { label: "Save", answer: "save", variant: "primary" };
         if (isReplacing) {
             title = `Replace ${name}?`; // a notice says why it was not loaded
@@ -282,7 +282,7 @@
     async function askToOverwriteSidecar(file: OpenFile, path: string): Promise<void> {
         const answer = await ask({
             title: `Overwrite ${file.sidecarName}?`,
-            text: "It holds other field types. Saving replaces them.",
+            text: "It holds other field settings. Saving replaces them.",
             choices: [{ label: "Overwrite", answer: "overwrite", variant: "destructive" }],
         });
         if (answer !== "overwrite") {

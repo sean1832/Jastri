@@ -1,7 +1,7 @@
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, expect, test, vi } from "vitest";
 import type { FileErrorKind, Stamp, TextFile } from "../disk/text-file";
-import { replaceValue, setTextType } from "../document/edits";
+import { replaceValue, changeSettings } from "../document/edits";
 import { JsonError, readJson, writeJson } from "../document/json";
 import { readSchema, writeSchema } from "../document/schema";
 import { findShape } from "../document/shape";
@@ -77,7 +77,7 @@ test("undoes and redoes an edit", () => {
 
 test("is unsaved after a change of text type, until it is undone", () => {
     const file = new OpenFile(readJson('"2026-12-28"'), null);
-    file.edit(setTextType(file.document, file.document.root.id, "dateTime"));
+    file.edit(changeSettings(file.document, file.document.root.id, { textType: "dateTime" }));
     expect(file.document.rootShape.textType).toBe("dateTime");
     expect(file.isUnsaved).toBe(true);
 
@@ -259,7 +259,7 @@ function setOpenedType(file: OpenFile, textType: TextType | undefined): void {
     if (root.kind !== "group") {
         throw new Error("Root must be a group.");
     }
-    file.edit(setTextType(file.document, root.fields[0].value.id, textType));
+    file.edit(changeSettings(file.document, root.fields[0].value.id, { textType }));
 }
 
 test("writes a new sidecar and leaves unchanged data alone", async () => {
@@ -568,7 +568,7 @@ test("notices an outside change and reloads it", async () => {
 test("keeps the settings when it reloads without a sidecar", async () => {
     const disk = new PretendDisk('"2026-12-28"');
     const file = await readOpenFile(PATH);
-    file.edit(setTextType(file.document, file.document.root.id, "dateTime"));
+    file.edit(changeSettings(file.document, file.document.root.id, { textType: "dateTime" }));
     disk.changeOutside('"2026-12-29"');
 
     await file.reload();

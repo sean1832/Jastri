@@ -62,6 +62,11 @@ _Avoid_: Caption, display name
 What the user picks when adding a **Value**, such as Colour. Several field types can store the same kind of JSON.
 _Avoid_: Widget, control
 
+**Integer**:
+A number without a fraction, such as 5 or 5.0. A setting can limit a number to integers.
+_Avoid_: Whole number, int
+_Reference_: https://json-schema.org/draft/2020-12/json-schema-core
+
 **Text type**:
 A **Field type** derived from Text: Multiline, Date and time, Colour, or Choice. The file holds plain text for each of them.
 _Avoid_: Advanced type, subtype, format

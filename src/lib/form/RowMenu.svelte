@@ -4,11 +4,13 @@
     import CopyIcon from "@lucide/svelte/icons/copy";
     import PencilIcon from "@lucide/svelte/icons/pencil";
     import ShapesIcon from "@lucide/svelte/icons/shapes";
+    import SlidersHorizontalIcon from "@lucide/svelte/icons/sliders-horizontal";
     import Trash2Icon from "@lucide/svelte/icons/trash-2";
     import Menu from "../controls/Menu.svelte";
     import type { MenuItem, Submenu } from "../controls/MenuEntries.svelte";
     import type { Shape } from "../document/shape";
     import type { JsonValue } from "../document/value";
+    import { getFieldTypeLook } from "./field-types";
     import type { FieldType } from "./field-types";
     import { buildTypeItems } from "./type-items";
 
@@ -17,6 +19,7 @@
         anchor: HTMLElement | null;
         /** Value of the row. */
         value: JsonValue;
+        type: FieldType;
         /** Settings of the value. Undefined inside a list. */
         shape: Shape | undefined;
         isItem: boolean;
@@ -26,6 +29,7 @@
         onRename: () => void;
         /** Receives the picked type. */
         onConvert: (type: FieldType) => void;
+        onOpenSettings: () => void;
         onDuplicate: () => void;
         /** Receives -1 for up, 1 for down. */
         onMove: (step: -1 | 1) => void;
@@ -41,8 +45,17 @@
             icon: ShapesIcon,
             groups: [buildTypeItems(props.value, props.shape, props.onConvert)],
         };
+        const needsTemplate = props.shape === undefined;
+        const settings: MenuItem = {
+            label: "Settings",
+            icon: SlidersHorizontalIcon,
+            hint: needsTemplate ? "Needs a template" : undefined,
+            isDisabled: needsTemplate,
+            onSelect: props.onOpenSettings,
+        };
+        const hasSettings = getFieldTypeLook(props.type).settings !== undefined;
         return [
-            props.isItem ? [changeType] : [rename, changeType],
+            [...(props.isItem ? [] : [rename]), changeType, ...(hasSettings ? [settings] : [])],
             [
                 { label: "Duplicate", icon: CopyIcon, onSelect: props.onDuplicate },
                 {

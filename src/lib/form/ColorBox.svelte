@@ -1,5 +1,6 @@
 <script lang="ts">
     import PaletteIcon from "@lucide/svelte/icons/palette";
+    import ValidationMessage from "../controls/ValidationMessage.svelte";
     import { isColorStart, isColorText } from "./color-text";
     import ColorPicker from "./ColorPicker.svelte";
     import PickerBox from "./PickerBox.svelte";
@@ -33,45 +34,41 @@
     }
 </script>
 
-{#if isTextInUse || /[\r\n]/.test(text)}
-    <div role="presentation" onfocusin={() => (isTextInUse = true)} onfocusout={leaveText}>
-        <TextBox {id} {text} {messageId} {onInput} />
-    </div>
-{:else}
-    <PickerBox
-        {id}
-        {label}
-        noun="colour"
-        class={text.length <= SHORT_LENGTH_MAX ? "w-50 max-w-full" : undefined}
-        {text}
-        placeholder="#rrggbb"
-        {messageId}
-        {onInput}
-        onUseChange={(isNowInUse) => (isInUse = isNowInUse)}
-        pickerClass="w-50 p-2.5"
-        onPickerFocus={() => colorPicker?.focusArea()}
-    >
-        {#snippet icon()}
-            {#if isColor}
-                <span class="bg-checkerboard border-input size-4 overflow-hidden rounded-xs border">
-                    <span class="block size-full" style:background-color={text}></span>
-                </span>
-            {:else}
-                <PaletteIcon />
-            {/if}
-        {/snippet}
-        {#snippet picker()}
-            <!-- stays open, since a color takes more than one pick -->
-            <ColorPicker bind:this={colorPicker} {text} onPick={onInput} />
-        {/snippet}
-    </PickerBox>
-{/if}
-{#if isWrong}
-    <p
-        id={messageId}
-        role="status"
-        class="border-destructive bg-destructive/10 w-fit max-w-full rounded-sm border px-2 py-1 wrap-anywhere"
-    >
-        Not a hex or RGB colour, such as #3994bc or rgb(57, 148, 188).
-    </p>
-{/if}
+<ValidationMessage
+    id={`${id}-message`}
+    text={isWrong ? "Not a hex or RGB colour, such as #3994bc or rgb(57, 148, 188)." : null}
+>
+    {#if isTextInUse || /[\r\n]/.test(text)}
+        <div role="presentation" onfocusin={() => (isTextInUse = true)} onfocusout={leaveText}>
+            <TextBox {id} {text} {messageId} {onInput} />
+        </div>
+    {:else}
+        <PickerBox
+            {id}
+            {label}
+            noun="colour"
+            class={text.length <= SHORT_LENGTH_MAX ? "w-50 max-w-full" : undefined}
+            {text}
+            placeholder="#rrggbb"
+            {messageId}
+            {onInput}
+            onUseChange={(isNowInUse) => (isInUse = isNowInUse)}
+            pickerClass="w-50 p-2.5"
+            onPickerFocus={() => colorPicker?.focusArea()}
+        >
+            {#snippet icon()}
+                {#if isColor}
+                    <span class="bg-checkerboard border-input size-4 overflow-hidden rounded-xs border">
+                        <span class="block size-full" style:background-color={text}></span>
+                    </span>
+                {:else}
+                    <PaletteIcon />
+                {/if}
+            {/snippet}
+            {#snippet picker()}
+                <!-- stays open, since a color takes more than one pick -->
+                <ColorPicker bind:this={colorPicker} {text} onPick={onInput} />
+            {/snippet}
+        </PickerBox>
+    {/if}
+</ValidationMessage>

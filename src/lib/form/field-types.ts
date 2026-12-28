@@ -1,6 +1,7 @@
 import BracesIcon from "@lucide/svelte/icons/braces";
 import BracketsIcon from "@lucide/svelte/icons/brackets";
 import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
+import CircleDotIcon from "@lucide/svelte/icons/circle-dot";
 import CircleSlashIcon from "@lucide/svelte/icons/circle-slash";
 import HashIcon from "@lucide/svelte/icons/hash";
 import PaletteIcon from "@lucide/svelte/icons/palette";
@@ -9,14 +10,18 @@ import ToggleLeftIcon from "@lucide/svelte/icons/toggle-left";
 import TypeIcon from "@lucide/svelte/icons/type";
 import type { Component } from "svelte";
 import { isNumberText } from "../document/json";
-import type { Shape, TextType } from "../document/shape";
+import type { Settings, Shape, TextType } from "../document/shape";
 import { buildId, indentGroup } from "../document/value";
 import type { JsonValue } from "../document/value";
+import { readOptions } from "./options-text";
 
 /** What the user picks when adding a value. */
 export type FieldType = JsonValue["kind"] | TextType;
 
-/** How a field type looks in a menu. */
+/** A setting that the user changes in the settings form. */
+export type SettingName = Exclude<keyof Settings, "textType">;
+
+/** How a field type looks in a menu, and what the user can set for it. */
 export interface FieldTypeLook {
     readonly type: FieldType;
     readonly label: string;
@@ -25,6 +30,8 @@ export interface FieldTypeLook {
     readonly kind: JsonValue["kind"];
     /** Undefined for a type that is not derived from Text. */
     readonly textType?: TextType;
+    /** Settings in the settings form, in order. Undefined for a type without any. */
+    readonly settings?: readonly SettingName[];
 }
 
 /** Every field type, in menu order. */
@@ -33,7 +40,14 @@ export const FIELD_TYPES: readonly FieldTypeLook[] = [
     { type: "multiline", label: "Multiline", icon: TextAlignStartIcon, kind: "text", textType: "multiline" },
     { type: "dateTime", label: "Date and time", icon: CalendarClockIcon, kind: "text", textType: "dateTime" },
     { type: "color", label: "Colour", icon: PaletteIcon, kind: "text", textType: "color" },
-    { type: "number", label: "Number", icon: HashIcon, kind: "number" },
+    { type: "choice", label: "Choice", icon: CircleDotIcon, kind: "text", textType: "choice", settings: ["options"] },
+    {
+        type: "number",
+        label: "Number",
+        icon: HashIcon,
+        kind: "number",
+        settings: ["minimum", "maximum", "isInteger", "isSlider", "step"],
+    },
     { type: "boolean", label: "Boolean", icon: ToggleLeftIcon, kind: "boolean" },
     { type: "group", label: "Group", icon: BracesIcon, kind: "group" },
     { type: "list", label: "List", icon: BracketsIcon, kind: "list" },
@@ -60,11 +74,15 @@ export function getFieldTypeLook(type: FieldType): FieldTypeLook {
  *
  * @param value - Value to look at.
  * @param shape - Settings of its place, undefined inside a list.
- * @returns Text type for a text that has one, otherwise the kind of the value.
+ * @returns Text type for a text that has one, number for a null with a limit, otherwise the kind of the value.
  */
 export function getFieldType(value: JsonValue, shape: Shape | undefined): FieldType {
     if (value.kind === "text" && shape?.textType !== undefined) {
         return shape.textType;
+    }
+    const isLimited = shape?.minimum !== undefined || shape?.maximum !== undefined || shape?.isInteger === true;
+    if (value.kind === "null" && isLimited) {
+        return "number"; // cleared
     }
     return value.kind;
 }
@@ -94,6 +112,21 @@ export function buildFirstValue(type: FieldType): JsonValue {
         default:
             return kind satisfies never;
     }
+}
+
+/**
+ * Settings that make a value show as a field type.
+ *
+ * @param type - Field type to show.
+ * @param value - Value of that type. Its text becomes the first option of a choice.
+ * @returns Settings to change. A type that is not a choice has no options.
+ */
+export function buildTypeSettings(type: FieldType, value: JsonValue): Settings {
+    const { textType } = getFieldTypeLook(type);
+    if (type !== "choice" || value.kind !== "text") {
+        return { textType, options: undefined };
+    }
+    return { textType, options: readOptions(value.text) };
 }
 
 /**

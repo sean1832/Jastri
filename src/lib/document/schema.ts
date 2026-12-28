@@ -2,18 +2,22 @@ import { readJson, writeJson } from "./json";
 import { TEXT_TYPES, isEmptyShape } from "./shape";
 import type { Shape, TextType } from "./shape";
 import { buildId, copyValue } from "./value";
-import type { Field, GroupValue, JsonValue, TextValue } from "./value";
+import type { Field, GroupValue, JsonValue, ListValue, NumberValue, TextValue } from "./value";
 
 // JSON Schema 2020-12, https://json-schema.org/draft/2020-12/json-schema-core
 const SCHEMA_VERSION = "https://json-schema.org/draft/2020-12/schema";
 
 // other tools ignore a keyword they do not know
-const TEXT_TYPE_KEYWORD = "x-input";
+const INPUT_KEYWORD = "x-input";
+const STEP_KEYWORD = "x-step";
+
+const SLIDER_NAME = "slider";
 
 const TEXT_TYPE_NAMES: Readonly<Record<TextType, string>> = {
     multiline: "multiline",
     dateTime: "date-time",
     color: "color",
+    choice: "choice",
 };
 
 /** JSON that is not a schema file, with the part to fix in the message. */
@@ -53,25 +57,60 @@ export function writeSchema(rootShape: Shape): string {
 
 function readShape(schema: JsonValue, subject: string): Shape {
     let textType: TextType | undefined;
+    let options: readonly string[] | undefined;
+    let minimum: string | undefined;
+    let maximum: string | undefined;
+    let isInteger: boolean | undefined;
+    let step: string | undefined;
+    let isSlider: boolean | undefined;
     let fields: ReadonlyMap<string, Shape> | undefined;
     const otherKeywords: Field[] = [];
 
     for (const { key, value } of readFields(schema, subject)) {
+        const numberText = value.kind === "number" ? value.text : undefined;
+        let isRead = true; // false for a value that Jastri does not know, such as one from a newer version
         switch (key) {
             case "properties":
                 fields = readFieldShapes(value);
                 break;
-            case TEXT_TYPE_KEYWORD:
+            case INPUT_KEYWORD:
                 textType = findTextType(value);
-                if (textType === undefined) {
-                    otherKeywords.push({ key, value: copyValue(value) }); // from a newer version of Jastri
-                }
+                isSlider = value.kind === "text" && value.text === SLIDER_NAME ? true : undefined;
+                isRead = textType !== undefined || isSlider !== undefined;
+                break;
+            case "enum":
+                options = findOptions(value);
+                isRead = options !== undefined;
+                break;
+            case "minimum":
+                minimum = numberText;
+                isRead = minimum !== undefined;
+                break;
+            case "maximum":
+                maximum = numberText;
+                isRead = maximum !== undefined;
+                break;
+            case "multipleOf":
+                isInteger = Number(numberText) === 1 ? true : undefined; // a multiple of 1 is an integer
+                isRead = isInteger !== undefined;
+                break;
+            case STEP_KEYWORD:
+                step = numberText;
+                isRead = step !== undefined;
                 break;
             default:
-                otherKeywords.push({ key, value: copyValue(value) });
+                isRead = false;
+        }
+        if (!isRead) {
+            otherKeywords.push({ key, value: copyValue(value) });
         }
     }
-    return { textType, fields, otherKeywords };
+    // from another tool, which knows no "x-input"
+    const hasInput = isSlider === true || otherKeywords.some(({ key }) => key === INPUT_KEYWORD);
+    if (options !== undefined && textType === undefined && !hasInput) {
+        textType = "choice";
+    }
+    return { textType, options, minimum, maximum, isInteger, isSlider, step, fields, otherKeywords };
 }
 
 function readFieldShapes(properties: JsonValue): ReadonlyMap<string, Shape> {
@@ -99,6 +138,21 @@ function findTextType(value: JsonValue): TextType | undefined {
     return TEXT_TYPES.find((textType) => TEXT_TYPE_NAMES[textType] === value.text);
 }
 
+// undefined for a list that Jastri cannot show, the settings form holds one option per line
+function findOptions(value: JsonValue): readonly string[] | undefined {
+    if (value.kind !== "list" || value.items.length === 0) {
+        return undefined;
+    }
+    const options: string[] = [];
+    for (const { value: option } of value.items) {
+        if (option.kind !== "text" || /[\r\n]/.test(option.text)) {
+            return undefined;
+        }
+        options.push(option.text);
+    }
+    return options;
+}
+
 function isSchemaVersion({ key, value }: Field): boolean {
     return key === "$schema" && value.kind === "text" && value.text === SCHEMA_VERSION;
 }
@@ -107,12 +161,33 @@ function isSchemaVersion({ key, value }: Field): boolean {
 // writer
 // ==========================
 
-function buildSchema({ textType, fields, otherKeywords = [] }: Shape): GroupValue {
-    let keywords = [...otherKeywords];
-    if (textType !== undefined) {
-        keywords = keywords.filter(({ key }) => key !== TEXT_TYPE_KEYWORD); // from a newer version of Jastri
-        keywords.push({ key: TEXT_TYPE_KEYWORD, value: buildText(TEXT_TYPE_NAMES[textType]) });
+function buildSchema({ fields, otherKeywords = [], ...shape }: Shape): GroupValue {
+    const { textType, options, minimum, maximum, isInteger, isSlider, step } = shape;
+    const settings: Field[] = [];
+    if (options !== undefined) {
+        settings.push({ key: "enum", value: buildTextList(options) });
     }
+    if (minimum !== undefined) {
+        settings.push({ key: "minimum", value: buildNumber(minimum) });
+    }
+    if (maximum !== undefined) {
+        settings.push({ key: "maximum", value: buildNumber(maximum) });
+    }
+    if (isInteger) {
+        settings.push({ key: "multipleOf", value: buildNumber("1") });
+    }
+    if (textType !== undefined) {
+        settings.push({ key: INPUT_KEYWORD, value: buildText(TEXT_TYPE_NAMES[textType]) });
+    }
+    if (textType === undefined && isSlider) {
+        settings.push({ key: INPUT_KEYWORD, value: buildText(SLIDER_NAME) });
+    }
+    if (step !== undefined) {
+        settings.push({ key: STEP_KEYWORD, value: buildNumber(step) });
+    }
+    // a setting replaces a keyword that Jastri could not read, such as one from a newer version
+    const keptKeywords = otherKeywords.filter((keyword) => !settings.some(({ key }) => key === keyword.key));
+    const keywords = [...keptKeywords, ...settings];
     if (fields !== undefined && fields.size > 0) {
         const properties = Array.from(fields, ([key, shape]) => ({ key, value: buildSchema(shape) }));
         keywords.push({ key: "properties", value: buildGroup(properties) });
@@ -122,6 +197,15 @@ function buildSchema({ textType, fields, otherKeywords = [] }: Shape): GroupValu
 
 function buildGroup(fields: readonly Field[]): GroupValue {
     return { kind: "group", id: buildId(), fields };
+}
+
+function buildTextList(texts: readonly string[]): ListValue {
+    const items = texts.map((text) => ({ value: buildText(text) }));
+    return { kind: "list", id: buildId(), items };
+}
+
+function buildNumber(text: string): NumberValue {
+    return { kind: "number", id: buildId(), text };
 }
 
 function buildText(text: string): TextValue {

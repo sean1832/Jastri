@@ -92,7 +92,7 @@ A blank value is a missing key where a template remembers the field, and `""` or
 | Text or Multiline | `""` |
 | Any other primitive value, in an item that follows a template | The key is removed. The form still shows the empty field |
 | Any other text type, elsewhere | `""`, so the value stays a text |
-| Any other primitive value, elsewhere | `null` |
+| Any other primitive value, elsewhere | `null`. A number with a min, a max, or integers only keeps its box |
 
 - This happens on the edit, not on save. The JSON view always matches what will be saved.
 - Filling the field again puts the key back in template order.
@@ -187,7 +187,7 @@ data/
 
 - The sidecar is read with the data file, on open and on reload. A reload that finds none keeps the settings on screen.
 - The name does not end in `.json`. A program that loads every JSON file in a folder then never loads it as data.
-- The first save that has templates or settings to keep asks one short question: "Save field types in menu.json.jastri?" The answers are Cancel, Don't save, and Save.
+- The first save that has templates or settings to keep asks one short question: "Save field settings in menu.json.jastri?" The answers are Cancel, Don't save, and Save.
 - A sidecar that another program wrote since the last read is replaced only after a question.
 - After "Don't save", Jastri does not ask again until the file closes.
 - With nothing to keep, Jastri asks nothing and creates nothing. With a sidecar already there, it saves without asking.
@@ -231,8 +231,11 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 | Default value | `default` |
 | Options of a Choice | `enum` |
 | Min, Max | `minimum`, `maximum` |
+| Integer only | `multipleOf: 1` |
+| Slider | `x-input: slider` |
+| Step | `x-step` |
 | Required | key in `required`, and `minLength: 1` for text |
-| Multiline, Date and time, Colour | `x-input: multiline`, `x-input: date-time`, `x-input: color` |
+| Multiline, Date and time, Colour, Choice | `x-input: multiline`, `x-input: date-time`, `x-input: color`, `x-input: choice` |
 | Item title | `x-title: true` |
 | One heading per item | `x-layout: items` |
 | Lock | `x-locked: true` |
@@ -246,13 +249,14 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 - Jastri writes no `type`, because a field may hold any type of JSON.
 - Keywords outside the table are ignored and kept. The form names them in one notice.
 - A kept keyword belongs to its shape, so it follows a rename and goes when the field is removed.
-- An `x-input` that Jastri does not know, such as one from a newer version, is kept until the user picks a text type.
+- An `x-input` that Jastri does not know, such as one from a newer version, is kept until the user picks a text type or a slider.
 - The lock prevents mistakes. It is not security.
 
 ## Checks
 
 - A check takes a value and its shape, and returns one message or none.
 - Checks run on open and after every edit.
+- A problem never changes the value by itself. The message of a number that does not fit offers the closest one that does, such as "Set to 50".
 - A problem never blocks typing or saving. Saving says how many are left.
 - A blank field is a problem only when it is required.
 - A problem names its field by label and shows the path to it. Choosing it opens the field.
@@ -278,7 +282,7 @@ Three things grow, so each is a plain list with one entry per thing. Everything 
 | Structured | Group, List | |
 
 - A change between Text and a text type, or between two text types, changes the shape and never the text. It loses no data, so it does not ask.
-- A text that does not fit its text type, such as `red` for a Date and time, is kept as it is. A note below the box says so, such as "Not a date or time".
+- A text that does not fit its text type, such as `red` for a Date and time, is kept as it is. A message says so, such as "Not a date or time".
 
 A Date and time holds a date, a time, or both, in ISO 8601 form. The text alone tells which:
 
@@ -305,7 +309,14 @@ A Colour holds text in hex or RGB form:
 
 - The picker keeps the form in the file, and the case of its hex letters. A new colour is hex.
 - The picker shows numbers for RGB or HSB. This choice does not change the form.
-- Any other text stays as typed, such as `red`. A note says that it is not a hex or RGB colour.
+- Any other text stays as typed, such as `red`. A message says that it is not a hex or RGB colour.
+
+A Choice holds one of its options, each a text:
+
+- The settings form holds the options, one per line. It opens when a field becomes a Choice, and from the list itself.
+- A text becomes the first option when its field becomes a Choice. The options go when the field takes another type.
+- A text that is none of the options is kept as it is. A message says so. A blank text is no problem.
+- An `enum` of texts without an `x-input` is a Choice too, as another tool may have written it. One that holds anything else is kept and not used.
 
 ### Commands
 
@@ -326,6 +337,8 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - A box changes the document on every key. A number, date, or time box keeps the last valid value until the typed text is one.
 - One guide line marks each open level. Width lost per level stays small, and no level draws a box.
 - An open heading stays at the top while its content scrolls. It shows its parents once they are out of view.
+- Nothing that opens under a box moves the rows below it. Pickers, settings, and messages float.
+- A box with a problem has a red border. Its message shows while the box has the focus or the pointer is over it.
 - Every Add button opens a menu of field types. The chosen field appears in place, ready to name or fill.
 - Every menu of types lists the text types under Text. A click or Enter on Text picks Text. Hovering or the right arrow opens the text types.
 - A new number starts at 0. A null there would lose the type the user picked.
@@ -346,7 +359,13 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - The up and down arrows move the selection through the rows and Add buttons on screen. Enter or Space opens or closes a group or list, and goes into the box of a primitive value.
 - On a selected row, left goes to the name and right to the content. Escape leaves either box for the row.
 - Del removes the selected row and selects the next one. It does not ask, since undo brings the row back.
-- The settings of a field open from the row menu, as a small form below the row.
+- The settings of a field open from the row menu, as a small form that floats over the page. Escape or a click elsewhere closes it.
+- A setting applies as it is typed. One visit to its box is one undo step.
+- A number can be limited to integers. `5.0` is one, as in JSON Schema, and stays as written.
+- A number with both limits can show a slider beside its box. Without both, the slider hides and its setting stays.
+- One drag of the slider is one undo step. The step only affects the slider, so any number can be typed.
+- A blank step is 1, or 0.01 when the range is 1 or less. For integers it is always 1.
+- Inside a list, the Settings entry is off, with the note "Needs a template".
 - The side panel follows the selected field and never takes the focus. It shows the same settings form.
 
 ## Look

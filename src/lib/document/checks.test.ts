@@ -1,0 +1,47 @@
+import { expect, test } from "vitest";
+import { checkChoice, checkNumber } from "./checks";
+import { readJson } from "./json";
+import type { Shape } from "./shape";
+
+const RANGE: Shape = { minimum: "1", maximum: "50" };
+
+test.each<[string, Shape, string, string | undefined]>([
+    ["0", RANGE, "price must be from 1 to 50.", "1"],
+    ["50.01", RANGE, "price must be from 1 to 50.", "50"],
+    ["-0.5", { minimum: "0" }, "price must be 0 or more.", "0"],
+    ["2e3", { maximum: "9.50" }, "price must be 9.50 or less.", "9.50"],
+    ["5.5", { isInteger: true }, "price must be an integer.", "6"],
+    ["-0.4", { isInteger: true }, "price must be an integer.", "0"],
+    ["9.5", { isInteger: true, maximum: "9.5" }, "price must be an integer.", "9"],
+    ["12", { isInteger: true, maximum: "9.5" }, "price must be 9.5 or less.", "9"],
+    ["0.5", { isInteger: true, minimum: "0.2", maximum: "0.8" }, "price must be an integer.", undefined],
+])("finds that %s does not fit %o", (text, shape, message, nearestNumber) => {
+    expect(checkNumber(readJson(text).root, shape, "price")).toEqual({ message, nearestNumber });
+});
+
+test.each<[string, Shape | undefined]>([
+    ["1", RANGE],
+    ["5e1", RANGE],
+    ["99", {}],
+    ["99", undefined],
+    ["null", { ...RANGE, isInteger: true }],
+    ['"99"', RANGE],
+    ["99", { minimum: "9", maximum: "3" }],
+    ["5.0", { isInteger: true }],
+    ["1e400", { isInteger: true }],
+])("finds nothing wrong with %s for %o", (text, shape) => {
+    expect(checkNumber(readJson(text).root, shape, "price")).toBeNull();
+});
+
+test("finds a choice that is none of its options", () => {
+    const theme: Shape = { textType: "choice", options: ["light", "dark"] };
+    const { root } = readJson('"Dark"');
+    expect(checkChoice(root, theme, "theme")).toEqual({ message: "theme must be one of its options." });
+    expect(checkChoice(root, { ...theme, textType: undefined }, "theme")).toBeNull();
+    expect(checkChoice(root, { textType: "choice" }, "theme")).toBeNull();
+});
+
+test.each(['"dark"', '""', "null", "5"])("finds nothing wrong with %s for a choice", (text) => {
+    const theme: Shape = { textType: "choice", options: ["light", "dark"] };
+    expect(checkChoice(readJson(text).root, theme, "theme")).toBeNull();
+});

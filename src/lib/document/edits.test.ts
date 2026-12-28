@@ -11,7 +11,7 @@ import {
     renameField,
     replaceValue,
     retypeValue,
-    setTextType,
+    changeSettings,
 } from "./edits";
 import type { Edit } from "./edits";
 import { readJson, writeJson } from "./json";
@@ -125,7 +125,7 @@ test("returns the same document when there is nothing to change", () => {
     expect(moveEntry(shop, priceId, 0)).toBe(shop);
     expect(removeEntry(shop, missingId)).toBe(shop);
     expect(replaceValue(shop, missingId, buildNumber("1"))).toBe(shop);
-    expect(setTextType(shop, priceId, undefined)).toBe(shop);
+    expect(changeSettings(shop, priceId, { textType: undefined })).toBe(shop);
     expect(copyShape(shop, priceId, findValue(shop.root, "stock").id)).toBe(shop);
 });
 
@@ -143,7 +143,7 @@ const DATE = { textType: "dateTime" };
 
 test("changes a text type and leaves the text", () => {
     const event = readDocument(EVENT);
-    const edited = setTextType(event, findValue(event.root, "day").id, "dateTime");
+    const edited = changeSettings(event, findValue(event.root, "day").id, { textType: "dateTime" });
     expect(edited.rootShape).toEqual({ fields: new Map([["day", DATE]]) });
     expect(edited.root).toBe(event.root);
 });
@@ -151,18 +151,31 @@ test("changes a text type and leaves the text", () => {
 test("holds no shape once a text is plain again", () => {
     const event = readDatedEvent();
     const venue = findValue(event.root, "venue");
-    const edited = setTextType(event, findValue(venue, "opened").id, undefined);
+    const edited = changeSettings(event, findValue(venue, "opened").id, { textType: undefined });
     expect(edited.rootShape).toEqual({ fields: new Map([["day", DATE]]) });
+});
+
+test("sets a limit and keeps the other settings", () => {
+    const shop = readDocument(SHOP);
+    const { id } = findValue(shop.root, "price");
+    const limited = changeSettings(changeSettings(shop, id, { minimum: "0" }), id, { maximum: "9.50" });
+    expect(limited.rootShape.fields?.get("price")).toEqual({ minimum: "0", maximum: "9.50" });
+    expect(changeSettings(limited, id, { minimum: "0" })).toBe(limited);
+
+    const cleared = replaceValue(limited, id, { kind: "null", id });
+    expect(cleared.rootShape).toBe(limited.rootShape);
+    const unlimited = changeSettings(limited, id, { minimum: undefined, maximum: undefined });
+    expect(unlimited.rootShape).toEqual({ fields: new Map() });
 });
 
 test("gives a text inside a list no text type", () => {
     const event = readDocument(EVENT);
-    expect(setTextType(event, findItem(findValue(event.root, "dates"), 0).id, "dateTime")).toBe(event);
+    expect(changeSettings(event, findItem(findValue(event.root, "dates"), 0).id, { textType: "dateTime" })).toBe(event);
 });
 
 test("gives a text that is the whole file a text type", () => {
     const text = readDocument('"2026-12-28"');
-    expect(setTextType(text, text.root.id, "dateTime").rootShape).toEqual(DATE);
+    expect(changeSettings(text, text.root.id, { textType: "dateTime" }).rootShape).toEqual(DATE);
 });
 
 test("keeps the settings while a value is typed or moved", () => {
@@ -192,7 +205,7 @@ test("removes a field with its settings", () => {
 test("keeps the settings of a repeated key until the last field with it is removed", () => {
     const repeated = readDocument('{ "day": "a", "day": "b" }');
     const [first, second] = repeated.root.kind === "group" ? repeated.root.fields : [];
-    const dated = setTextType(repeated, first.value.id, "dateTime");
+    const dated = changeSettings(repeated, first.value.id, { textType: "dateTime" });
     const once = removeEntry(dated, first.value.id);
     expect(once.rootShape).toEqual({ fields: new Map([["day", DATE]]) });
     expect(removeEntry(once, second.value.id).rootShape).toEqual({ fields: new Map() });
@@ -226,8 +239,8 @@ test("moves keywords that Jastri does not use when a field is renamed, and remov
 
 function readDatedEvent(): JastriDocument {
     const event = readDocument(EVENT);
-    const dated = setTextType(event, findValue(event.root, "day").id, "dateTime");
-    return setTextType(dated, findValue(findValue(event.root, "venue"), "opened").id, "dateTime");
+    const dated = changeSettings(event, findValue(event.root, "day").id, { textType: "dateTime" });
+    return changeSettings(dated, findValue(findValue(event.root, "venue"), "opened").id, { textType: "dateTime" });
 }
 
 function readDocument(text: string): JastriDocument {

@@ -1,13 +1,18 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
     import Checkbox from "../controls/Checkbox.svelte";
+    import Slider from "../controls/Slider.svelte";
+    import { checkChoice, checkNumber } from "../document/checks";
     import { replaceValue } from "../document/edits";
     import type { Edit } from "../document/edits";
-    import type { TextType } from "../document/shape";
+    import type { Shape } from "../document/shape";
     import type { BooleanValue, JsonValue, NullValue, NumberValue, TextValue } from "../document/value";
+    import ChoiceBox from "./ChoiceBox.svelte";
     import ColorBox from "./ColorBox.svelte";
     import DateTimeBox from "./DateTimeBox.svelte";
+    import type { FieldType } from "./field-types";
     import NumberBox from "./NumberBox.svelte";
+    import { findSliderRange } from "./slider-range";
     import TextBox from "./TextBox.svelte";
     import { buildVisit } from "./visit";
 
@@ -16,11 +21,14 @@
         /** Whether the value is an item. Its label is then a plain number. */
         isItem: boolean;
         value: TextValue | NumberValue | BooleanValue | NullValue;
-        /** Undefined for a plain text and for any other value. */
-        textType?: TextType;
+        /** Number for a cleared number, which is a null. */
+        type: FieldType;
+        /** Settings of the value. Undefined inside a list. */
+        shape: Shape | undefined;
         isSelected: boolean;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
+        onOpenSettings: () => void;
         /** Visit that added the item. Filling it in is then part of the same undo step. */
         addVisit?: number;
         /** Box that renames the field. The label shows without it. */
@@ -29,14 +37,17 @@
         actions?: Snippet;
     }
 
-    let { label, isItem, value, textType, isSelected, onEdit, addVisit, nameBox, actions }: Props = $props();
+    let { label, isItem, value, type, shape, isSelected, onEdit, onOpenSettings, addVisit, nameBox, actions }: Props =
+        $props();
 
     let visit = 0;
     let isNumberVisited = $state(false);
 
     const boxId = $derived(`value-${value.id}`);
-    // a cleared number is null, its box stays until the user leaves
-    const isNumber = $derived(value.kind === "number" || (value.kind === "null" && isNumberVisited));
+    const sliderRange = $derived(shape?.isSlider ? findSliderRange(shape) : null);
+    const problem = $derived(checkNumber(value, shape, label) ?? checkChoice(value, shape, label));
+    // a cleared number without limits is null, its box stays until the user leaves
+    const isNumber = $derived(type === "number" || (type === "null" && isNumberVisited));
 
     function startVisit(): void {
         visit = addVisit ?? buildVisit();
@@ -91,13 +102,46 @@
     {/if}
     <div class="grid min-h-7 content-center gap-1" onfocusin={startVisit} onfocusout={endVisit}>
         {#if isNumber}
-            <NumberBox id={boxId} {label} text={value.kind === "number" ? value.text : ""} onInput={replaceNumber} />
-        {:else if value.kind === "text" && textType === "dateTime"}
+            <div class="flex items-center gap-3">
+                <NumberBox
+                    id={boxId}
+                    class={sliderRange === null ? "w-full" : "w-24 shrink-0"}
+                    messageClass={sliderRange === null ? undefined : "max-w-[min(20rem,50cqw)]"}
+                    {label}
+                    text={value.kind === "number" ? value.text : ""}
+                    problem={problem?.message}
+                    nearestNumber={problem?.nearestNumber}
+                    onInput={replaceNumber}
+                    onFix={(text) => replace({ kind: "number", id: value.id, text })}
+                />
+                {#if sliderRange !== null}
+                    <!-- a cleared number shows at the min. Every drag is an undo step of its own -->
+                    <Slider
+                        id={`${boxId}-slider`}
+                        label={`${label}, slider`}
+                        {...sliderRange}
+                        value={Number(value.kind === "number" ? value.text : sliderRange.minimum)}
+                        onDragStart={startVisit}
+                        onInput={replaceNumber}
+                    />
+                {/if}
+            </div>
+        {:else if value.kind === "text" && type === "dateTime"}
             <DateTimeBox id={boxId} {label} text={value.text} onInput={replaceText} />
-        {:else if value.kind === "text" && textType === "color"}
+        {:else if value.kind === "text" && type === "color"}
             <ColorBox id={boxId} {label} text={value.text} onInput={replaceText} />
+        {:else if value.kind === "text" && type === "choice"}
+            <ChoiceBox
+                id={boxId}
+                {label}
+                text={value.text}
+                options={shape?.options}
+                problem={problem?.message ?? null}
+                onInput={replaceText}
+                {onOpenSettings}
+            />
         {:else if value.kind === "text"}
-            <TextBox id={boxId} text={value.text} isMultiline={textType === "multiline"} onInput={replaceText} />
+            <TextBox id={boxId} text={value.text} isMultiline={type === "multiline"} onInput={replaceText} />
         {:else if value.kind === "boolean"}
             <Checkbox
                 id={boxId}

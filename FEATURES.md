@@ -56,15 +56,16 @@ Before `1.0.0`, a minor version may also change the format of these files.
 ### 3. Field types
 
 - [x] Text.
-- [ ] Text types, listed under Text in the menu:
+- [x] Text types, listed under Text in the menu:
   - [x] Multiline.
   - [x] Date and time, either or both, stored in ISO 8601 form.
   - [x] UTC offset of a date and time, picked from a list.
   - [x] Picker for the time.
   - [x] Colour, stored as hex or RGB text.
-  - [ ] Choice, from a list of options.
-- [ ] Number, with min and max.
-  - [ ] Slider for a number with both a min and a max, turned on in the settings form.
+  - [x] Choice, from a list of options.
+- [x] Number, with min and max.
+  - [x] Integers only, turned on in the settings form.
+  - [x] Slider for a number with both a min and a max, turned on in the settings form.
 - [x] Boolean.
 - [x] Null.
 - [x] Group.
@@ -87,7 +88,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 
 ### 6. Settings and checks
 
-- [ ] Settings form of a field, opened from the row menu.
+- [x] Settings form of a field, opened from the row menu.
 - [ ] Side panel that follows the selected field.
 - [ ] Label, description, required, options, min, max, and layout.
 - [ ] Message beside the field, and a list of all problems.

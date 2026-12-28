@@ -1,7 +1,7 @@
 import type { Field } from "./value";
 
 /** Every text type. */
-export const TEXT_TYPES = ["multiline", "dateTime", "color"] as const;
+export const TEXT_TYPES = ["multiline", "dateTime", "color", "choice"] as const;
 
 /** A field type derived from Text. The file holds plain text for each of them. */
 export type TextType = (typeof TEXT_TYPES)[number];
@@ -10,11 +10,26 @@ export type TextType = (typeof TEXT_TYPES)[number];
 export interface Shape {
     /** Undefined for plain text. Has no effect while the place holds something other than a text. */
     readonly textType?: TextType;
+    /** Texts that a choice offers, at least one. Undefined for none. */
+    readonly options?: readonly string[];
+    /** Smallest number the place takes, as written in a schema file. Undefined for no limit. */
+    readonly minimum?: string;
+    /** Largest number the place takes, as written in a schema file. Undefined for no limit. */
+    readonly maximum?: string;
+    /** Whether the place takes only integers. Undefined for any number. */
+    readonly isInteger?: boolean;
+    /** Whether a number with both limits shows a slider. Undefined for no. */
+    readonly isSlider?: boolean;
+    /** Distance between two places of the slider, as written in a schema file. Undefined for the default. */
+    readonly step?: string;
     /** Shapes of the fields inside, by key. A field without settings has none. */
     readonly fields?: ReadonlyMap<string, Shape>;
     /** Keywords of the schema file that Jastri does not use. They are kept and written back. */
     readonly otherKeywords?: readonly Field[];
 }
+
+/** The settings of one place alone, without those of the fields inside. */
+export type Settings = Omit<Shape, "fields" | "otherKeywords">;
 
 /** Shape of a place without settings. */
 export const EMPTY_SHAPE: Shape = {};
@@ -61,10 +76,11 @@ export function replaceShape(rootShape: Shape, keys: readonly string[], newShape
  * Whether a shape holds no settings.
  *
  * @param shape - Shape to look at.
- * @returns True without a text type, shapes of fields, and other keywords.
+ * @returns True without settings, shapes of fields, and other keywords.
  */
-export function isEmptyShape({ textType, fields, otherKeywords }: Shape): boolean {
+export function isEmptyShape({ fields, otherKeywords, ...settings }: Shape): boolean {
     const hasFields = fields !== undefined && fields.size > 0;
     const hasOtherKeywords = otherKeywords !== undefined && otherKeywords.length > 0;
-    return textType === undefined && !hasFields && !hasOtherKeywords;
+    const hasSettings = Object.values(settings).some((setting) => setting !== undefined);
+    return !hasSettings && !hasFields && !hasOtherKeywords;
 }

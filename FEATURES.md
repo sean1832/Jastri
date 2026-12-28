@@ -11,8 +11,9 @@ Terms are defined in [GLOSSARY.md](GLOSSARY.md).
 | Piece | File | Role |
 | --- | --- | --- |
 | Data | `content.json` | Plain JSON. The app adds no keys of its own. |
-| Templates | `.jastri/templates.json` | Templates, shared by every file in the project. Optional. |
-| Settings | `.jastri/schemas/content.schema.json` | Labels, rules, and item types of one data file. Optional. |
+| Sidecar | `content.json.jastri` | Templates, labels, rules, and item types of one data file. Optional. |
+
+From 0.2, a folder opened as a project keeps these in `.jastri/` instead.
 
 ## Versions
 
@@ -20,11 +21,11 @@ Versions read major, minor, patch, such as `0.1.0`.
 
 | Part | Goes up for |
 | --- | --- |
-| Major | A change that breaks existing `.jastri/` files. `1.0.0` is the first version with a stable format |
+| Major | A change that breaks existing sidecars or `.jastri/` files. `1.0.0` is the first version with a stable format |
 | Minor | New features |
 | Patch | Fixes only |
 
-Before `1.0.0`, a minor version may also change the format of `.jastri/` files.
+Before `1.0.0`, a minor version may also change the format of these files.
 
 ## 0.1: one file
 
@@ -90,13 +91,12 @@ Before `1.0.0`, a minor version may also change the format of `.jastri/` files.
 - [ ] Lock structure.
 - [ ] Leave out a blank value that a template remembers.
 
-### 7. Project folder
+### 7. Sidecar
 
-- [ ] Find the nearest `.jastri/` folder above the file.
-- [ ] Ask where to create it, the first time there is something to keep.
-- [ ] Share templates between the files of a project.
-- [ ] Read and write schema files. Keep keywords the app does not use.
-- [ ] Reconnect settings after a data file has moved.
+- [ ] Read the sidecar of a file on open and reload.
+- [ ] Write it on save. Ask first when there is none yet.
+- [ ] Keep keywords the app does not use.
+- [ ] Write a sidecar for the new file on Save As.
 
 ### 8. Finding things
 
@@ -114,6 +114,8 @@ Before `1.0.0`, a minor version may also change the format of `.jastri/` files.
 ## 0.2: many files
 
 - Open a folder as a workspace, with a file tree.
+- Keep the settings of a folder in `.jastri/`, and offer to move its sidecars there.
+- Share templates between the files of a folder.
 - Several open files in tabs.
 - Search and replace across files, with a preview, as in VS Code.
 - Select several fields and edit them together.
@@ -127,7 +129,7 @@ Before `1.0.0`, a minor version may also change the format of `.jastri/` files.
 - Show what changed since the last Git commit.
 - Compare two files and list missing keys, such as two translations.
 - Custom layout, with the standard form as the default.
-- Settings screen, with a choice of where schema files go: `.jastri/`, beside the data, or not at all.
+- Settings screen, with a choice of where settings go: a sidecar, `.jastri/`, or not at all.
 - Image, video, and audio fields, stored as a path or link. Preview for local files.
 - Embed an image as Base64.
 - File path field, picked by dialog.
@@ -154,5 +156,5 @@ Before `1.0.0`, a minor version may also change the format of `.jastri/` files.
 2. Document: JSON reader and writer, edits, undo.
 3. Files: open, save, encodings, recent files, start screen.
 4. Form: rows, groups, lists, add menu, long lists.
-5. Project folder, settings form, and templates.
+5. Sidecar, settings form, and templates.
 6. Problems, search and replace, JSON view, and lock.

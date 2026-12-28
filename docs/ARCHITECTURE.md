@@ -44,7 +44,6 @@ Rust reads and writes text. It never parses the JSON.
 | `read_text_file` | Return the text, encoding, and stamp of a file |
 | `write_text_file` | Write text safely, return the new stamp |
 | `read_stamp` | Return the stamp of a file, to spot outside changes |
-| `find_project_folder` | Return the nearest folder above a file that holds `.jastri/`, or nothing |
 
 - A stamp is the modified time and the size of a file.
 - Every command takes the path it works on. Rust remembers no current file.
@@ -129,7 +128,7 @@ JSON has no comments, but some programs allow them in their files.
 
 - It is passed to components as a prop. There is no global current file.
 - A new file has no path until its first save.
-- A file is unsaved while its data is not the data last read or written. Undoing back to that one clears the mark.
+- A file is unsaved while its data or settings are not the ones last read or written. Undoing back to that one clears the mark.
 - Closing the file or the window, or opening another, asks first when the file is unsaved.
 - When another program changed the file, a notice offers to reload it. A save then asks before it overwrites.
 - When the file was moved or deleted, a save puts it back.
@@ -147,36 +146,50 @@ JSON has no comments, but some programs allow them in their files.
 - Settings belong to a shape. A field inside an item of any type has no shape, so its settings need a template first.
 - A text type is such a setting. Where there is no shape, the menu shows the text types turned off, with the note "Needs a template".
 
-## Project folder
+## Sidecar
 
-Templates and settings are saved in `.jastri/`, away from the data. A program that loads every JSON file in a data folder then never loads them as data.
+Templates and settings of a file are saved in a sidecar, a second file beside it. The data file stays plain JSON.
+
+```
+data/
+  menu.json
+  menu.json.jastri     templates and settings of menu.json
+```
+
+- The name does not end in `.json`. A program that loads every JSON file in a folder then never loads it as data.
+- The first save that has templates or settings to keep asks one short question: "Save field types in menu.json.jastri?" The answers are Cancel, Don't save, and Save.
+- After "Don't save", Jastri does not ask again until the file closes.
+- With nothing to keep, Jastri asks nothing and creates nothing. With a sidecar already there, it saves without asking.
+- A file with changed settings is unsaved, unless the user chose not to save them.
+- A sidecar that cannot be read never stops the data from opening. A notice says so, and Jastri asks before it replaces the sidecar.
+- Save As writes a sidecar beside the new file.
+- A data file moved or renamed outside Jastri needs its sidecar moved with it.
+- The sidecar is safe to commit. Personal data, such as recent files, stays in the settings folder of the app.
+
+### Project folder, from 0.2
+
+Opening a folder makes it a project. Its settings go into `.jastri/` in that folder, and its files share templates. Jastri never creates `.jastri/` for a single file.
 
 ```
 my-site/
   .jastri/
-    templates.json             templates, shared by every file in the project
+    templates.json                templates, shared by every file in the project
     schemas/
-      data/menu.schema.json    settings of data/menu.json
+      data/menu.json.jastri       settings of data/menu.json
   data/
     menu.json
 ```
 
-- Jastri looks for `.jastri/` in the folder of the file, then in each parent. The nearest one wins.
-- The first save that has templates or settings to keep asks where to create the folder. The folder of the data file is the default.
-- The user may choose not to keep them. Jastri says they are lost when the file closes, and does not ask again until then.
-- With nothing to keep, Jastri asks nothing and creates nothing.
+- A folder that holds sidecars offers to move them into `.jastri/`.
 - A changed template does not rewrite other files. They show the change when they are next opened.
-- Save As copies the settings to the new path. In another project, it also copies the templates the file uses.
-- A data file moved or renamed outside Jastri loses its settings until the user reconnects it.
-- The folder is safe to commit. Personal data, such as recent files, stays in the settings folder of the app.
 
 ## Schema files
 
-Both kinds of file in `.jastri/` use a subset of JSON Schema 2020-12, so other tools can read them.
+A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other tools can read it. The files in `.jastri/` are too.
 
 | Jastri | JSON Schema |
 | --- | --- |
-| Template | `$defs` in `templates.json` |
+| Template | `$defs` |
 | Template name | `title` |
 | Item type | `items`, with `$ref` for a template |
 | Label | `title` |
@@ -327,7 +340,7 @@ Tauri draws with the browser of each system: Edge on Windows, WebKit on macOS an
 | Feature | What it needs |
 | --- | --- |
 | Tabs | A list of open files in `window/`, and one shared copy of the templates of a project |
-| Folder | Tabs, a Rust command that lists a folder, and a file tree |
+| Folder | Tabs, a Rust command that lists a folder, a file tree, and settings in `.jastri/` |
 | Folder as a table | A folder, and a table that takes each row from a different file |
 | Batch edit across files | A folder, and one undo step that covers several open files |
 | File watcher | A Rust watcher that reports a changed path. The stamp still guards each write |
@@ -337,7 +350,7 @@ Tauri draws with the browser of each system: Edge on Windows, WebKit on macOS an
 | Custom layout | A file in `.jastri/` that says what is shown and where. It never changes the data or its order |
 | Image, video, audio | One field type each, and read access to the folder of the data file |
 | Base64 image | A row command, and a Rust command that encodes a file |
-| Schema file beside the data | A setting that picks `.jastri/`, beside the data, or not at all, and a rule for when both exist |
+| Choice of where settings go | A setting that picks a sidecar, `.jastri/`, or neither, and a rule for when both exist |
 | Older encodings | A choice of encoding when opening |
 | Web previews | Web access as a setting, off by default |
 

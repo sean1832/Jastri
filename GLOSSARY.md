@@ -92,8 +92,12 @@ _Avoid_: Read-only, protection
 One stay in a box, from entering it to leaving it. All typing in one visit is one undo step.
 _Avoid_: Session, transaction
 
+**Sidecar**:
+A file beside a data file that holds its **Templates** and settings, such as `menu.json.jastri`.
+*Avoid*: Companion file, metadata file
+
 **Project folder**:
-The folder that holds `.jastri/`. Its files share **Templates**.
+A folder opened in Jastri. It holds `.jastri/`, and its files share **Templates**.
 *Avoid*: Workspace, root
 
 **Stamp**:

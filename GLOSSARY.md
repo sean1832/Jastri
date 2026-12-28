@@ -96,6 +96,16 @@ _Avoid_: Session, transaction
 A file beside a data file that holds its **Templates** and settings, such as `menu.json.jastri`.
 *Avoid*: Companion file, metadata file
 
+**Schema file**:
+JSON in a subset of JSON Schema that holds **Templates** and settings. A **Sidecar** is one.
+_Avoid_: Metadata file, definition file
+_Reference_: https://json-schema.org/draft/2020-12/json-schema-core
+
+**Keyword**:
+A **Field** of a **Schema file** that holds one setting, such as `minimum`.
+_Avoid_: Attribute, option
+_Reference_: https://json-schema.org/draft/2020-12/json-schema-core
+
 **Project folder**:
 A folder opened in Jastri. It holds `.jastri/`, and its files share **Templates**.
 *Avoid*: Workspace, root

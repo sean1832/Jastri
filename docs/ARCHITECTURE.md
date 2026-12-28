@@ -132,7 +132,7 @@ JSON has no comments, but some programs allow them in their files.
 - Closing the file or the window, or opening another, asks first when the file is unsaved.
 - When another program changed the file, a notice offers to reload it. A save then asks before it overwrites.
 - When the file was moved or deleted, a save puts it back.
-- The window shows one open file. Tabs and folders later hold several.
+- The window shows one open file. Tabs come after the sidecar, then the window holds several. Folders follow in 0.2.
 
 ## Templates
 
@@ -156,13 +156,18 @@ data/
   menu.json.jastri     templates and settings of menu.json
 ```
 
+- The sidecar is read with the data file, on open and on reload. A reload that finds none keeps the settings on screen.
 - The name does not end in `.json`. A program that loads every JSON file in a folder then never loads it as data.
 - The first save that has templates or settings to keep asks one short question: "Save field types in menu.json.jastri?" The answers are Cancel, Don't save, and Save.
+- A sidecar that another program wrote since the last read is replaced only after a question.
 - After "Don't save", Jastri does not ask again until the file closes.
 - With nothing to keep, Jastri asks nothing and creates nothing. With a sidecar already there, it saves without asking.
 - A file with changed settings is unsaved, unless the user chose not to save them.
 - A sidecar that cannot be read never stops the data from opening. A notice says so, and Jastri asks before it replaces the sidecar.
 - Save As writes a sidecar beside the new file.
+- A file that Save As replaces may have left a sidecar. When its settings differ from those on screen, Jastri asks before it overwrites it.
+- When another program changed the sidecar, a notice offers to reload it. This replaces the settings and leaves the data alone.
+- When the sidecar was moved or deleted, a save puts it back.
 - A data file moved or renamed outside Jastri needs its sidecar moved with it.
 - The sidecar is safe to commit. Personal data, such as recent files, stays in the settings folder of the app.
 
@@ -205,9 +210,14 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 
 - A template keeps its `$defs` key when renamed, so references from other files still work.
 - A list whose template is gone takes any type, and the form says so.
-- A schema file is written only when it changed. The data file is written last.
-- `document/schema.ts` turns schema files into shapes. Nothing else knows JSON Schema.
+- A schema file is written only when it changed.
+- The data file is written first. A problem with the sidecar then never stops the data from being saved.
+- `document/schema.ts` turns schema files into shapes and back. Nothing else knows JSON Schema.
+- Jastri writes every schema file in the same layout, without comments. A small change then gives a small difference in Git.
+- Jastri writes no `type`, because a field may hold any type of JSON.
 - Keywords outside the table are ignored and kept. The form names them in one notice.
+- A kept keyword belongs to its shape, so it follows a rename and goes when the field is removed.
+- An `x-input` that Jastri does not know, such as one from a newer version, is kept until the user picks a text type.
 - The lock prevents mistakes. It is not security.
 
 ## Checks
@@ -339,8 +349,8 @@ Tauri draws with the browser of each system: Edge on Windows, WebKit on macOS an
 
 | Feature | What it needs |
 | --- | --- |
-| Tabs | A list of open files in `window/`, and one shared copy of the templates of a project |
-| Folder | Tabs, a Rust command that lists a folder, a file tree, and settings in `.jastri/` |
+| Tabs | A list of open files in `window/`, and the one on screen |
+| Folder | Tabs, one shared copy of the templates of a project, a Rust command that lists a folder, a file tree, and settings in `.jastri/` |
 | Folder as a table | A folder, and a table that takes each row from a different file |
 | Batch edit across files | A folder, and one undo step that covers several open files |
 | File watcher | A Rust watcher that reports a changed path. The stamp still guards each write |

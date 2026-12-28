@@ -8,11 +8,12 @@ export interface JastriDocument extends JsonFile {
 }
 
 /**
- * Document without settings.
+ * Document made of a file and its settings.
  *
  * @param json - Content of the file.
+ * @param rootShape - Settings of the root and of everything in it. None by default.
  * @returns New document.
  */
-export function buildDocument(json: JsonFile): JastriDocument {
-    return { ...json, rootShape: EMPTY_SHAPE };
+export function buildDocument(json: JsonFile, rootShape: Shape = EMPTY_SHAPE): JastriDocument {
+    return { ...json, rootShape };
 }

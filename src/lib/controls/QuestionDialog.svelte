@@ -9,7 +9,8 @@
     /** What the dialog asks. Cancel is always offered. */
     export interface Question {
         readonly title: string;
-        readonly text: string;
+        /** What happens next. Leave it out when the title says it all. */
+        readonly text?: string;
         /** Left to right, the main one last. */
         readonly choices: readonly Choice[];
         /** Receives null when the user cancels. */
@@ -43,7 +44,9 @@
             class="bg-popover text-popover-foreground fixed top-1/2 left-1/2 z-50 grid w-110 max-w-[calc(100vw-32px)] -translate-1/2 gap-3 rounded-lg border p-5 shadow-lg outline-none"
         >
             <AlertDialog.Title class="text-base font-semibold wrap-anywhere">{question?.title}</AlertDialog.Title>
-            <AlertDialog.Description class="text-muted-foreground">{question?.text}</AlertDialog.Description>
+            {#if question?.text}
+                <AlertDialog.Description class="text-muted-foreground">{question.text}</AlertDialog.Description>
+            {/if}
             <div class="mt-2 flex justify-end gap-2">
                 <Button onclick={() => question?.onAnswer(null)}>Cancel</Button>
                 {#each question?.choices as choice (choice.answer)}

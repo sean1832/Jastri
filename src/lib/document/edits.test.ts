@@ -15,6 +15,7 @@ import {
 } from "./edits";
 import type { Edit } from "./edits";
 import { readJson, writeJson } from "./json";
+import { readSchema, writeSchema } from "./schema";
 import { buildId, copyValue } from "./value";
 import type { JsonValue } from "./value";
 
@@ -213,6 +214,16 @@ test("copies the settings to a duplicate", () => {
 });
 
 // day and venue.opened are dates
+test("moves keywords that Jastri does not use when a field is renamed, and removes them with it", () => {
+    const rootShape = readSchema('{ "properties": { "price": { "minimum": 0 } } }');
+    const shop = { ...readDocument(SHOP), rootShape };
+    const { id } = findValue(shop.root, "price");
+    expect(writeSchema(renameField(shop, id, "cost").rootShape)).toBe(
+        writeSchema(readSchema('{ "properties": { "cost": { "minimum": 0 } } }')),
+    );
+    expect(removeEntry(shop, id).rootShape.fields).toEqual(new Map());
+});
+
 function readDatedEvent(): JastriDocument {
     const event = readDocument(EVENT);
     const dated = setTextType(event, findValue(event.root, "day").id, "dateTime");

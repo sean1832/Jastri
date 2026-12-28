@@ -9,6 +9,7 @@ test("finds the command of each shortcut", () => {
     expect(findFileCommand({ ...plainPress, key: "o", ctrlKey: true }, false)).toBe("open");
     expect(findFileCommand({ ...plainPress, ctrlKey: true }, false)).toBe("save");
     expect(findFileCommand({ ...plainPress, key: "S", ctrlKey: true, shiftKey: true }, false)).toBe("saveAs");
+    expect(findFileCommand({ ...plainPress, key: "w", ctrlKey: true }, false)).toBe("close");
     expect(findFileCommand({ ...plainPress, key: "z", ctrlKey: true }, false)).toBe("undo");
 });
 
@@ -24,6 +25,15 @@ test("saves with Caps Lock on", () => {
 test("uses Cmd on a Mac and leaves Ctrl to the system", () => {
     expect(findFileCommand({ ...plainPress, metaKey: true }, true)).toBe("save");
     expect(findFileCommand({ ...plainPress, key: "n", ctrlKey: true }, true)).toBeNull();
+});
+
+test.each([false, true])("moves between tabs with Ctrl on any system, on a Mac: %s", (isMac) => {
+    const ctrlPress = { ...plainPress, ctrlKey: true };
+    expect(findFileCommand({ ...ctrlPress, key: "Tab" }, isMac)).toBe("olderTab");
+    expect(findFileCommand({ ...ctrlPress, key: "Tab", shiftKey: true }, isMac)).toBe("newerTab");
+    expect(findFileCommand({ ...ctrlPress, key: "PageUp" }, isMac)).toBe("leftTab");
+    expect(findFileCommand({ ...ctrlPress, key: "PageDown" }, isMac)).toBe("rightTab");
+    expect(findFileCommand({ ...plainPress, key: "Tab" }, isMac)).toBeNull();
 });
 
 test("leaves typing alone", () => {

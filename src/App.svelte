@@ -2,7 +2,7 @@
     import { onMount } from "svelte";
     import QuestionDialog from "./lib/controls/QuestionDialog.svelte";
     import type { Choice, Question } from "./lib/controls/QuestionDialog.svelte";
-    import { chooseOpenPath, chooseSavePath } from "./lib/disk/file-dialog";
+    import { chooseOpenPaths, chooseSavePath } from "./lib/disk/file-dialog";
     import { followFileDrop } from "./lib/disk/file-drop";
     import { addRecentFile, readRecentFiles, writeRecentFiles } from "./lib/disk/recent-files";
     import type { RecentFile } from "./lib/disk/recent-files";
@@ -11,17 +11,22 @@
     import EditorScreen from "./lib/window/EditorScreen.svelte";
     import { buildOpenErrorMessage, buildSaveErrorMessage, buildSidecarErrorMessage } from "./lib/window/file-errors";
     import { findFileCommand } from "./lib/window/file-shortcuts";
+    import type { FileCommand } from "./lib/window/file-shortcuts";
     import { buildNewFile, readOpenFile } from "./lib/window/open-file.svelte";
     import type { OpenFile } from "./lib/window/open-file.svelte";
     import { splitPath } from "./lib/window/path-parts";
     import { startTimer, stopAfterPaint } from "./lib/window/profile";
     import { buildSidecarPath } from "./lib/window/sidecar";
     import StartScreen from "./lib/window/StartScreen.svelte";
+    import { Tabs } from "./lib/window/tabs.svelte";
+    import Toolbar from "./lib/window/Toolbar.svelte";
 
-    let openFile = $state.raw<OpenFile | null>(null);
+    const REPEATABLE_COMMANDS: readonly FileCommand[] = ["undo", "redo", "olderTab", "newerTab", "leftTab", "rightTab"];
+
+    const tabs = new Tabs();
     let recentFiles = $state.raw<readonly RecentFile[]>([]);
     let isFileOver = $state(false);
-    let errorMessage = $state("");
+    let openErrorMessage = $state(""); // of the last file that was not opened
     let question = $state.raw<Question | null>(null);
 
     onMount(() => {
@@ -31,10 +36,10 @@
                 isFileOver = isOver;
             },
             onDrop: (paths) => {
-                void openPath(paths[0]); // one file at a time in 0.1
+                void openPaths(paths);
             },
         });
-        const stopCloseGuard = guardWindowClose(confirmLeave);
+        const stopCloseGuard = guardWindowClose(confirmClose);
         return () => {
             void stopFileDrop();
             void stopCloseGuard();
@@ -47,69 +52,109 @@
 
     // ============ open ============
 
-    async function openNewFile(): Promise<void> {
-        if (!(await confirmLeave())) {
-            return;
-        }
-        errorMessage = "";
-        openFile = buildNewFile();
+    function openNewFile(): void {
+        openErrorMessage = "";
+        tabs.add(buildNewFile(tabs.files.map(({ name }) => name)));
     }
 
-    async function chooseFile(): Promise<void> {
-        const path = await chooseOpenPath();
-        if (path !== null) {
+    async function chooseFiles(): Promise<void> {
+        await openPaths(await chooseOpenPaths());
+    }
+
+    async function openPaths(paths: readonly string[]): Promise<void> {
+        openErrorMessage = "";
+        for (const path of paths) {
             await openPath(path);
         }
     }
 
     async function openPath(path: string): Promise<void> {
-        if (!(await confirmLeave())) {
+        const openFile = tabs.findFile(path);
+        if (openFile !== undefined) {
+            tabs.show(openFile);
+            await rememberPath(path);
             return;
         }
-        errorMessage = "";
         try {
-            openFile = await readOpenFile(path);
+            tabs.add(await readOpenFile(path));
             if (import.meta.env.MODE !== "production") {
                 stopAfterPaint(startTimer("draw form"));
             }
         } catch (error) {
-            errorMessage = buildOpenErrorMessage(path, error);
+            openErrorMessage = `${openErrorMessage} ${buildOpenErrorMessage(path, error)}`.trim(); // one per file
             return;
         }
         await rememberPath(path);
     }
 
+    function showTab(file: OpenFile | null): void {
+        openErrorMessage = "";
+        tabs.show(file);
+    }
+
     async function reloadFile(file: OpenFile): Promise<void> {
-        errorMessage = "";
+        file.errorMessage = "";
         try {
             await file.reload();
         } catch (error) {
-            errorMessage = buildOpenErrorMessage(file.place?.path ?? file.name, error);
+            file.errorMessage = buildOpenErrorMessage(file.place?.path ?? file.name, error);
         }
     }
 
-    async function closeFile(): Promise<void> {
-        if (!(await confirmLeave())) {
-            return;
+    // ============ close ============
+
+    async function closeTab(file: OpenFile): Promise<void> {
+        if (question !== null) {
+            return; // one question at a time
         }
-        errorMessage = "";
-        openFile = null;
+        if (file.isUnsaved) {
+            showTab(file);
+            if (!(await confirmLeave(file))) {
+                return;
+            }
+        }
+        openErrorMessage = "";
+        tabs.remove(file);
     }
 
-    /** Whether the open file may go. Asks first when that would lose changes. */
-    async function confirmLeave(): Promise<boolean> {
+    /** Whether the window may close. Asks once for all unsaved files. */
+    async function confirmClose(): Promise<boolean> {
         if (question !== null) {
             return false; // one question at a time
         }
-        const file = openFile;
-        if (file === null || !file.isUnsaved) {
+        const files = tabs.files.filter((file) => file.isUnsaved);
+        if (files.length === 0) {
             return true;
         }
+        if (files.length === 1) {
+            showTab(files[0]);
+            return confirmLeave(files[0]);
+        }
+        const answer = await ask({
+            title: `Save the changes to ${files.length} files?`,
+            text: `${files.map(({ name }) => name).join(", ")}. Your changes are lost if you don't save them.`,
+            choices: [
+                { label: "Don't save", answer: "discard", variant: "destructive" },
+                { label: "Save all", answer: "save", variant: "primary" },
+            ],
+        });
+        switch (answer) {
+            case "discard":
+                return true;
+            case "save":
+                return saveAll(files);
+            default:
+                return false;
+        }
+    }
+
+    /** Whether the changes to a file are saved, or may be lost. */
+    async function confirmLeave(file: OpenFile): Promise<boolean> {
         const answer = await ask({
             title: `Save the changes to ${file.name}?`,
-            text: "Your changes are lost if you discard them.",
+            text: "Your changes are lost if you don't save them.",
             choices: [
-                { label: "Discard changes", answer: "discard", variant: "destructive" },
+                { label: "Don't save", answer: "discard", variant: "destructive" },
                 { label: "Save", answer: "save", variant: "primary" },
             ],
         });
@@ -117,11 +162,22 @@
             case "discard":
                 return true;
             case "save":
-                await saveFile(file);
-                return !file.isUnsaved; // still unsaved when the save failed or was canceled
+                return saveAll([file]);
             default:
                 return false;
         }
+    }
+
+    /** Whether every file is saved. Stops at the first one that is not, with its tab on screen. */
+    async function saveAll(files: readonly OpenFile[]): Promise<boolean> {
+        for (const file of files) {
+            showTab(file); // a save may ask questions
+            await saveFile(file);
+            if (file.isUnsaved) {
+                return false; // failed or canceled
+            }
+        }
+        return true;
     }
 
     function ask(content: Omit<Question, "onAnswer">): Promise<string | null> {
@@ -147,7 +203,7 @@
             return;
         }
         const { path } = file.place;
-        errorMessage = "";
+        file.errorMessage = "";
         if (!(await confirmSidecar(file, path))) {
             return;
         }
@@ -192,7 +248,7 @@
             if (error instanceof FileError && error.kind === "changedOnDisk") {
                 return askToOverwrite(file, path);
             }
-            errorMessage = buildSaveErrorMessage(path, error);
+            file.errorMessage = buildSaveErrorMessage(path, error);
             return false;
         }
     }
@@ -218,7 +274,7 @@
                 await askToOverwriteSidecar(file, path);
                 return;
             }
-            errorMessage = buildSidecarErrorMessage(buildSidecarPath(path), error);
+            file.errorMessage = buildSidecarErrorMessage(buildSidecarPath(path), error);
         }
     }
 
@@ -235,7 +291,7 @@
         try {
             await file.saveSidecar(true);
         } catch (error) {
-            errorMessage = buildSidecarErrorMessage(buildSidecarPath(path), error);
+            file.errorMessage = buildSidecarErrorMessage(buildSidecarPath(path), error);
         }
     }
 
@@ -243,8 +299,16 @@
         if (file.isSaving) {
             return;
         }
-        const path = await chooseSavePath(file.place?.path ?? "Untitled.json");
-        if (path === null || !(await confirmSidecar(file, path))) {
+        const path = await chooseSavePath(file.place?.path ?? `${file.name}.json`);
+        if (path === null) {
+            return;
+        }
+        const otherFile = tabs.findFile(path);
+        if (otherFile !== undefined && otherFile !== file) {
+            file.errorMessage = `${otherFile.name} must be closed before you replace it. It is open in another tab.`;
+            return;
+        }
+        if (!(await confirmSidecar(file, path))) {
             return;
         }
         if (!(await writeFile(file, path))) {
@@ -259,11 +323,11 @@
 
     /** Whether the data is on disk. */
     async function writeFile(file: OpenFile, path: string): Promise<boolean> {
-        errorMessage = "";
+        file.errorMessage = "";
         try {
             await file.saveAs(path);
         } catch (error) {
-            errorMessage = buildSaveErrorMessage(path, error);
+            file.errorMessage = buildSaveErrorMessage(path, error);
             return false;
         }
         await rememberPath(path);
@@ -276,36 +340,55 @@
             return;
         }
         event.preventDefault(); // the web view has its own, such as saving the page
-        const isHeld = event.repeat && command !== "undo" && command !== "redo";
+        const isHeld = event.repeat && !REPEATABLE_COMMANDS.includes(command);
         const isAsking = document.querySelector("[role=alertdialog]") !== null; // the form asks questions too
         if (isAsking || isHeld) {
             return;
         }
         switch (command) {
             case "new":
-                void openNewFile();
+                openNewFile();
                 break;
             case "open":
-                void chooseFile();
+                void chooseFiles();
                 break;
             case "save":
-                if (openFile !== null) {
-                    void saveFile(openFile);
+                if (tabs.shownFile !== null) {
+                    void saveFile(tabs.shownFile);
                 }
                 break;
             case "saveAs":
-                if (openFile !== null) {
-                    void saveFileAs(openFile);
+                if (tabs.shownFile !== null) {
+                    void saveFileAs(tabs.shownFile);
+                }
+                break;
+            case "close":
+                if (tabs.shownFile !== null) {
+                    void closeTab(tabs.shownFile);
                 }
                 break;
             case "undo":
-                openFile?.undo();
+                tabs.shownFile?.undo();
                 break;
             case "redo":
-                openFile?.redo();
+                tabs.shownFile?.redo();
+                break;
+            case "olderTab":
+            case "newerTab":
+            case "leftTab":
+            case "rightTab":
+                openErrorMessage = "";
+                tabs.move(command);
                 break;
             default:
                 command satisfies never;
+        }
+    }
+
+    // Ctrl+Tab goes on to older tabs until Ctrl is released
+    function endTabMoves(event: KeyboardEvent): void {
+        if (event.key === "Control") {
+            tabs.show(tabs.shownFile);
         }
     }
 
@@ -331,30 +414,41 @@
     }
 </script>
 
-<svelte:window onkeydown={runShortcut} />
+<svelte:window onkeydown={runShortcut} onkeyup={endTabMoves} onblur={() => tabs.show(tabs.shownFile)} />
 
-<div class="h-screen overflow-auto">
-    {#if openFile === null}
-        <StartScreen
-            {recentFiles}
-            {isFileOver}
-            {errorMessage}
-            onNew={openNewFile}
-            onChoose={chooseFile}
-            onOpen={openPath}
-            onForget={forgetPath}
-        />
-    {:else}
-        <EditorScreen
-            file={openFile}
-            {errorMessage}
-            onLeave={closeFile}
+<div class="flex h-screen flex-col">
+    {#if tabs.files.length > 0}
+        <Toolbar
+            files={tabs.files}
+            shownFile={tabs.shownFile}
+            onShow={showTab}
+            onClose={closeTab}
             onSave={saveFile}
             onSaveAs={saveFileAs}
-            onReload={reloadFile}
-            onReloadSidecar={(file) => file.reloadSidecar()}
         />
     {/if}
+    <div class="min-h-0 flex-1 overflow-auto">
+        {#if tabs.shownFile === null}
+            <StartScreen
+                {recentFiles}
+                {isFileOver}
+                errorMessage={openErrorMessage}
+                onNew={openNewFile}
+                onChoose={chooseFiles}
+                onOpen={(path) => openPaths([path])}
+                onForget={forgetPath}
+            />
+        {:else}
+            {#key tabs.shownFile}
+                <EditorScreen
+                    file={tabs.shownFile}
+                    errorMessage={openErrorMessage}
+                    onReload={reloadFile}
+                    onReloadSidecar={(file) => file.reloadSidecar()}
+                />
+            {/key}
+        {/if}
+    </div>
 </div>
 
 <QuestionDialog {question} />

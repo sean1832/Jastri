@@ -300,7 +300,7 @@
     }
 
     function endNewItem(event: FocusEvent, id: number): void {
-        if (isList && newEntry?.value.id === id && document.activeElement !== event.target) {
+        if (newEntry?.value.id === id && isList && document.activeElement !== event.target) {
             newEntry = null; // still active when only the window lost the focus
         }
     }

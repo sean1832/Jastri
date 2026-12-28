@@ -6,7 +6,7 @@ import ToggleLeftIcon from "@lucide/svelte/icons/toggle-left";
 import TypeIcon from "@lucide/svelte/icons/type";
 import type { Component } from "svelte";
 import { isNumberText } from "../document/json";
-import { buildId } from "../document/value";
+import { buildId, indentGroup } from "../document/value";
 import type { JsonValue } from "../document/value";
 
 /** What the user picks when adding a value. */
@@ -90,6 +90,9 @@ export function convertValue(value: JsonValue, type: FieldType): JsonValue | nul
     }
     if (type === "list" && text !== null && text !== "") {
         return { kind: "list", id: buildId(), items: [{ value: { ...value, id: buildId() } }] };
+    }
+    if (type === "list" && value.kind === "group" && value.fields.length > 0) {
+        return { kind: "list", id: buildId(), items: [{ value: { ...indentGroup(value), id: buildId() } }] };
     }
     return isUnfilled(value) ? buildFirstValue(type) : null;
 }

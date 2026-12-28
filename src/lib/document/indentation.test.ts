@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { readIndentation } from "./indentation";
+import { findIndentation, readIndentation } from "./indentation";
 
 test("reads the spaces of the first indented line", () => {
     expect(readIndentation('{\n    "title": "Menu"\n}')).toBe("    ");
@@ -19,4 +19,12 @@ test("uses two spaces when no line is indented", () => {
 
 test("skips a line inside a comment", () => {
     expect(readIndentation('/*\n * Settings\n */\n{\n    "title": "Menu"\n}')).toBe("    ");
+});
+
+test("finds the indentation of the last line, before any comment on it", () => {
+    expect(findIndentation(" // side\n\n    /* key */ ")).toBe("    ");
+});
+
+test("finds no indentation without a line break", () => {
+    expect(findIndentation("  ")).toBeUndefined();
 });

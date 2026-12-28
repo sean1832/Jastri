@@ -1,77 +1,144 @@
+import type { JastriDocument } from "./document";
+import { EMPTY_SHAPE, findShape, replaceShape } from "./shape";
+import type { Shape, TextType } from "./shape";
 import type { Entry, GroupValue, JsonValue, ListValue } from "./value";
 
-// Every edit takes the root and returns a new one, which shares all unchanged parts.
-// An edit with nothing to change returns the root it was given.
+// Every edit takes a document and returns a new one, which shares all unchanged parts.
+// An edit with nothing to change returns the document it was given.
 
-/** One change to a document. Takes the root and returns the new one. */
-export type Edit = (root: JsonValue) => JsonValue;
+/** One change to a document. Takes the document and returns the new one. */
+export type Edit = (document: JastriDocument) => JastriDocument;
 
 type ChangeEntries = <E extends Entry>(entries: readonly E[]) => readonly E[];
 
 /**
- * Root with one value replaced. The id, key, and place stay.
+ * Document with one value replaced, such as by typing. The id, key, place, and settings stay.
  *
- * @param root - Root of the document.
+ * @param document - Document to edit.
  * @param id - Id of the value to replace.
  * @param newValue - Value to put in its place. Pass a duplicate through `copyValue` first.
- * @returns New root, or the same root when no value has the id.
+ * @returns New document, or the same document when no value has the id.
  */
-export function replaceValue(root: JsonValue, id: number, newValue: JsonValue): JsonValue {
-    return changeValue(root, id, () => ({ ...newValue, id }));
+export function replaceValue(document: JastriDocument, id: number, newValue: JsonValue): JastriDocument {
+    const root = changeValue(document.root, id, () => ({ ...newValue, id }));
+    return replaceRoot(document, root);
 }
 
 /**
- * Root with a field added to a group.
+ * Document with one value replaced by one of another type. The id, key, and place stay, the settings go.
  *
- * @param root - Root of the document.
+ * @param document - Document to edit.
+ * @param id - Id of the value to replace.
+ * @param newValue - Value to put in its place. Pass a duplicate through `copyValue` first.
+ * @returns New document, or the same document when no value has the id.
+ */
+export function retypeValue(document: JastriDocument, id: number, newValue: JsonValue): JastriDocument {
+    const keys = findKeys(document.root, id);
+    return placeShape(replaceValue(document, id, newValue), keys, EMPTY_SHAPE);
+}
+
+/**
+ * Document with another text type for one text. The text stays.
+ *
+ * @param document - Document to edit.
+ * @param id - Id of the text.
+ * @param textType - New text type, undefined for plain text.
+ * @returns New document, or the same document when nothing changes or the text is inside a list.
+ */
+export function setTextType(document: JastriDocument, id: number, textType: TextType | undefined): JastriDocument {
+    const keys = findKeys(document.root, id);
+    if (keys === undefined) {
+        return document;
+    }
+    const shape = findShape(document.rootShape, keys);
+    if (shape?.textType === textType) {
+        return document;
+    }
+    return placeShape(document, keys, { ...shape, textType });
+}
+
+/**
+ * Document with the settings of one value copied to another, such as a duplicate.
+ *
+ * @param document - Document to edit.
+ * @param sourceId - Id of the value to copy from.
+ * @param targetId - Id of the value to copy to.
+ * @returns New document, or the same document when there are no settings to copy or a value is inside a list.
+ */
+export function copyShape(document: JastriDocument, sourceId: number, targetId: number): JastriDocument {
+    const sourceKeys = findKeys(document.root, sourceId);
+    const shape = sourceKeys === undefined ? undefined : findShape(document.rootShape, sourceKeys);
+    if (shape === undefined) {
+        return document;
+    }
+    return placeShape(document, findKeys(document.root, targetId), shape);
+}
+
+/**
+ * Document with a field added to a group.
+ *
+ * @param document - Document to edit.
  * @param groupId - Id of the group.
  * @param index - Place of the new field, in [0, number of fields].
  * @param key - Key of the new field.
  * @param value - Value of the new field. Pass a duplicate through `copyValue` first.
- * @returns New root, or the same root when no group has the id.
+ * @returns New document, or the same document when no group has the id.
  */
-export function addField(root: JsonValue, groupId: number, index: number, key: string, value: JsonValue): JsonValue {
-    return changeValue(root, groupId, (group) => {
+export function addField(
+    document: JastriDocument,
+    groupId: number,
+    index: number,
+    key: string,
+    value: JsonValue,
+): JastriDocument {
+    const root = changeValue(document.root, groupId, (group) => {
         if (group.kind !== "group") {
             return group;
         }
         const fields = insertAt(group.fields, index, { key, value });
         return { ...group, fields: respace(group.fields, fields) };
     });
+    return replaceRoot(document, root);
 }
 
 /**
- * Root with an item added to a list.
+ * Document with an item added to a list.
  *
- * @param root - Root of the document.
+ * @param document - Document to edit.
  * @param listId - Id of the list.
  * @param index - Place of the new item, in [0, number of items].
  * @param value - Value of the new item. Pass a duplicate through `copyValue` first.
- * @returns New root, or the same root when no list has the id.
+ * @returns New document, or the same document when no list has the id.
  */
-export function addItem(root: JsonValue, listId: number, index: number, value: JsonValue): JsonValue {
-    return changeValue(root, listId, (list) => {
+export function addItem(document: JastriDocument, listId: number, index: number, value: JsonValue): JastriDocument {
+    const root = changeValue(document.root, listId, (list) => {
         if (list.kind !== "list") {
             return list;
         }
         const items = insertAt(list.items, index, { value });
         return { ...list, items: respace(list.items, items) };
     });
+    return replaceRoot(document, root);
 }
 
 /**
- * Root with one field renamed. A key that another field already has is not refused.
+ * Document with one field renamed. Its settings go with it. A key that another field already has is not refused.
  *
- * @param root - Root of the document.
+ * @param document - Document to edit.
  * @param valueId - Id of the value in the field.
  * @param key - New key.
  * @param keySource - Original quoted key, to go back to the exact text of the file.
- * @returns New root, or the same root when no field holds the value.
+ * @returns New document, or the same document when no field holds the value.
  */
-export function renameField(root: JsonValue, valueId: number, key: string, keySource?: string): JsonValue {
-    const group = findParent(root, valueId);
+export function renameField(
+    document: JastriDocument,
+    valueId: number,
+    key: string,
+    keySource?: string,
+): JastriDocument {
+    const group = findParent(document.root, valueId);
     if (group?.kind !== "group") {
-        return root;
+        return document;
     }
     const fields = group.fields.map((field) => {
         if (field.value.id !== valueId) {
@@ -79,30 +146,41 @@ export function renameField(root: JsonValue, valueId: number, key: string, keySo
         }
         return { ...field, key, keySource };
     });
-    return changeValue(root, group.id, () => ({ ...group, fields }));
+    const root = changeValue(document.root, group.id, () => ({ ...group, fields }));
+    const renamed = replaceRoot(document, root);
+
+    const oldKeys = findKeys(document.root, valueId);
+    if (oldKeys === undefined) {
+        return renamed;
+    }
+    const shape = findShape(document.rootShape, oldKeys) ?? EMPTY_SHAPE;
+    return placeShape(dropUnusedShape(renamed, oldKeys), findKeys(root, valueId), shape);
 }
 
 /**
- * Root without one field or item. Its comments go with it.
+ * Document without one field or item. Its comments and settings go with it.
  *
- * @param root - Root of the document.
+ * @param document - Document to edit.
  * @param valueId - Id of the value in the field or item.
- * @returns New root, or the same root when no field or item holds the value.
+ * @returns New document, or the same document when no field or item holds the value.
  */
-export function removeEntry(root: JsonValue, valueId: number): JsonValue {
-    return changeSiblings(root, valueId, (entries) => entries.filter((entry) => entry.value.id !== valueId));
+export function removeEntry(document: JastriDocument, valueId: number): JastriDocument {
+    const removed = changeSiblings(document, valueId, (entries) =>
+        entries.filter((entry) => entry.value.id !== valueId),
+    );
+    return dropUnusedShape(removed, findKeys(document.root, valueId));
 }
 
 /**
- * Root with one field or item moved inside its group or list. Its comments go with it.
+ * Document with one field or item moved inside its group or list. Its comments go with it.
  *
- * @param root - Root of the document.
+ * @param document - Document to edit.
  * @param valueId - Id of the value in the field or item.
  * @param index - Final place, in [0, number of entries - 1].
- * @returns New root, or the same root when the place does not change or no field or item holds the value.
+ * @returns New document, or the same document when the place does not change or no field or item holds the value.
  */
-export function moveEntry(root: JsonValue, valueId: number, index: number): JsonValue {
-    return changeSiblings(root, valueId, (entries) => {
+export function moveEntry(document: JastriDocument, valueId: number, index: number): JastriDocument {
+    return changeSiblings(document, valueId, (entries) => {
         const entry = entries.find((sibling) => sibling.value.id === valueId);
         if (entry === undefined || entries.indexOf(entry) === index) {
             return entries;
@@ -142,6 +220,13 @@ function getEntries(container: GroupValue | ListValue): readonly Entry[] {
     return container.items;
 }
 
+function replaceRoot(document: JastriDocument, root: JsonValue): JastriDocument {
+    if (root === document.root) {
+        return document;
+    }
+    return { ...document, root };
+}
+
 // replaces one value and every group and list above it
 function changeValue(value: JsonValue, id: number, change: (value: JsonValue) => JsonValue): JsonValue {
     if (value.id === id) {
@@ -164,13 +249,16 @@ function changeValue(value: JsonValue, id: number, change: (value: JsonValue) =>
 }
 
 // changes the group or list that holds a value
-function changeSiblings(root: JsonValue, valueId: number, change: ChangeEntries): JsonValue {
-    const parent = findParent(root, valueId);
+function changeSiblings(document: JastriDocument, valueId: number, change: ChangeEntries): JastriDocument {
+    const parent = findParent(document.root, valueId);
     if (parent === undefined) {
-        return root;
+        return document;
     }
     const changed = changeEntries(parent, (entries) => respace(entries, change(entries)));
-    return changeValue(root, parent.id, () => closeUp(changed));
+    return replaceRoot(
+        document,
+        changeValue(document.root, parent.id, () => closeUp(changed)),
+    );
 }
 
 // the same group or list when the entries did not change
@@ -191,6 +279,53 @@ function changeEntries(container: GroupValue | ListValue, change: ChangeEntries)
 
 function insertAt<E>(entries: readonly E[], index: number, entry: E): readonly E[] {
     return [...entries.slice(0, index), entry, ...entries.slice(index)];
+}
+
+// ==========================
+// shapes
+// ==========================
+
+// keys from the root to a value, undefined for an unknown id and inside a list, where nothing has a shape
+function findKeys(value: JsonValue, id: number): readonly string[] | undefined {
+    if (value.id === id) {
+        return [];
+    }
+    if (value.kind !== "group") {
+        return undefined;
+    }
+    for (const field of value.fields) {
+        const innerKeys = findKeys(field.value, id);
+        if (innerKeys !== undefined) {
+            return [field.key, ...innerKeys];
+        }
+    }
+    return undefined;
+}
+
+function placeShape(document: JastriDocument, keys: readonly string[] | undefined, shape: Shape): JastriDocument {
+    if (keys === undefined || (findShape(document.rootShape, keys) ?? EMPTY_SHAPE) === shape) {
+        return document;
+    }
+    return { ...document, rootShape: replaceShape(document.rootShape, keys, shape) };
+}
+
+// a file may repeat a key, the shape then stays for the other field
+function dropUnusedShape(document: JastriDocument, keys: readonly string[] | undefined): JastriDocument {
+    if (keys === undefined || hasField(document.root, keys)) {
+        return document;
+    }
+    return placeShape(document, keys, EMPTY_SHAPE);
+}
+
+function hasField(value: JsonValue, keys: readonly string[]): boolean {
+    if (keys.length === 0) {
+        return true;
+    }
+    if (value.kind !== "group") {
+        return false;
+    }
+    const [key, ...innerKeys] = keys;
+    return value.fields.some((field) => field.key === key && hasField(field.value, innerKeys));
 }
 
 // ==========================

@@ -4,7 +4,7 @@
     import Menu from "../controls/Menu.svelte";
     import QuestionDialog from "../controls/QuestionDialog.svelte";
     import type { Question } from "../controls/QuestionDialog.svelte";
-    import { replaceValue } from "../document/edits";
+    import { retypeValue } from "../document/edits";
     import type { Edit } from "../document/edits";
     import type { JsonValue } from "../document/value";
     import { buildSummary } from "./entry-labels";
@@ -65,7 +65,7 @@
         if (newValue.kind === "group" || newValue.kind === "list") {
             openIds.add(id);
         }
-        onEdit((oldRoot) => replaceValue(oldRoot, id, newValue));
+        onEdit((document) => retypeValue(document, id, newValue));
         // a null has no box, a root has no heading and no row
         await focusFirst(`value-${id}`, `heading-${id}`, `row-${id}`, `add-${id}`, `type-${id}`);
     }

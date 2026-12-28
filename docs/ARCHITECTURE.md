@@ -69,7 +69,7 @@ A document is one immutable record. An edit returns a new document and shares ev
 
 ```ts
 interface JastriDocument {
-  readonly root: JsonValue;
+  readonly root: JsonValue;        // and the text around it
   readonly rootShape: Shape;
   readonly templates: readonly Template[];
   readonly isLocked: boolean;
@@ -81,6 +81,7 @@ interface JastriDocument {
 - A group holds its fields in file order.
 - A value, field, or item read from a file holds its original text and the text around it: spaces, line breaks, and comments.
 - An edit is a function in `document/`: document in, new document out.
+- A shape belongs to the keys that lead to its field. A rename moves it, a duplicate copies it, and it goes when the field is removed or changes to another type of JSON. Moving and typing leave it alone.
 - A component redraws only when the value it received is a different record.
 
 ### Blank values
@@ -128,7 +129,7 @@ JSON has no comments, but some programs allow them in their files.
 
 - It is passed to components as a prop. There is no global current file.
 - A new file has no path until its first save.
-- A file is unsaved while its document is not the one last read or written. Undoing back to that one clears the mark.
+- A file is unsaved while its data is not the data last read or written. Undoing back to that one clears the mark.
 - Closing the file or the window, or opening another, asks first when the file is unsaved.
 - When another program changed the file, a notice offers to reload it. A save then asks before it overwrites.
 - When the file was moved or deleted, a save puts it back.

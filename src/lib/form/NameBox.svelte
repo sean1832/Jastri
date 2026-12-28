@@ -81,7 +81,7 @@
         }
         const { id } = field.value;
         const keySource = key === start?.key ? start.keySource : undefined;
-        onEdit((root) => renameField(root, id, key, keySource), visit);
+        onEdit((document) => renameField(document, id, key, keySource), visit);
     }
 
     function restore(): void {

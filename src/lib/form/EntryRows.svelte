@@ -5,7 +5,8 @@
     import type { SvelteSet } from "svelte/reactivity";
     import Button from "../controls/Button.svelte";
     import Menu from "../controls/Menu.svelte";
-    import { addField, addItem, moveEntry, removeEntry } from "../document/edits";
+    import type { JastriDocument } from "../document/document";
+    import { addField, addItem, copyShape, moveEntry, removeEntry } from "../document/edits";
     import type { Edit } from "../document/edits";
     import { copyValue } from "../document/value";
     import type { Entry, GroupValue, JsonValue, ListValue } from "../document/value";
@@ -42,7 +43,7 @@
         readonly value: JsonValue; // as added
         readonly isFilled: boolean; // a copy or pasted
         readonly visit: number;
-        readonly rootBefore: JsonValue;
+        readonly documentBefore: JastriDocument;
     }
 
     const ROWS_STEP = 200; // more at once makes the page slow
@@ -143,19 +144,20 @@
             openIds.add(value.id);
         }
         const newName = container.kind === "group" && "key" in entry ? buildNewName(container, entry.key) : "";
-        insert(index + 1, value, newName, true);
+        insert(index + 1, value, newName, true, entry.value.id);
     }
 
-    // an item has no name
-    function insert(index: number, value: JsonValue, name: string, isFilled: boolean): void {
+    // an item has no name, a duplicate takes the settings of its source
+    function insert(index: number, value: JsonValue, name: string, isFilled: boolean, sourceId?: number): void {
         const { id: containerId } = container;
         const visit = buildVisit();
-        onEdit((root) => {
-            newEntry = { value, isFilled, visit, rootBefore: root };
+        onEdit((document) => {
+            newEntry = { value, isFilled, visit, documentBefore: document };
             if (isList) {
-                return addItem(root, containerId, index, value);
+                return addItem(document, containerId, index, value);
             }
-            return addField(root, containerId, index, name, value);
+            const added = addField(document, containerId, index, name, value);
+            return sourceId === undefined ? added : copyShape(added, sourceId, value.id);
         }, visit);
         if (isList) {
             void focusNewValue(value);
@@ -178,10 +180,10 @@
         if (newEntry === null) {
             return;
         }
-        const { visit, rootBefore } = newEntry;
+        const { visit, documentBefore } = newEntry;
         namingId = null;
         newEntry = null;
-        onEdit(() => rootBefore, visit);
+        onEdit(() => documentBefore, visit);
         await focusFirst(`add-${container.id}`);
     }
 
@@ -199,7 +201,7 @@
         }
         const { id } = entries[index].value;
         const focused = document.activeElement;
-        onEdit((root) => moveEntry(root, id, target));
+        onEdit((document) => moveEntry(document, id, target));
         await tick();
         if (focused instanceof HTMLElement) {
             focused.focus(); // a moved box loses the focus
@@ -214,7 +216,7 @@
     async function remove(index: number): Promise<void> {
         const { id } = entries[index].value;
         const neighbor = entries.at(index + 1) ?? entries[index - 1];
-        onEdit((root) => removeEntry(root, id));
+        onEdit((document) => removeEntry(document, id));
         if (neighbor === undefined) {
             await focusFirst(`add-${container.id}`);
             return;

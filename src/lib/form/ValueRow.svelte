@@ -45,7 +45,7 @@
     }
 
     function replace(newValue: JsonValue, editVisit?: number): void {
-        onEdit((root) => replaceValue(root, value.id, newValue), editVisit);
+        onEdit((document) => replaceValue(document, value.id, newValue), editVisit);
     }
 
     function replaceNumber(text: string): void {

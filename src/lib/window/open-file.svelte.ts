@@ -1,11 +1,12 @@
 import { SvelteSet } from "svelte/reactivity";
 import { FileError, readStamp, readTextFile, writeTextFile } from "../disk/text-file";
 import type { Encoding, Stamp } from "../disk/text-file";
+import { buildDocument } from "../document/document";
+import type { JastriDocument } from "../document/document";
 import { buildHistory, recordEdit, redo, undo } from "../document/history";
 import type { History } from "../document/history";
 import { readJson, writeJson } from "../document/json";
 import type { JsonFile } from "../document/json";
-import type { JsonValue } from "../document/value";
 import { splitPath } from "./path-parts";
 import { startTimer } from "./profile";
 
@@ -23,8 +24,8 @@ export type OutsideChange = "changed" | "missing";
 
 /** The file on screen, with its undo history. */
 export class OpenFile {
-    private history: History<JsonFile>;
-    private savedJson: JsonFile; // content on disk
+    private history: History<JastriDocument>;
+    private savedDocument: JastriDocument; // its JSON is on disk
     /** Null until the first save of a new file. */
     place: DiskPlace | null;
     /** Null when the file on disk is as Jastri left it. */
@@ -41,14 +42,15 @@ export class OpenFile {
      * @param place - Where the file is on disk. Null for a new file.
      */
     constructor(json: JsonFile, place: DiskPlace | null) {
-        this.history = $state.raw(buildHistory(json));
-        this.savedJson = $state.raw(json);
+        const document = buildDocument(json);
+        this.history = $state.raw(buildHistory(document));
+        this.savedDocument = $state.raw(document);
         this.place = $state.raw(place);
         this.openTopRows();
     }
 
     /** Content with every edit so far. */
-    get json(): JsonFile {
+    get document(): JastriDocument {
         return this.history.present;
     }
 
@@ -62,7 +64,7 @@ export class OpenFile {
 
     /** Whether closing the file would lose changes. */
     get isUnsaved(): boolean {
-        return this.json !== this.savedJson;
+        return this.document.root !== this.savedDocument.root; // settings have no file yet
     }
 
     /** Whether there is an edit to undo. */
@@ -83,16 +85,11 @@ export class OpenFile {
     /**
      * Record an edit.
      *
-     * @param root - Root value after the edit.
+     * @param document - Document after the edit.
      * @param visit - Id of the visit. Edits in a row with the same id are one undo step.
      */
-    edit(root: JsonValue, visit?: number): void {
-        if (root === this.json.root) {
-            return; // nothing changed
-        }
-        const previous = this.history.past.at(-1);
-        const isBack = previous !== undefined && previous.root === root; // a new field that was taken back
-        this.history = recordEdit(this.history, isBack ? previous : { ...this.json, root }, visit);
+    edit(document: JastriDocument, visit?: number): void {
+        this.history = recordEdit(this.history, document, visit);
     }
 
     /** Take back the last edit. Does nothing when there is none. */
@@ -137,7 +134,7 @@ export class OpenFile {
     }
 
     /**
-     * Take the content from disk. Undo brings the replaced content back.
+     * Take the content from disk. The settings stay. Undo brings the replaced content back.
      *
      * @throws FileError when the file cannot be read.
      * @throws JsonError when its text is not JSON.
@@ -148,9 +145,9 @@ export class OpenFile {
         }
         const { path } = this.place;
         const { text, encoding, stamp } = await readTextFile(path);
-        const json = readJson(text);
-        this.history = recordEdit(this.history, json);
-        this.savedJson = json;
+        const document = { ...readJson(text), rootShape: this.document.rootShape };
+        this.history = recordEdit(this.history, document);
+        this.savedDocument = document;
         this.place = { path, encoding, stamp };
         this.outsideChange = null;
         this.selectedId = null; // values read again have new ids
@@ -172,7 +169,7 @@ export class OpenFile {
 
     // the first look shows the values of a small file, without a wall of rows for a large one
     private openTopRows(): void {
-        const { root } = this.json;
+        const { root } = this.document;
         if (root.kind !== "group") {
             return;
         }
@@ -186,12 +183,12 @@ export class OpenFile {
     }
 
     private async write(path: string, expectedStamp: Stamp | null): Promise<void> {
-        const json = this.json; // later edits stay unsaved
+        const document = this.document; // later edits stay unsaved
         const encoding = this.place?.encoding ?? "utf8";
         this.isSaving = true;
         try {
             const stopWritingJson = import.meta.env.MODE !== "production" ? startTimer("write JSON") : null;
-            const text = writeJson(json);
+            const text = writeJson(document);
             stopWritingJson?.();
 
             const stopWritingFile = import.meta.env.MODE !== "production" ? startTimer("write file") : null;
@@ -199,7 +196,7 @@ export class OpenFile {
             stopWritingFile?.();
 
             this.place = { path, encoding, stamp };
-            this.savedJson = json;
+            this.savedDocument = document;
             this.outsideChange = null;
         } finally {
             this.isSaving = false;

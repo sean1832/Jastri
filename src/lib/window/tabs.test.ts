@@ -55,10 +55,10 @@ test("shows the tab of a file that is already open, with its edits", () => {
 
 test("gives every new file its own tab", () => {
     const tabs = new Tabs();
-    tabs.add(buildNewFile());
-    tabs.add(buildNewFile());
-    expect(listNames(tabs)).toEqual(["Untitled", "Untitled"]);
-    expect(tabs.findFile("Untitled")).toBeUndefined();
+    tabs.add(buildNewFile(listNames(tabs)));
+    tabs.add(buildNewFile(listNames(tabs)));
+    expect(listNames(tabs)).toEqual(["Untitled-1", "Untitled-2"]);
+    expect(tabs.findFile("Untitled-1")).toBeUndefined();
 });
 
 test("shows the tab used before the closed one", () => {

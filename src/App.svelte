@@ -54,7 +54,7 @@
 
     function openNewFile(): void {
         openErrorMessage = "";
-        tabs.add(buildNewFile());
+        tabs.add(buildNewFile(tabs.files.map(({ name }) => name)));
     }
 
     async function chooseFiles(): Promise<void> {
@@ -299,7 +299,7 @@
         if (file.isSaving) {
             return;
         }
-        const path = await chooseSavePath(file.place?.path ?? "Untitled.json");
+        const path = await chooseSavePath(file.place?.path ?? `${file.name}.json`);
         if (path === null) {
             return;
         }

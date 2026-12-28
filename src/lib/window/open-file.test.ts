@@ -40,10 +40,14 @@ test("refuses a file that is not JSON", async () => {
 });
 
 test("starts a new file with an empty group and no place on disk", () => {
-    const file = buildNewFile();
-    expect(file.name).toBe("Untitled");
+    const file = buildNewFile([]);
+    expect(file.name).toBe("Untitled-1");
     expect(file.place).toBeNull();
     expect(writeJson(file.document)).toBe("{}\n");
+});
+
+test("gives a new file the lowest number that is free", () => {
+    expect(buildNewFile(["menu.json", "Untitled-1", "Untitled-3"]).name).toBe("Untitled-2");
 });
 
 test("opens the short groups and lists at the top of a file", () => {
@@ -355,7 +359,7 @@ test("asks again before it replaces a sidecar that can no longer be read", async
 
 test("writes a sidecar beside the new file on Save As", async () => {
     const disk = new PretendDisk('{"opened": "2026-12-28"}');
-    const file = buildNewFile();
+    const file = buildNewFile([]);
     editRoot(file, '{"opened": "2026-12-28"}');
     setOpenedType(file, "dateTime");
     disk.sidecarText = null;
@@ -450,7 +454,7 @@ test("forgets a sidecar that could not be read once it is deleted", async () => 
 test("finds the sidecar of a file that Save As replaced, and clears it only when told to", async () => {
     const disk = new PretendDisk('{"opened": "2026-12-28"}');
     disk.sidecarText = DATE_SIDECAR;
-    const file = buildNewFile();
+    const file = buildNewFile([]);
 
     await file.saveAs(PATH);
     expect(file.sidecarChange).toBe("changed");
@@ -465,7 +469,7 @@ test("finds the sidecar of a file that Save As replaced, and clears it only when
 test("takes a sidecar with the same settings after Save As, and does not write it", async () => {
     const disk = new PretendDisk('{"opened": "2026-12-28"}');
     disk.sidecarText = DATE_SIDECAR;
-    const file = buildNewFile();
+    const file = buildNewFile([]);
     editRoot(file, '{"opened": "2026-12-28"}');
     setOpenedType(file, "dateTime");
 
@@ -603,7 +607,7 @@ test("gives a new file its place on the first save", async () => {
         expect(values).toEqual({ path: PATH, text: "{}\n", encoding: "utf8", expectedStamp: null });
         return stamp;
     });
-    const file = buildNewFile();
+    const file = buildNewFile([]);
 
     await file.saveAs(PATH);
 

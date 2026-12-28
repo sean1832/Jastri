@@ -60,8 +60,14 @@ export class OpenFile {
      * @param json - Content to start from.
      * @param place - Where the file is on disk. Null for a new file.
      * @param sidecar - What was found beside the file. Missing by default.
+     * @param newName - Name on screen until the first save. Not used for a file from disk.
      */
-    constructor(json: JsonFile, place: DiskPlace | null, sidecar: Sidecar = { kind: "missing" }) {
+    constructor(
+        json: JsonFile,
+        place: DiskPlace | null,
+        sidecar: Sidecar = { kind: "missing" },
+        private readonly newName = "Untitled",
+    ) {
         const document = buildDocument(json, findRootShape(sidecar));
         this.history = $state.raw(buildHistory(document));
         this.savedRoot = $state.raw(document.root);
@@ -82,7 +88,7 @@ export class OpenFile {
     /** Name to show on screen. */
     get name(): string {
         if (this.place === null) {
-            return "Untitled";
+            return this.newName;
         }
         return splitPath(this.place.path).name;
     }
@@ -337,12 +343,17 @@ export class OpenFile {
 }
 
 /**
- * New file that holds an empty group.
+ * New file that holds an empty group. Its name has the lowest free number, as in VS Code.
  *
+ * @param openNames - Names of the open files.
  * @returns File with no place on disk.
  */
-export function buildNewFile(): OpenFile {
-    return new OpenFile(readJson("{}\n"), null);
+export function buildNewFile(openNames: readonly string[]): OpenFile {
+    let number = 1;
+    while (openNames.includes(`Untitled-${number}`)) {
+        number += 1;
+    }
+    return new OpenFile(readJson("{}\n"), null, { kind: "missing" }, `Untitled-${number}`);
 }
 
 /**

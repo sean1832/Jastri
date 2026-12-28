@@ -127,7 +127,7 @@ JSON has no comments, but some programs allow them in their files.
 `OpenFile` holds one document, its history, its path, and what its tab shows: open rows, selection, scroll position, and messages.
 
 - It is passed to components as a prop. There is no global current file.
-- A new file has no path until its first save.
+- A new file has no path until its first save. Until then it is called `Untitled-1`, with the lowest free number.
 - A file is unsaved while its data or settings are not the ones last read or written. Undoing back to that one clears the mark.
 - Closing the file or the window asks first when the file is unsaved. Opening another file adds a tab and asks nothing.
 - When another program changed the file, a notice offers to reload it. A save then asks before it overwrites.

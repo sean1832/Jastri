@@ -63,6 +63,13 @@
         onPaste(value);
     }
 
+    function keepForTitleBar(event: PointerEvent): void {
+        const isOnOverlay = event.target instanceof Element && event.target.matches("[data-dialog-overlay]");
+        if (!isOnOverlay) {
+            event.preventDefault(); // moving the window must not lose the text
+        }
+    }
+
     function runKey(event: KeyboardEvent): void {
         if (!event.ctrlKey && !event.metaKey) {
             return;
@@ -80,11 +87,12 @@
 
 <Dialog.Root bind:open={() => isOpen, (isNowOpen) => !isNowOpen && onClose()}>
     <Dialog.Portal>
-        <Dialog.Overlay class="fixed inset-0 z-40 bg-black/30" />
+        <Dialog.Overlay class="top-title-bar fixed inset-x-0 bottom-0 z-40 bg-black/30" />
         <Dialog.Content
             aria-describedby={undefined}
             onOpenAutoFocus={start}
             onCloseAutoFocus={finish}
+            onInteractOutside={keepForTitleBar}
             class="bg-popover text-popover-foreground fixed top-1/2 left-1/2 z-50 grid w-140 max-w-[calc(100vw-32px)] -translate-1/2 gap-3 rounded-lg border p-5 shadow-lg outline-none"
         >
             <Dialog.Title class="text-base font-semibold">Paste JSON</Dialog.Title>

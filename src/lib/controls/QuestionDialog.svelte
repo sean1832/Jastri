@@ -38,7 +38,7 @@
 
 <AlertDialog.Root open={question !== null} onOpenChange={cancelOnClose}>
     <AlertDialog.Portal>
-        <AlertDialog.Overlay class="fixed inset-0 z-40 bg-black/30" />
+        <AlertDialog.Overlay class="top-title-bar fixed inset-x-0 bottom-0 z-40 bg-black/30" />
         <!-- takes the focus itself, a stray Enter then picks nothing -->
         <AlertDialog.Content
             class="bg-popover text-popover-foreground fixed top-1/2 left-1/2 z-50 grid w-110 max-w-[calc(100vw-32px)] -translate-1/2 gap-3 rounded-lg border p-5 shadow-lg outline-none"

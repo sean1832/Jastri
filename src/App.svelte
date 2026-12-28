@@ -19,6 +19,7 @@
     import { buildSidecarPath } from "./lib/window/sidecar";
     import StartScreen from "./lib/window/StartScreen.svelte";
     import { Tabs } from "./lib/window/tabs.svelte";
+    import TitleBar from "./lib/window/TitleBar.svelte";
     import Toolbar from "./lib/window/Toolbar.svelte";
 
     const REPEATABLE_COMMANDS: readonly FileCommand[] = ["undo", "redo", "olderTab", "newerTab", "leftTab", "rightTab"];
@@ -417,6 +418,7 @@
 <svelte:window onkeydown={runShortcut} onkeyup={endTabMoves} onblur={() => tabs.show(tabs.shownFile)} />
 
 <div class="flex h-screen flex-col">
+    <TitleBar isStartShown={tabs.shownFile === null} onShowStart={() => showTab(null)} />
     {#if tabs.files.length > 0}
         <Toolbar
             files={tabs.files}

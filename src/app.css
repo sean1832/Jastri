@@ -38,6 +38,10 @@
     --color-checkbox-border: light-dark(#868686, #707070);
     --color-ring: light-dark(#0069cc, #3994bcb3); /* focus outline */
 
+    /* title bar */
+    --color-window-close: #e81123; /* hovered, as on Windows */
+    --spacing-title-bar: 32px; /* height, a dialog overlay starts below it */
+
     /* outline, side panel */
     --color-sidebar: light-dark(#fafafd, #191a1b);
     --color-sidebar-foreground: light-dark(#202020, #bfbfbf);

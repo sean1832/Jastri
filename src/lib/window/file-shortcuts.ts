@@ -4,7 +4,8 @@ export type FileCommand = "new" | "open" | "save" | "saveAs" | "close" | "undo" 
 /** Way to another tab: by last use, or by place in the bar. */
 export type TabMove = "olderTab" | "newerTab" | "leftTab" | "rightTab";
 
-const IS_MAC = navigator.userAgent.includes("Mac");
+/** Whether the app runs on macOS. */
+export const IS_MAC = navigator.userAgent.includes("Mac");
 
 /** Key held for shortcuts, for showing on screen. */
 export const SHORTCUT_KEY = IS_MAC ? "Cmd" : "Ctrl";

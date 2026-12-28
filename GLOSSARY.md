@@ -93,6 +93,11 @@ An open file in the bar at the top of the window. One tab at a time is on screen
 _Avoid_: Page, buffer
 _Reference_: https://code.visualstudio.com/docs/getstarted/userinterface
 
+**Title bar**:
+The top row of the window. It moves the window and holds the buttons that minimise, maximise, and close it.
+_Avoid_: Header, caption
+_Reference_: https://learn.microsoft.com/en-us/windows/apps/design/basics/titlebar-design
+
 **Visit**:
 One stay in a box, from entering it to leaving it. All typing in one visit is one undo step.
 _Avoid_: Session, transaction

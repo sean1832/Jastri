@@ -16,7 +16,7 @@ Jastri is a desktop app that edits a JSON file through a form. Terms are defined
 src/lib/disk/       calls to Rust
 src/lib/document/   data, edits, undo, templates, schema, checks
 src/lib/form/       rows, tables, boxes, add menu
-src/lib/window/     toolbar, outline, panel, search, start screen
+src/lib/window/     title bar, toolbar, outline, panel, search, start screen
 src/lib/controls/   button, menu, dialog, and other plain controls
 src-tauri/          files, encodings
 ```
@@ -132,6 +132,16 @@ JSON has no comments, but some programs allow them in their files.
 - Closing the file or the window asks first when the file is unsaved. Opening another file adds a tab and asks nothing.
 - When another program changed the file, a notice offers to reload it. A save then asks before it overwrites.
 - When the file was moved or deleted, a save puts it back.
+
+### Title bar
+
+Jastri draws its own title bar, as VS Code does.
+
+- Windows and Linux: `decorations` is off in `tauri.conf.json`, and `TitleBar` draws the window buttons.
+- macOS: `tauri.macos.conf.json` keeps the system buttons and lays them over the bar. Tauri replaces the whole `windows` list with the one in that file, so a change to the window size goes in both files.
+- `data-tauri-drag-region` marks what moves the window. It does not reach child elements.
+- The close button takes the same way as Alt+F4, so unsaved files are asked about.
+- A dialog overlay starts below the bar. The window can be moved, minimised, and closed while a question is open.
 
 ### Tabs
 

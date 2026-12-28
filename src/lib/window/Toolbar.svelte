@@ -12,8 +12,7 @@
         files: readonly OpenFile[];
         /** File on screen. Null while the start screen shows. */
         shownFile: OpenFile | null;
-        /** Receives null for the start screen. */
-        onShow: (file: OpenFile | null) => void;
+        onShow: (file: OpenFile) => void;
         /** Close a tab. Not yet confirmed when the file is unsaved. */
         onClose: (file: OpenFile) => void;
         onSave: (file: OpenFile) => void;
@@ -38,23 +37,7 @@
     }
 </script>
 
-<header class="bg-sidebar border-sidebar-border flex h-10 shrink-0 items-center gap-1.5 border-b px-2">
-    <Button
-        variant="ghost"
-        class="px-1.5 text-sm font-semibold"
-        title="Open another file"
-        aria-current={shownFile === null ? "page" : undefined}
-        onclick={() => onShow(null)}
-    >
-        <span
-            class="bg-primary text-primary-foreground grid size-4.5 place-items-center rounded-sm text-xs"
-            aria-hidden="true"
-        >
-            J
-        </span>
-        Jastri
-    </Button>
-
+<header class="bg-sidebar border-sidebar-border flex h-10 shrink-0 items-center gap-1.5 border-b pr-2">
     <!-- lies over the bar line, which the tab on screen then covers -->
     <nav
         class="-mb-px flex min-w-0 flex-1 [scrollbar-width:none] self-stretch overflow-x-auto [&::-webkit-scrollbar]:hidden"

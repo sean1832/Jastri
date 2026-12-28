@@ -159,6 +159,7 @@ data/
 - The sidecar is read with the data file, on open and on reload. A reload that finds none keeps the settings on screen.
 - The name does not end in `.json`. A program that loads every JSON file in a folder then never loads it as data.
 - The first save that has templates or settings to keep asks one short question: "Save field types in menu.json.jastri?" The answers are Cancel, Don't save, and Save.
+- A sidecar that another program wrote since the last read is replaced only after a question.
 - After "Don't save", Jastri does not ask again until the file closes.
 - With nothing to keep, Jastri asks nothing and creates nothing. With a sidecar already there, it saves without asking.
 - A file with changed settings is unsaved, unless the user chose not to save them.
@@ -206,7 +207,8 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 
 - A template keeps its `$defs` key when renamed, so references from other files still work.
 - A list whose template is gone takes any type, and the form says so.
-- A schema file is written only when it changed. The data file is written last.
+- A schema file is written only when it changed.
+- The data file is written first. A problem with the sidecar then never stops the data from being saved.
 - `document/schema.ts` turns schema files into shapes and back. Nothing else knows JSON Schema.
 - Jastri writes every schema file in the same layout, without comments. A small change then gives a small difference in Git.
 - Jastri writes no `type`, because a field may hold any type of JSON.

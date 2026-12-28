@@ -7,10 +7,12 @@ import { buildHistory, recordEdit, redo, undo } from "../document/history";
 import type { History } from "../document/history";
 import { readJson, writeJson } from "../document/json";
 import type { JsonFile } from "../document/json";
+import { isEmptyShape } from "../document/shape";
 import type { Shape } from "../document/shape";
+import type { JsonValue } from "../document/value";
 import { splitPath } from "./path-parts";
 import { startTimer } from "./profile";
-import { readSidecar } from "./sidecar";
+import { readSidecar, writeSidecar } from "./sidecar";
 import type { Sidecar } from "./sidecar";
 
 const OPEN_ENTRIES_MAX = 50;
@@ -25,14 +27,20 @@ export interface DiskPlace {
 /** What another program did to a file since the last read or save. */
 export type OutsideChange = "changed" | "missing";
 
+/** Whether the settings go into a sidecar. Asked on the first save that has settings to keep. */
+export type SidecarChoice = "ask" | "save" | "skip";
+
 /** The file on screen, with its undo history. */
 export class OpenFile {
     private history: History<JastriDocument>;
-    private savedDocument: JastriDocument; // its JSON is on disk
+    private savedRoot: JsonValue; // in the data file
+    private savedRootShape: Shape; // in the sidecar, when there is one
     /** Null until the first save of a new file. */
     place: DiskPlace | null;
-    /** What was found beside the file on the last open or reload. */
+    /** What is beside the file since the last open, reload, or save. */
     sidecar: Sidecar;
+    /** Lasts until the file closes. */
+    sidecarChoice: SidecarChoice = $state("ask");
     /** Null when the file on disk is as Jastri left it. */
     outsideChange: OutsideChange | null = $state(null);
     /** Whether a save is running. */
@@ -50,9 +58,13 @@ export class OpenFile {
     constructor(json: JsonFile, place: DiskPlace | null, sidecar: Sidecar = { kind: "missing" }) {
         const document = buildDocument(json, findRootShape(sidecar));
         this.history = $state.raw(buildHistory(document));
-        this.savedDocument = $state.raw(document);
+        this.savedRoot = $state.raw(document.root);
+        this.savedRootShape = $state.raw(document.rootShape);
         this.place = $state.raw(place);
         this.sidecar = $state.raw(sidecar);
+        if (sidecar.kind === "read") {
+            this.sidecarChoice = "save";
+        }
         this.openTopRows();
     }
 
@@ -71,7 +83,19 @@ export class OpenFile {
 
     /** Whether closing the file would lose changes. */
     get isUnsaved(): boolean {
-        return this.document.root !== this.savedDocument.root; // settings have no file yet
+        return this.isDataUnsaved || this.isSidecarUnsaved;
+    }
+
+    /** Whether there are settings to save. False once the user chose not to save them. */
+    get isSidecarUnsaved(): boolean {
+        if (this.sidecarChoice === "skip") {
+            return false;
+        }
+        const { rootShape } = this.document;
+        if (this.sidecar.kind === "read") {
+            return rootShape !== this.savedRootShape;
+        }
+        return !isEmptyShape(rootShape);
     }
 
     /** Whether there is an edit to undo. */
@@ -110,12 +134,12 @@ export class OpenFile {
     }
 
     /**
-     * Save to the current place. Does nothing for a new file or a file with nothing to save.
+     * Save the data to the current place. Does nothing for a new file or data with nothing to save.
      *
      * @throws FileError when the file cannot be written, or another program changed it.
      */
     async save(): Promise<void> {
-        if (this.place === null || !this.canSave) {
+        if (this.place === null || (!this.isDataUnsaved && this.outsideChange === null)) {
             return;
         }
         const { path, stamp } = this.place;
@@ -131,13 +155,33 @@ export class OpenFile {
     }
 
     /**
-     * Save to a path and work on that file from now on. Replaces any file at the path.
+     * Save the data to a path and work on that file from now on. Replaces any file at the path.
      *
      * @param path - File to write.
      * @throws FileError when the file cannot be written.
      */
     async saveAs(path: string): Promise<void> {
         await this.write(path, null);
+    }
+
+    /**
+     * Save the settings to the sidecar of the current place. Does nothing for a new file or with no settings to save.
+     *
+     * @param isOverwriting - Whether to replace a sidecar that another program wrote.
+     * @throws FileError when the sidecar cannot be written, or another program wrote it.
+     */
+    async saveSidecar(isOverwriting = false): Promise<void> {
+        if (this.place === null || !this.isSidecarUnsaved) {
+            return;
+        }
+        const { rootShape } = this.document; // later edits stay unsaved
+        this.isSaving = true;
+        try {
+            this.sidecar = await writeSidecar(this.place.path, rootShape, this.sidecar, isOverwriting);
+            this.savedRootShape = rootShape;
+        } finally {
+            this.isSaving = false;
+        }
     }
 
     /**
@@ -155,9 +199,9 @@ export class OpenFile {
         const [{ text, encoding, stamp }, sidecar] = await Promise.all([readTextFile(path), readSidecar(path)]);
         const document = buildDocument(readJson(text), findRootShape(sidecar) ?? this.document.rootShape);
         this.history = recordEdit(this.history, document);
-        this.savedDocument = document;
+        this.savedRoot = document.root;
         this.place = { path, encoding, stamp };
-        this.sidecar = sidecar;
+        this.takeSidecar(sidecar);
         this.outsideChange = null;
         this.selectedId = null; // values read again have new ids
         this.openTopRows();
@@ -174,6 +218,29 @@ export class OpenFile {
             return; // saved or reloaded meanwhile, the answer is about the old file
         }
         this.outsideChange = outsideChange;
+    }
+
+    private get isDataUnsaved(): boolean {
+        return this.document.root !== this.savedRoot;
+    }
+
+    private takeSidecar(sidecar: Sidecar): void {
+        this.sidecar = sidecar;
+        switch (sidecar.kind) {
+            case "read":
+                this.savedRootShape = sidecar.rootShape;
+                this.sidecarChoice = "save";
+                break;
+            case "missing":
+                break;
+            case "unreadable":
+                if (this.sidecarChoice === "save") {
+                    this.sidecarChoice = "ask"; // before replacing it
+                }
+                break;
+            default:
+                sidecar satisfies never;
+        }
     }
 
     // the first look shows the values of a small file, without a wall of rows for a large one
@@ -204,8 +271,11 @@ export class OpenFile {
             const stamp = await writeTextFile(path, text, encoding, expectedStamp);
             stopWritingFile?.();
 
+            if (path !== this.place?.path) {
+                this.sidecar = { kind: "missing" }; // the old one belongs to the old file
+            }
             this.place = { path, encoding, stamp };
-            this.savedDocument = document;
+            this.savedRoot = document.root;
             this.outsideChange = null;
         } finally {
             this.isSaving = false;

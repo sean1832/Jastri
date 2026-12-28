@@ -9,11 +9,13 @@
     import { FileError } from "./lib/disk/text-file";
     import { guardWindowClose } from "./lib/disk/window-close";
     import EditorScreen from "./lib/window/EditorScreen.svelte";
-    import { buildOpenErrorMessage, buildSaveErrorMessage } from "./lib/window/file-errors";
+    import { buildOpenErrorMessage, buildSaveErrorMessage, buildSidecarErrorMessage } from "./lib/window/file-errors";
     import { findFileCommand } from "./lib/window/file-shortcuts";
     import { buildNewFile, readOpenFile } from "./lib/window/open-file.svelte";
     import type { OpenFile } from "./lib/window/open-file.svelte";
+    import { splitPath } from "./lib/window/path-parts";
     import { startTimer, stopAfterPaint } from "./lib/window/profile";
+    import { buildSidecarPath } from "./lib/window/sidecar";
     import StartScreen from "./lib/window/StartScreen.svelte";
 
     let openFile = $state.raw<OpenFile | null>(null);
@@ -103,10 +105,14 @@
         if (file === null || !file.isUnsaved) {
             return true;
         }
-        const answer = await ask(`Save the changes to ${file.name}?`, "Your changes are lost if you discard them.", [
-            { label: "Discard changes", answer: "discard", variant: "destructive" },
-            { label: "Save", answer: "save", variant: "primary" },
-        ]);
+        const answer = await ask({
+            title: `Save the changes to ${file.name}?`,
+            text: "Your changes are lost if you discard them.",
+            choices: [
+                { label: "Discard changes", answer: "discard", variant: "destructive" },
+                { label: "Save", answer: "save", variant: "primary" },
+            ],
+        });
         switch (answer) {
             case "discard":
                 return true;
@@ -118,12 +124,10 @@
         }
     }
 
-    function ask(title: string, text: string, choices: readonly Choice[]): Promise<string | null> {
+    function ask(content: Omit<Question, "onAnswer">): Promise<string | null> {
         return new Promise((resolve) => {
             question = {
-                title,
-                text,
-                choices,
+                ...content,
                 onAnswer: (answer) => {
                     question = null;
                     resolve(answer);
@@ -144,28 +148,87 @@
         }
         const { path } = file.place;
         errorMessage = "";
-        try {
-            await file.save();
-        } catch (error) {
-            if (error instanceof FileError && error.kind === "changedOnDisk") {
-                await askToOverwrite(file, path);
-                return;
-            }
-            errorMessage = buildSaveErrorMessage(path, error);
+        if (!(await confirmSidecar(file, path))) {
+            return;
+        }
+        if (await saveData(file, path)) {
+            await saveSidecar(file, path);
         }
     }
 
-    async function askToOverwrite(file: OpenFile, path: string): Promise<void> {
-        const answer = await ask(
-            `Overwrite ${file.name}?`,
-            "Another program changed this file after you opened it. Saving replaces those changes.",
-            [{ label: "Overwrite", answer: "overwrite", variant: "destructive" }],
-        );
+    /** Whether the save may go on. Asks once what to do with the settings, when there are any to keep. */
+    async function confirmSidecar(file: OpenFile, path: string): Promise<boolean> {
+        if (!file.isSidecarUnsaved || file.sidecarChoice !== "ask") {
+            return true;
+        }
+        const { name } = splitPath(buildSidecarPath(path));
+        const isReplacing = file.sidecar.kind === "unreadable" && path === file.place?.path;
+        let title = `Save field types in ${name}?`;
+        let saveChoice: Choice = { label: "Save", answer: "save", variant: "primary" };
+        if (isReplacing) {
+            title = `Replace ${name}?`; // a notice says why it was not loaded
+            saveChoice = { label: "Replace", answer: "save", variant: "destructive" };
+        }
+        const answer = await ask({
+            title,
+            choices: [{ label: "Don't save", answer: "skip", variant: "secondary" }, saveChoice],
+        });
+        switch (answer) {
+            case "save":
+            case "skip":
+                file.sidecarChoice = answer;
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /** Whether the data is on disk. */
+    async function saveData(file: OpenFile, path: string): Promise<boolean> {
+        try {
+            await file.save();
+            return true;
+        } catch (error) {
+            if (error instanceof FileError && error.kind === "changedOnDisk") {
+                return askToOverwrite(file, path);
+            }
+            errorMessage = buildSaveErrorMessage(path, error);
+            return false;
+        }
+    }
+
+    async function askToOverwrite(file: OpenFile, path: string): Promise<boolean> {
+        const answer = await ask({
+            title: `Overwrite ${file.name}?`,
+            text: "Another program changed this file after you opened it. Saving replaces those changes.",
+            choices: [{ label: "Overwrite", answer: "overwrite", variant: "destructive" }],
+        });
         if (answer === "overwrite") {
-            await writeFile(file, path);
-            return;
+            return writeFile(file, path);
         }
         await file.checkDisk(); // offers to reload
+        return false;
+    }
+
+    async function saveSidecar(file: OpenFile, dataPath: string, isOverwriting = false): Promise<void> {
+        const path = buildSidecarPath(dataPath);
+        try {
+            await file.saveSidecar(isOverwriting);
+        } catch (error) {
+            const isChanged = error instanceof FileError && error.kind === "changedOnDisk";
+            if (!isChanged) {
+                errorMessage = buildSidecarErrorMessage(path, error);
+                return;
+            }
+            const answer = await ask({
+                title: `Overwrite ${splitPath(path).name}?`,
+                text: "Another program saved field types in this file. Saving replaces them.",
+                choices: [{ label: "Overwrite", answer: "overwrite", variant: "destructive" }],
+            });
+            if (answer === "overwrite") {
+                await saveSidecar(file, dataPath, true);
+            }
+        }
     }
 
     async function saveFileAs(file: OpenFile): Promise<void> {
@@ -173,21 +236,25 @@
             return;
         }
         const path = await chooseSavePath(file.place?.path ?? "Untitled.json");
-        if (path === null) {
+        if (path === null || !(await confirmSidecar(file, path))) {
             return;
         }
-        await writeFile(file, path);
+        if (await writeFile(file, path)) {
+            await saveSidecar(file, path);
+        }
     }
 
-    async function writeFile(file: OpenFile, path: string): Promise<void> {
+    /** Whether the data is on disk. */
+    async function writeFile(file: OpenFile, path: string): Promise<boolean> {
         errorMessage = "";
         try {
             await file.saveAs(path);
         } catch (error) {
             errorMessage = buildSaveErrorMessage(path, error);
-            return;
+            return false;
         }
         await rememberPath(path);
+        return true;
     }
 
     function runShortcut(event: KeyboardEvent): void {

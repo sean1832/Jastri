@@ -96,8 +96,8 @@ Before `1.0.0`, a minor version may also change the format of these files.
 ### 7. Sidecar
 
 - [x] Read the sidecar of a file on open and reload.
-- [ ] Write it on save. Ask first when there is none yet.
-- [ ] Keep keywords the app does not use.
+- [x] Write it on save. Ask first when there is none yet.
+- [x] Keep keywords the app does not use.
 - [ ] Write a sidecar for the new file on Save As.
 
 ### 8. Finding things

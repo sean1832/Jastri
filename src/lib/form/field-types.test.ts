@@ -12,7 +12,16 @@ test("starts every field type with a value of its kind", () => {
         expect(value.kind).toBe(kind);
         return writeJson(addField(document, document.root.id, 0, "a", value)).replace(/\s/g, "");
     });
-    expect(starts).toEqual(['{"a":""}', '{"a":""}', '{"a":0}', '{"a":false}', '{"a":{}}', '{"a":[]}', '{"a":null}']);
+    expect(starts).toEqual([
+        '{"a":""}',
+        '{"a":""}',
+        '{"a":""}',
+        '{"a":0}',
+        '{"a":false}',
+        '{"a":{}}',
+        '{"a":[]}',
+        '{"a":null}',
+    ]);
 });
 
 test.each<[string, FieldType, string]>([

@@ -44,7 +44,16 @@ test("offers plain Text for a text type, without a warning", () => {
     const entries = buildTypeItems(readJson('"red"').root, MULTILINE, () => {});
     expect(findEntry(entries, "Text").onSelect).toBeDefined();
     expect(findEntry(entries, "Text").warning).toBeUndefined();
-    expect(entries.filter((entry) => "items" in entry).flatMap(findLabels)).not.toContain("Multiline");
+    expect(entries.filter((entry) => "groups" in entry).flatMap(findLabels)).not.toContain("Multiline");
+});
+
+test("keeps the types of a date or time apart from the other text types", () => {
+    const text = findEntry(
+        buildTypeItems(readJson("39").root, EMPTY_SHAPE, () => {}),
+        "Text",
+    );
+    const groups = "groups" in text ? text.groups : [];
+    expect(groups.map((entries) => entries.map(({ label }) => label))).toEqual([["Multiline"], ["Date"]]);
 });
 
 test("turns the text types off inside a list", () => {
@@ -77,9 +86,9 @@ function findEntry(entries: readonly (MenuItem | Submenu)[], label: string): Men
 
 function findTextTypes(entries: readonly (MenuItem | Submenu)[]): readonly (MenuItem | Submenu)[] {
     const text = findEntry(entries, "Text");
-    return "items" in text ? text.items : [];
+    return "groups" in text ? text.groups.flat() : [];
 }
 
 function findLabels(submenu: Submenu): readonly string[] {
-    return submenu.items.map(({ label }) => label);
+    return submenu.groups.flat().map(({ label }) => label);
 }

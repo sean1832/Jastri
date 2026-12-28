@@ -24,7 +24,8 @@
         readonly hint?: string;
         /** Short note on the right in red, such as a loss of data. */
         readonly warning?: string;
-        readonly items: readonly (MenuItem | Submenu)[];
+        /** Entries with a line between the groups. */
+        readonly groups: readonly (readonly (MenuItem | Submenu)[])[];
         /** Makes the entry an action too, for a click, Enter, or Space. The right arrow and hovering open the items. */
         readonly onSelect?: () => void;
     }
@@ -122,19 +123,24 @@
         </DropdownMenu.SubTrigger>
         <DropdownMenu.Portal>
             <DropdownMenu.SubContent collisionPadding={8} class={[LIST_CLASS, "w-60"]}>
-                {@render entryList(submenu.items)}
+                {@render entryGroups(submenu.groups)}
             </DropdownMenu.SubContent>
         </DropdownMenu.Portal>
     </DropdownMenu.Sub>
 {/snippet}
 
-{#snippet entryList(entries: readonly (MenuItem | Submenu)[])}
-    {#each entries as entry (entry.label)}
-        {#if "items" in entry}
-            {@render submenuEntry(entry)}
-        {:else}
-            {@render itemEntry(entry)}
+{#snippet entryGroups(shownGroups: Props["groups"])}
+    {#each shownGroups as entries, index (index)}
+        {#if index > 0}
+            <DropdownMenu.Separator class="bg-border my-1 h-px" />
         {/if}
+        {#each entries as entry (entry.label)}
+            {#if "groups" in entry}
+                {@render submenuEntry(entry)}
+            {:else}
+                {@render itemEntry(entry)}
+            {/if}
+        {/each}
     {/each}
 {/snippet}
 
@@ -150,12 +156,7 @@
             onCloseAutoFocus={runPicked}
             class={[LIST_CLASS, "w-65"]}
         >
-            {#each groups as entries, index (index)}
-                {#if index > 0}
-                    <DropdownMenu.Separator class="bg-border my-1 h-px" />
-                {/if}
-                {@render entryList(entries)}
-            {/each}
+            {@render entryGroups(groups)}
         </DropdownMenu.Content>
     </DropdownMenu.Portal>
 </DropdownMenu.Root>

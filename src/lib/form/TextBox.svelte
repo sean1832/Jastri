@@ -6,11 +6,23 @@
         id: string;
         text: string;
         /** Whether a short text has a tall box too. A text with line breaks always has one. */
-        isMultiline: boolean;
+        isMultiline?: boolean;
+        placeholder?: string;
+        /** Id of the message that says what is wrong with the text. Undefined when nothing is. */
+        messageId?: string;
+        class?: string;
         onInput: (text: string) => void;
     }
 
-    let { id, text, isMultiline, onInput }: Props = $props();
+    let {
+        id,
+        text,
+        isMultiline = false,
+        placeholder = "Empty",
+        messageId,
+        class: className,
+        onInput,
+    }: Props = $props();
 
     let hadLineBreak = $state(false);
 
@@ -30,10 +42,21 @@
 {#if isMultiline || hadLineBreak}
     <Textarea
         {id}
+        class={className}
         value={text.replaceAll("\r\n", "\n")}
-        placeholder="Empty"
+        {placeholder}
+        aria-invalid={messageId !== undefined}
+        aria-describedby={messageId}
         oninput={(event) => onInput(restoreLineEndings(event.currentTarget.value))}
     />
 {:else}
-    <Input {id} value={text} placeholder="Empty" oninput={(event) => onInput(event.currentTarget.value)} />
+    <Input
+        {id}
+        class={className}
+        value={text}
+        {placeholder}
+        aria-invalid={messageId !== undefined}
+        aria-describedby={messageId}
+        oninput={(event) => onInput(event.currentTarget.value)}
+    />
 {/if}

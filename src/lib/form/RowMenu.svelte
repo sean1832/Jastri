@@ -39,7 +39,7 @@
         const changeType: Submenu = {
             label: "Change type",
             icon: ShapesIcon,
-            items: buildTypeItems(props.value, props.shape, props.onConvert),
+            groups: [buildTypeItems(props.value, props.shape, props.onConvert)],
         };
         return [
             props.isItem ? [changeType] : [rename, changeType],

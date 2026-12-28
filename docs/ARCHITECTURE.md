@@ -262,7 +262,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - One guide line marks each open level. Width lost per level stays small, and no level draws a box.
 - An open heading stays at the top while its content scrolls. It shows its parents once they are out of view.
 - Every Add button opens a menu of field types. The chosen field appears in place, ready to name or fill.
-- Every menu of types lists the text types under Text. A click or Enter on Text picks Text. Hovering or the right arrow opens the text types.
+- Every menu of types lists the text types under Text. A click or Enter on Text picks Text. Hovering or the right arrow opens the text types. A line sets the date and time types apart.
 - A new number starts at 0. A null there would lose the type the user picked.
 - Adding a field and naming it is one undo step. Escape on the first name takes the field back.
 - Enter in the last item of a list adds another of its type. Enter in a new item with nothing typed takes it back and ends the run.
@@ -306,6 +306,7 @@ Tauri draws with the browser of each system: Edge on Windows, WebKit on macOS an
 
 - A CSS or browser feature that WebKit lacks may improve the look. It must not carry a function.
 - The path in a pinned heading and boxes that grow with their text are such features.
+- So is the calendar that the button beside a date opens. It comes from the browser, and a date can always be typed.
 - The build runs on all three systems from the start.
 
 ## Room for later

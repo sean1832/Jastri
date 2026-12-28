@@ -5,6 +5,7 @@
     import type { Edit } from "../document/edits";
     import type { TextType } from "../document/shape";
     import type { BooleanValue, JsonValue, NullValue, NumberValue, TextValue } from "../document/value";
+    import DateBox from "./DateBox.svelte";
     import NumberBox from "./NumberBox.svelte";
     import TextBox from "./TextBox.svelte";
     import { buildVisit } from "./visit";
@@ -51,6 +52,10 @@
         onEdit((document) => replaceValue(document, value.id, newValue), editVisit);
     }
 
+    function replaceText(text: string): void {
+        replace({ kind: "text", id: value.id, text }, visit);
+    }
+
     function replaceNumber(text: string): void {
         const { id } = value;
         replace(text === "" ? { kind: "null", id } : { kind: "number", id, text }, visit);
@@ -86,13 +91,10 @@
     <div class="grid min-h-7 content-center gap-1" onfocusin={startVisit} onfocusout={endVisit}>
         {#if isNumber}
             <NumberBox id={boxId} {label} text={value.kind === "number" ? value.text : ""} onInput={replaceNumber} />
+        {:else if value.kind === "text" && textType === "date"}
+            <DateBox id={boxId} {label} text={value.text} onInput={replaceText} />
         {:else if value.kind === "text"}
-            <TextBox
-                id={boxId}
-                text={value.text}
-                isMultiline={textType === "multiline"}
-                onInput={(text) => replace({ kind: "text", id: value.id, text }, visit)}
-            />
+            <TextBox id={boxId} text={value.text} isMultiline={textType === "multiline"} onInput={replaceText} />
         {:else if value.kind === "boolean"}
             <Checkbox
                 id={boxId}

@@ -6,6 +6,8 @@ import type { FieldType, FieldTypeLook } from "./field-types";
 
 type TypeEntry = MenuItem | Submenu;
 
+const CALENDAR_TYPES: readonly FieldType[] = ["date", "time", "dateTime"]; // below a line of their own
+
 /**
  * Menu entries that change the type of a value.
  *
@@ -58,16 +60,20 @@ function buildEntries(
     currentType: FieldType | undefined,
     buildItem: (look: FieldTypeLook) => MenuItem,
 ): TypeEntry[] {
-    const looks = FIELD_TYPES.filter(({ type }) => type !== currentType);
-    const textTypeItems = looks
-        .filter(({ textType }) => textType !== undefined)
-        .map((look) => {
-            if (hasShape) {
-                return buildItem(look);
-            }
-            const { label, icon, onSelect } = buildItem(look);
-            return { label, icon, hint: "Needs a template", isDisabled: true, onSelect };
-        });
+    function buildTextTypeItem(look: FieldTypeLook): MenuItem {
+        if (hasShape) {
+            return buildItem(look);
+        }
+        const { label, icon, onSelect } = buildItem(look);
+        return { label, icon, hint: "Needs a template", isDisabled: true, onSelect };
+    }
+
+    const textTypes = FIELD_TYPES.filter(({ type, textType }) => textType !== undefined && type !== currentType);
+    const calendarTypes = textTypes.filter(({ type }) => CALENDAR_TYPES.includes(type));
+    const otherTextTypes = textTypes.filter(({ type }) => !CALENDAR_TYPES.includes(type));
+    const textTypeGroups = [otherTextTypes, calendarTypes]
+        .filter((looks) => looks.length > 0)
+        .map((looks) => looks.map((look) => buildTextTypeItem(look)));
 
     const entries: TypeEntry[] = [];
     for (const look of FIELD_TYPES) {
@@ -75,14 +81,14 @@ function buildEntries(
         if (look.textType !== undefined) {
             continue; // under Text
         }
-        if (look.type === "text" && textTypeItems.length > 0) {
+        if (look.type === "text") {
             const { label, icon, hint, warning, onSelect } = buildItem(look);
             entries.push({
                 label,
                 icon,
                 hint,
                 warning,
-                items: textTypeItems,
+                groups: textTypeGroups,
                 onSelect: isCurrent ? undefined : onSelect,
             });
             continue;

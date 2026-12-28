@@ -35,7 +35,7 @@
 
     let form: HTMLElement;
     let question = $state.raw<Question | null>(null);
-    let typeMenuAnchor = $state.raw<HTMLElement | null>(null); // for a root that is a single value
+    let typeMenuAnchor = $state.raw<HTMLElement | null>(null); // for a root that is a primitive value
 
     // asks first when the change loses data
     function convert(value: JsonValue, type: FieldType): void {

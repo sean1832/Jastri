@@ -379,7 +379,7 @@
         void focusValue(value.id);
     }
 
-    // opens or closes a group or list, goes into the box of a single value, offers types for a null
+    // opens or closes a group or list, goes into the box of a primitive value, offers types for a null
     function activate(event: KeyboardEvent, value: JsonValue): void {
         if (event.repeat) {
             return;

@@ -85,13 +85,14 @@ interface JastriDocument {
 
 ### Blank values
 
-A blank value is a missing key where a template remembers the field, and `null` where nothing does.
+A blank value is a missing key where a template remembers the field, and `""` or `null` where nothing does.
 
 | The user clears | Result |
 | --- | --- |
-| Text | `""` |
-| Any other single value, in an item that follows a template | The key is removed. The form still shows the empty field |
-| Any other single value, elsewhere | `null` |
+| Text or Multiline | `""` |
+| Any other primitive value, in an item that follows a template | The key is removed. The form still shows the empty field |
+| Date, Colour, or Choice, elsewhere | `""`, so the value stays a text |
+| Any other primitive value, elsewhere | `null` |
 
 - This happens on the edit, not on save. The JSON view always matches what will be saved.
 - Filling the field again puts the key back in template order.
@@ -139,10 +140,11 @@ JSON has no comments, but some programs allow them in their files.
 - A list whose item type is a template follows it. Labels, settings, and checks come from the template and reach every item.
 - A new item is a copy of the template, with its default values. A field with no default starts blank.
 - Changing a template never changes existing values.
-- A single value that an item lacks shows as an empty field. A group or list that it lacks is offered.
+- A primitive value that an item lacks shows as an empty field. A structured value that it lacks is offered.
 - An item may hold extra fields. They are marked, not refused.
 - Dropping a template into a group copies it. The copy has no link back.
 - Settings belong to a shape. A field inside an item of any type has no shape, so its settings need a template first.
+- A text type is such a setting. Where there is no shape, the menu shows the text types turned off, with the note "Needs a template".
 
 ## Project folder
 
@@ -215,6 +217,16 @@ Three things grow, so each is a plain list with one entry per thing. Everything 
 
 - The add menu, the form, and the settings panel read this list.
 - A new field type is one entry and one box component.
+- `kind` is what the file holds. The shape tells apart field types of the same kind.
+
+| Values | Kinds | Text types |
+| --- | --- | --- |
+| Primitive | Text | Multiline, Date, Colour, Choice |
+| Primitive | Number, Boolean, Null | |
+| Structured | Group, List | |
+
+- A change between Text and a text type, or between two text types, changes the shape and never the text. It loses no data, so it does not ask.
+- A text that does not fit its text type, such as `red` for a Date, is kept as it is. A note beside the box says so, such as "Not a date".
 
 ### Commands
 
@@ -236,22 +248,23 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - One guide line marks each open level. Width lost per level stays small, and no level draws a box.
 - An open heading stays at the top while its content scrolls. It shows its parents once they are out of view.
 - Every Add button opens a menu of field types. The chosen field appears in place, ready to name or fill.
+- Every menu of types lists the text types under Text. A click or Enter on Text picks Text. Hovering or the right arrow opens the text types.
 - A new number starts at 0. A null there would lose the type the user picked.
 - Adding a field and naming it is one undo step. Escape on the first name takes the field back.
 - Enter in the last item of a list adds another of its type. Enter in a new item with nothing typed takes it back and ends the run.
 - Adding an item and filling it in is one undo step.
 - Pasted JSON takes the indentation of the file. Its comments are left out.
-- A single value or a group that becomes a list is kept as its first item.
+- A primitive value or a group that becomes a list is kept as its first item.
 - A type change that loses data has a red note in the menu, and asks first. Undo brings the data back.
 - Every field and item shows the icon of its type. A click on it opens the list of types.
 - A null shows as plain text. Enter or the right arrow on its row opens the same list.
 - The rows of a group or list share one row menu and one menu of types, so a long list stays quick to draw.
 - A list puts its item type, or the type of its last item, first in its Add menu.
-- A list whose template holds only single values shows as a table.
+- A list whose template holds only primitive values shows as a table.
 - A long list scrolls in its own area, with its Add button below.
 - Only the first part of a very long list is drawn, until the user asks for more.
 - A click anywhere in a row selects it. The row stays selected and takes the row shortcuts until another row or an Add button is.
-- The up and down arrows move the selection through the rows and Add buttons on screen. Enter or Space opens or closes a group or list, and goes into the box of a single value.
+- The up and down arrows move the selection through the rows and Add buttons on screen. Enter or Space opens or closes a group or list, and goes into the box of a primitive value.
 - On a selected row, left goes to the name and right to the content. Escape leaves either box for the row.
 - Del removes the selected row and selects the next one. It does not ask, since undo brings the row back.
 - The side panel follows the selected field and never takes the focus.

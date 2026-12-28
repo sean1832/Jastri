@@ -5,8 +5,18 @@ Jastri edits JSON files through a form. These terms are used in the code, in the
 ## Data
 
 **Value**:
-One piece of JSON: text, number, boolean, null, a **Group**, or a **List**.
+One piece of JSON. It is a **Primitive value** or a **Structured value**.
 _Avoid_: Node, element
+
+**Primitive value**:
+A text, number, boolean, or null. It holds no other **Value**.
+_Avoid_: Single value, simple value, scalar
+_Reference_: https://www.rfc-editor.org/rfc/rfc8259#section-1
+
+**Structured value**:
+A **Group** or a **List**. It holds other **Values**.
+_Avoid_: Compound value, container
+_Reference_: https://www.rfc-editor.org/rfc/rfc8259#section-1
 
 **Group**:
 A JSON object. It holds **Fields** in file order.
@@ -51,6 +61,10 @@ _Avoid_: Caption, display name
 **Field type**:
 What the user picks when adding a **Value**, such as Date. Several field types can store the same kind of JSON.
 _Avoid_: Widget, control
+
+**Text type**:
+A **Field type** derived from Text: Multiline, Date, Colour, or Choice. The file holds plain text for each of them.
+_Avoid_: Advanced type, subtype, format
 
 **Item type**:
 What every **Item** of a **List** is: any type, one **Field type**, or one **Template**.

@@ -51,12 +51,14 @@ Before `1.0.0`, a minor version may also change the format of `.jastri/` files.
 
 ### 3. Field types
 
-- [ ] Text, single line and multiline.
+- [x] Text.
+- [ ] Text types, listed under Text in the menu:
+  - [ ] Multiline.
+  - [ ] Date.
+  - [ ] Colour, stored as a hex string.
+  - [ ] Choice, from a list of options.
 - [ ] Number, with min and max.
 - [x] Boolean.
-- [ ] Choice, from a list of options.
-- [ ] Date.
-- [ ] Colour, stored as a hex string.
 - [x] Null.
 - [x] Group.
 - [ ] List, of any type, one type, or a template. Lists of lists included.
@@ -65,7 +67,7 @@ Before `1.0.0`, a minor version may also change the format of `.jastri/` files.
 
 - [x] Whole file on one page, with groups and lists that open in place.
 - [ ] Pinned headings that show where the user is.
-- [ ] Table for a list whose items hold single values.
+- [ ] Table for a list whose items hold primitive values.
 - [ ] Own scroll area for a long list.
 
 ### 5. Templates

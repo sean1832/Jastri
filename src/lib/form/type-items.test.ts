@@ -5,7 +5,7 @@ import { buildTypeItems } from "./type-items";
 
 test("offers every other type, and marks the ones that lose data", () => {
     const items = buildTypeItems(readJson('"red"').root, () => {});
-    expect(items.map(({ label, hint }) => [label, hint])).toEqual([
+    expect(items.map(({ label, warning }) => [label, warning])).toEqual([
         ["Number", "Loses data"],
         ["Boolean", "Loses data"],
         ["Group", "Loses data"],

@@ -7,6 +7,8 @@
         readonly icon: Component;
         /** Short note on the right, such as a shortcut. */
         readonly hint?: string;
+        /** Short note on the right in red, such as a loss of data. */
+        readonly warning?: string;
         readonly isDisabled?: boolean;
         /** Whether the action loses data. */
         readonly isDestructive?: boolean;
@@ -71,6 +73,9 @@
         <span class="min-w-0 flex-1 truncate">{item.label}</span>
         {#if item.hint}
             <span class="text-muted-foreground text-xs">{item.hint}</span>
+        {/if}
+        {#if item.warning}
+            <span class="text-destructive text-xs">{item.warning}</span>
         {/if}
     </DropdownMenu.Item>
 {/snippet}

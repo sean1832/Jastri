@@ -8,12 +8,12 @@ import type { FieldType } from "./field-types";
  *
  * @param value - Value to change.
  * @param onConvert - Receives the picked type.
- * @returns One item for every other type, with a hint where the change loses data.
+ * @returns One item for every other type, with a warning where the change loses data.
  */
 export function buildTypeItems(value: JsonValue, onConvert: (type: FieldType) => void): MenuItem[] {
     const looks = FIELD_TYPES.filter(({ type }) => type !== value.kind);
     return looks.map(({ type, label, icon }) => {
-        const hint = convertValue(value, type) === null ? "Loses data" : undefined;
-        return { label, icon, hint, onSelect: () => onConvert(type) };
+        const warning = convertValue(value, type) === null ? "Loses data" : undefined;
+        return { label, icon, warning, onSelect: () => onConvert(type) };
     });
 }

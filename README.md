@@ -1,8 +1,22 @@
-# Jastri
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="src-tauri/icons/source/wordmark-on-dark.svg">
+    <img src="src-tauri/icons/source/wordmark-on-light.svg" alt="Jastri" width="320">
+  </picture>
+</h1>
 
-A simple, local desktop app for viewing, editing, and creating JSON files through a form.
+<p align="center">
+  A simple, local desktop app for viewing, editing, and creating JSON files through a form.
+</p>
 
-Jastri is being rebuilt with Tauri and Svelte. It is not ready to use yet.
+<p align="center">
+  <a href="#features">Features</a> &nbsp;|&nbsp;
+  <a href="#development">Development</a> &nbsp;|&nbsp;
+  <a href="#documentation">Documentation</a>
+</p>
+
+> [!NOTE]
+> Jastri is being rebuilt with Tauri and Svelte. It is not ready to use yet.
 
 ## Features
 

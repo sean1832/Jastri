@@ -64,7 +64,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
   - [x] Colour, stored as hex or RGB text.
   - [ ] Choice, from a list of options.
 - [x] Number, with min and max.
-  - [ ] Slider for a number with both a min and a max, turned on in the settings form.
+  - [x] Slider for a number with both a min and a max, turned on in the settings form.
 - [x] Boolean.
 - [x] Null.
 - [x] Group.

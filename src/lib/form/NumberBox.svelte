@@ -17,6 +17,8 @@
         /** Closest number without the problem. The message then offers it. */
         nearestNumber?: string;
         class?: string;
+        /** Class of the message. */
+        messageClass?: string;
         /** Receives a JSON number, or an empty text. */
         onInput: (text: string) => void;
         /** Receives the offered number once the user takes it. */
@@ -34,6 +36,7 @@
         problem = null,
         nearestNumber,
         class: className,
+        messageClass,
         onInput,
         onFix,
     }: Props = $props();
@@ -85,7 +88,7 @@
     }
 </script>
 
-<ValidationMessage id={`${id}-message`} text={message} {fix} class={className}>
+<ValidationMessage id={`${id}-message`} text={message} {fix} class={className} {messageClass}>
     <Input
         {id}
         inputmode="decimal"

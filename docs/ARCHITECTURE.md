@@ -231,6 +231,8 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 | Default value | `default` |
 | Options of a Choice | `enum` |
 | Min, Max | `minimum`, `maximum` |
+| Slider | `x-input: slider` |
+| Step | `x-step` |
 | Required | key in `required`, and `minLength: 1` for text |
 | Multiline, Date and time, Colour | `x-input: multiline`, `x-input: date-time`, `x-input: color` |
 | Item title | `x-title: true` |
@@ -246,7 +248,7 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 - Jastri writes no `type`, because a field may hold any type of JSON.
 - Keywords outside the table are ignored and kept. The form names them in one notice.
 - A kept keyword belongs to its shape, so it follows a rename and goes when the field is removed.
-- An `x-input` that Jastri does not know, such as one from a newer version, is kept until the user picks a text type.
+- An `x-input` that Jastri does not know, such as one from a newer version, is kept until the user picks a text type or a slider.
 - The lock prevents mistakes. It is not security.
 
 ## Checks
@@ -351,6 +353,9 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - Del removes the selected row and selects the next one. It does not ask, since undo brings the row back.
 - The settings of a field open from the row menu, as a small form that floats over the page. Escape or a click elsewhere closes it.
 - A setting applies as it is typed. One visit to its box is one undo step.
+- A number with both limits can show a slider beside its box. Without both, the slider hides and its setting stays.
+- One drag of the slider is one undo step. The step only affects the slider, so any number can be typed.
+- A blank step is 1, or 0.01 when the range is 1 or less.
 - Inside a list, the Settings entry is off, with the note "Needs a template".
 - The side panel follows the selected field and never takes the focus. It shows the same settings form.
 

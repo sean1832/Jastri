@@ -14,6 +14,10 @@ export interface Shape {
     readonly minimum?: string;
     /** Largest number the place takes, as written in a schema file. Undefined for no limit. */
     readonly maximum?: string;
+    /** Whether a number with both limits shows a slider. Undefined for no. */
+    readonly isSlider?: boolean;
+    /** Distance between two places of the slider, as written in a schema file. Undefined for the default. */
+    readonly step?: string;
     /** Shapes of the fields inside, by key. A field without settings has none. */
     readonly fields?: ReadonlyMap<string, Shape>;
     /** Keywords of the schema file that Jastri does not use. They are kept and written back. */

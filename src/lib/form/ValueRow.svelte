@@ -1,6 +1,7 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
     import Checkbox from "../controls/Checkbox.svelte";
+    import Slider from "../controls/Slider.svelte";
     import { checkLimits } from "../document/checks";
     import { replaceValue } from "../document/edits";
     import type { Edit } from "../document/edits";
@@ -10,6 +11,7 @@
     import DateTimeBox from "./DateTimeBox.svelte";
     import type { FieldType } from "./field-types";
     import NumberBox from "./NumberBox.svelte";
+    import { findSliderRange } from "./slider-range";
     import TextBox from "./TextBox.svelte";
     import { buildVisit } from "./visit";
 
@@ -39,6 +41,7 @@
     let isNumberVisited = $state(false);
 
     const boxId = $derived(`value-${value.id}`);
+    const sliderRange = $derived(shape?.isSlider ? findSliderRange(shape) : null);
     const problem = $derived(checkLimits(value, shape, label));
     // a cleared number without limits is null, its box stays until the user leaves
     const isNumber = $derived(type === "number" || (type === "null" && isNumberVisited));
@@ -96,15 +99,30 @@
     {/if}
     <div class="grid min-h-7 content-center gap-1" onfocusin={startVisit} onfocusout={endVisit}>
         {#if isNumber}
-            <NumberBox
-                id={boxId}
-                {label}
-                text={value.kind === "number" ? value.text : ""}
-                problem={problem?.message}
-                nearestNumber={problem?.nearestNumber}
-                onInput={replaceNumber}
-                onFix={(text) => replace({ kind: "number", id: value.id, text })}
-            />
+            <div class="flex items-center gap-3">
+                <NumberBox
+                    id={boxId}
+                    class={sliderRange === null ? "w-full" : "w-24 shrink-0"}
+                    messageClass={sliderRange === null ? undefined : "max-w-[min(20rem,50cqw)]"}
+                    {label}
+                    text={value.kind === "number" ? value.text : ""}
+                    problem={problem?.message}
+                    nearestNumber={problem?.nearestNumber}
+                    onInput={replaceNumber}
+                    onFix={(text) => replace({ kind: "number", id: value.id, text })}
+                />
+                {#if sliderRange !== null}
+                    <!-- a cleared number shows at the min. Every drag is an undo step of its own -->
+                    <Slider
+                        id={`${boxId}-slider`}
+                        label={`${label}, slider`}
+                        {...sliderRange}
+                        value={Number(value.kind === "number" ? value.text : sliderRange.minimum)}
+                        onDragStart={startVisit}
+                        onInput={replaceNumber}
+                    />
+                {/if}
+            </div>
         {:else if value.kind === "text" && type === "dateTime"}
             <DateTimeBox id={boxId} {label} text={value.text} onInput={replaceText} />
         {:else if value.kind === "text" && type === "color"}

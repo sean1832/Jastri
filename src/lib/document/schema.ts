@@ -8,7 +8,10 @@ import type { Field, GroupValue, JsonValue, NumberValue, TextValue } from "./val
 const SCHEMA_VERSION = "https://json-schema.org/draft/2020-12/schema";
 
 // other tools ignore a keyword they do not know
-const TEXT_TYPE_KEYWORD = "x-input";
+const INPUT_KEYWORD = "x-input";
+const STEP_KEYWORD = "x-step";
+
+const SLIDER_NAME = "slider";
 
 const TEXT_TYPE_NAMES: Readonly<Record<TextType, string>> = {
     multiline: "multiline",
@@ -55,38 +58,43 @@ function readShape(schema: JsonValue, subject: string): Shape {
     let textType: TextType | undefined;
     let minimum: string | undefined;
     let maximum: string | undefined;
+    let step: string | undefined;
+    let isSlider: boolean | undefined;
     let fields: ReadonlyMap<string, Shape> | undefined;
     const otherKeywords: Field[] = [];
 
     for (const { key, value } of readFields(schema, subject)) {
         const numberText = value.kind === "number" ? value.text : undefined;
+        let isRead = true; // false for a value that Jastri does not know, such as one from a newer version
         switch (key) {
             case "properties":
                 fields = readFieldShapes(value);
                 break;
-            case TEXT_TYPE_KEYWORD:
+            case INPUT_KEYWORD:
                 textType = findTextType(value);
-                if (textType === undefined) {
-                    otherKeywords.push({ key, value: copyValue(value) }); // from a newer version of Jastri
-                }
+                isSlider = value.kind === "text" && value.text === SLIDER_NAME ? true : undefined;
+                isRead = textType !== undefined || isSlider !== undefined;
                 break;
             case "minimum":
                 minimum = numberText;
-                if (minimum === undefined) {
-                    otherKeywords.push({ key, value: copyValue(value) });
-                }
+                isRead = minimum !== undefined;
                 break;
             case "maximum":
                 maximum = numberText;
-                if (maximum === undefined) {
-                    otherKeywords.push({ key, value: copyValue(value) });
-                }
+                isRead = maximum !== undefined;
+                break;
+            case STEP_KEYWORD:
+                step = numberText;
+                isRead = step !== undefined;
                 break;
             default:
-                otherKeywords.push({ key, value: copyValue(value) });
+                isRead = false;
+        }
+        if (!isRead) {
+            otherKeywords.push({ key, value: copyValue(value) });
         }
     }
-    return { textType, minimum, maximum, fields, otherKeywords };
+    return { textType, minimum, maximum, isSlider, step, fields, otherKeywords };
 }
 
 function readFieldShapes(properties: JsonValue): ReadonlyMap<string, Shape> {
@@ -122,7 +130,8 @@ function isSchemaVersion({ key, value }: Field): boolean {
 // writer
 // ==========================
 
-function buildSchema({ textType, minimum, maximum, fields, otherKeywords = [] }: Shape): GroupValue {
+function buildSchema({ fields, otherKeywords = [], ...shape }: Shape): GroupValue {
+    const { textType, minimum, maximum, isSlider, step } = shape;
     const settings: Field[] = [];
     if (minimum !== undefined) {
         settings.push({ key: "minimum", value: buildNumber(minimum) });
@@ -131,7 +140,13 @@ function buildSchema({ textType, minimum, maximum, fields, otherKeywords = [] }:
         settings.push({ key: "maximum", value: buildNumber(maximum) });
     }
     if (textType !== undefined) {
-        settings.push({ key: TEXT_TYPE_KEYWORD, value: buildText(TEXT_TYPE_NAMES[textType]) });
+        settings.push({ key: INPUT_KEYWORD, value: buildText(TEXT_TYPE_NAMES[textType]) });
+    }
+    if (textType === undefined && isSlider) {
+        settings.push({ key: INPUT_KEYWORD, value: buildText(SLIDER_NAME) });
+    }
+    if (step !== undefined) {
+        settings.push({ key: STEP_KEYWORD, value: buildNumber(step) });
     }
     // a setting replaces a keyword that Jastri could not read, such as one from a newer version
     const keptKeywords = otherKeywords.filter((keyword) => !settings.some(({ key }) => key === keyword.key));

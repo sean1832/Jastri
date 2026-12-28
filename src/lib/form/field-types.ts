@@ -1,6 +1,6 @@
 import BracesIcon from "@lucide/svelte/icons/braces";
 import BracketsIcon from "@lucide/svelte/icons/brackets";
-import CalendarIcon from "@lucide/svelte/icons/calendar";
+import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
 import CircleSlashIcon from "@lucide/svelte/icons/circle-slash";
 import HashIcon from "@lucide/svelte/icons/hash";
 import TextAlignStartIcon from "@lucide/svelte/icons/text-align-start";
@@ -30,7 +30,7 @@ export interface FieldTypeLook {
 export const FIELD_TYPES: readonly FieldTypeLook[] = [
     { type: "text", label: "Text", icon: TypeIcon, kind: "text" },
     { type: "multiline", label: "Multiline", icon: TextAlignStartIcon, kind: "text", textType: "multiline" },
-    { type: "date", label: "Date", icon: CalendarIcon, kind: "text", textType: "date" },
+    { type: "dateTime", label: "Date and time", icon: CalendarClockIcon, kind: "text", textType: "dateTime" },
     { type: "number", label: "Number", icon: HashIcon, kind: "number" },
     { type: "boolean", label: "Boolean", icon: ToggleLeftIcon, kind: "boolean" },
     { type: "group", label: "Group", icon: BracesIcon, kind: "group" },

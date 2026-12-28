@@ -47,15 +47,6 @@ test("offers plain Text for a text type, without a warning", () => {
     expect(entries.filter((entry) => "groups" in entry).flatMap(findLabels)).not.toContain("Multiline");
 });
 
-test("keeps the types of a date or time apart from the other text types", () => {
-    const text = findEntry(
-        buildTypeItems(readJson("39").root, EMPTY_SHAPE, () => {}),
-        "Text",
-    );
-    const groups = "groups" in text ? text.groups : [];
-    expect(groups.map((entries) => entries.map(({ label }) => label))).toEqual([["Multiline"], ["Date"]]);
-});
-
 test("turns the text types off inside a list", () => {
     const { root } = readJson('["red"]');
     const item = root.kind === "list" ? root.items[0].value : root;

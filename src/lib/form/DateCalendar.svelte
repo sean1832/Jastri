@@ -7,7 +7,7 @@
     import Button from "../controls/Button.svelte";
     import Select from "../controls/Select.svelte";
     import type { SelectItem } from "../controls/Select.svelte";
-    import { isDateText } from "./date-text";
+    import { isDateText } from "./date-time-text";
 
     interface Props {
         id: string;
@@ -17,6 +17,8 @@
         text: string;
         /** Date box the calendar hangs from. A press on it leaves the calendar open. */
         anchor: HTMLElement;
+        /** Whether the focus goes to a day on opening. It stays in the date box otherwise. */
+        isDayFocused: boolean;
         onPick: (text: string) => void;
         onEscape: () => void;
         onClose: () => void;
@@ -30,7 +32,7 @@
     const YEAR_MIN = 1;
     const YEAR_MAX = 9999; // four digits in the file
 
-    let { id, label, text, anchor, onPick, onEscape, onClose }: Props = $props();
+    let { id, label, text, anchor, isDayFocused, onPick, onEscape, onClose }: Props = $props();
 
     let calendar = $state<HTMLElement | null>(null);
     let shownDay = $state.raw<DateValue>(); // its month is on screen
@@ -58,7 +60,9 @@
 
     function focusOnOpen(event: Event): void {
         event.preventDefault(); // would go to the first button
-        focusDay();
+        if (isDayFocused) {
+            focusDay();
+        }
     }
 
     function closeOnFocusOutside(event: FocusEvent): void {

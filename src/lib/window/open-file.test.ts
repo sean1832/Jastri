@@ -59,8 +59,8 @@ test("undoes and redoes an edit", () => {
 
 test("undoes a change of text type, which leaves nothing to save", () => {
     const file = new OpenFile(readJson('"2026-12-28"'), null);
-    file.edit(setTextType(file.document, file.document.root.id, "date"));
-    expect(file.document.rootShape.textType).toBe("date");
+    file.edit(setTextType(file.document, file.document.root.id, "dateTime"));
+    expect(file.document.rootShape.textType).toBe("dateTime");
     expect(file.isUnsaved).toBe(false);
 
     file.undo();
@@ -202,12 +202,12 @@ test("notices an outside change and reloads it", async () => {
 test("keeps the settings when it reloads", async () => {
     const disk = new PretendDisk('"2026-12-28"');
     const file = await readOpenFile(PATH);
-    file.edit(setTextType(file.document, file.document.root.id, "date"));
+    file.edit(setTextType(file.document, file.document.root.id, "dateTime"));
     disk.changeOutside('"2026-12-29"');
 
     await file.reload();
     expect(writeJson(file.document)).toBe('"2026-12-29"');
-    expect(file.document.rootShape.textType).toBe("date");
+    expect(file.document.rootShape.textType).toBe("dateTime");
 });
 
 test("keeps the open content when the changed file is not JSON", async () => {

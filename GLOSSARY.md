@@ -59,11 +59,11 @@ The name of a **Field** on screen, when it differs from the **Key**.
 _Avoid_: Caption, display name
 
 **Field type**:
-What the user picks when adding a **Value**, such as Date. Several field types can store the same kind of JSON.
+What the user picks when adding a **Value**, such as Colour. Several field types can store the same kind of JSON.
 _Avoid_: Widget, control
 
 **Text type**:
-A **Field type** derived from Text: Multiline, Date, Time, Date and time, Colour, or Choice. The file holds plain text for each of them.
+A **Field type** derived from Text: Multiline, Date and time, Colour, or Choice. The file holds plain text for each of them.
 _Avoid_: Advanced type, subtype, format
 
 **Item type**:

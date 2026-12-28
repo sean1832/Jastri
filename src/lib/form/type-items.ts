@@ -6,8 +6,6 @@ import type { FieldType, FieldTypeLook } from "./field-types";
 
 type TypeEntry = MenuItem | Submenu;
 
-const CALENDAR_TYPES: readonly FieldType[] = ["date", "time", "dateTime"]; // below a line of their own
-
 /**
  * Menu entries that change the type of a value.
  *
@@ -69,11 +67,7 @@ function buildEntries(
     }
 
     const textTypes = FIELD_TYPES.filter(({ type, textType }) => textType !== undefined && type !== currentType);
-    const calendarTypes = textTypes.filter(({ type }) => CALENDAR_TYPES.includes(type));
-    const otherTextTypes = textTypes.filter(({ type }) => !CALENDAR_TYPES.includes(type));
-    const textTypeGroups = [otherTextTypes, calendarTypes]
-        .filter((looks) => looks.length > 0)
-        .map((looks) => looks.map((look) => buildTextTypeItem(look)));
+    const textTypeItems = textTypes.map((look) => buildTextTypeItem(look));
 
     const entries: TypeEntry[] = [];
     for (const look of FIELD_TYPES) {
@@ -88,7 +82,7 @@ function buildEntries(
                 icon,
                 hint,
                 warning,
-                groups: textTypeGroups,
+                groups: [textTypeItems],
                 onSelect: isCurrent ? undefined : onSelect,
             });
             continue;

@@ -1,35 +1,35 @@
 <script lang="ts">
     import CalendarIcon from "@lucide/svelte/icons/calendar";
     import Button from "../controls/Button.svelte";
-    import { isDateStart, isDateText } from "./date-text";
+    import { completeDate, isDateStart } from "./date-time-text";
     import DateCalendar from "./DateCalendar.svelte";
-    import TextBox from "./TextBox.svelte";
+    import DateTimePartBox from "./DateTimePartBox.svelte";
 
     interface Props {
         id: string;
         /** Name of the value, for screen readers. */
         label: string;
-        /** Text as in the file. It may hold something other than a date. */
+        /** Date as in the file. Empty without one. */
         text: string;
+        /** Receives a date, or an empty text. */
         onInput: (text: string) => void;
+        onRemove: () => void;
+        /** Receives true when the focus comes into the box or its calendar, and false when it leaves both. */
+        onUseChange: (isInUse: boolean) => void;
     }
 
-    const SHORT_LENGTH_MAX = 20; // a longer text needs the full width
-
-    let { id, label, text, onInput }: Props = $props();
+    let { id, label, text, onInput, onRemove, onUseChange }: Props = $props();
 
     let box = $state<HTMLElement>();
     let calendar = $state<DateCalendar>();
-    let isTyping = $state(false);
     let isOpen = $state(false);
+    let isDayFocused = $state(false);
 
-    const isDate = $derived(isDateText(text));
-    const isWrong = $derived(text !== "" && !isDate && !(isTyping && isDateStart(text)));
-
-    function endTyping(event: FocusEvent): void {
-        if (document.activeElement !== event.target) {
-            isTyping = false; // still active when only the window lost the focus
-        }
+    /** Put the cursor in the box and open the calendar below it. */
+    export function open(): void {
+        focusInput();
+        isDayFocused = false;
+        isOpen = true;
     }
 
     function focusInput(): void {
@@ -37,14 +37,21 @@
     }
 
     function toggleCalendar(): void {
-        focusInput(); // starts a visit, so the pick is its own undo step
+        focusInput();
+        isDayFocused = true;
         isOpen = !isOpen;
     }
 
     // Alt+Down, the usual shortcut, moves the row
-    function openFromKey(event: KeyboardEvent): void {
+    function runKey(event: KeyboardEvent): void {
+        if (event.key === "Escape" && isOpen) {
+            event.preventDefault();
+            event.stopPropagation(); // the row would take the focus
+            isOpen = false;
+            return;
+        }
         const isPlain = !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
-        if (event.key !== "ArrowDown" || !isPlain || event.isComposing) {
+        if (event.key !== "ArrowDown" || !isPlain) {
             return;
         }
         event.preventDefault();
@@ -52,36 +59,42 @@
             calendar?.focusDay();
             return;
         }
+        isDayFocused = true;
         isOpen = true;
     }
 
     function pickDate(date: string): void {
+        focusInput(); // starts a visit, so the pick is its own undo step
+        isOpen = false;
         if (date !== text) {
             onInput(date);
         }
-        leaveCalendar();
     }
 
     function leaveCalendar(): void {
-        isOpen = false;
         focusInput();
+        isOpen = false;
+    }
+
+    function closeCalendar(): void {
+        isOpen = false;
+        if (!box?.contains(document.activeElement)) {
+            onUseChange(false);
+        }
+    }
+
+    // the focus may be on its way into the calendar
+    function changeUse(isInUse: boolean): void {
+        if (isInUse || !isOpen) {
+            onUseChange(isInUse);
+        }
     }
 </script>
 
-<div bind:this={box} class={["relative", text.length <= SHORT_LENGTH_MAX && "max-w-50"]}>
-    <div role="presentation" onfocusin={() => (isTyping = true)} onfocusout={endTyping} onkeydown={openFromKey}>
-        <TextBox
-            {id}
-            class="pr-8"
-            {text}
-            placeholder="YYYY-MM-DD"
-            messageId={isWrong ? `${id}-message` : undefined}
-            {onInput}
-        />
-    </div>
+{#snippet calendarButton()}
     <Button
         variant="ghost"
-        class="text-muted-foreground absolute top-0.5 right-0.5 size-6 p-0"
+        class="text-muted-foreground size-6 p-0"
         title="Pick a date"
         aria-label={`Pick a date for ${label}`}
         aria-haspopup="dialog"
@@ -91,7 +104,25 @@
     >
         <CalendarIcon />
     </Button>
-</div>
+{/snippet}
+
+<DateTimePartBox
+    bind:box
+    {id}
+    label={`${label}, date`}
+    class="w-50"
+    {text}
+    placeholder="YYYY-MM-DD"
+    message="Date must be a day that exists, such as 2026-12-28."
+    removeLabel="Remove the date"
+    complete={completeDate}
+    isStart={isDateStart}
+    {onInput}
+    {onRemove}
+    onUseChange={changeUse}
+    onKey={runKey}
+    pickerButton={calendarButton}
+/>
 {#if isOpen && box}
     <DateCalendar
         bind:this={calendar}
@@ -99,17 +130,9 @@
         label={`Date for ${label}`}
         {text}
         anchor={box}
+        {isDayFocused}
         onPick={pickDate}
         onEscape={leaveCalendar}
-        onClose={() => (isOpen = false)}
+        onClose={closeCalendar}
     />
-{/if}
-{#if isWrong}
-    <p
-        id={`${id}-message`}
-        role="status"
-        class="border-destructive bg-destructive/10 w-fit max-w-full rounded-sm border px-2 py-1 wrap-anywhere"
-    >
-        Not a date. A date looks like 2026-12-28.
-    </p>
 {/if}

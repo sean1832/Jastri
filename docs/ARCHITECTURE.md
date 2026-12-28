@@ -184,10 +184,8 @@ Both kinds of file in `.jastri/` use a subset of JSON Schema 2020-12, so other t
 | Default value | `default` |
 | Options of a Choice | `enum` |
 | Min, Max | `minimum`, `maximum` |
-| Date | `format: date` |
-| Date and time | `format: date-time` |
 | Required | key in `required`, and `minLength: 1` for text |
-| Multiline, Time, Colour | `x-input: multiline`, `x-input: time`, `x-input: color` |
+| Multiline, Date and time, Colour | `x-input: multiline`, `x-input: date-time`, `x-input: color` |
 | Item title | `x-title: true` |
 | One heading per item | `x-layout: items` |
 | Lock | `x-locked: true` |
@@ -214,7 +212,7 @@ Three things grow, so each is a plain list with one entry per thing. Everything 
 ### Field types
 
 ```ts
-{ type: "date", label: "Date", icon: CalendarIcon, kind: "text", textType: "date", Box: DateBox, settings: ["required"] }
+{ type: "dateTime", label: "Date and time", icon: CalendarClockIcon, kind: "text", textType: "dateTime", Box: DateTimeBox, settings: ["required"] }
 ```
 
 - The add menu, the form, and the settings panel read this list.
@@ -223,24 +221,26 @@ Three things grow, so each is a plain list with one entry per thing. Everything 
 
 | Values | Kinds | Text types |
 | --- | --- | --- |
-| Primitive | Text | Multiline, Date, Time, Date and time, Colour, Choice |
+| Primitive | Text | Multiline, Date and time, Colour, Choice |
 | Primitive | Number, Boolean, Null | |
 | Structured | Group, List | |
 
 - A change between Text and a text type, or between two text types, changes the shape and never the text. It loses no data, so it does not ask.
-- A text that does not fit its text type, such as `red` for a Date, is kept as it is. A note beside the box says so, such as "Not a date".
+- A text that does not fit its text type, such as `red` for a Date and time, is kept as it is. A note below the box says so, such as "Not a date or time".
 
-Dates and times are saved in ISO 8601 form:
+A Date and time holds a date, a time, or both, in ISO 8601 form. The text alone tells which:
 
-| Text type | Saved as |
+| Filled in | Saved as |
 | --- | --- |
 | Date | `2026-12-28` |
 | Time | `14:30:00` |
-| Date and time | `2026-12-28T14:30:00+11:00` |
+| Both | `2026-12-28T14:30:00+11:00` |
+| Neither | `""` |
 
-- A new date and time takes the UTC offset that the computer has on that date. JSON Schema requires an offset in `date-time`.
-- A time has no offset, since it belongs to no date. JSON Schema requires one in `time`, so Jastri uses its own keyword.
-- A change to a date and time read from the file keeps its offset, or the lack of one. A text with no offset still counts as a date and time.
+- Each part is a button until the user adds it, then a box. An empty box turns back into its button when the user leaves it.
+- JSON Schema has a format for each of the three and none for all, so Jastri uses its own keyword.
+- A date and time together take the UTC offset that the computer has on that date. It follows daylight saving when the date changes. A time alone takes none.
+- Any other offset in the file stays through a change, and so does the lack of one. The form shows the offset beside the time.
 
 ### Commands
 
@@ -258,11 +258,11 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 ## Form
 
 - The whole file is one page. Groups and lists open in place.
-- A box changes the document on every key. A number box keeps the last valid number until the typed text is one.
+- A box changes the document on every key. A number, date, or time box keeps the last valid value until the typed text is one.
 - One guide line marks each open level. Width lost per level stays small, and no level draws a box.
 - An open heading stays at the top while its content scrolls. It shows its parents once they are out of view.
 - Every Add button opens a menu of field types. The chosen field appears in place, ready to name or fill.
-- Every menu of types lists the text types under Text. A click or Enter on Text picks Text. Hovering or the right arrow opens the text types. A line sets the date and time types apart.
+- Every menu of types lists the text types under Text. A click or Enter on Text picks Text. Hovering or the right arrow opens the text types.
 - A new number starts at 0. A null there would lose the type the user picked.
 - Adding a field and naming it is one undo step. Escape on the first name takes the field back.
 - Enter in the last item of a list adds another of its type. Enter in a new item with nothing typed takes it back and ends the run.

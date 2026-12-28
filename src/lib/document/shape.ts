@@ -1,5 +1,5 @@
 /** A field type derived from Text. The file holds plain text for each of them. */
-export type TextType = "multiline" | "date" | "time" | "dateTime" | "color";
+export type TextType = "multiline" | "dateTime" | "color";
 
 /** The settings of one place in the data. */
 export interface Shape {

@@ -5,7 +5,7 @@
     import type { Edit } from "../document/edits";
     import type { TextType } from "../document/shape";
     import type { BooleanValue, JsonValue, NullValue, NumberValue, TextValue } from "../document/value";
-    import DateBox from "./DateBox.svelte";
+    import DateTimeBox from "./DateTimeBox.svelte";
     import NumberBox from "./NumberBox.svelte";
     import TextBox from "./TextBox.svelte";
     import { buildVisit } from "./visit";
@@ -91,8 +91,8 @@
     <div class="grid min-h-7 content-center gap-1" onfocusin={startVisit} onfocusout={endVisit}>
         {#if isNumber}
             <NumberBox id={boxId} {label} text={value.kind === "number" ? value.text : ""} onInput={replaceNumber} />
-        {:else if value.kind === "text" && textType === "date"}
-            <DateBox id={boxId} {label} text={value.text} onInput={replaceText} />
+        {:else if value.kind === "text" && textType === "dateTime"}
+            <DateTimeBox id={boxId} {label} text={value.text} onInput={replaceText} />
         {:else if value.kind === "text"}
             <TextBox id={boxId} text={value.text} isMultiline={textType === "multiline"} onInput={replaceText} />
         {:else if value.kind === "boolean"}

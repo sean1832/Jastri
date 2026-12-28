@@ -356,7 +356,9 @@
             }
             return;
         }
-        if (box.id !== `value-${value.id}`) {
+        const boxId = `value-${value.id}`;
+        if (box.id !== boxId && !box.id.startsWith(`${boxId}-`)) {
+            // a date and time has two boxes
             return;
         }
         const isNewItem = isList && newEntry?.value.id === value.id && !newEntry.isFilled;

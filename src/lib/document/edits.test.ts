@@ -138,11 +138,11 @@ test("finds the group or list that holds a value", () => {
 // ============ settings ============
 
 const EVENT = '{ "day": "2026-12-28", "note": "hi", "venue": { "opened": "1999-01-02" }, "dates": ["2026-12-28"] }';
-const DATE = { textType: "date" };
+const DATE = { textType: "dateTime" };
 
 test("changes a text type and leaves the text", () => {
     const event = readDocument(EVENT);
-    const edited = setTextType(event, findValue(event.root, "day").id, "date");
+    const edited = setTextType(event, findValue(event.root, "day").id, "dateTime");
     expect(edited.rootShape).toEqual({ fields: new Map([["day", DATE]]) });
     expect(edited.root).toBe(event.root);
 });
@@ -156,12 +156,12 @@ test("holds no shape once a text is plain again", () => {
 
 test("gives a text inside a list no text type", () => {
     const event = readDocument(EVENT);
-    expect(setTextType(event, findItem(findValue(event.root, "dates"), 0).id, "date")).toBe(event);
+    expect(setTextType(event, findItem(findValue(event.root, "dates"), 0).id, "dateTime")).toBe(event);
 });
 
 test("gives a text that is the whole file a text type", () => {
     const text = readDocument('"2026-12-28"');
-    expect(setTextType(text, text.root.id, "date").rootShape).toEqual(DATE);
+    expect(setTextType(text, text.root.id, "dateTime").rootShape).toEqual(DATE);
 });
 
 test("keeps the settings while a value is typed or moved", () => {
@@ -191,7 +191,7 @@ test("removes a field with its settings", () => {
 test("keeps the settings of a repeated key until the last field with it is removed", () => {
     const repeated = readDocument('{ "day": "a", "day": "b" }');
     const [first, second] = repeated.root.kind === "group" ? repeated.root.fields : [];
-    const dated = setTextType(repeated, first.value.id, "date");
+    const dated = setTextType(repeated, first.value.id, "dateTime");
     const once = removeEntry(dated, first.value.id);
     expect(once.rootShape).toEqual({ fields: new Map([["day", DATE]]) });
     expect(removeEntry(once, second.value.id).rootShape).toEqual({ fields: new Map() });
@@ -215,8 +215,8 @@ test("copies the settings to a duplicate", () => {
 // day and venue.opened are dates
 function readDatedEvent(): JastriDocument {
     const event = readDocument(EVENT);
-    const dated = setTextType(event, findValue(event.root, "day").id, "date");
-    return setTextType(dated, findValue(findValue(event.root, "venue"), "opened").id, "date");
+    const dated = setTextType(event, findValue(event.root, "day").id, "dateTime");
+    return setTextType(dated, findValue(findValue(event.root, "venue"), "opened").id, "dateTime");
 }
 
 function readDocument(text: string): JastriDocument {

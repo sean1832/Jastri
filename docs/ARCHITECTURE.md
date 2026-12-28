@@ -132,7 +132,7 @@ JSON has no comments, but some programs allow them in their files.
 - Closing the file or the window, or opening another, asks first when the file is unsaved.
 - When another program changed the file, a notice offers to reload it. A save then asks before it overwrites.
 - When the file was moved or deleted, a save puts it back.
-- The window shows one open file. Tabs and folders later hold several.
+- The window shows one open file. Tabs come after the sidecar, then the window holds several. Folders follow in 0.2.
 
 ## Templates
 
@@ -156,6 +156,7 @@ data/
   menu.json.jastri     templates and settings of menu.json
 ```
 
+- The sidecar is read with the data file, on open and on reload. A reload that finds none keeps the settings on screen.
 - The name does not end in `.json`. A program that loads every JSON file in a folder then never loads it as data.
 - The first save that has templates or settings to keep asks one short question: "Save field types in menu.json.jastri?" The answers are Cancel, Don't save, and Save.
 - After "Don't save", Jastri does not ask again until the file closes.
@@ -343,8 +344,8 @@ Tauri draws with the browser of each system: Edge on Windows, WebKit on macOS an
 
 | Feature | What it needs |
 | --- | --- |
-| Tabs | A list of open files in `window/`, and one shared copy of the templates of a project |
-| Folder | Tabs, a Rust command that lists a folder, a file tree, and settings in `.jastri/` |
+| Tabs | A list of open files in `window/`, and the one on screen |
+| Folder | Tabs, one shared copy of the templates of a project, a Rust command that lists a folder, a file tree, and settings in `.jastri/` |
 | Folder as a table | A folder, and a table that takes each row from a different file |
 | Batch edit across files | A folder, and one undo step that covers several open files |
 | File watcher | A Rust watcher that reports a changed path. The stamp still guards each write |

@@ -1,5 +1,6 @@
 import { FileError } from "../disk/text-file";
 import { JsonError } from "../document/json";
+import { SchemaError } from "../document/schema";
 import { splitPath } from "./path-parts";
 
 /**
@@ -13,6 +14,9 @@ export function buildOpenErrorMessage(path: string, error: unknown): string {
     const { name } = splitPath(path);
     if (error instanceof JsonError) {
         return `${name} must be valid JSON. ${error.message}`; // names the line
+    }
+    if (error instanceof SchemaError) {
+        return `${name} must be a schema file. ${error.message}`; // names the part
     }
     if (error instanceof FileError) {
         return buildFileErrorMessage(name, error);

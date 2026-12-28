@@ -7,8 +7,11 @@ import { buildHistory, recordEdit, redo, undo } from "../document/history";
 import type { History } from "../document/history";
 import { readJson, writeJson } from "../document/json";
 import type { JsonFile } from "../document/json";
+import type { Shape } from "../document/shape";
 import { splitPath } from "./path-parts";
 import { startTimer } from "./profile";
+import { readSidecar } from "./sidecar";
+import type { Sidecar } from "./sidecar";
 
 const OPEN_ENTRIES_MAX = 50;
 
@@ -28,6 +31,8 @@ export class OpenFile {
     private savedDocument: JastriDocument; // its JSON is on disk
     /** Null until the first save of a new file. */
     place: DiskPlace | null;
+    /** What was found beside the file on the last open or reload. */
+    sidecar: Sidecar;
     /** Null when the file on disk is as Jastri left it. */
     outsideChange: OutsideChange | null = $state(null);
     /** Whether a save is running. */
@@ -40,12 +45,14 @@ export class OpenFile {
     /**
      * @param json - Content to start from.
      * @param place - Where the file is on disk. Null for a new file.
+     * @param sidecar - What was found beside the file. Missing by default.
      */
-    constructor(json: JsonFile, place: DiskPlace | null) {
-        const document = buildDocument(json);
+    constructor(json: JsonFile, place: DiskPlace | null, sidecar: Sidecar = { kind: "missing" }) {
+        const document = buildDocument(json, findRootShape(sidecar));
         this.history = $state.raw(buildHistory(document));
         this.savedDocument = $state.raw(document);
         this.place = $state.raw(place);
+        this.sidecar = $state.raw(sidecar);
         this.openTopRows();
     }
 
@@ -134,7 +141,8 @@ export class OpenFile {
     }
 
     /**
-     * Take the content from disk. The settings stay. Undo brings the replaced content back.
+     * Take the content and settings from disk. Without a readable sidecar, the settings stay.
+     * Undo brings back what was replaced.
      *
      * @throws FileError when the file cannot be read.
      * @throws JsonError when its text is not JSON.
@@ -144,11 +152,12 @@ export class OpenFile {
             return;
         }
         const { path } = this.place;
-        const { text, encoding, stamp } = await readTextFile(path);
-        const document = { ...readJson(text), rootShape: this.document.rootShape };
+        const [{ text, encoding, stamp }, sidecar] = await Promise.all([readTextFile(path), readSidecar(path)]);
+        const document = buildDocument(readJson(text), findRootShape(sidecar) ?? this.document.rootShape);
         this.history = recordEdit(this.history, document);
         this.savedDocument = document;
         this.place = { path, encoding, stamp };
+        this.sidecar = sidecar;
         this.outsideChange = null;
         this.selectedId = null; // values read again have new ids
         this.openTopRows();
@@ -214,7 +223,7 @@ export function buildNewFile(): OpenFile {
 }
 
 /**
- * File from disk, ready to edit.
+ * File from disk with the settings of its sidecar, ready to edit.
  *
  * @param path - File to open.
  * @returns Open file.
@@ -223,14 +232,21 @@ export function buildNewFile(): OpenFile {
  */
 export async function readOpenFile(path: string): Promise<OpenFile> {
     const stopReadingFile = import.meta.env.MODE !== "production" ? startTimer("read file") : null;
-    const { text, encoding, stamp } = await readTextFile(path);
+    const [{ text, encoding, stamp }, sidecar] = await Promise.all([readTextFile(path), readSidecar(path)]);
     stopReadingFile?.();
 
     const stopReadingJson = import.meta.env.MODE !== "production" ? startTimer("read JSON") : null;
     const json = readJson(text);
     stopReadingJson?.();
 
-    return new OpenFile(json, { path, encoding, stamp });
+    return new OpenFile(json, { path, encoding, stamp }, sidecar);
+}
+
+function findRootShape(sidecar: Sidecar): Shape | undefined {
+    if (sidecar.kind !== "read") {
+        return undefined;
+    }
+    return sidecar.rootShape;
 }
 
 async function findOutsideChange(place: DiskPlace): Promise<OutsideChange | null> {

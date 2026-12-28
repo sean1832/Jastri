@@ -27,7 +27,7 @@ Versions read major, minor, patch, such as `0.1.0`.
 
 Before `1.0.0`, a minor version may also change the format of these files.
 
-## 0.1: one file
+## 0.1: separate files
 
 ### 1. Files
 
@@ -40,6 +40,8 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] Mark unsaved changes, and ask before losing them.
 - [x] Notice a change made outside the app, and offer to reload.
 - [x] Explain why a file cannot be opened, with the line.
+- [ ] Several open files, each in a tab.
+- [ ] Close button on each tab. It asks first when the file is unsaved.
 
 ### 2. Adding and editing
 
@@ -93,7 +95,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 
 ### 7. Sidecar
 
-- [ ] Read the sidecar of a file on open and reload.
+- [x] Read the sidecar of a file on open and reload.
 - [ ] Write it on save. Ask first when there is none yet.
 - [ ] Keep keywords the app does not use.
 - [ ] Write a sidecar for the new file on Save As.
@@ -111,12 +113,11 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [ ] Light and dark theme.
 - [ ] No web access.
 
-## 0.2: many files
+## 0.2: folders
 
 - Open a folder as a workspace, with a file tree.
 - Keep the settings of a folder in `.jastri/`, and offer to move its sidecars there.
 - Share templates between the files of a folder.
-- Several open files in tabs.
 - Search and replace across files, with a preview, as in VS Code.
 - Select several fields and edit them together.
 - Folder as a table: one row per file, one column per field.
@@ -156,5 +157,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 2. Document: JSON reader and writer, edits, undo.
 3. Files: open, save, encodings, recent files, start screen.
 4. Form: rows, groups, lists, add menu, long lists.
-5. Sidecar, settings form, and templates.
-6. Problems, search and replace, JSON view, and lock.
+5. Sidecar.
+6. Tabs, each with a close button.
+7. Settings form and templates.
+8. Problems, search and replace, JSON view, and lock.

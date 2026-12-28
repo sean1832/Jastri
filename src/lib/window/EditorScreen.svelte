@@ -116,6 +116,12 @@
         </p>
     {/if}
 
+    {#if file.sidecar.kind === "unreadable"}
+        <p role="status" class="bg-muted border-b px-4 py-2 wrap-anywhere">
+            Field types were not loaded. {file.sidecar.errorMessage}
+        </p>
+    {/if}
+
     <main class="flex-1 overflow-auto">
         <Form
             root={file.document.root}

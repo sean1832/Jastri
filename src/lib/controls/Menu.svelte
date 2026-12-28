@@ -20,7 +20,13 @@
     export interface Submenu {
         readonly label: string;
         readonly icon: Component;
-        readonly items: readonly MenuItem[];
+        /** Short note on the right. */
+        readonly hint?: string;
+        /** Short note on the right in red, such as a loss of data. */
+        readonly warning?: string;
+        readonly items: readonly (MenuItem | Submenu)[];
+        /** Makes the entry an action too, for a click, Enter, or Space. The right arrow and hovering open the items. */
+        readonly onSelect?: () => void;
     }
 </script>
 
@@ -43,16 +49,35 @@
 
     let { anchor, groups, onClose }: Props = $props();
 
-    let picked: MenuItem | null = null;
+    let picked: (() => void) | null = null;
 
     function runPicked(event: Event): void {
         if (picked === null) {
             return; // closed without a choice, the focus goes back to where it was
         }
         event.preventDefault();
-        const { onSelect } = picked;
+        const runAction = picked;
         picked = null;
-        onSelect();
+        runAction();
+    }
+
+    // the menu turns the right arrow into a click without detail, which opens the items
+    function clickSubmenu(event: MouseEvent, { onSelect }: Submenu): void {
+        if (onSelect === undefined || event.detail === 0) {
+            return;
+        }
+        event.preventDefault(); // the items stay closed
+        picked = onSelect;
+        onClose();
+    }
+
+    function pressSubmenu(event: KeyboardEvent, { onSelect }: Submenu): void {
+        if (onSelect === undefined || (event.key !== "Enter" && event.key !== " ")) {
+            return;
+        }
+        event.preventDefault(); // the items stay closed
+        picked = onSelect;
+        onClose();
     }
 
     // a press on the button closes the menu through its own click
@@ -63,21 +88,54 @@
     }
 </script>
 
+{#snippet labelAndNotes(entry: MenuItem | Submenu)}
+    <span class="min-w-0 flex-1 truncate">{entry.label}</span>
+    {#if entry.hint}
+        <span class="text-muted-foreground text-xs">{entry.hint}</span>
+    {/if}
+    {#if entry.warning}
+        <span class="text-destructive text-xs">{entry.warning}</span>
+    {/if}
+{/snippet}
+
 {#snippet itemEntry(item: MenuItem)}
     <DropdownMenu.Item
         class={[ENTRY_CLASS, item.isDestructive && "text-destructive data-highlighted:text-destructive"]}
         disabled={item.isDisabled}
-        onSelect={() => (picked = item)}
+        onSelect={() => (picked = item.onSelect)}
     >
         <item.icon class={["size-4 shrink-0", !item.isDestructive && "text-muted-foreground"]} />
-        <span class="min-w-0 flex-1 truncate">{item.label}</span>
-        {#if item.hint}
-            <span class="text-muted-foreground text-xs">{item.hint}</span>
-        {/if}
-        {#if item.warning}
-            <span class="text-destructive text-xs">{item.warning}</span>
-        {/if}
+        {@render labelAndNotes(item)}
     </DropdownMenu.Item>
+{/snippet}
+
+{#snippet submenuEntry(submenu: Submenu)}
+    <DropdownMenu.Sub>
+        <DropdownMenu.SubTrigger
+            class={ENTRY_CLASS}
+            onclick={(event) => clickSubmenu(event, submenu)}
+            onkeydown={(event) => pressSubmenu(event, submenu)}
+        >
+            <submenu.icon class="text-muted-foreground size-4 shrink-0" />
+            {@render labelAndNotes(submenu)}
+            <ChevronRightIcon class="text-muted-foreground size-4 shrink-0" />
+        </DropdownMenu.SubTrigger>
+        <DropdownMenu.Portal>
+            <DropdownMenu.SubContent collisionPadding={8} class={[LIST_CLASS, "w-60"]}>
+                {@render entryList(submenu.items)}
+            </DropdownMenu.SubContent>
+        </DropdownMenu.Portal>
+    </DropdownMenu.Sub>
+{/snippet}
+
+{#snippet entryList(entries: readonly (MenuItem | Submenu)[])}
+    {#each entries as entry (entry.label)}
+        {#if "items" in entry}
+            {@render submenuEntry(entry)}
+        {:else}
+            {@render itemEntry(entry)}
+        {/if}
+    {/each}
 {/snippet}
 
 <DropdownMenu.Root bind:open={() => anchor !== null, (isOpen) => !isOpen && onClose()}>
@@ -96,26 +154,7 @@
                 {#if index > 0}
                     <DropdownMenu.Separator class="bg-border my-1 h-px" />
                 {/if}
-                {#each entries as entry (entry.label)}
-                    {#if "items" in entry}
-                        <DropdownMenu.Sub>
-                            <DropdownMenu.SubTrigger class={ENTRY_CLASS}>
-                                <entry.icon class="text-muted-foreground size-4 shrink-0" />
-                                <span class="min-w-0 flex-1 truncate">{entry.label}</span>
-                                <ChevronRightIcon class="text-muted-foreground size-4 shrink-0" />
-                            </DropdownMenu.SubTrigger>
-                            <DropdownMenu.Portal>
-                                <DropdownMenu.SubContent collisionPadding={8} class={[LIST_CLASS, "w-60"]}>
-                                    {#each entry.items as item (item.label)}
-                                        {@render itemEntry(item)}
-                                    {/each}
-                                </DropdownMenu.SubContent>
-                            </DropdownMenu.Portal>
-                        </DropdownMenu.Sub>
-                    {:else}
-                        {@render itemEntry(entry)}
-                    {/if}
-                {/each}
+                {@render entryList(entries)}
             {/each}
         </DropdownMenu.Content>
     </DropdownMenu.Portal>

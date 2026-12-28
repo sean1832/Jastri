@@ -214,7 +214,7 @@ Three things grow, so each is a plain list with one entry per thing. Everything 
 ### Field types
 
 ```ts
-{ name: "date", label: "Date", icon: CalendarIcon, kind: "text", shape: { format: "date" }, Box: DateBox, settings: ["required"] }
+{ type: "date", label: "Date", icon: CalendarIcon, kind: "text", textType: "date", Box: DateBox, settings: ["required"] }
 ```
 
 - The add menu, the form, and the settings panel read this list.

@@ -119,6 +119,7 @@
     <main class="flex-1 overflow-auto">
         <Form
             root={file.document.root}
+            rootShape={file.document.rootShape}
             openIds={file.openIds}
             selectedId={file.selectedId}
             onSelect={(id) => (file.selectedId = id)}

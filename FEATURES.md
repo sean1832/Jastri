@@ -53,7 +53,7 @@ Before `1.0.0`, a minor version may also change the format of `.jastri/` files.
 
 - [x] Text.
 - [ ] Text types, listed under Text in the menu:
-  - [ ] Multiline.
+  - [x] Multiline.
   - [ ] Date, time, and date and time, stored in ISO 8601 form.
   - [ ] Colour, stored as a hex string.
   - [ ] Choice, from a list of options.

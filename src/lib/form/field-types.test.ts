@@ -5,18 +5,19 @@ import { readJson, writeJson } from "../document/json";
 import { FIELD_TYPES, buildFirstValue, convertValue } from "./field-types";
 import type { FieldType } from "./field-types";
 
-test("starts every field type with a value of its own kind", () => {
+test("starts every field type with a value of its kind", () => {
     const document = buildDocument(readJson("{}"));
-    const starts = FIELD_TYPES.map(({ type }) => {
+    const starts = FIELD_TYPES.map(({ type, kind }) => {
         const value = buildFirstValue(type);
-        expect(value.kind).toBe(type);
+        expect(value.kind).toBe(kind);
         return writeJson(addField(document, document.root.id, 0, "a", value)).replace(/\s/g, "");
     });
-    expect(starts).toEqual(['{"a":""}', '{"a":0}', '{"a":false}', '{"a":{}}', '{"a":[]}', '{"a":null}']);
+    expect(starts).toEqual(['{"a":""}', '{"a":""}', '{"a":0}', '{"a":false}', '{"a":{}}', '{"a":[]}', '{"a":null}']);
 });
 
 test.each<[string, FieldType, string]>([
     ["39", "text", '"39"'],
+    ["39", "multiline", '"39"'],
     ["true", "text", '"true"'],
     ['" 1.50 "', "number", "1.50"],
     ['"false"', "boolean", "false"],
@@ -40,9 +41,15 @@ test.each<[string, FieldType]>([
     ["true", "null"],
     ['"red"', "group"],
     ['{ "a": 1 }', "text"],
+    ['{ "a": 1 }', "multiline"],
     ["[1]", "text"],
 ])("refuses to lose the data of %s as a %s", (text, type) => {
     expect(convertText(text, type)).toBeNull();
+});
+
+test("keeps a text exactly as it is between two types of text", () => {
+    const { root } = readJson('"caf\\u00e9"');
+    expect(convertValue(root, "multiline")).toBe(root);
 });
 
 function convertText(text: string, type: FieldType): string | null {

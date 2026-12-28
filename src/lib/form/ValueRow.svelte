@@ -3,6 +3,7 @@
     import Checkbox from "../controls/Checkbox.svelte";
     import { replaceValue } from "../document/edits";
     import type { Edit } from "../document/edits";
+    import type { TextType } from "../document/shape";
     import type { BooleanValue, JsonValue, NullValue, NumberValue, TextValue } from "../document/value";
     import NumberBox from "./NumberBox.svelte";
     import TextBox from "./TextBox.svelte";
@@ -13,6 +14,8 @@
         /** Whether the value is an item. Its label is then a plain number. */
         isItem: boolean;
         value: TextValue | NumberValue | BooleanValue | NullValue;
+        /** Undefined for a plain text and for any other value. */
+        textType?: TextType;
         isSelected: boolean;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
@@ -24,7 +27,7 @@
         actions?: Snippet;
     }
 
-    let { label, isItem, value, isSelected, onEdit, addVisit, nameBox, actions }: Props = $props();
+    let { label, isItem, value, textType, isSelected, onEdit, addVisit, nameBox, actions }: Props = $props();
 
     let visit = 0;
     let isNumberVisited = $state(false);
@@ -87,6 +90,7 @@
             <TextBox
                 id={boxId}
                 text={value.text}
+                isMultiline={textType === "multiline"}
                 onInput={(text) => replace({ kind: "text", id: value.id, text }, visit)}
             />
         {:else if value.kind === "boolean"}

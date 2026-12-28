@@ -6,15 +6,17 @@
     import Button from "../controls/Button.svelte";
     import Menu from "../controls/Menu.svelte";
     import type { JastriDocument } from "../document/document";
-    import { addField, addItem, copyShape, moveEntry, removeEntry } from "../document/edits";
+    import { addField, addItem, copyShape, moveEntry, removeEntry, setTextType } from "../document/edits";
     import type { Edit } from "../document/edits";
+    import { EMPTY_SHAPE } from "../document/shape";
+    import type { Shape } from "../document/shape";
     import { copyValue } from "../document/value";
     import type { Entry, GroupValue, JsonValue, ListValue } from "../document/value";
     import AddButton from "./AddButton.svelte";
     import { buildLabel, buildSummary } from "./entry-labels";
     import EntryRows from "./EntryRows.svelte"; // groups and lists nest
     import { buildNewName } from "./field-name";
-    import { buildFirstValue } from "./field-types";
+    import { buildFirstValue, getFieldType, getFieldTypeLook } from "./field-types";
     import type { FieldType } from "./field-types";
     import NameBox from "./NameBox.svelte";
     import { findRowCommand } from "./row-shortcuts";
@@ -27,13 +29,15 @@
     interface Props {
         /** Group or list whose fields or items are shown. */
         container: GroupValue | ListValue;
+        /** Settings of the group or list. Undefined inside a list. */
+        shape: Shape | undefined;
         /** Ids of the open groups and lists. */
         openIds: SvelteSet<number>;
         /** Id of the value in the selected row. Null when no row is selected. */
         selectedId: number | null;
         onSelect: (id: number) => void;
-        /** Receives a value and the type picked for it. */
-        onConvert: (value: JsonValue, type: FieldType) => void;
+        /** Receives a value, its settings, and the type picked for it. */
+        onConvert: (value: JsonValue, shape: Shape | undefined, type: FieldType) => void;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
     }
@@ -49,7 +53,7 @@
     const ROWS_STEP = 200; // more at once makes the page slow
     const CHEVRON_CLASS = "text-muted-foreground size-4 shrink-0 data-[open=true]:rotate-90";
 
-    let { container, openIds, selectedId, onSelect, onConvert, onEdit }: Props = $props();
+    let { container, shape, openIds, selectedId, onSelect, onConvert, onEdit }: Props = $props();
 
     let shownCount = $state(ROWS_STEP);
     let addedCount = $state(0); // rows at the end that show even when rows before them do not
@@ -77,8 +81,25 @@
     const menuIndex = $derived(menuId === null ? -1 : findIndex(menuId));
     const typeMenuIndex = $derived(typeMenuId === null ? -1 : findIndex(typeMenuId));
 
+    const typeItems = $derived.by(() => {
+        if (typeMenuIndex === -1) {
+            return [];
+        }
+        const entry = entries[typeMenuIndex];
+        const entryShape = findEntryShape(entry);
+        return buildTypeItems(entry.value, entryShape, (type) => onConvert(entry.value, entryShape, type));
+    });
+
     function findIndex(id: number): number {
         return entries.findIndex((entry) => entry.value.id === id);
+    }
+
+    // items have no settings of their own
+    function findEntryShape(entry: Entry): Shape | undefined {
+        if (shape === undefined || !("key" in entry)) {
+            return undefined;
+        }
+        return shape.fields?.get(entry.key) ?? EMPTY_SHAPE;
     }
 
     // place in the group or list, from the place on screen
@@ -120,16 +141,18 @@
     }
 
     function add(type: FieldType): void {
-        append(buildFirstValue(type), false);
+        const value = buildFirstValue(type);
+        const { textType } = getFieldTypeLook(type);
+        append(value, false, (document) => setTextType(document, value.id, textType));
     }
 
-    function append(value: JsonValue, isFilled: boolean): void {
+    function append(value: JsonValue, isFilled: boolean, setSettings?: Edit): void {
         addedCount += 1;
         if (value.kind === "group" || value.kind === "list") {
             openIds.add(value.id);
         }
         const newName = container.kind === "group" ? buildNewName(container) : "";
-        insert(entries.length, value, newName, isFilled);
+        insert(entries.length, value, newName, isFilled, setSettings);
     }
 
     function duplicate(index: number): void {
@@ -144,11 +167,11 @@
             openIds.add(value.id);
         }
         const newName = container.kind === "group" && "key" in entry ? buildNewName(container, entry.key) : "";
-        insert(index + 1, value, newName, true, entry.value.id);
+        insert(index + 1, value, newName, true, (document) => copyShape(document, entry.value.id, value.id));
     }
 
-    // an item has no name, a duplicate takes the settings of its source
-    function insert(index: number, value: JsonValue, name: string, isFilled: boolean, sourceId?: number): void {
+    // an item has no name and no settings
+    function insert(index: number, value: JsonValue, name: string, isFilled: boolean, setSettings?: Edit): void {
         const { id: containerId } = container;
         const visit = buildVisit();
         onEdit((document) => {
@@ -157,7 +180,7 @@
                 return addItem(document, containerId, index, value);
             }
             const added = addField(document, containerId, index, name, value);
-            return sourceId === undefined ? added : copyShape(added, sourceId, value.id);
+            return setSettings?.(added) ?? added;
         }, visit);
         if (isList) {
             void focusNewValue(value);
@@ -446,7 +469,7 @@
         <div class="relative flex items-start">
             <TypeButton
                 id={`type-${entry.value.id}`}
-                type={entry.value.kind}
+                type={getFieldType(entry.value, findEntryShape(entry))}
                 rowLabel={buildLabel(entry, toIndex(place))}
                 isOpen={typeMenuAnchor !== null && typeMenuId === entry.value.id}
                 onclick={() => toggleTypeMenu(entry.value.id)}
@@ -523,7 +546,15 @@
             {#if openIds.has(entry.value.id)}
                 <!-- guide line under the chevron, 17px per level -->
                 <div class="@container mb-3 ml-0.5 border-l pl-3.5">
-                    <EntryRows container={entry.value} {openIds} {selectedId} {onSelect} {onConvert} {onEdit} />
+                    <EntryRows
+                        container={entry.value}
+                        shape={findEntryShape(entry)}
+                        {openIds}
+                        {selectedId}
+                        {onSelect}
+                        {onConvert}
+                        {onEdit}
+                    />
                 </div>
             {/if}
         </section>
@@ -542,6 +573,7 @@
                 label={buildLabel(entry, toIndex(place))}
                 isItem={isList}
                 value={entry.value}
+                textType={findEntryShape(entry)?.textType}
                 isSelected={selectedId === entry.value.id}
                 {onEdit}
                 addVisit={isList && newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
@@ -556,18 +588,19 @@
     {@render showMore()}
 {/if}
 
-<AddButton {container} onAdd={add} onPaste={(value) => append(value, true)} />
+<AddButton {container} {shape} onAdd={add} onPaste={(value) => append(value, true)} />
 
 {#if menuIndex !== -1}
     <RowMenu
         anchor={menuAnchor}
         value={entries[menuIndex].value}
+        shape={findEntryShape(entries[menuIndex])}
         isItem={isList}
         isFirst={menuIndex === 0}
         isLast={menuIndex === entries.length - 1}
         onClose={() => (menuAnchor = null)}
         onRename={() => void openName(entries[menuIndex].value.id)}
-        onConvert={(type) => onConvert(entries[menuIndex].value, type)}
+        onConvert={(type) => onConvert(entries[menuIndex].value, findEntryShape(entries[menuIndex]), type)}
         onDuplicate={() => duplicate(menuIndex)}
         onMove={(step) => moveFromMenu(menuIndex, step)}
         onRemove={() => void remove(menuIndex)}
@@ -575,9 +608,5 @@
 {/if}
 
 {#if typeMenuIndex !== -1}
-    <Menu
-        anchor={typeMenuAnchor}
-        groups={[buildTypeItems(entries[typeMenuIndex].value, (type) => onConvert(entries[typeMenuIndex].value, type))]}
-        onClose={() => (typeMenuAnchor = null)}
-    />
+    <Menu anchor={typeMenuAnchor} groups={[typeItems]} onClose={() => (typeMenuAnchor = null)} />
 {/if}

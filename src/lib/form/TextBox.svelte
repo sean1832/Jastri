@@ -5,17 +5,19 @@
     interface Props {
         id: string;
         text: string;
+        /** Whether a short text has a tall box too. A text with line breaks always has one. */
+        isMultiline: boolean;
         onInput: (text: string) => void;
     }
 
-    let { id, text, onInput }: Props = $props();
+    let { id, text, isMultiline, onInput }: Props = $props();
 
-    let isMultiline = $state(false);
+    let hadLineBreak = $state(false);
 
-    // stays multiline once it was, or deleting the last line break would swap the box while typing
+    // stays tall once it was, or deleting the last line break would swap the box while typing
     $effect.pre(() => {
         if (/[\r\n]/.test(text)) {
-            isMultiline = true;
+            hadLineBreak = true;
         }
     });
 
@@ -25,7 +27,7 @@
     }
 </script>
 
-{#if isMultiline}
+{#if isMultiline || hadLineBreak}
     <Textarea
         {id}
         value={text.replaceAll("\r\n", "\n")}

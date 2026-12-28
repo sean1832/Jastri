@@ -38,6 +38,9 @@
     --color-checkbox-border: light-dark(#868686, #707070);
     --color-ring: light-dark(#0069cc, #3994bcb3); /* focus outline */
 
+    /* logo */
+    --color-logo: #f0641e; /* bar of the J, same in both themes */
+
     /* title bar */
     --color-window-close: #e81123; /* hovered, as on Windows */
     --spacing-title-bar: 32px; /* height, a dialog overlay starts below it */

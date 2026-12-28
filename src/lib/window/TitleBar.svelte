@@ -72,12 +72,11 @@
         aria-current={shownFile === null ? "page" : undefined}
         onclick={onShowStart}
     >
-        <span
-            class="bg-primary text-primary-foreground grid size-4.5 place-items-center rounded-sm text-xs font-semibold"
-            aria-hidden="true"
-        >
-            J
-        </span>
+        <!-- src-tauri/icons/source/mark-on-light.svg. 16px, its edges fall on whole pixels -->
+        <svg viewBox="0 0 64 64" class="size-4" aria-hidden="true">
+            <path class="fill-logo" d="M16 4 H48 V16 H16 Z" />
+            <path class="fill-accent-foreground" d="M36 20 H48 V44 A16 16 0 0 1 16 44 V40 H28 V44 A4 4 0 0 0 36 44 Z" />
+        </svg>
     </button>
 
     <MenuBar {menus} />

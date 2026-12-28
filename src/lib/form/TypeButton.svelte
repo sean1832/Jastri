@@ -11,10 +11,12 @@
         rowLabel: string;
         /** Whether the menu of types is open. */
         isOpen: boolean;
+        /** Whether Tab stops here. For a value with no row that the arrow keys reach. */
+        isTabStop?: boolean;
         onclick: () => void;
     }
 
-    let { id, type, rowLabel, isOpen, onclick }: Props = $props();
+    let { id, type, rowLabel, isOpen, isTabStop = false, onclick }: Props = $props();
 
     const look = $derived(getFieldTypeLook(type));
 </script>
@@ -27,7 +29,7 @@
     aria-label={`Type of ${rowLabel}, ${look.label}`}
     aria-haspopup="menu"
     aria-expanded={isOpen}
-    tabindex={-1}
+    tabindex={isTabStop ? 0 : -1}
     {onclick}
 >
     <look.icon />

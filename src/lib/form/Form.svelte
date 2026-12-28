@@ -1,6 +1,7 @@
 <script lang="ts">
     import type { SvelteSet } from "svelte/reactivity";
     import { tick } from "svelte";
+    import Menu from "../controls/Menu.svelte";
     import QuestionDialog from "../controls/QuestionDialog.svelte";
     import type { Question } from "../controls/QuestionDialog.svelte";
     import { replaceValue } from "../document/edits";
@@ -11,6 +12,8 @@
     import { buildFirstValue, convertValue, getFieldTypeLook } from "./field-types";
     import type { FieldType } from "./field-types";
     import { findRowCommand } from "./row-shortcuts";
+    import { buildTypeItems } from "./type-items";
+    import TypeButton from "./TypeButton.svelte";
     import ValueRow from "./ValueRow.svelte";
 
     interface Props {
@@ -32,6 +35,7 @@
 
     let form: HTMLElement;
     let question = $state.raw<Question | null>(null);
+    let typeMenuAnchor = $state.raw<HTMLElement | null>(null); // for a root that is a single value
 
     // asks first when the change loses data
     function convert(value: JsonValue, type: FieldType): void {
@@ -62,7 +66,8 @@
             openIds.add(id);
         }
         onEdit((oldRoot) => replaceValue(oldRoot, id, newValue));
-        await focusFirst(`value-${id}`, `heading-${id}`, `add-${id}`); // a root has no heading
+        // a null has no box, a root has no heading and no row
+        await focusFirst(`value-${id}`, `heading-${id}`, `row-${id}`, `add-${id}`, `type-${id}`);
     }
 
     // first element on screen among the ids, with its text selected as Tab does
@@ -74,6 +79,10 @@
         if (element instanceof HTMLInputElement) {
             element.select();
         }
+    }
+
+    function toggleTypeMenu(): void {
+        typeMenuAnchor = typeMenuAnchor === null ? document.getElementById(`type-${root.id}`) : null;
     }
 
     // a stop is what the arrow keys move between: a row, or a button at the end of rows
@@ -149,13 +158,21 @@
             <EntryRows container={root} {openIds} {selectedId} {onSelect} onConvert={convert} {onEdit} />
         {/key}
     {:else}
-        <ValueRow
-            label="Value"
-            isItem={false}
-            value={root}
-            isSelected={false}
-            {onEdit}
-            onConvert={(type) => convert(root, type)}
+        {#snippet typeButton()}
+            <TypeButton
+                id={`type-${root.id}`}
+                type={root.kind}
+                rowLabel="Value"
+                isOpen={typeMenuAnchor !== null}
+                isTabStop
+                onclick={toggleTypeMenu}
+            />
+        {/snippet}
+        <ValueRow label="Value" isItem={false} value={root} isSelected={false} {onEdit} actions={typeButton} />
+        <Menu
+            anchor={typeMenuAnchor}
+            groups={[buildTypeItems(root, (type) => convert(root, type))]}
+            onClose={() => (typeMenuAnchor = null)}
         />
     {/if}
 </div>

@@ -250,7 +250,7 @@
     }
 
     async function focusValue(id: number): Promise<void> {
-        await focusFirst(`value-${id}`, `heading-${id}`);
+        await focusFirst(`value-${id}`, `heading-${id}`, `row-${id}`); // a null has no box
     }
 
     // first element on screen among the ids, with its text selected as Tab does
@@ -372,16 +372,24 @@
             openIds.add(value.id);
             return;
         }
+        if (value.kind === "null") {
+            toggleTypeMenu(value.id);
+            return;
+        }
         void focusValue(value.id);
     }
 
-    // opens or closes a group or list, goes into the box of a single value
+    // opens or closes a group or list, goes into the box of a single value, offers types for a null
     function activate(event: KeyboardEvent, value: JsonValue): void {
         if (event.repeat) {
             return;
         }
         if (value.kind === "group" || value.kind === "list") {
             toggle(value.id);
+            return;
+        }
+        if (value.kind === "null") {
+            toggleTypeMenu(value.id);
             return;
         }
         void focusValue(value.id);
@@ -534,7 +542,6 @@
                 value={entry.value}
                 isSelected={selectedId === entry.value.id}
                 {onEdit}
-                onConvert={(type) => onConvert(entry.value, type)}
                 addVisit={isList && newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
                 nameBox={isList ? undefined : nameBox}
                 actions={rowButtons}

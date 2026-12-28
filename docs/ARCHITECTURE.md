@@ -16,7 +16,7 @@ Jastri is a desktop app that edits a JSON file through a form. Terms are defined
 src/lib/disk/       calls to Rust
 src/lib/document/   data, edits, undo, templates, schema, checks
 src/lib/form/       rows, tables, boxes, add menu
-src/lib/window/     title bar, toolbar, outline, panel, search, start screen
+src/lib/window/     title bar, tab bar, outline, panel, search, start screen
 src/lib/controls/   button, menu, dialog, and other plain controls
 src-tauri/          files, encodings
 ```

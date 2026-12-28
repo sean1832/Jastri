@@ -18,9 +18,9 @@
     import { startTimer, stopAfterPaint } from "./lib/window/profile";
     import { buildSidecarPath } from "./lib/window/sidecar";
     import StartScreen from "./lib/window/StartScreen.svelte";
+    import TabBar from "./lib/window/TabBar.svelte";
     import { Tabs } from "./lib/window/tabs.svelte";
     import TitleBar from "./lib/window/TitleBar.svelte";
-    import Toolbar from "./lib/window/Toolbar.svelte";
 
     const REPEATABLE_COMMANDS: readonly FileCommand[] = ["undo", "redo", "olderTab", "newerTab", "leftTab", "rightTab"];
 
@@ -430,14 +430,7 @@
         onOpen={(path) => openPaths([path])}
     />
     {#if tabs.files.length > 0}
-        <Toolbar
-            files={tabs.files}
-            shownFile={tabs.shownFile}
-            onShow={showTab}
-            onClose={closeTab}
-            onSave={saveFile}
-            onSaveAs={saveFileAs}
-        />
+        <TabBar files={tabs.files} shownFile={tabs.shownFile} onShow={showTab} onClose={closeTab} />
     {/if}
     <div class="min-h-0 flex-1 overflow-auto">
         {#if tabs.shownFile === null}

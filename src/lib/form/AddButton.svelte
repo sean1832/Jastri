@@ -3,20 +3,23 @@
     import PlusIcon from "@lucide/svelte/icons/plus";
     import Menu from "../controls/Menu.svelte";
     import type { MenuItem } from "../controls/Menu.svelte";
+    import type { Shape } from "../document/shape";
     import type { GroupValue, JsonValue, ListValue } from "../document/value";
-    import { FIELD_TYPES } from "./field-types";
     import type { FieldType } from "./field-types";
     import PasteDialog from "./PasteDialog.svelte";
+    import { buildAddItems } from "./type-items";
 
     interface Props {
         /** Group or list to add to. */
         container: GroupValue | ListValue;
+        /** Settings of the group or list. Undefined inside a list. */
+        shape: Shape | undefined;
         onAdd: (type: FieldType) => void;
         /** Receives a value that was pasted as JSON. */
         onPaste: (value: JsonValue) => void;
     }
 
-    let { container, onAdd, onPaste }: Props = $props();
+    let { container, shape, onAdd, onPaste }: Props = $props();
 
     let button: HTMLButtonElement;
     let anchor = $state.raw<HTMLElement | null>(null);
@@ -28,16 +31,7 @@
         onSelect: () => (isPasting = true),
     };
 
-    // most lists hold one type, so the type of the last item comes first
-    const lastType = $derived(container.kind === "list" ? container.items.at(-1)?.value.kind : undefined);
-    const likelyItems = $derived(buildItems((type) => type === lastType, "Same as last"));
-    const otherItems = $derived(buildItems((type) => type !== lastType));
-    const groups = $derived([likelyItems, otherItems, [pasteItem]].filter((items) => items.length > 0));
-
-    function buildItems(isShown: (type: FieldType) => boolean, hint?: string): readonly MenuItem[] {
-        const looks = FIELD_TYPES.filter(({ type }) => isShown(type));
-        return looks.map(({ type, label, icon }) => ({ label, icon, hint, onSelect: () => onAdd(type) }));
-    }
+    const groups = $derived([...buildAddItems(container, shape, onAdd), [pasteItem]]);
 </script>
 
 <button

@@ -1,32 +1,43 @@
 import BracesIcon from "@lucide/svelte/icons/braces";
 import BracketsIcon from "@lucide/svelte/icons/brackets";
+import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
 import CircleSlashIcon from "@lucide/svelte/icons/circle-slash";
 import HashIcon from "@lucide/svelte/icons/hash";
+import PaletteIcon from "@lucide/svelte/icons/palette";
+import TextAlignStartIcon from "@lucide/svelte/icons/text-align-start";
 import ToggleLeftIcon from "@lucide/svelte/icons/toggle-left";
 import TypeIcon from "@lucide/svelte/icons/type";
 import type { Component } from "svelte";
 import { isNumberText } from "../document/json";
+import type { Shape, TextType } from "../document/shape";
 import { buildId, indentGroup } from "../document/value";
 import type { JsonValue } from "../document/value";
 
 /** What the user picks when adding a value. */
-export type FieldType = JsonValue["kind"];
+export type FieldType = JsonValue["kind"] | TextType;
 
 /** How a field type looks in a menu. */
 export interface FieldTypeLook {
     readonly type: FieldType;
     readonly label: string;
     readonly icon: Component;
+    /** What the file holds. */
+    readonly kind: JsonValue["kind"];
+    /** Undefined for a type that is not derived from Text. */
+    readonly textType?: TextType;
 }
 
 /** Every field type, in menu order. */
 export const FIELD_TYPES: readonly FieldTypeLook[] = [
-    { type: "text", label: "Text", icon: TypeIcon },
-    { type: "number", label: "Number", icon: HashIcon },
-    { type: "boolean", label: "Boolean", icon: ToggleLeftIcon },
-    { type: "group", label: "Group", icon: BracesIcon },
-    { type: "list", label: "List", icon: BracketsIcon },
-    { type: "null", label: "Null", icon: CircleSlashIcon },
+    { type: "text", label: "Text", icon: TypeIcon, kind: "text" },
+    { type: "multiline", label: "Multiline", icon: TextAlignStartIcon, kind: "text", textType: "multiline" },
+    { type: "dateTime", label: "Date and time", icon: CalendarClockIcon, kind: "text", textType: "dateTime" },
+    { type: "color", label: "Colour", icon: PaletteIcon, kind: "text", textType: "color" },
+    { type: "number", label: "Number", icon: HashIcon, kind: "number" },
+    { type: "boolean", label: "Boolean", icon: ToggleLeftIcon, kind: "boolean" },
+    { type: "group", label: "Group", icon: BracesIcon, kind: "group" },
+    { type: "list", label: "List", icon: BracketsIcon, kind: "list" },
+    { type: "null", label: "Null", icon: CircleSlashIcon, kind: "null" },
 ];
 
 /**
@@ -45,6 +56,20 @@ export function getFieldTypeLook(type: FieldType): FieldTypeLook {
 }
 
 /**
+ * Field type of a value.
+ *
+ * @param value - Value to look at.
+ * @param shape - Settings of its place, undefined inside a list.
+ * @returns Text type for a text that has one, otherwise the kind of the value.
+ */
+export function getFieldType(value: JsonValue, shape: Shape | undefined): FieldType {
+    if (value.kind === "text" && shape?.textType !== undefined) {
+        return shape.textType;
+    }
+    return value.kind;
+}
+
+/**
  * First value of a new field or item.
  *
  * @param type - Field type to start with.
@@ -52,7 +77,8 @@ export function getFieldTypeLook(type: FieldType): FieldTypeLook {
  */
 export function buildFirstValue(type: FieldType): JsonValue {
     const id = buildId();
-    switch (type) {
+    const { kind } = getFieldTypeLook(type);
+    switch (kind) {
         case "text":
             return { kind: "text", id, text: "" };
         case "number":
@@ -66,7 +92,7 @@ export function buildFirstValue(type: FieldType): JsonValue {
         case "list":
             return { kind: "list", id, items: [] };
         default:
-            return type satisfies never;
+            return kind satisfies never;
     }
 }
 
@@ -75,23 +101,27 @@ export function buildFirstValue(type: FieldType): JsonValue {
  *
  * @param value - Value to convert.
  * @param type - Field type to convert to.
- * @returns New value, null when the change would lose data.
+ * @returns New value, or the same value between two types of text. Null when the change would lose data.
  */
 export function convertValue(value: JsonValue, type: FieldType): JsonValue | null {
+    const { kind } = getFieldTypeLook(type);
+    if (value.kind === "text" && kind === "text") {
+        return value;
+    }
     const text = readAsText(value);
-    if (type === "text" && text !== null) {
+    if (kind === "text" && text !== null) {
         return { kind: "text", id: buildId(), text };
     }
-    if (type === "number" && text !== null && isNumberText(text.trim())) {
+    if (kind === "number" && text !== null && isNumberText(text.trim())) {
         return { kind: "number", id: buildId(), text: text.trim() };
     }
-    if (type === "boolean" && (text === "true" || text === "false")) {
+    if (kind === "boolean" && (text === "true" || text === "false")) {
         return { kind: "boolean", id: buildId(), isTrue: text === "true" };
     }
-    if (type === "list" && text !== null && text !== "") {
+    if (kind === "list" && text !== null && text !== "") {
         return { kind: "list", id: buildId(), items: [{ value: { ...value, id: buildId() } }] };
     }
-    if (type === "list" && value.kind === "group" && value.fields.length > 0) {
+    if (kind === "list" && value.kind === "group" && value.fields.length > 0) {
         return { kind: "list", id: buildId(), items: [{ value: { ...indentGroup(value), id: buildId() } }] };
     }
     return isUnfilled(value) ? buildFirstValue(type) : null;

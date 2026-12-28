@@ -5,8 +5,18 @@ Jastri edits JSON files through a form. These terms are used in the code, in the
 ## Data
 
 **Value**:
-One piece of JSON: text, number, boolean, null, a **Group**, or a **List**.
+One piece of JSON. It is a **Primitive value** or a **Structured value**.
 _Avoid_: Node, element
+
+**Primitive value**:
+A text, number, boolean, or null. It holds no other **Value**.
+_Avoid_: Single value, simple value, scalar
+_Reference_: https://www.rfc-editor.org/rfc/rfc8259#section-1
+
+**Structured value**:
+A **Group** or a **List**. It holds other **Values**.
+_Avoid_: Compound value, container
+_Reference_: https://www.rfc-editor.org/rfc/rfc8259#section-1
 
 **Group**:
 A JSON object. It holds **Fields** in file order.
@@ -49,8 +59,12 @@ The name of a **Field** on screen, when it differs from the **Key**.
 _Avoid_: Caption, display name
 
 **Field type**:
-What the user picks when adding a **Value**, such as Date. Several field types can store the same kind of JSON.
+What the user picks when adding a **Value**, such as Colour. Several field types can store the same kind of JSON.
 _Avoid_: Widget, control
+
+**Text type**:
+A **Field type** derived from Text: Multiline, Date and time, Colour, or Choice. The file holds plain text for each of them.
+_Avoid_: Advanced type, subtype, format
 
 **Item type**:
 What every **Item** of a **List** is: any type, one **Field type**, or one **Template**.
@@ -78,8 +92,12 @@ _Avoid_: Read-only, protection
 One stay in a box, from entering it to leaving it. All typing in one visit is one undo step.
 _Avoid_: Session, transaction
 
+**Sidecar**:
+A file beside a data file that holds its **Templates** and settings, such as `menu.json.jastri`.
+*Avoid*: Companion file, metadata file
+
 **Project folder**:
-The folder that holds `.jastri/`. Its files share **Templates**.
+A folder opened in Jastri. It holds `.jastri/`, and its files share **Templates**.
 *Avoid*: Workspace, root
 
 **Stamp**:

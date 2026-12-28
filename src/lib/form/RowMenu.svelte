@@ -7,6 +7,7 @@
     import Trash2Icon from "@lucide/svelte/icons/trash-2";
     import Menu from "../controls/Menu.svelte";
     import type { MenuItem, Submenu } from "../controls/Menu.svelte";
+    import type { Shape } from "../document/shape";
     import type { JsonValue } from "../document/value";
     import type { FieldType } from "./field-types";
     import { buildTypeItems } from "./type-items";
@@ -16,6 +17,8 @@
         anchor: HTMLElement | null;
         /** Value of the row. */
         value: JsonValue;
+        /** Settings of the value. Undefined inside a list. */
+        shape: Shape | undefined;
         isItem: boolean;
         isFirst: boolean;
         isLast: boolean;
@@ -36,7 +39,7 @@
         const changeType: Submenu = {
             label: "Change type",
             icon: ShapesIcon,
-            items: buildTypeItems(props.value, props.onConvert),
+            groups: [buildTypeItems(props.value, props.shape, props.onConvert)],
         };
         return [
             props.isItem ? [changeType] : [rename, changeType],

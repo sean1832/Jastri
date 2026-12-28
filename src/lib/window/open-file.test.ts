@@ -1,7 +1,7 @@
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, expect, test, vi } from "vitest";
 import type { Stamp } from "../disk/text-file";
-import { replaceValue } from "../document/edits";
+import { replaceValue, setTextType } from "../document/edits";
 import { JsonError, readJson, writeJson } from "../document/json";
 import { buildNewFile, readOpenFile, OpenFile } from "./open-file.svelte";
 
@@ -16,7 +16,7 @@ test("opens a file with its exact text and its place on disk", async () => {
     const file = await readOpenFile("D:\\cafe\\menu.json");
 
     expect(file.name).toBe("menu.json");
-    expect(writeJson(file.json)).toBe("[1.0, 2]\r\n");
+    expect(writeJson(file.document)).toBe("[1.0, 2]\r\n");
     expect(file.place).toEqual({ path: "D:\\cafe\\menu.json", encoding: "utf8WithMark", stamp });
 });
 
@@ -29,13 +29,13 @@ test("starts a new file with an empty group and no place on disk", () => {
     const file = buildNewFile();
     expect(file.name).toBe("Untitled");
     expect(file.place).toBeNull();
-    expect(writeJson(file.json)).toBe("{}\n");
+    expect(writeJson(file.document)).toBe("{}\n");
 });
 
 test("opens the short groups and lists at the top of a file", () => {
     const text = `{"seo": {"deep": {}}, "tags": [1], "long": [${"1,".repeat(50)}1], "title": "x"}`;
     const file = new OpenFile(readJson(text), null);
-    const { root } = file.json;
+    const { root } = file.document;
     const openKeys = root.kind === "group" ? root.fields.filter(({ value }) => file.openIds.has(value.id)) : [];
 
     expect(openKeys.map(({ key }) => key)).toEqual(["seo", "tags"]);
@@ -48,13 +48,23 @@ test("undoes and redoes an edit", () => {
     editRoot(file, "[2]");
 
     file.undo();
-    expect(writeJson(file.json)).toBe("[1.0]");
+    expect(writeJson(file.document)).toBe("[1.0]");
     expect(file.isUnsaved).toBe(false);
     expect([file.canUndo, file.canRedo]).toEqual([false, true]);
 
     file.redo();
-    expect(writeJson(file.json)).toBe("[2]");
+    expect(writeJson(file.document)).toBe("[2]");
     expect([file.canUndo, file.canRedo]).toEqual([true, false]);
+});
+
+test("undoes a change of text type, which leaves nothing to save", () => {
+    const file = new OpenFile(readJson('"2026-12-28"'), null);
+    file.edit(setTextType(file.document, file.document.root.id, "dateTime"));
+    expect(file.document.rootShape.textType).toBe("dateTime");
+    expect(file.isUnsaved).toBe(false);
+
+    file.undo();
+    expect(file.document.rootShape.textType).toBeUndefined();
 });
 
 // ============ saving ============
@@ -107,7 +117,7 @@ class PretendDisk {
 }
 
 function editRoot(file: OpenFile, text: string): void {
-    file.edit(replaceValue(file.json.root, file.json.root.id, readJson(text).root));
+    file.edit(replaceValue(file.document, file.document.root.id, readJson(text).root));
 }
 
 test("is unsaved from an edit until the save", async () => {
@@ -126,7 +136,7 @@ test("is unsaved from an edit until the save", async () => {
 test("does not write a file with nothing to save", async () => {
     const disk = new PretendDisk("[1]");
     const file = await readOpenFile(PATH);
-    file.edit(file.json.root);
+    file.edit(file.document);
 
     await file.save();
 
@@ -184,9 +194,20 @@ test("notices an outside change and reloads it", async () => {
     expect(file.outsideChange).toBe("changed");
 
     await file.reload();
-    expect(writeJson(file.json)).toBe("[9]");
+    expect(writeJson(file.document)).toBe("[9]");
     expect(file.outsideChange).toBeNull();
     expect(file.isUnsaved).toBe(false);
+});
+
+test("keeps the settings when it reloads", async () => {
+    const disk = new PretendDisk('"2026-12-28"');
+    const file = await readOpenFile(PATH);
+    file.edit(setTextType(file.document, file.document.root.id, "dateTime"));
+    disk.changeOutside('"2026-12-29"');
+
+    await file.reload();
+    expect(writeJson(file.document)).toBe('"2026-12-29"');
+    expect(file.document.rootShape.textType).toBe("dateTime");
 });
 
 test("keeps the open content when the changed file is not JSON", async () => {
@@ -195,7 +216,7 @@ test("keeps the open content when the changed file is not JSON", async () => {
     disk.changeOutside("[9");
 
     await expect(file.reload()).rejects.toThrow(JsonError);
-    expect(writeJson(file.json)).toBe("[1]");
+    expect(writeJson(file.document)).toBe("[1]");
 });
 
 test("notices a deleted file and puts it back on save", async () => {

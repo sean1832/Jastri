@@ -4,12 +4,13 @@
     import Menu from "../controls/Menu.svelte";
     import QuestionDialog from "../controls/QuestionDialog.svelte";
     import type { Question } from "../controls/QuestionDialog.svelte";
-    import { replaceValue } from "../document/edits";
+    import { retypeValue, setTextType } from "../document/edits";
     import type { Edit } from "../document/edits";
+    import type { Shape } from "../document/shape";
     import type { JsonValue } from "../document/value";
     import { buildSummary } from "./entry-labels";
     import EntryRows from "./EntryRows.svelte";
-    import { buildFirstValue, convertValue, getFieldTypeLook } from "./field-types";
+    import { buildFirstValue, convertValue, getFieldType, getFieldTypeLook } from "./field-types";
     import type { FieldType } from "./field-types";
     import { findRowCommand } from "./row-shortcuts";
     import { buildTypeItems } from "./type-items";
@@ -19,6 +20,8 @@
     interface Props {
         /** Root value of the file. */
         root: JsonValue;
+        /** Settings of the root and of everything in it. */
+        rootShape: Shape;
         /** Ids of the open groups and lists. */
         openIds: SvelteSet<number>;
         /** Id of the value in the selected row. Null when no row is selected. */
@@ -31,23 +34,23 @@
 
     const ROW_KEYS = ["Enter", " ", "ArrowLeft", "ArrowRight", "Delete"];
 
-    let { root, openIds, selectedId, onSelect, onEdit }: Props = $props();
+    let { root, rootShape, openIds, selectedId, onSelect, onEdit }: Props = $props();
 
     let form: HTMLElement;
     let question = $state.raw<Question | null>(null);
-    let typeMenuAnchor = $state.raw<HTMLElement | null>(null); // for a root that is a single value
+    let typeMenuAnchor = $state.raw<HTMLElement | null>(null); // for a root that is a primitive value
 
     // asks first when the change loses data
-    function convert(value: JsonValue, type: FieldType): void {
+    function convert(value: JsonValue, shape: Shape | undefined, type: FieldType): void {
         const newValue = convertValue(value, type);
         if (newValue !== null) {
-            void replace(value.id, newValue);
+            void replace(value, newValue, type);
             return;
         }
         const isContainer = value.kind === "group" || value.kind === "list";
         const loss = isContainer ? `everything in it (${buildSummary(value, false)})` : "its current value";
         question = {
-            title: `Change ${getFieldTypeLook(value.kind).label} to ${getFieldTypeLook(type).label}?`,
+            title: `Change ${getFieldTypeLook(getFieldType(value, shape)).label} to ${getFieldTypeLook(type).label}?`,
             text: `This removes ${loss}.`,
             choices: [{ label: "Change", answer: "change", variant: "destructive" }],
             onAnswer: (answer) => {
@@ -56,16 +59,21 @@
                     void focusFirst(`row-${value.id}`, `value-${value.id}`);
                     return;
                 }
-                void replace(value.id, buildFirstValue(type));
+                void replace(value, buildFirstValue(type), type);
             },
         };
     }
 
-    async function replace(id: number, newValue: JsonValue): Promise<void> {
+    async function replace(value: JsonValue, newValue: JsonValue, type: FieldType): Promise<void> {
+        const { id } = value;
         if (newValue.kind === "group" || newValue.kind === "list") {
             openIds.add(id);
         }
-        onEdit((oldRoot) => replaceValue(oldRoot, id, newValue));
+        const { textType } = getFieldTypeLook(type);
+        onEdit((document) => {
+            const retyped = newValue === value ? document : retypeValue(document, id, newValue);
+            return setTextType(retyped, id, textType);
+        });
         // a null has no box, a root has no heading and no row
         await focusFirst(`value-${id}`, `heading-${id}`, `row-${id}`, `add-${id}`, `type-${id}`);
     }
@@ -155,23 +163,39 @@
     {#if root.kind === "group" || root.kind === "list"}
         <!-- another root is another file, start at its first rows -->
         {#key root.id}
-            <EntryRows container={root} {openIds} {selectedId} {onSelect} onConvert={convert} {onEdit} />
+            <EntryRows
+                container={root}
+                shape={rootShape}
+                {openIds}
+                {selectedId}
+                {onSelect}
+                onConvert={convert}
+                {onEdit}
+            />
         {/key}
     {:else}
         {#snippet typeButton()}
             <TypeButton
                 id={`type-${root.id}`}
-                type={root.kind}
+                type={getFieldType(root, rootShape)}
                 rowLabel="Value"
                 isOpen={typeMenuAnchor !== null}
                 isTabStop
                 onclick={toggleTypeMenu}
             />
         {/snippet}
-        <ValueRow label="Value" isItem={false} value={root} isSelected={false} {onEdit} actions={typeButton} />
+        <ValueRow
+            label="Value"
+            isItem={false}
+            value={root}
+            textType={rootShape.textType}
+            isSelected={false}
+            {onEdit}
+            actions={typeButton}
+        />
         <Menu
             anchor={typeMenuAnchor}
-            groups={[buildTypeItems(root, (type) => convert(root, type))]}
+            groups={[buildTypeItems(root, rootShape, (type) => convert(root, rootShape, type))]}
             onClose={() => (typeMenuAnchor = null)}
         />
     {/if}

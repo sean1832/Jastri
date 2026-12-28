@@ -11,8 +11,9 @@ Terms are defined in [GLOSSARY.md](GLOSSARY.md).
 | Piece | File | Role |
 | --- | --- | --- |
 | Data | `content.json` | Plain JSON. The app adds no keys of its own. |
-| Templates | `.jastri/templates.json` | Templates, shared by every file in the project. Optional. |
-| Settings | `.jastri/schemas/content.schema.json` | Labels, rules, and item types of one data file. Optional. |
+| Sidecar | `content.json.jastri` | Templates, labels, rules, and item types of one data file. Optional. |
+
+From 0.2, a folder opened as a project keeps these in `.jastri/` instead.
 
 ## Versions
 
@@ -20,11 +21,11 @@ Versions read major, minor, patch, such as `0.1.0`.
 
 | Part | Goes up for |
 | --- | --- |
-| Major | A change that breaks existing `.jastri/` files. `1.0.0` is the first version with a stable format |
+| Major | A change that breaks existing sidecars or `.jastri/` files. `1.0.0` is the first version with a stable format |
 | Minor | New features |
 | Patch | Fixes only |
 
-Before `1.0.0`, a minor version may also change the format of `.jastri/` files.
+Before `1.0.0`, a minor version may also change the format of these files.
 
 ## 0.1: one file
 
@@ -51,12 +52,17 @@ Before `1.0.0`, a minor version may also change the format of `.jastri/` files.
 
 ### 3. Field types
 
-- [ ] Text, single line and multiline.
+- [x] Text.
+- [ ] Text types, listed under Text in the menu:
+  - [x] Multiline.
+  - [x] Date and time, either or both, stored in ISO 8601 form.
+  - [x] UTC offset of a date and time, picked from a list.
+  - [x] Picker for the time.
+  - [x] Colour, stored as hex or RGB text.
+  - [ ] Choice, from a list of options.
 - [ ] Number, with min and max.
+  - [ ] Slider for a number with both a min and a max, turned on in the settings form.
 - [x] Boolean.
-- [ ] Choice, from a list of options.
-- [ ] Date.
-- [ ] Colour, stored as a hex string.
 - [x] Null.
 - [x] Group.
 - [ ] List, of any type, one type, or a template. Lists of lists included.
@@ -65,7 +71,7 @@ Before `1.0.0`, a minor version may also change the format of `.jastri/` files.
 
 - [x] Whole file on one page, with groups and lists that open in place.
 - [ ] Pinned headings that show where the user is.
-- [ ] Table for a list whose items hold single values.
+- [ ] Table for a list whose items hold primitive values.
 - [ ] Own scroll area for a long list.
 
 ### 5. Templates
@@ -78,19 +84,19 @@ Before `1.0.0`, a minor version may also change the format of `.jastri/` files.
 
 ### 6. Settings and checks
 
+- [ ] Settings form of a field, opened from the row menu.
 - [ ] Side panel that follows the selected field.
 - [ ] Label, description, required, options, min, max, and layout.
 - [ ] Message beside the field, and a list of all problems.
 - [ ] Lock structure.
 - [ ] Leave out a blank value that a template remembers.
 
-### 7. Project folder
+### 7. Sidecar
 
-- [ ] Find the nearest `.jastri/` folder above the file.
-- [ ] Ask where to create it, the first time there is something to keep.
-- [ ] Share templates between the files of a project.
-- [ ] Read and write schema files. Keep keywords the app does not use.
-- [ ] Reconnect settings after a data file has moved.
+- [ ] Read the sidecar of a file on open and reload.
+- [ ] Write it on save. Ask first when there is none yet.
+- [ ] Keep keywords the app does not use.
+- [ ] Write a sidecar for the new file on Save As.
 
 ### 8. Finding things
 
@@ -108,6 +114,8 @@ Before `1.0.0`, a minor version may also change the format of `.jastri/` files.
 ## 0.2: many files
 
 - Open a folder as a workspace, with a file tree.
+- Keep the settings of a folder in `.jastri/`, and offer to move its sidecars there.
+- Share templates between the files of a folder.
 - Several open files in tabs.
 - Search and replace across files, with a preview, as in VS Code.
 - Select several fields and edit them together.
@@ -121,13 +129,13 @@ Before `1.0.0`, a minor version may also change the format of `.jastri/` files.
 - Show what changed since the last Git commit.
 - Compare two files and list missing keys, such as two translations.
 - Custom layout, with the standard form as the default.
-- Settings screen, with a choice of where schema files go: `.jastri/`, beside the data, or not at all.
+- Settings screen, with a choice of where settings go: a sidecar, `.jastri/`, or not at all.
 - Image, video, and audio fields, stored as a path or link. Preview for local files.
 - Embed an image as Base64.
 - File path field, picked by dialog.
 - Update relative paths on Save As to another folder.
 - Open older encodings by choice.
-- Date and time field.
+- Other formats for dates and times, set in the settings form.
 - Text length and pattern checks.
 - Reorder by dragging.
 - User themes.
@@ -148,5 +156,5 @@ Before `1.0.0`, a minor version may also change the format of `.jastri/` files.
 2. Document: JSON reader and writer, edits, undo.
 3. Files: open, save, encodings, recent files, start screen.
 4. Form: rows, groups, lists, add menu, long lists.
-5. Templates, settings panel, and project folder.
+5. Sidecar, settings form, and templates.
 6. Problems, search and replace, JSON view, and lock.

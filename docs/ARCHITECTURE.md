@@ -44,7 +44,6 @@ Rust reads and writes text. It never parses the JSON.
 | `read_text_file` | Return the text, encoding, and stamp of a file |
 | `write_text_file` | Write text safely, return the new stamp |
 | `read_stamp` | Return the stamp of a file, to spot outside changes |
-| `find_project_folder` | Return the nearest folder above a file that holds `.jastri/`, or nothing |
 
 - A stamp is the modified time and the size of a file.
 - Every command takes the path it works on. Rust remembers no current file.
@@ -69,7 +68,7 @@ A document is one immutable record. An edit returns a new document and shares ev
 
 ```ts
 interface JastriDocument {
-  readonly root: JsonValue;
+  readonly root: JsonValue;        // and the text around it
   readonly rootShape: Shape;
   readonly templates: readonly Template[];
   readonly isLocked: boolean;
@@ -81,17 +80,19 @@ interface JastriDocument {
 - A group holds its fields in file order.
 - A value, field, or item read from a file holds its original text and the text around it: spaces, line breaks, and comments.
 - An edit is a function in `document/`: document in, new document out.
+- A shape belongs to the keys that lead to its field. A rename moves it, a duplicate copies it, and it goes when the field is removed or changes to another type of JSON. Moving and typing leave it alone.
 - A component redraws only when the value it received is a different record.
 
 ### Blank values
 
-A blank value is a missing key where a template remembers the field, and `null` where nothing does.
+A blank value is a missing key where a template remembers the field, and `""` or `null` where nothing does.
 
 | The user clears | Result |
 | --- | --- |
-| Text | `""` |
-| Any other single value, in an item that follows a template | The key is removed. The form still shows the empty field |
-| Any other single value, elsewhere | `null` |
+| Text or Multiline | `""` |
+| Any other primitive value, in an item that follows a template | The key is removed. The form still shows the empty field |
+| Any other text type, elsewhere | `""`, so the value stays a text |
+| Any other primitive value, elsewhere | `null` |
 
 - This happens on the edit, not on save. The JSON view always matches what will be saved.
 - Filling the field again puts the key back in template order.
@@ -127,7 +128,7 @@ JSON has no comments, but some programs allow them in their files.
 
 - It is passed to components as a prop. There is no global current file.
 - A new file has no path until its first save.
-- A file is unsaved while its document is not the one last read or written. Undoing back to that one clears the mark.
+- A file is unsaved while its data or settings are not the ones last read or written. Undoing back to that one clears the mark.
 - Closing the file or the window, or opening another, asks first when the file is unsaved.
 - When another program changed the file, a notice offers to reload it. A save then asks before it overwrites.
 - When the file was moved or deleted, a save puts it back.
@@ -139,41 +140,56 @@ JSON has no comments, but some programs allow them in their files.
 - A list whose item type is a template follows it. Labels, settings, and checks come from the template and reach every item.
 - A new item is a copy of the template, with its default values. A field with no default starts blank.
 - Changing a template never changes existing values.
-- A single value that an item lacks shows as an empty field. A group or list that it lacks is offered.
+- A primitive value that an item lacks shows as an empty field. A structured value that it lacks is offered.
 - An item may hold extra fields. They are marked, not refused.
 - Dropping a template into a group copies it. The copy has no link back.
 - Settings belong to a shape. A field inside an item of any type has no shape, so its settings need a template first.
+- A text type is such a setting. Where there is no shape, the menu shows the text types turned off, with the note "Needs a template".
 
-## Project folder
+## Sidecar
 
-Templates and settings are saved in `.jastri/`, away from the data. A program that loads every JSON file in a data folder then never loads them as data.
+Templates and settings of a file are saved in a sidecar, a second file beside it. The data file stays plain JSON.
+
+```
+data/
+  menu.json
+  menu.json.jastri     templates and settings of menu.json
+```
+
+- The name does not end in `.json`. A program that loads every JSON file in a folder then never loads it as data.
+- The first save that has templates or settings to keep asks one short question: "Save field types in menu.json.jastri?" The answers are Cancel, Don't save, and Save.
+- After "Don't save", Jastri does not ask again until the file closes.
+- With nothing to keep, Jastri asks nothing and creates nothing. With a sidecar already there, it saves without asking.
+- A file with changed settings is unsaved, unless the user chose not to save them.
+- A sidecar that cannot be read never stops the data from opening. A notice says so, and Jastri asks before it replaces the sidecar.
+- Save As writes a sidecar beside the new file.
+- A data file moved or renamed outside Jastri needs its sidecar moved with it.
+- The sidecar is safe to commit. Personal data, such as recent files, stays in the settings folder of the app.
+
+### Project folder, from 0.2
+
+Opening a folder makes it a project. Its settings go into `.jastri/` in that folder, and its files share templates. Jastri never creates `.jastri/` for a single file.
 
 ```
 my-site/
   .jastri/
-    templates.json             templates, shared by every file in the project
+    templates.json                templates, shared by every file in the project
     schemas/
-      data/menu.schema.json    settings of data/menu.json
+      data/menu.json.jastri       settings of data/menu.json
   data/
     menu.json
 ```
 
-- Jastri looks for `.jastri/` in the folder of the file, then in each parent. The nearest one wins.
-- The first save that has templates or settings to keep asks where to create the folder. The folder of the data file is the default.
-- The user may choose not to keep them. Jastri says they are lost when the file closes, and does not ask again until then.
-- With nothing to keep, Jastri asks nothing and creates nothing.
+- A folder that holds sidecars offers to move them into `.jastri/`.
 - A changed template does not rewrite other files. They show the change when they are next opened.
-- Save As copies the settings to the new path. In another project, it also copies the templates the file uses.
-- A data file moved or renamed outside Jastri loses its settings until the user reconnects it.
-- The folder is safe to commit. Personal data, such as recent files, stays in the settings folder of the app.
 
 ## Schema files
 
-Both kinds of file in `.jastri/` use a subset of JSON Schema 2020-12, so other tools can read them.
+A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other tools can read it. The files in `.jastri/` are too.
 
 | Jastri | JSON Schema |
 | --- | --- |
-| Template | `$defs` in `templates.json` |
+| Template | `$defs` |
 | Template name | `title` |
 | Item type | `items`, with `$ref` for a template |
 | Label | `title` |
@@ -181,9 +197,8 @@ Both kinds of file in `.jastri/` use a subset of JSON Schema 2020-12, so other t
 | Default value | `default` |
 | Options of a Choice | `enum` |
 | Min, Max | `minimum`, `maximum` |
-| Date | `format: date` |
 | Required | key in `required`, and `minLength: 1` for text |
-| Multiline, Colour | `x-input: multiline`, `x-input: color` |
+| Multiline, Date and time, Colour | `x-input: multiline`, `x-input: date-time`, `x-input: color` |
 | Item title | `x-title: true` |
 | One heading per item | `x-layout: items` |
 | Lock | `x-locked: true` |
@@ -210,11 +225,48 @@ Three things grow, so each is a plain list with one entry per thing. Everything 
 ### Field types
 
 ```ts
-{ name: "date", label: "Date", icon: CalendarIcon, kind: "text", shape: { format: "date" }, Box: DateBox, settings: ["required"] }
+{ type: "dateTime", label: "Date and time", icon: CalendarClockIcon, kind: "text", textType: "dateTime", Box: DateTimeBox, settings: ["required"] }
 ```
 
-- The add menu, the form, and the settings panel read this list.
+- The add menu, the form, and the settings form read this list.
 - A new field type is one entry and one box component.
+- `kind` is what the file holds. The shape tells apart field types of the same kind.
+
+| Values | Kinds | Text types |
+| --- | --- | --- |
+| Primitive | Text | Multiline, Date and time, Colour, Choice |
+| Primitive | Number, Boolean, Null | |
+| Structured | Group, List | |
+
+- A change between Text and a text type, or between two text types, changes the shape and never the text. It loses no data, so it does not ask.
+- A text that does not fit its text type, such as `red` for a Date and time, is kept as it is. A note below the box says so, such as "Not a date or time".
+
+A Date and time holds a date, a time, or both, in ISO 8601 form. The text alone tells which:
+
+| Filled in | Saved as |
+| --- | --- |
+| Date | `2026-12-28` |
+| Time | `14:30:00` |
+| Both | `2026-12-28T14:30:00+11:00` |
+| Neither | `""` |
+
+- Each part is a button until the user adds it, then a box. An empty box turns back into its button when the user leaves it.
+- JSON Schema has a format for each of the three and none for all, so Jastri uses its own keyword.
+- A date and time together take the UTC offset that the computer has on that date. It follows daylight saving when the date changes. A time alone takes none.
+- Any other offset in the file stays through a change, and so does the lack of one.
+- A list inside the time box shows the offset and changes it. The time on the clock stays, so the text then means another moment.
+
+A Colour holds text in hex or RGB form:
+
+| Form | Opaque | With an opacity |
+| --- | --- | --- |
+| Hex | `#3994bc` | `#3994bc80` |
+| RGB with commas | `rgb(57, 148, 188)` | `rgba(57, 148, 188, 0.5)` |
+| RGB with spaces | `rgb(57 148 188)` | `rgb(57 148 188 / 0.5)` |
+
+- The picker keeps the form in the file, and the case of its hex letters. A new colour is hex.
+- The picker shows numbers for RGB or HSB. This choice does not change the form.
+- Any other text stays as typed, such as `red`. A note says that it is not a hex or RGB colour.
 
 ### Commands
 
@@ -232,33 +284,35 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 ## Form
 
 - The whole file is one page. Groups and lists open in place.
-- A box changes the document on every key. A number box keeps the last valid number until the typed text is one.
+- A box changes the document on every key. A number, date, or time box keeps the last valid value until the typed text is one.
 - One guide line marks each open level. Width lost per level stays small, and no level draws a box.
 - An open heading stays at the top while its content scrolls. It shows its parents once they are out of view.
 - Every Add button opens a menu of field types. The chosen field appears in place, ready to name or fill.
+- Every menu of types lists the text types under Text. A click or Enter on Text picks Text. Hovering or the right arrow opens the text types.
 - A new number starts at 0. A null there would lose the type the user picked.
 - Adding a field and naming it is one undo step. Escape on the first name takes the field back.
 - Enter in the last item of a list adds another of its type. Enter in a new item with nothing typed takes it back and ends the run.
 - Adding an item and filling it in is one undo step.
 - Pasted JSON takes the indentation of the file. Its comments are left out.
-- A single value or a group that becomes a list is kept as its first item.
+- A primitive value or a group that becomes a list is kept as its first item.
 - A type change that loses data has a red note in the menu, and asks first. Undo brings the data back.
 - Every field and item shows the icon of its type. A click on it opens the list of types.
 - A null shows as plain text. Enter or the right arrow on its row opens the same list.
 - The rows of a group or list share one row menu and one menu of types, so a long list stays quick to draw.
 - A list puts its item type, or the type of its last item, first in its Add menu.
-- A list whose template holds only single values shows as a table.
+- A list whose template holds only primitive values shows as a table.
 - A long list scrolls in its own area, with its Add button below.
 - Only the first part of a very long list is drawn, until the user asks for more.
 - A click anywhere in a row selects it. The row stays selected and takes the row shortcuts until another row or an Add button is.
-- The up and down arrows move the selection through the rows and Add buttons on screen. Enter or Space opens or closes a group or list, and goes into the box of a single value.
+- The up and down arrows move the selection through the rows and Add buttons on screen. Enter or Space opens or closes a group or list, and goes into the box of a primitive value.
 - On a selected row, left goes to the name and right to the content. Escape leaves either box for the row.
 - Del removes the selected row and selects the next one. It does not ask, since undo brings the row back.
-- The side panel follows the selected field and never takes the focus.
+- The settings of a field open from the row menu, as a small form below the row.
+- The side panel follows the selected field and never takes the focus. It shows the same settings form.
 
 ## Look
 
-- Bits UI supplies the behaviour of menus, dialogs, and tooltips: keyboard, focus, and position.
+- Bits UI supplies the behaviour of menus, dialogs, tooltips, drop-down lists, and the calendar: keyboard, focus, and position.
 - Tailwind supplies the style. `src/app.css` holds the theme: colours, sizes, and fonts.
 - Theme colours are named by role, with the names shadcn uses: `background`, `foreground`, `muted`, `border`, `primary`, `destructive`, `sidebar`.
 - Theme colours are CSS variables. A theme or one area can set them again.
@@ -286,7 +340,7 @@ Tauri draws with the browser of each system: Edge on Windows, WebKit on macOS an
 | Feature | What it needs |
 | --- | --- |
 | Tabs | A list of open files in `window/`, and one shared copy of the templates of a project |
-| Folder | Tabs, a Rust command that lists a folder, and a file tree |
+| Folder | Tabs, a Rust command that lists a folder, a file tree, and settings in `.jastri/` |
 | Folder as a table | A folder, and a table that takes each row from a different file |
 | Batch edit across files | A folder, and one undo step that covers several open files |
 | File watcher | A Rust watcher that reports a changed path. The stamp still guards each write |
@@ -296,7 +350,7 @@ Tauri draws with the browser of each system: Edge on Windows, WebKit on macOS an
 | Custom layout | A file in `.jastri/` that says what is shown and where. It never changes the data or its order |
 | Image, video, audio | One field type each, and read access to the folder of the data file |
 | Base64 image | A row command, and a Rust command that encodes a file |
-| Schema file beside the data | A setting that picks `.jastri/`, beside the data, or not at all, and a rule for when both exist |
+| Choice of where settings go | A setting that picks a sidecar, `.jastri/`, or neither, and a rule for when both exist |
 | Older encodings | A choice of encoding when opening |
 | Web previews | Web access as a setting, off by default |
 

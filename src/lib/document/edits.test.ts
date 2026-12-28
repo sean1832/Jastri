@@ -1,88 +1,131 @@
 import { expect, test } from "vitest";
-import { addField, addItem, findParent, moveEntry, removeEntry, renameField, replaceValue } from "./edits";
+import { buildDocument } from "./document";
+import type { JastriDocument } from "./document";
+import {
+    addField,
+    addItem,
+    copyShape,
+    findParent,
+    moveEntry,
+    removeEntry,
+    renameField,
+    replaceValue,
+    retypeValue,
+    setTextType,
+} from "./edits";
+import type { Edit } from "./edits";
 import { readJson, writeJson } from "./json";
-import { buildId } from "./value";
+import { buildId, copyValue } from "./value";
 import type { JsonValue } from "./value";
 
 const SHOP = '{\n  // in dollars\n  "price": 1.0, // with tax\n  "stock": 3,\n  "tags": ["a", "b", "c"]\n}\n';
 
 test("replaces a value and keeps its id", () => {
-    const file = readJson(SHOP);
-    const price = findValue(file.root, "price");
-    const root = replaceValue(file.root, price.id, buildNumber("2.50"));
-    expect(findValue(root, "price").id).toBe(price.id);
-    expect(writeJson({ ...file, root })).toBe(SHOP.replace("1.0", "2.50"));
+    const shop = readDocument(SHOP);
+    const price = findValue(shop.root, "price");
+    const edited = replaceValue(shop, price.id, buildNumber("2.50"));
+    expect(findValue(edited.root, "price").id).toBe(price.id);
+    expect(writeJson(edited)).toBe(SHOP.replace("1.0", "2.50"));
 });
 
 test("shares every part that did not change", () => {
-    const { root } = readJson(SHOP);
-    const edited = replaceValue(root, findValue(root, "price").id, buildNumber("2"));
-    expect(edited).not.toBe(root);
-    expect(findValue(edited, "tags")).toBe(findValue(root, "tags"));
+    const shop = readDocument(SHOP);
+    const edited = replaceValue(shop, findValue(shop.root, "price").id, buildNumber("2"));
+    expect(edited.root).not.toBe(shop.root);
+    expect(findValue(edited.root, "tags")).toBe(findValue(shop.root, "tags"));
 });
 
-test("leaves the old root as it was", () => {
-    const file = readJson(SHOP);
-    removeEntry(file.root, findValue(file.root, "price").id);
-    expect(writeJson(file)).toBe(SHOP);
+test("leaves the old document as it was", () => {
+    const shop = readDocument(SHOP);
+    removeEntry(shop, findValue(shop.root, "price").id);
+    expect(writeJson(shop)).toBe(SHOP);
 });
 
 test("renames a field and keeps its place and comments", () => {
-    expect(editFile(SHOP, (root) => renameField(root, findValue(root, "price").id, "cost"))).toBe(
+    expect(editFile(SHOP, (document) => renameField(document, findValue(document.root, "price").id, "cost"))).toBe(
         SHOP.replace("price", "cost"),
     );
 });
 
 test("renames a field back to the exact key of the file", () => {
     const text = '{ "caf\\u00e9": 1 }';
-    const { root } = readJson(text);
-    if (root.kind !== "group") {
+    const cafe = readDocument(text);
+    if (cafe.root.kind !== "group") {
         throw new Error("Text must hold a group.");
     }
-    const { key, keySource, value } = root.fields[0];
-    const back = (renamed: JsonValue) => renameField(renamed, value.id, key, keySource);
-    expect(writeJson({ ...readJson(text), root: back(renameField(root, value.id, "bar")) })).toBe(text);
+    const { key, keySource, value } = cafe.root.fields[0];
+    const renamed = renameField(cafe, value.id, "bar");
+    expect(writeJson(renameField(renamed, value.id, key, keySource))).toBe(text);
 });
 
 test("removes a field with its comments", () => {
-    expect(editFile(SHOP, (root) => removeEntry(root, findValue(root, "price").id))).toBe(
+    expect(editFile(SHOP, (document) => removeEntry(document, findValue(document.root, "price").id))).toBe(
         '{\n  "stock": 3,\n  "tags": ["a", "b", "c"]\n}\n',
     );
 });
 
 test("moves a field with its comments", () => {
-    expect(editFile(SHOP, (root) => moveEntry(root, findValue(root, "price").id, 1))).toBe(
+    expect(editFile(SHOP, (document) => moveEntry(document, findValue(document.root, "price").id, 1))).toBe(
         '{\n  "stock": 3,\n  // in dollars\n  "price": 1.0, // with tax\n  "tags": ["a", "b", "c"]\n}\n',
     );
 });
 
 test("adds a field at an index", () => {
-    expect(editFile('{\n  "a": 1\n}', (root) => addField(root, root.id, 0, "new", buildNumber("0")))).toBe(
-        '{\n  "new": 0,\n  "a": 1\n}',
-    );
+    expect(
+        editFile('{\n  "a": 1\n}', (document) => addField(document, document.root.id, 0, "new", buildNumber("0"))),
+    ).toBe('{\n  "new": 0,\n  "a": 1\n}');
 });
 
 test.each([
-    ["adds an item in front", (root: JsonValue) => addItem(root, root.id, 0, buildNumber("0")), "[0, 1, 2, 3]"],
-    ["adds an item at the end", (root: JsonValue) => addItem(root, root.id, 3, buildNumber("4")), "[1, 2, 3, 4]"],
-    ["removes the first item", (root: JsonValue) => removeEntry(root, findItem(root, 0).id), "[2, 3]"],
-    ["removes the last item", (root: JsonValue) => removeEntry(root, findItem(root, 2).id), "[1, 2]"],
-    ["moves the last item to the front", (root: JsonValue) => moveEntry(root, findItem(root, 2).id, 0), "[3, 1, 2]"],
-    ["moves the first item to the end", (root: JsonValue) => moveEntry(root, findItem(root, 0).id, 2), "[2, 3, 1]"],
+    [
+        "adds an item in front",
+        (document: JastriDocument) => addItem(document, document.root.id, 0, buildNumber("0")),
+        "[0, 1, 2, 3]",
+    ],
+    [
+        "adds an item at the end",
+        (document: JastriDocument) => addItem(document, document.root.id, 3, buildNumber("4")),
+        "[1, 2, 3, 4]",
+    ],
+    [
+        "removes the first item",
+        (document: JastriDocument) => removeEntry(document, findItem(document.root, 0).id),
+        "[2, 3]",
+    ],
+    [
+        "removes the last item",
+        (document: JastriDocument) => removeEntry(document, findItem(document.root, 2).id),
+        "[1, 2]",
+    ],
+    [
+        "moves the last item to the front",
+        (document: JastriDocument) => moveEntry(document, findItem(document.root, 2).id, 0),
+        "[3, 1, 2]",
+    ],
+    [
+        "moves the first item to the end",
+        (document: JastriDocument) => moveEntry(document, findItem(document.root, 0).id, 2),
+        "[2, 3, 1]",
+    ],
 ])("%s and keeps the spaces even", (_name, edit, expected) => {
     expect(editFile("[1, 2, 3]", edit)).toBe(expected);
 });
 
 test("closes up a group once its last field is removed", () => {
-    expect(editFile('{\n  "a": 1\n}\n', (root) => removeEntry(root, findValue(root, "a").id))).toBe("{}\n");
+    expect(editFile('{\n  "a": 1\n}\n', (document) => removeEntry(document, findValue(document.root, "a").id))).toBe(
+        "{}\n",
+    );
 });
 
-test("returns the same root when there is nothing to change", () => {
-    const { root } = readJson(SHOP);
+test("returns the same document when there is nothing to change", () => {
+    const shop = readDocument(SHOP);
+    const priceId = findValue(shop.root, "price").id;
     const missingId = buildId();
-    expect(moveEntry(root, findValue(root, "price").id, 0)).toBe(root);
-    expect(removeEntry(root, missingId)).toBe(root);
-    expect(replaceValue(root, missingId, buildNumber("1"))).toBe(root);
+    expect(moveEntry(shop, priceId, 0)).toBe(shop);
+    expect(removeEntry(shop, missingId)).toBe(shop);
+    expect(replaceValue(shop, missingId, buildNumber("1"))).toBe(shop);
+    expect(setTextType(shop, priceId, undefined)).toBe(shop);
+    expect(copyShape(shop, priceId, findValue(shop.root, "stock").id)).toBe(shop);
 });
 
 test("finds the group or list that holds a value", () => {
@@ -92,9 +135,96 @@ test("finds the group or list that holds a value", () => {
     expect(findParent(root, root.id)).toBeUndefined();
 });
 
-function editFile(text: string, edit: (root: JsonValue) => JsonValue): string {
-    const file = readJson(text);
-    return writeJson({ ...file, root: edit(file.root) });
+// ============ settings ============
+
+const EVENT = '{ "day": "2026-12-28", "note": "hi", "venue": { "opened": "1999-01-02" }, "dates": ["2026-12-28"] }';
+const DATE = { textType: "dateTime" };
+
+test("changes a text type and leaves the text", () => {
+    const event = readDocument(EVENT);
+    const edited = setTextType(event, findValue(event.root, "day").id, "dateTime");
+    expect(edited.rootShape).toEqual({ fields: new Map([["day", DATE]]) });
+    expect(edited.root).toBe(event.root);
+});
+
+test("holds no shape once a text is plain again", () => {
+    const event = readDatedEvent();
+    const venue = findValue(event.root, "venue");
+    const edited = setTextType(event, findValue(venue, "opened").id, undefined);
+    expect(edited.rootShape).toEqual({ fields: new Map([["day", DATE]]) });
+});
+
+test("gives a text inside a list no text type", () => {
+    const event = readDocument(EVENT);
+    expect(setTextType(event, findItem(findValue(event.root, "dates"), 0).id, "dateTime")).toBe(event);
+});
+
+test("gives a text that is the whole file a text type", () => {
+    const text = readDocument('"2026-12-28"');
+    expect(setTextType(text, text.root.id, "dateTime").rootShape).toEqual(DATE);
+});
+
+test("keeps the settings while a value is typed or moved", () => {
+    const event = readDatedEvent();
+    const { id } = findValue(event.root, "day");
+    expect(replaceValue(event, id, { kind: "text", id, text: "" }).rootShape).toBe(event.rootShape);
+    expect(moveEntry(event, id, 2).rootShape).toBe(event.rootShape);
+});
+
+test("renames a group with the settings of its fields", () => {
+    const event = readDatedEvent();
+    const edited = renameField(event, findValue(event.root, "venue").id, "place");
+    expect(edited.rootShape).toEqual({
+        fields: new Map<string, unknown>([
+            ["day", DATE],
+            ["place", { fields: new Map([["opened", DATE]]) }],
+        ]),
+    });
+});
+
+test("removes a field with its settings", () => {
+    const event = readDatedEvent();
+    const edited = removeEntry(event, findValue(event.root, "venue").id);
+    expect(edited.rootShape).toEqual({ fields: new Map([["day", DATE]]) });
+});
+
+test("keeps the settings of a repeated key until the last field with it is removed", () => {
+    const repeated = readDocument('{ "day": "a", "day": "b" }');
+    const [first, second] = repeated.root.kind === "group" ? repeated.root.fields : [];
+    const dated = setTextType(repeated, first.value.id, "dateTime");
+    const once = removeEntry(dated, first.value.id);
+    expect(once.rootShape).toEqual({ fields: new Map([["day", DATE]]) });
+    expect(removeEntry(once, second.value.id).rootShape).toEqual({ fields: new Map() });
+});
+
+test("drops the settings when the type changes", () => {
+    const event = readDatedEvent();
+    const edited = retypeValue(event, findValue(event.root, "venue").id, buildNumber("0"));
+    expect(findValue(edited.root, "venue").kind).toBe("number");
+    expect(edited.rootShape).toEqual({ fields: new Map([["day", DATE]]) });
+});
+
+test("copies the settings to a duplicate", () => {
+    const event = readDatedEvent();
+    const venue = findValue(event.root, "venue");
+    const copy = copyValue(venue);
+    const edited = copyShape(addField(event, event.root.id, 3, "venue2", copy), venue.id, copy.id);
+    expect(edited.rootShape.fields?.get("venue2")).toEqual({ fields: new Map([["opened", DATE]]) });
+});
+
+// day and venue.opened are dates
+function readDatedEvent(): JastriDocument {
+    const event = readDocument(EVENT);
+    const dated = setTextType(event, findValue(event.root, "day").id, "dateTime");
+    return setTextType(dated, findValue(findValue(event.root, "venue"), "opened").id, "dateTime");
+}
+
+function readDocument(text: string): JastriDocument {
+    return buildDocument(readJson(text));
+}
+
+function editFile(text: string, edit: Edit): string {
+    return writeJson(edit(readDocument(text)));
 }
 
 function findValue(group: JsonValue, key: string): JsonValue {

@@ -24,7 +24,7 @@
 
     function runEdit(edit: Edit, visit?: number): void {
         const stop = import.meta.env.MODE !== "production" ? startTimer("edit document") : null;
-        file.edit(edit(file.json.root), visit);
+        file.edit(edit(file.document), visit);
         stop?.();
     }
 </script>
@@ -118,7 +118,8 @@
 
     <main class="flex-1 overflow-auto">
         <Form
-            root={file.json.root}
+            root={file.document.root}
+            rootShape={file.document.rootShape}
             openIds={file.openIds}
             selectedId={file.selectedId}
             onSelect={(id) => (file.selectedId = id)}

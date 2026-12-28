@@ -1,15 +1,16 @@
 import { expect, test } from "vitest";
+import { buildDocument } from "./document";
 import { addItem, replaceValue } from "./edits";
 import { readJson, writeJson } from "./json";
 import { buildId, copyValue, indentGroup } from "./value";
 import type { JsonValue } from "./value";
 
 test("leaves the original as it was when its copy is edited", () => {
-    const file = readJson('[{"a": 1}]');
-    const copy = copyValue(findOnlyValue(file.root));
-    const added = addItem(file.root, file.root.id, 1, copy);
-    const root = replaceValue(added, findOnlyValue(copy).id, { kind: "number", id: buildId(), text: "9" });
-    expect(writeJson({ ...file, root })).toBe('[{"a": 1}, {"a": 9}]');
+    const document = buildDocument(readJson('[{"a": 1}]'));
+    const copy = copyValue(findOnlyValue(document.root));
+    const added = addItem(document, document.root.id, 1, copy);
+    const edited = replaceValue(added, findOnlyValue(copy).id, { kind: "number", id: buildId(), text: "9" });
+    expect(writeJson(edited)).toBe('[{"a": 1}, {"a": 9}]');
 });
 
 test("indents a copy for the level it is added to", () => {
@@ -54,21 +55,19 @@ test("keeps a group that becomes an item on one line", () => {
 
 // puts the group in the only field of the root into a list
 function wrapOnlyField(text: string): string {
-    const file = readJson(text);
-    const group = findOnlyValue(file.root);
+    const document = buildDocument(readJson(text));
+    const group = findOnlyValue(document.root);
     if (group.kind !== "group") {
         throw new Error("The only field must hold a group.");
     }
     const item = { value: { ...indentGroup(group), id: buildId() } };
-    const root = replaceValue(file.root, group.id, { kind: "list", id: buildId(), items: [item] });
-    return writeJson({ ...file, root });
+    return writeJson(replaceValue(document, group.id, { kind: "list", id: buildId(), items: [item] }));
 }
 
 // adds a copy of the found value to the end of the root list
 function addCopy(text: string, find: (root: JsonValue) => JsonValue): string {
-    const file = readJson(text);
-    const root = addItem(file.root, file.root.id, 1, copyValue(find(file.root)));
-    return writeJson({ ...file, root });
+    const document = buildDocument(readJson(text));
+    return writeJson(addItem(document, document.root.id, 1, copyValue(find(document.root))));
 }
 
 function findOnlyValue(container: JsonValue): JsonValue {

@@ -3,11 +3,13 @@
     import { tick } from "svelte";
     import Button from "../controls/Button.svelte";
     import Select from "../controls/Select.svelte";
-    import { changeParts, completeTime, isTimeStart, joinDateTime, splitDateTime } from "./date-time-text";
-    import DateBox from "./DateBox.svelte";
+    import { changeParts, completeDate, completeTime, joinDateTime, splitDateTime } from "./date-time-text";
+    import { isDateStart, isTimeStart } from "./date-time-text";
+    import DateCalendar from "./DateCalendar.svelte";
     import DateTimePartBox from "./DateTimePartBox.svelte";
     import { buildOffsetItems, fromOffsetValue, toOffsetValue } from "./offset-items";
     import TextBox from "./TextBox.svelte";
+    import TimePicker from "./TimePicker.svelte";
 
     interface Props {
         /** Id of the first box, or of the first button without a box. */
@@ -21,7 +23,10 @@
 
     let { id, label, text, onInput }: Props = $props();
 
-    let dateBox = $state<DateBox>();
+    let dateBox = $state<DateTimePartBox>();
+    let timeBox = $state<DateTimePartBox>();
+    let calendar = $state<DateCalendar>();
+    let timePicker = $state<TimePicker>();
     // a box in use stays while it is empty
     let isDateInUse = $state(false);
     let isTimeInUse = $state(false);
@@ -70,7 +75,7 @@
     async function addTime(): Promise<void> {
         isTimeInUse = true;
         await tick();
-        document.getElementById(timeId)?.focus();
+        timeBox?.open();
     }
 
     async function removeDate(): Promise<void> {
@@ -132,15 +137,27 @@
 {:else}
     <div role="group" aria-label={label} class="flex min-w-0 flex-wrap items-start gap-1.5">
         {#if hasDateBox}
-            <DateBox
+            <DateTimePartBox
                 bind:this={dateBox}
                 id={dateId}
                 {label}
+                part="date"
+                class="w-50"
                 text={parts.date}
+                placeholder="YYYY-MM-DD"
+                message="Date must be a day that exists, such as 2026-12-28."
+                complete={completeDate}
+                isStart={isDateStart}
                 onInput={(date) => change({ date })}
                 onRemove={removeDate}
                 onUseChange={(isInUse) => (isDateInUse = isInUse)}
-            />
+                pickerClass="w-50"
+                onPickerFocus={() => calendar?.focusDay()}
+            >
+                {#snippet picker(leave)}
+                    <DateCalendar bind:this={calendar} label={`Date for ${label}`} text={parts.date} onPick={leave} />
+                {/snippet}
+            </DateTimePartBox>
         {:else}
             <Button id={dateId} class="h-7" aria-label={`Add a date to ${label}`} onclick={addDate}>
                 <PlusIcon />
@@ -149,20 +166,33 @@
         {/if}
         {#if hasTimeBox}
             <DateTimePartBox
+                bind:this={timeBox}
                 id={timeId}
-                label={`${label}, time`}
+                {label}
+                part="time"
                 class={parts.offset === null ? "w-36" : "w-56"}
                 text={parts.time}
                 placeholder="hh:mm:ss"
                 message="Time must be from 00:00 to 23:59, such as 14:30."
-                removeLabel="Remove the time"
                 complete={completeTime}
                 isStart={isTimeStart}
                 onInput={(time) => change({ time })}
                 onRemove={removeTime}
                 onUseChange={(isInUse) => (isTimeInUse = isInUse)}
                 controls={offsetList}
-            />
+                pickerClass="w-36"
+                onPickerFocus={() => timePicker?.focusHour()}
+            >
+                {#snippet picker(leave)}
+                    <!-- stays open, since a time takes more than one pick -->
+                    <TimePicker
+                        bind:this={timePicker}
+                        text={parts.time}
+                        onPick={(time) => change({ time })}
+                        onDone={() => leave()}
+                    />
+                {/snippet}
+            </DateTimePartBox>
         {:else}
             <Button id={timeId} class="h-7" aria-label={`Add a time to ${label}`} onclick={addTime}>
                 <PlusIcon />

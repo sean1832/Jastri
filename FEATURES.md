@@ -56,7 +56,7 @@ Before `1.0.0`, a minor version may also change the format of `.jastri/` files.
   - [x] Multiline.
   - [x] Date and time, either or both, stored in ISO 8601 form.
   - [x] UTC offset of a date and time, picked from a list.
-  - [ ] Picker for the time.
+  - [x] Picker for the time.
   - [ ] Colour, stored as a hex string.
   - [ ] Choice, from a list of options.
 - [ ] Number, with min and max.

@@ -6,7 +6,7 @@
     import ShapesIcon from "@lucide/svelte/icons/shapes";
     import Trash2Icon from "@lucide/svelte/icons/trash-2";
     import Menu from "../controls/Menu.svelte";
-    import type { MenuItem, Submenu } from "../controls/Menu.svelte";
+    import type { MenuItem, Submenu } from "../controls/MenuEntries.svelte";
     import type { Shape } from "../document/shape";
     import type { JsonValue } from "../document/value";
     import type { FieldType } from "./field-types";

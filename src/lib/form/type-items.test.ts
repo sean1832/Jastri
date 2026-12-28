@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import type { MenuItem, Submenu } from "../controls/Menu.svelte";
+import type { MenuItem, Submenu } from "../controls/MenuEntries.svelte";
 import { readJson } from "../document/json";
 import { EMPTY_SHAPE } from "../document/shape";
 import type { Shape } from "../document/shape";

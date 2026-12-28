@@ -1,4 +1,4 @@
-import type { MenuItem, Submenu } from "../controls/Menu.svelte";
+import type { MenuItem, Submenu } from "../controls/MenuEntries.svelte";
 import type { Shape } from "../document/shape";
 import type { GroupValue, JsonValue, ListValue } from "../document/value";
 import { FIELD_TYPES, convertValue, getFieldType } from "./field-types";

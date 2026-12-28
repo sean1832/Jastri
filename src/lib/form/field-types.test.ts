@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { buildDocument } from "../document/document";
 import { addField } from "../document/edits";
 import { readJson, writeJson } from "../document/json";
-import { FIELD_TYPES, buildFirstValue, convertValue, getFieldType } from "./field-types";
+import { FIELD_TYPES, buildFirstValue, buildTypeSettings, convertValue, getFieldType } from "./field-types";
 import type { FieldType } from "./field-types";
 
 test("starts every field type with a value of its kind", () => {
@@ -17,12 +17,20 @@ test("starts every field type with a value of its kind", () => {
         '{"a":""}',
         '{"a":""}',
         '{"a":""}',
+        '{"a":""}',
         '{"a":0}',
         '{"a":false}',
         '{"a":{}}',
         '{"a":[]}',
         '{"a":null}',
     ]);
+});
+
+test("starts a choice with its text as the first option", () => {
+    const { root } = readJson('"light"');
+    expect(buildTypeSettings("choice", root)).toEqual({ textType: "choice", options: ["light"] });
+    expect(buildTypeSettings("choice", buildFirstValue("choice"))).toEqual({ textType: "choice" });
+    expect(buildTypeSettings("text", root)).toEqual({});
 });
 
 test("takes a null with a limit for a cleared number", () => {

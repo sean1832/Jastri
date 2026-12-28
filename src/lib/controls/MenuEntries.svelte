@@ -11,6 +11,8 @@
         /** Short note on the right in red, such as a loss of data. */
         readonly warning?: string;
         readonly isDisabled?: boolean;
+        /** Whether a check mark shows, for one of several choices. Undefined for a plain action. */
+        readonly isChecked?: boolean;
         /** Whether the action loses data. */
         readonly isDestructive?: boolean;
         /** Runs once the menu is closed, so it can move the focus. */
@@ -41,6 +43,7 @@
 </script>
 
 <script lang="ts">
+    import CheckIcon from "@lucide/svelte/icons/check";
     import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
     import { DropdownMenu } from "bits-ui";
 
@@ -88,6 +91,18 @@
     {/if}
 {/snippet}
 
+{#snippet choiceEntry(item: MenuItem)}
+    <DropdownMenu.CheckboxItem
+        class={ENTRY_CLASS}
+        checked={item.isChecked}
+        disabled={item.isDisabled}
+        onSelect={() => onPick(item.onSelect)}
+    >
+        {@render labelAndNotes(item)}
+        <CheckIcon class={["text-muted-foreground size-4 shrink-0", !item.isChecked && "invisible"]} />
+    </DropdownMenu.CheckboxItem>
+{/snippet}
+
 {#snippet itemEntry(item: MenuItem)}
     <DropdownMenu.Item
         class={[ENTRY_CLASS, item.isDestructive && "text-destructive data-highlighted:text-destructive"]}
@@ -133,6 +148,8 @@
         {#each entries as entry, entryIndex (entryIndex)}
             {#if "groups" in entry}
                 {@render submenuEntry(entry)}
+            {:else if entry.isChecked !== undefined}
+                {@render choiceEntry(entry)}
             {:else}
                 {@render itemEntry(entry)}
             {/if}

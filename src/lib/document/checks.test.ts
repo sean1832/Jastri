@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { checkNumber } from "./checks";
+import { checkChoice, checkNumber } from "./checks";
 import { readJson } from "./json";
 import type { Shape } from "./shape";
 
@@ -31,4 +31,17 @@ test.each<[string, Shape | undefined]>([
     ["1e400", { isInteger: true }],
 ])("finds nothing wrong with %s for %o", (text, shape) => {
     expect(checkNumber(readJson(text).root, shape, "price")).toBeNull();
+});
+
+test("finds a choice that is none of its options", () => {
+    const theme: Shape = { textType: "choice", options: ["light", "dark"] };
+    const { root } = readJson('"Dark"');
+    expect(checkChoice(root, theme, "theme")).toEqual({ message: "theme must be one of its options." });
+    expect(checkChoice(root, { ...theme, textType: undefined }, "theme")).toBeNull();
+    expect(checkChoice(root, { textType: "choice" }, "theme")).toBeNull();
+});
+
+test.each(['"dark"', '""', "null", "5"])("finds nothing wrong with %s for a choice", (text) => {
+    const theme: Shape = { textType: "choice", options: ["light", "dark"] };
+    expect(checkChoice(readJson(text).root, theme, "theme")).toBeNull();
 });

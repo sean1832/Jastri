@@ -124,6 +124,35 @@ ${VERSION_LINE},
     expect(writeSchema(shape)).toBe(text);
 });
 
+test("reads and writes the options of a choice", () => {
+    const text = `{
+${VERSION_LINE},
+  "enum": [
+    "light",
+    "dark"
+  ],
+  "x-input": "choice"
+}
+`;
+    expect(readSchema(text)).toMatchObject({ textType: "choice", options: ["light", "dark"] });
+    expect(writeSchema(readSchema(text))).toBe(text);
+});
+
+test("takes options from another tool for a choice, unless something else is set", () => {
+    expect(readSchema('{ "enum": ["light"] }').textType).toBe("choice");
+    expect(readSchema('{ "enum": ["light"], "x-input": "color" }').textType).toBe("color");
+    expect(readSchema('{ "enum": ["light"], "x-input": "rating" }').textType).toBeUndefined();
+});
+
+test.each(['["light", 1]', "[]", '["two\\nlines"]', '"light"'])(
+    "keeps options it cannot show, such as %s",
+    (options) => {
+        const shape = readSchema(`{ "enum": ${options} }`);
+        expect(shape.options).toBeUndefined();
+        expect(shape.otherKeywords).toHaveLength(1);
+    },
+);
+
 test("reads and writes the limit to integers", () => {
     const text = `{\n${VERSION_LINE},\n  "multipleOf": 1\n}\n`;
     expect(readSchema(text).isInteger).toBe(true);

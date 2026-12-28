@@ -1,7 +1,7 @@
 import type { Field } from "./value";
 
 /** Every text type. */
-export const TEXT_TYPES = ["multiline", "dateTime", "color"] as const;
+export const TEXT_TYPES = ["multiline", "dateTime", "color", "choice"] as const;
 
 /** A field type derived from Text. The file holds plain text for each of them. */
 export type TextType = (typeof TEXT_TYPES)[number];
@@ -10,6 +10,8 @@ export type TextType = (typeof TEXT_TYPES)[number];
 export interface Shape {
     /** Undefined for plain text. Has no effect while the place holds something other than a text. */
     readonly textType?: TextType;
+    /** Texts that a choice offers, at least one. Undefined for none. */
+    readonly options?: readonly string[];
     /** Smallest number the place takes, as written in a schema file. Undefined for no limit. */
     readonly minimum?: string;
     /** Largest number the place takes, as written in a schema file. Undefined for no limit. */

@@ -16,7 +16,7 @@
     import { buildLabel, buildSummary } from "./entry-labels";
     import EntryRows from "./EntryRows.svelte"; // groups and lists nest
     import { buildNewName } from "./field-name";
-    import { buildFirstValue, getFieldType, getFieldTypeLook } from "./field-types";
+    import { buildFirstValue, buildTypeSettings, getFieldType } from "./field-types";
     import type { FieldType } from "./field-types";
     import NameBox from "./NameBox.svelte";
     import { findRowCommand } from "./row-shortcuts";
@@ -37,8 +37,8 @@
         /** Id of the value in the selected row. Null when no row is selected. */
         selectedId: number | null;
         onSelect: (id: number) => void;
-        /** Receives a value, its settings, and the type picked for it. */
-        onConvert: (value: JsonValue, shape: Shape | undefined, type: FieldType) => void;
+        /** Receives a value, its settings, the type picked for it, and a function that opens its settings form. */
+        onConvert: (value: JsonValue, shape: Shape | undefined, type: FieldType, onOpenSettings: () => void) => void;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
     }
@@ -91,7 +91,7 @@
         }
         const entry = entries[typeMenuIndex];
         const entryShape = findEntryShape(entry);
-        return buildTypeItems(entry.value, entryShape, (type) => onConvert(entry.value, entryShape, type));
+        return buildTypeItems(entry.value, entryShape, (type) => convert(entry, type));
     });
 
     function findIndex(id: number): number {
@@ -116,6 +116,10 @@
 
     function isNullRow(value: JsonValue): boolean {
         return findEntryType(entries[findIndex(value.id)]) === "null";
+    }
+
+    function convert(entry: Entry, type: FieldType): void {
+        onConvert(entry.value, findEntryShape(entry), type, () => openSettings(entry.value.id));
     }
 
     // place in the group or list, from the place on screen
@@ -154,12 +158,15 @@
             return;
         }
         await focusNewValue(newValue);
+        const entry = entries[findIndex(id)];
+        if (findEntryType(entry) === "choice" && findEntryShape(entry)?.options === undefined) {
+            openSettings(id); // nothing to choose from yet
+        }
     }
 
     function add(type: FieldType): void {
         const value = buildFirstValue(type);
-        const { textType } = getFieldTypeLook(type);
-        append(value, false, (document) => changeSettings(document, value.id, { textType }));
+        append(value, false, (document) => changeSettings(document, value.id, buildTypeSettings(type, value)));
     }
 
     function append(value: JsonValue, isFilled: boolean, setSettings?: Edit): void {
@@ -600,6 +607,7 @@
                 shape={findEntryShape(entry)}
                 isSelected={selectedId === entry.value.id}
                 {onEdit}
+                onOpenSettings={() => openSettings(entry.value.id)}
                 addVisit={isList && newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
                 nameBox={isList ? undefined : nameBox}
                 actions={rowButtons}
@@ -625,7 +633,7 @@
         isLast={menuIndex === entries.length - 1}
         onClose={() => (menuAnchor = null)}
         onRename={() => void openName(entries[menuIndex].value.id)}
-        onConvert={(type) => onConvert(entries[menuIndex].value, findEntryShape(entries[menuIndex]), type)}
+        onConvert={(type) => convert(entries[menuIndex], type)}
         onOpenSettings={() => openSettings(entries[menuIndex].value.id)}
         onDuplicate={() => duplicate(menuIndex)}
         onMove={(step) => moveFromMenu(menuIndex, step)}

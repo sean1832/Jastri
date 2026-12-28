@@ -56,13 +56,13 @@ Before `1.0.0`, a minor version may also change the format of these files.
 ### 3. Field types
 
 - [x] Text.
-- [ ] Text types, listed under Text in the menu:
+- [x] Text types, listed under Text in the menu:
   - [x] Multiline.
   - [x] Date and time, either or both, stored in ISO 8601 form.
   - [x] UTC offset of a date and time, picked from a list.
   - [x] Picker for the time.
   - [x] Colour, stored as hex or RGB text.
-  - [ ] Choice, from a list of options.
+  - [x] Choice, from a list of options.
 - [x] Number, with min and max.
   - [x] Integers only, turned on in the settings form.
   - [x] Slider for a number with both a min and a max, turned on in the settings form.

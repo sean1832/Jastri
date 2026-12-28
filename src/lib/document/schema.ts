@@ -2,7 +2,7 @@ import { readJson, writeJson } from "./json";
 import { TEXT_TYPES, isEmptyShape } from "./shape";
 import type { Shape, TextType } from "./shape";
 import { buildId, copyValue } from "./value";
-import type { Field, GroupValue, JsonValue, NumberValue, TextValue } from "./value";
+import type { Field, GroupValue, JsonValue, ListValue, NumberValue, TextValue } from "./value";
 
 // JSON Schema 2020-12, https://json-schema.org/draft/2020-12/json-schema-core
 const SCHEMA_VERSION = "https://json-schema.org/draft/2020-12/schema";
@@ -17,6 +17,7 @@ const TEXT_TYPE_NAMES: Readonly<Record<TextType, string>> = {
     multiline: "multiline",
     dateTime: "date-time",
     color: "color",
+    choice: "choice",
 };
 
 /** JSON that is not a schema file, with the part to fix in the message. */
@@ -56,6 +57,7 @@ export function writeSchema(rootShape: Shape): string {
 
 function readShape(schema: JsonValue, subject: string): Shape {
     let textType: TextType | undefined;
+    let options: readonly string[] | undefined;
     let minimum: string | undefined;
     let maximum: string | undefined;
     let isInteger: boolean | undefined;
@@ -75,6 +77,10 @@ function readShape(schema: JsonValue, subject: string): Shape {
                 textType = findTextType(value);
                 isSlider = value.kind === "text" && value.text === SLIDER_NAME ? true : undefined;
                 isRead = textType !== undefined || isSlider !== undefined;
+                break;
+            case "enum":
+                options = findOptions(value);
+                isRead = options !== undefined;
                 break;
             case "minimum":
                 minimum = numberText;
@@ -99,7 +105,12 @@ function readShape(schema: JsonValue, subject: string): Shape {
             otherKeywords.push({ key, value: copyValue(value) });
         }
     }
-    return { textType, minimum, maximum, isInteger, isSlider, step, fields, otherKeywords };
+    // from another tool, which knows no "x-input"
+    const hasInput = isSlider === true || otherKeywords.some(({ key }) => key === INPUT_KEYWORD);
+    if (options !== undefined && textType === undefined && !hasInput) {
+        textType = "choice";
+    }
+    return { textType, options, minimum, maximum, isInteger, isSlider, step, fields, otherKeywords };
 }
 
 function readFieldShapes(properties: JsonValue): ReadonlyMap<string, Shape> {
@@ -127,6 +138,21 @@ function findTextType(value: JsonValue): TextType | undefined {
     return TEXT_TYPES.find((textType) => TEXT_TYPE_NAMES[textType] === value.text);
 }
 
+// undefined for a list that Jastri cannot show, the settings form holds one option per line
+function findOptions(value: JsonValue): readonly string[] | undefined {
+    if (value.kind !== "list" || value.items.length === 0) {
+        return undefined;
+    }
+    const options: string[] = [];
+    for (const { value: option } of value.items) {
+        if (option.kind !== "text" || /[\r\n]/.test(option.text)) {
+            return undefined;
+        }
+        options.push(option.text);
+    }
+    return options;
+}
+
 function isSchemaVersion({ key, value }: Field): boolean {
     return key === "$schema" && value.kind === "text" && value.text === SCHEMA_VERSION;
 }
@@ -136,8 +162,11 @@ function isSchemaVersion({ key, value }: Field): boolean {
 // ==========================
 
 function buildSchema({ fields, otherKeywords = [], ...shape }: Shape): GroupValue {
-    const { textType, minimum, maximum, isInteger, isSlider, step } = shape;
+    const { textType, options, minimum, maximum, isInteger, isSlider, step } = shape;
     const settings: Field[] = [];
+    if (options !== undefined) {
+        settings.push({ key: "enum", value: buildTextList(options) });
+    }
     if (minimum !== undefined) {
         settings.push({ key: "minimum", value: buildNumber(minimum) });
     }
@@ -168,6 +197,11 @@ function buildSchema({ fields, otherKeywords = [], ...shape }: Shape): GroupValu
 
 function buildGroup(fields: readonly Field[]): GroupValue {
     return { kind: "group", id: buildId(), fields };
+}
+
+function buildTextList(texts: readonly string[]): ListValue {
+    const items = texts.map((text) => ({ value: buildText(text) }));
+    return { kind: "list", id: buildId(), items };
 }
 
 function buildNumber(text: string): NumberValue {

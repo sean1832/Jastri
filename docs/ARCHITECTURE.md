@@ -235,7 +235,7 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 | Slider | `x-input: slider` |
 | Step | `x-step` |
 | Required | key in `required`, and `minLength: 1` for text |
-| Multiline, Date and time, Colour | `x-input: multiline`, `x-input: date-time`, `x-input: color` |
+| Multiline, Date and time, Colour, Choice | `x-input: multiline`, `x-input: date-time`, `x-input: color`, `x-input: choice` |
 | Item title | `x-title: true` |
 | One heading per item | `x-layout: items` |
 | Lock | `x-locked: true` |
@@ -310,6 +310,13 @@ A Colour holds text in hex or RGB form:
 - The picker keeps the form in the file, and the case of its hex letters. A new colour is hex.
 - The picker shows numbers for RGB or HSB. This choice does not change the form.
 - Any other text stays as typed, such as `red`. A message says that it is not a hex or RGB colour.
+
+A Choice holds one of its options, each a text:
+
+- The settings form holds the options, one per line. It opens when a field becomes a Choice, and from the list itself.
+- A text becomes the first option when its field becomes a Choice. The options go when the field takes another type.
+- A text that is none of the options is kept as it is. A message says so. A blank text is no problem.
+- An `enum` of texts without an `x-input` is a Choice too, as another tool may have written it. One that holds anything else is kept and not used.
 
 ### Commands
 

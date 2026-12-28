@@ -49,6 +49,24 @@ export function checkNumber(value: JsonValue, shape: Shape | undefined, label: s
 }
 
 /**
+ * Problem of a choice whose text is none of its options.
+ *
+ * @param value - Value to check.
+ * @param shape - Settings of its place, undefined inside a list.
+ * @param label - Name of the value, for the message.
+ * @returns Problem, null for an option, for a blank text, for a choice without options, and for any other value.
+ */
+export function checkChoice(value: JsonValue, shape: Shape | undefined, label: string): Problem | null {
+    if (value.kind !== "text" || shape?.textType !== "choice" || shape.options === undefined) {
+        return null;
+    }
+    if (value.text === "" || shape.options.includes(value.text)) {
+        return null;
+    }
+    return { message: `${label} must be one of its options.` };
+}
+
+/**
  * Limits that a number can reach. Where only integers fit, a limit such as 9.5 moves inwards to 9.
  *
  * @param settings - Settings of the number.

@@ -1,6 +1,7 @@
 import BracesIcon from "@lucide/svelte/icons/braces";
 import BracketsIcon from "@lucide/svelte/icons/brackets";
 import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
+import CircleDotIcon from "@lucide/svelte/icons/circle-dot";
 import CircleSlashIcon from "@lucide/svelte/icons/circle-slash";
 import HashIcon from "@lucide/svelte/icons/hash";
 import PaletteIcon from "@lucide/svelte/icons/palette";
@@ -12,6 +13,7 @@ import { isNumberText } from "../document/json";
 import type { Settings, Shape, TextType } from "../document/shape";
 import { buildId, indentGroup } from "../document/value";
 import type { JsonValue } from "../document/value";
+import { readOptions } from "./options-text";
 
 /** What the user picks when adding a value. */
 export type FieldType = JsonValue["kind"] | TextType;
@@ -38,6 +40,7 @@ export const FIELD_TYPES: readonly FieldTypeLook[] = [
     { type: "multiline", label: "Multiline", icon: TextAlignStartIcon, kind: "text", textType: "multiline" },
     { type: "dateTime", label: "Date and time", icon: CalendarClockIcon, kind: "text", textType: "dateTime" },
     { type: "color", label: "Colour", icon: PaletteIcon, kind: "text", textType: "color" },
+    { type: "choice", label: "Choice", icon: CircleDotIcon, kind: "text", textType: "choice", settings: ["options"] },
     {
         type: "number",
         label: "Number",
@@ -109,6 +112,21 @@ export function buildFirstValue(type: FieldType): JsonValue {
         default:
             return kind satisfies never;
     }
+}
+
+/**
+ * Settings that make a value show as a field type.
+ *
+ * @param type - Field type to show.
+ * @param value - Value of that type. Its text becomes the first option of a choice.
+ * @returns Settings to change. A type that is not a choice has no options.
+ */
+export function buildTypeSettings(type: FieldType, value: JsonValue): Settings {
+    const { textType } = getFieldTypeLook(type);
+    if (type !== "choice" || value.kind !== "text") {
+        return { textType, options: undefined };
+    }
+    return { textType, options: readOptions(value.text) };
 }
 
 /**

@@ -10,9 +10,10 @@
     import type { JsonValue } from "../document/value";
     import { buildSummary } from "./entry-labels";
     import EntryRows from "./EntryRows.svelte";
-    import { buildFirstValue, convertValue, getFieldType, getFieldTypeLook } from "./field-types";
+    import { buildFirstValue, buildTypeSettings, convertValue, getFieldType, getFieldTypeLook } from "./field-types";
     import type { FieldType } from "./field-types";
     import { findRowCommand } from "./row-shortcuts";
+    import SettingsForm from "./SettingsForm.svelte";
     import { buildTypeItems } from "./type-items";
     import TypeButton from "./TypeButton.svelte";
     import ValueRow from "./ValueRow.svelte";
@@ -38,13 +39,15 @@
 
     let form: HTMLElement;
     let question = $state.raw<Question | null>(null);
-    let typeMenuAnchor = $state.raw<HTMLElement | null>(null); // for a root that is a primitive value
+    // for a root that is a primitive value
+    let typeMenuAnchor = $state.raw<HTMLElement | null>(null);
+    let settingsAnchor = $state.raw<HTMLElement | null>(null);
 
     // asks first when the change loses data
-    function convert(value: JsonValue, shape: Shape | undefined, type: FieldType): void {
+    function convert(value: JsonValue, shape: Shape | undefined, type: FieldType, onOpenSettings: () => void): void {
         const newValue = convertValue(value, type);
         if (newValue !== null) {
-            void replace(value, newValue, type);
+            void replace(value, newValue, type, onOpenSettings);
             return;
         }
         const isContainer = value.kind === "group" || value.kind === "list";
@@ -59,23 +62,30 @@
                     void focusFirst(`row-${value.id}`, `value-${value.id}`);
                     return;
                 }
-                void replace(value, buildFirstValue(type), type);
+                void replace(value, buildFirstValue(type), type, onOpenSettings);
             },
         };
     }
 
-    async function replace(value: JsonValue, newValue: JsonValue, type: FieldType): Promise<void> {
+    async function replace(
+        value: JsonValue,
+        newValue: JsonValue,
+        type: FieldType,
+        onOpenSettings: () => void,
+    ): Promise<void> {
         const { id } = value;
         if (newValue.kind === "group" || newValue.kind === "list") {
             openIds.add(id);
         }
-        const { textType } = getFieldTypeLook(type);
         onEdit((document) => {
             const retyped = newValue === value ? document : retypeValue(document, id, newValue);
-            return changeSettings(retyped, id, { textType });
+            return changeSettings(retyped, id, buildTypeSettings(type, newValue));
         });
         // a null has no box, a root has no heading and no row
         await focusFirst(`value-${id}`, `heading-${id}`, `row-${id}`, `add-${id}`, `type-${id}`);
+        if (type === "choice") {
+            onOpenSettings(); // for its options
+        }
     }
 
     // first element on screen among the ids, with its text selected as Tab does
@@ -87,6 +97,10 @@
         if (element instanceof HTMLInputElement) {
             element.select();
         }
+    }
+
+    function openRootSettings(): void {
+        settingsAnchor = document.getElementById(`type-${root.id}`);
     }
 
     function toggleTypeMenu(): void {
@@ -192,13 +206,26 @@
             shape={rootShape}
             isSelected={false}
             {onEdit}
+            onOpenSettings={openRootSettings}
             actions={typeButton}
         />
         <Menu
             anchor={typeMenuAnchor}
-            groups={[buildTypeItems(root, rootShape, (type) => convert(root, rootShape, type))]}
+            groups={[buildTypeItems(root, rootShape, (type) => convert(root, rootShape, type, openRootSettings))]}
             onClose={() => (typeMenuAnchor = null)}
         />
+        {#if settingsAnchor !== null}
+            <SettingsForm
+                anchor={settingsAnchor}
+                valueId={root.id}
+                label="Value"
+                type={getFieldType(root, rootShape)}
+                shape={rootShape}
+                {onEdit}
+                onEscape={() => void focusFirst(`value-${root.id}`)}
+                onClose={() => (settingsAnchor = null)}
+            />
+        {/if}
     {/if}
 </div>
 

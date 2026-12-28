@@ -7,6 +7,7 @@
     import { getFieldTypeLook } from "./field-types";
     import type { FieldType, SettingName } from "./field-types";
     import NumberBox from "./NumberBox.svelte";
+    import OptionsBox from "./OptionsBox.svelte";
     import { findSliderRange } from "./slider-range";
     import { buildVisit } from "./visit";
 
@@ -27,6 +28,7 @@
     }
 
     const LABELS: Readonly<Record<SettingName, string>> = {
+        options: "Options, one per line",
         minimum: "Min",
         maximum: "Max",
         isInteger: "Integer only",
@@ -105,7 +107,16 @@
             onfocusin={() => (visit = buildVisit())}
         >
             {#each settings as name (name)}
-                {#if name === "minimum"}
+                {#if name === "options"}
+                    <div class="col-span-2 grid w-64 gap-1">
+                        <label for={`settings-${valueId}-${name}`}>{LABELS[name]}</label>
+                        <OptionsBox
+                            id={`settings-${valueId}-${name}`}
+                            options={shape.options}
+                            onInput={(options) => change({ options }, visit)}
+                        />
+                    </div>
+                {:else if name === "minimum"}
                     {@render numberSetting(name, "None", isCrossed ? "Min must not be more than Max." : null)}
                 {:else if name === "maximum"}
                     {@render numberSetting(name, "None", isCrossed ? "Max must not be less than Min." : null)}

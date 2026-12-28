@@ -60,6 +60,7 @@ Before `1.0.0`, a minor version may also change the format of `.jastri/` files.
   - [x] Colour, stored as hex or RGB text.
   - [ ] Choice, from a list of options.
 - [ ] Number, with min and max.
+  - [ ] Slider for a number with both a min and a max, turned on in the settings form.
 - [x] Boolean.
 - [x] Null.
 - [x] Group.
@@ -82,6 +83,7 @@ Before `1.0.0`, a minor version may also change the format of `.jastri/` files.
 
 ### 6. Settings and checks
 
+- [ ] Settings form of a field, opened from the row menu.
 - [ ] Side panel that follows the selected field.
 - [ ] Label, description, required, options, min, max, and layout.
 - [ ] Message beside the field, and a list of all problems.
@@ -131,7 +133,7 @@ Before `1.0.0`, a minor version may also change the format of `.jastri/` files.
 - File path field, picked by dialog.
 - Update relative paths on Save As to another folder.
 - Open older encodings by choice.
-- Other formats for dates and times, set in the side panel.
+- Other formats for dates and times, set in the settings form.
 - Text length and pattern checks.
 - Reorder by dragging.
 - User themes.
@@ -152,5 +154,5 @@ Before `1.0.0`, a minor version may also change the format of `.jastri/` files.
 2. Document: JSON reader and writer, edits, undo.
 3. Files: open, save, encodings, recent files, start screen.
 4. Form: rows, groups, lists, add menu, long lists.
-5. Templates, settings panel, and project folder.
+5. Project folder, settings form, and templates.
 6. Problems, search and replace, JSON view, and lock.

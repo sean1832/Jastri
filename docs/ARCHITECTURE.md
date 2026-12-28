@@ -215,7 +215,7 @@ Three things grow, so each is a plain list with one entry per thing. Everything 
 { type: "dateTime", label: "Date and time", icon: CalendarClockIcon, kind: "text", textType: "dateTime", Box: DateTimeBox, settings: ["required"] }
 ```
 
-- The add menu, the form, and the settings panel read this list.
+- The add menu, the form, and the settings form read this list.
 - A new field type is one entry and one box component.
 - `kind` is what the file holds. The shape tells apart field types of the same kind.
 
@@ -294,7 +294,8 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - The up and down arrows move the selection through the rows and Add buttons on screen. Enter or Space opens or closes a group or list, and goes into the box of a primitive value.
 - On a selected row, left goes to the name and right to the content. Escape leaves either box for the row.
 - Del removes the selected row and selects the next one. It does not ask, since undo brings the row back.
-- The side panel follows the selected field and never takes the focus.
+- The settings of a field open from the row menu, as a small form below the row.
+- The side panel follows the selected field and never takes the focus. It shows the same settings form.
 
 ## Look
 

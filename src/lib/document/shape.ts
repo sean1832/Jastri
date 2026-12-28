@@ -1,5 +1,10 @@
+import type { Field } from "./value";
+
+/** Every text type. */
+export const TEXT_TYPES = ["multiline", "dateTime", "color"] as const;
+
 /** A field type derived from Text. The file holds plain text for each of them. */
-export type TextType = "multiline" | "dateTime" | "color";
+export type TextType = (typeof TEXT_TYPES)[number];
 
 /** The settings of one place in the data. */
 export interface Shape {
@@ -7,6 +12,8 @@ export interface Shape {
     readonly textType?: TextType;
     /** Shapes of the fields inside, by key. A field without settings has none. */
     readonly fields?: ReadonlyMap<string, Shape>;
+    /** Keywords of the schema file that Jastri does not use. They are kept and written back. */
+    readonly otherKeywords?: readonly Field[];
 }
 
 /** Shape of a place without settings. */
@@ -42,7 +49,7 @@ export function replaceShape(rootShape: Shape, keys: readonly string[], newShape
     const [key, ...innerKeys] = keys;
     const inner = replaceShape(rootShape.fields?.get(key) ?? EMPTY_SHAPE, innerKeys, newShape);
     const fields = new Map(rootShape.fields);
-    if (isEmpty(inner)) {
+    if (isEmptyShape(inner)) {
         fields.delete(key);
     } else {
         fields.set(key, inner);
@@ -50,6 +57,14 @@ export function replaceShape(rootShape: Shape, keys: readonly string[], newShape
     return { ...rootShape, fields };
 }
 
-function isEmpty(shape: Shape): boolean {
-    return shape.textType === undefined && (shape.fields === undefined || shape.fields.size === 0);
+/**
+ * Whether a shape holds no settings.
+ *
+ * @param shape - Shape to look at.
+ * @returns True without a text type, shapes of fields, and other keywords.
+ */
+export function isEmptyShape({ textType, fields, otherKeywords }: Shape): boolean {
+    const hasFields = fields !== undefined && fields.size > 0;
+    const hasOtherKeywords = otherKeywords !== undefined && otherKeywords.length > 0;
+    return textType === undefined && !hasFields && !hasOtherKeywords;
 }

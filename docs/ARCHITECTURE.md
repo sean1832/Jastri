@@ -206,8 +206,12 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 - A template keeps its `$defs` key when renamed, so references from other files still work.
 - A list whose template is gone takes any type, and the form says so.
 - A schema file is written only when it changed. The data file is written last.
-- `document/schema.ts` turns schema files into shapes. Nothing else knows JSON Schema.
+- `document/schema.ts` turns schema files into shapes and back. Nothing else knows JSON Schema.
+- Jastri writes every schema file in the same layout, without comments. A small change then gives a small difference in Git.
+- Jastri writes no `type`, because a field may hold any type of JSON.
 - Keywords outside the table are ignored and kept. The form names them in one notice.
+- A kept keyword belongs to its shape, so it follows a rename and goes when the field is removed.
+- An `x-input` that Jastri does not know, such as one from a newer version, is kept until the user picks a text type.
 - The lock prevents mistakes. It is not security.
 
 ## Checks

@@ -3,6 +3,7 @@
     "target": "esnext",
     "module": "esnext",
     "moduleResolution": "bundler",
+    "allowArbitraryExtensions": true,
     "lib": ["esnext", "dom", "dom.iterable"],
     "types": ["vite/client", "svelte"],
     "strict": true,

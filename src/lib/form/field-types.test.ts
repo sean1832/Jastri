@@ -26,6 +26,7 @@ test.each<[string, FieldType, string]>([
     ["0", "boolean", "false"],
     ["null", "group", "{}"],
     ["{}", "list", "[]"],
+    ['{ "a": 1 }', "list", '[\n  { "a": 1 }\n]'],
     ["[]", "null", "null"],
 ])("converts %s to a %s", (text, type, expected) => {
     expect(convertText(text, type)).toBe(expected);
@@ -37,7 +38,7 @@ test.each<[string, FieldType]>([
     ["1", "boolean"],
     ["true", "null"],
     ['"red"', "group"],
-    ['{ "a": 1 }', "list"],
+    ['{ "a": 1 }', "text"],
     ["[1]", "text"],
 ])("refuses to lose the data of %s as a %s", (text, type) => {
     expect(convertText(text, type)).toBeNull();

@@ -1,4 +1,4 @@
-import { readIndentation } from "./indentation";
+import { findIndentation, readIndentation } from "./indentation";
 import { buildId } from "./value";
 import type { BracketSpacing, Entry, EntrySpacing, Field, JsonValue } from "./value";
 
@@ -393,9 +393,4 @@ function endLine(restOfLine: string, next: string, lineEnding: string): string {
         return restOfLine + lineEnding;
     }
     return restOfLine;
-}
-
-// undefined when the text has no line break
-function findIndentation(before: string): string | undefined {
-    return /[\r\n]([ \t]*)[^\r\n]*$/.exec(before)?.[1];
 }

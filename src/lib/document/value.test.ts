@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { addItem, replaceValue } from "./edits";
 import { readJson, writeJson } from "./json";
-import { buildId, copyValue } from "./value";
+import { buildId, copyValue, indentGroup } from "./value";
 import type { JsonValue } from "./value";
 
 test("leaves the original as it was when its copy is edited", () => {
@@ -31,6 +31,38 @@ test("copies numbers and escapes as written, without comments", () => {
             '  {\n    "caf\\u00e9":1.0,\n    "b":"a\\/b"\n  }\n]',
     );
 });
+
+test("indents a group that becomes an item, with its comments", () => {
+    expect(
+        wrapOnlyField(
+            '{\n  "g": {\n    // tax\n    "a": 1, // old\n\n    "b" /* key */: [\n      2\n    ]\n    // end\n  }\n}',
+        ),
+    ).toBe(
+        '{\n  "g": [\n    {\n      // tax\n      "a": 1, // old\n\n      "b" /* key */: [\n        2\n      ]\n      // end\n    }\n  ]\n}',
+    );
+});
+
+test("indents a group with the tabs and line endings of its file", () => {
+    expect(wrapOnlyField('{\r\n\t"g": {\r\n\t\t"a": 1\r\n\t}\r\n}')).toBe(
+        '{\r\n\t"g": [\r\n\t\t{\r\n\t\t\t"a": 1\r\n\t\t}\r\n\t]\r\n}',
+    );
+});
+
+test("keeps a group that becomes an item on one line", () => {
+    expect(wrapOnlyField('{"g": {"a": 1}}')).toBe('{"g": [{"a": 1}]}');
+});
+
+// puts the group in the only field of the root into a list
+function wrapOnlyField(text: string): string {
+    const file = readJson(text);
+    const group = findOnlyValue(file.root);
+    if (group.kind !== "group") {
+        throw new Error("The only field must hold a group.");
+    }
+    const item = { value: { ...indentGroup(group), id: buildId() } };
+    const root = replaceValue(file.root, group.id, { kind: "list", id: buildId(), items: [item] });
+    return writeJson({ ...file, root });
+}
 
 // adds a copy of the found value to the end of the root list
 function addCopy(text: string, find: (root: JsonValue) => JsonValue): string {

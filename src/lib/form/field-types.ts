@@ -6,7 +6,7 @@ import ToggleLeftIcon from "@lucide/svelte/icons/toggle-left";
 import TypeIcon from "@lucide/svelte/icons/type";
 import type { Component } from "svelte";
 import { isNumberText } from "../document/json";
-import { buildId } from "../document/value";
+import { buildId, indentGroup } from "../document/value";
 import type { JsonValue } from "../document/value";
 
 /** What the user picks when adding a value. */
@@ -28,6 +28,21 @@ export const FIELD_TYPES: readonly FieldTypeLook[] = [
     { type: "list", label: "List", icon: BracketsIcon },
     { type: "null", label: "Null", icon: CircleSlashIcon },
 ];
+
+/**
+ * Look of one field type.
+ *
+ * @param type - Field type to look up.
+ * @returns Its entry in the list of field types.
+ * @throws Error for a type that is not in the list.
+ */
+export function getFieldTypeLook(type: FieldType): FieldTypeLook {
+    const look = FIELD_TYPES.find((entry) => entry.type === type);
+    if (look === undefined) {
+        throw new Error(`Field type must be in FIELD_TYPES: ${type}.`);
+    }
+    return look;
+}
 
 /**
  * First value of a new field or item.
@@ -75,6 +90,9 @@ export function convertValue(value: JsonValue, type: FieldType): JsonValue | nul
     }
     if (type === "list" && text !== null && text !== "") {
         return { kind: "list", id: buildId(), items: [{ value: { ...value, id: buildId() } }] };
+    }
+    if (type === "list" && value.kind === "group" && value.fields.length > 0) {
+        return { kind: "list", id: buildId(), items: [{ value: { ...indentGroup(value), id: buildId() } }] };
     }
     return isUnfilled(value) ? buildFirstValue(type) : null;
 }

@@ -8,6 +8,7 @@
     import Menu from "../controls/Menu.svelte";
     import type { MenuItem, Submenu } from "../controls/Menu.svelte";
     import type { JsonValue } from "../document/value";
+    import type { FieldType } from "./field-types";
     import { buildTypeItems } from "./type-items";
 
     interface Props {
@@ -20,8 +21,8 @@
         isLast: boolean;
         onClose: () => void;
         onRename: () => void;
-        /** Receives the value in its new type. */
-        onConvert: (newValue: JsonValue) => void;
+        /** Receives the picked type. */
+        onConvert: (type: FieldType) => void;
         onDuplicate: () => void;
         /** Receives -1 for up, 1 for down. */
         onMove: (step: -1 | 1) => void;

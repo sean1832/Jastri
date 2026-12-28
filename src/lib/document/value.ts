@@ -1,3 +1,5 @@
+import { findIndentation } from "./indentation";
+
 /** A string. */
 export interface TextValue {
     readonly kind: "text";
@@ -140,4 +142,80 @@ function isOneLine(entries: readonly Entry[], spacing: BracketSpacing | undefine
         gaps.push(entry.spacing?.before, entry.spacing?.beforeComma, entry.spacing?.afterComma);
     }
     return gaps.every((gap) => SPACES.test(gap ?? ""));
+}
+
+/**
+ * Group laid out one level deeper, ready to become an item where it stands.
+ *
+ * @param group - Group to indent.
+ * @returns Same data, ids, and comments. The same group when it is on one line.
+ */
+export function indentGroup(group: GroupValue): JsonValue {
+    const unit = findIndentationUnit(group);
+    if (unit === undefined) {
+        return group;
+    }
+    return indentLines(group, unit);
+}
+
+// how much deeper the fields are than the closing bracket
+function findIndentationUnit(group: GroupValue): string | undefined {
+    const outer = findIndentation(group.spacing?.beforeClosing ?? "");
+    const firstOnOwnLine = group.fields.find((field) => findIndentation(field.spacing?.before ?? "") !== undefined);
+    const inner = findIndentation(firstOnOwnLine?.spacing?.before ?? "");
+    if (outer === undefined || !inner?.startsWith(outer)) {
+        return undefined;
+    }
+    return inner.slice(outer.length);
+}
+
+function indentLines(value: JsonValue, unit: string): JsonValue {
+    switch (value.kind) {
+        case "text":
+        case "number":
+        case "boolean":
+        case "null":
+            return value;
+        case "group": {
+            const fields = value.fields.map((field) => ({
+                ...field,
+                colon: field.colon && indentText(field.colon, unit),
+                value: indentLines(field.value, unit),
+                spacing: indentEntrySpacing(field.spacing, unit),
+            }));
+            return { ...value, fields, spacing: indentBracketSpacing(value.spacing, unit) };
+        }
+        case "list": {
+            const items = value.items.map((item) => ({
+                value: indentLines(item.value, unit),
+                spacing: indentEntrySpacing(item.spacing, unit),
+            }));
+            return { ...value, items, spacing: indentBracketSpacing(value.spacing, unit) };
+        }
+        default:
+            return value satisfies never;
+    }
+}
+
+function indentEntrySpacing(spacing: EntrySpacing | undefined, unit: string): EntrySpacing | undefined {
+    if (spacing === undefined) {
+        return undefined;
+    }
+    return {
+        before: indentText(spacing.before, unit),
+        beforeComma: indentText(spacing.beforeComma, unit),
+        afterComma: spacing.afterComma,
+    };
+}
+
+function indentBracketSpacing(spacing: BracketSpacing | undefined, unit: string): BracketSpacing | undefined {
+    if (spacing === undefined) {
+        return undefined;
+    }
+    return { ...spacing, beforeClosing: indentText(spacing.beforeClosing, unit) };
+}
+
+// after every line break, but not on an empty line
+function indentText(text: string, unit: string): string {
+    return text.replace(/(?:\r\n|\r|\n)(?![\r\n])/g, (lineBreak) => lineBreak + unit);
 }

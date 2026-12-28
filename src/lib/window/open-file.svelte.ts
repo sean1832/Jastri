@@ -1,5 +1,5 @@
 import { SvelteSet } from "svelte/reactivity";
-import { FileError, readStamp, readTextFile, writeTextFile } from "../disk/text-file";
+import { FileError, readTextFile, writeTextFile } from "../disk/text-file";
 import type { Encoding, Stamp } from "../disk/text-file";
 import { buildDocument } from "../document/document";
 import type { JastriDocument } from "../document/document";
@@ -7,12 +7,15 @@ import { buildHistory, recordEdit, redo, undo } from "../document/history";
 import type { History } from "../document/history";
 import { readJson, writeJson } from "../document/json";
 import type { JsonFile } from "../document/json";
+import { writeSchema } from "../document/schema";
 import { isEmptyShape } from "../document/shape";
 import type { Shape } from "../document/shape";
 import type { JsonValue } from "../document/value";
+import { findOutsideChange } from "./outside-change";
+import type { OutsideChange } from "./outside-change";
 import { splitPath } from "./path-parts";
 import { startTimer } from "./profile";
-import { readSidecar, writeSidecar } from "./sidecar";
+import { buildSidecarPath, findSidecarChange, readSidecar, writeSidecar } from "./sidecar";
 import type { Sidecar } from "./sidecar";
 
 const OPEN_ENTRIES_MAX = 50;
@@ -23,9 +26,6 @@ export interface DiskPlace {
     readonly encoding: Encoding;
     readonly stamp: Stamp;
 }
-
-/** What another program did to a file since the last read or save. */
-export type OutsideChange = "changed" | "missing";
 
 /** Whether the settings go into a sidecar. Asked on the first save that has settings to keep. */
 export type SidecarChoice = "ask" | "save" | "skip";
@@ -39,6 +39,8 @@ export class OpenFile {
     place: DiskPlace | null;
     /** What is beside the file since the last open, reload, or save. */
     sidecar: Sidecar;
+    /** Null when the sidecar on disk is as Jastri left it. A sidecar that Save As found counts as changed. */
+    sidecarChange: OutsideChange | null = $state(null);
     /** Lasts until the file closes. */
     sidecarChoice: SidecarChoice = $state("ask");
     /** Null when the file on disk is as Jastri left it. */
@@ -81,6 +83,11 @@ export class OpenFile {
         return splitPath(this.place.path).name;
     }
 
+    /** Name of the sidecar to show on screen, whether it exists or not. */
+    get sidecarName(): string {
+        return splitPath(buildSidecarPath(this.place?.path ?? this.name)).name;
+    }
+
     /** Whether closing the file would lose changes. */
     get isUnsaved(): boolean {
         return this.isDataUnsaved || this.isSidecarUnsaved;
@@ -92,7 +99,7 @@ export class OpenFile {
             return false;
         }
         const { rootShape } = this.document;
-        if (this.sidecar.kind === "read") {
+        if (this.sidecar.kind === "read" && this.sidecarChange !== "missing") {
             return rootShape !== this.savedRootShape;
         }
         return !isEmptyShape(rootShape);
@@ -167,11 +174,11 @@ export class OpenFile {
     /**
      * Save the settings to the sidecar of the current place. Does nothing for a new file or with no settings to save.
      *
-     * @param isOverwriting - Whether to replace a sidecar that another program wrote.
+     * @param isOverwriting - Whether to replace any sidecar at the place, even when there are no settings to save.
      * @throws FileError when the sidecar cannot be written, or another program wrote it.
      */
     async saveSidecar(isOverwriting = false): Promise<void> {
-        if (this.place === null || !this.isSidecarUnsaved) {
+        if (this.place === null || (!this.isSidecarUnsaved && !isOverwriting)) {
             return;
         }
         const { rootShape } = this.document; // later edits stay unsaved
@@ -179,6 +186,8 @@ export class OpenFile {
         try {
             this.sidecar = await writeSidecar(this.place.path, rootShape, this.sidecar, isOverwriting);
             this.savedRootShape = rootShape;
+            this.sidecarChange = null;
+            this.sidecarChoice = "save";
         } finally {
             this.isSaving = false;
         }
@@ -207,17 +216,43 @@ export class OpenFile {
         this.openTopRows();
     }
 
+    /** Take the settings from the sidecar. The data stays, and so do the settings when it cannot be read. */
+    async reloadSidecar(): Promise<void> {
+        const place = this.place;
+        if (place === null) {
+            return;
+        }
+        const sidecar = await readSidecar(place.path);
+        if (place !== this.place || this.isSaving) {
+            return; // saved meanwhile
+        }
+        const rootShape = findRootShape(sidecar);
+        if (rootShape !== undefined) {
+            this.history = recordEdit(this.history, { ...this.document, rootShape });
+        }
+        this.takeSidecar(sidecar);
+    }
+
     /** Look for changes that another program made on disk. */
     async checkDisk(): Promise<void> {
         const place = this.place;
         if (place === null || this.isSaving) {
             return;
         }
-        const outsideChange = await findOutsideChange(place);
-        if (place !== this.place || this.isSaving) {
-            return; // saved or reloaded meanwhile, the answer is about the old file
+        const sidecar = this.sidecar;
+        const [outsideChange, sidecarChange] = await Promise.all([
+            findOutsideChange(place.path, place.stamp),
+            findSidecarChange(place.path, sidecar),
+        ]);
+        if (place !== this.place || sidecar !== this.sidecar || this.isSaving) {
+            return; // saved or reloaded meanwhile, the answer is about the old files
         }
         this.outsideChange = outsideChange;
+        if (sidecar.kind === "unreadable" && sidecarChange === "missing") {
+            this.takeSidecar({ kind: "missing" }); // nothing left to complain about
+            return;
+        }
+        this.sidecarChange = sidecarChange;
     }
 
     private get isDataUnsaved(): boolean {
@@ -226,6 +261,7 @@ export class OpenFile {
 
     private takeSidecar(sidecar: Sidecar): void {
         this.sidecar = sidecar;
+        this.sidecarChange = null;
         switch (sidecar.kind) {
             case "read":
                 this.savedRootShape = sidecar.rootShape;
@@ -240,6 +276,19 @@ export class OpenFile {
                 break;
             default:
                 sidecar satisfies never;
+        }
+    }
+
+    // Save As may replace a file that has a sidecar of its own
+    private meetSidecar(sidecar: Sidecar, rootShape: Shape): void {
+        const isSame = sidecar.kind === "read" && writeSchema(sidecar.rootShape) === writeSchema(rootShape);
+        if (isSame) {
+            this.takeSidecar({ ...sidecar, rootShape });
+            return;
+        }
+        this.takeSidecar({ kind: "missing" }); // the one of the old file stays with the old file
+        if (sidecar.kind !== "missing") {
+            this.sidecarChange = "changed";
         }
     }
 
@@ -272,7 +321,7 @@ export class OpenFile {
             stopWritingFile?.();
 
             if (path !== this.place?.path) {
-                this.sidecar = { kind: "missing" }; // the old one belongs to the old file
+                this.meetSidecar(await readSidecar(path), document.rootShape);
             }
             this.place = { path, encoding, stamp };
             this.savedRoot = document.root;
@@ -317,19 +366,4 @@ function findRootShape(sidecar: Sidecar): Shape | undefined {
         return undefined;
     }
     return sidecar.rootShape;
-}
-
-async function findOutsideChange(place: DiskPlace): Promise<OutsideChange | null> {
-    try {
-        const stamp = await readStamp(place.path);
-        const isSame =
-            stamp.modifiedMicroseconds === place.stamp.modifiedMicroseconds &&
-            stamp.sizeBytes === place.stamp.sizeBytes;
-        return isSame ? null : "changed";
-    } catch (error) {
-        if (error instanceof FileError && error.kind === "notFound") {
-            return "missing";
-        }
-        return null; // cannot tell, a save still checks
-    }
 }

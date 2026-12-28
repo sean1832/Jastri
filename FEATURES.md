@@ -98,7 +98,8 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] Read the sidecar of a file on open and reload.
 - [x] Write it on save. Ask first when there is none yet.
 - [x] Keep keywords the app does not use.
-- [ ] Write a sidecar for the new file on Save As.
+- [x] Write a sidecar for the new file on Save As.
+- [x] Notice a sidecar changed outside the app, and offer to reload it.
 
 ### 8. Finding things
 

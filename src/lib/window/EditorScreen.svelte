@@ -18,9 +18,11 @@
         onSaveAs: (file: OpenFile) => void;
         /** Take the content from disk. */
         onReload: (file: OpenFile) => void;
+        /** Take the settings from the sidecar. */
+        onReloadSidecar: (file: OpenFile) => void;
     }
 
-    let { file, errorMessage, onLeave, onSave, onSaveAs, onReload }: Props = $props();
+    let { file, errorMessage, onLeave, onSave, onSaveAs, onReload, onReloadSidecar }: Props = $props();
 
     function runEdit(edit: Edit, visit?: number): void {
         const stop = import.meta.env.MODE !== "production" ? startTimer("edit document") : null;
@@ -116,7 +118,22 @@
         </p>
     {/if}
 
-    {#if file.sidecar.kind === "unreadable"}
+    <!-- reloading a changed data file takes the sidecar too -->
+    {#if file.sidecarChange === "changed" && file.outsideChange !== "changed"}
+        <div role="status" class="bg-muted flex items-center gap-3 border-b px-4 py-1.5">
+            <p class="min-w-0 flex-1 wrap-anywhere">
+                {file.sidecarName} holds other field types.
+                {#if file.isSidecarUnsaved}
+                    Reloading replaces your unsaved ones.
+                {/if}
+            </p>
+            <Button onclick={() => onReloadSidecar(file)}>Reload</Button>
+        </div>
+    {:else if file.sidecarChange === "missing" && file.isSidecarUnsaved}
+        <p role="status" class="bg-muted border-b px-4 py-2 wrap-anywhere">
+            {file.sidecarName} was moved or deleted. Save to put it back.
+        </p>
+    {:else if file.sidecar.kind === "unreadable"}
         <p role="status" class="bg-muted border-b px-4 py-2 wrap-anywhere">
             Field types were not loaded. {file.sidecar.errorMessage}
         </p>

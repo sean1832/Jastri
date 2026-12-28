@@ -1,8 +1,10 @@
-import { FileError, readStamp, readTextFile, writeTextFile } from "../disk/text-file";
+import { FileError, readTextFile, writeTextFile } from "../disk/text-file";
 import type { Encoding, Stamp } from "../disk/text-file";
 import { readSchema, writeSchema } from "../document/schema";
 import type { Shape } from "../document/shape";
 import { buildOpenErrorMessage } from "./file-errors";
+import { findOutsideChange } from "./outside-change";
+import type { OutsideChange } from "./outside-change";
 
 /** What was found beside a data file. */
 export type Sidecar = ReadSidecar | MissingSidecar | UnreadableSidecar;
@@ -25,6 +27,8 @@ export interface UnreadableSidecar {
     readonly kind: "unreadable";
     /** Reason to show on screen. */
     readonly errorMessage: string;
+    /** Null when the system refused to read the file. */
+    readonly stamp: Stamp | null;
 }
 
 /**
@@ -45,14 +49,16 @@ export function buildSidecarPath(dataPath: string): string {
  */
 export async function readSidecar(dataPath: string): Promise<Sidecar> {
     const path = buildSidecarPath(dataPath);
+    let stamp: Stamp | null = null;
     try {
-        const { text, encoding, stamp } = await readTextFile(path);
-        return { kind: "read", rootShape: readSchema(text), encoding, stamp };
+        const file = await readTextFile(path);
+        stamp = file.stamp;
+        return { kind: "read", rootShape: readSchema(file.text), encoding: file.encoding, stamp };
     } catch (error) {
         if (error instanceof FileError && error.kind === "notFound") {
             return { kind: "missing" };
         }
-        return { kind: "unreadable", errorMessage: buildOpenErrorMessage(path, error) };
+        return { kind: "unreadable", errorMessage: buildOpenErrorMessage(path, error), stamp };
     }
 }
 
@@ -61,7 +67,7 @@ export async function readSidecar(dataPath: string): Promise<Sidecar> {
  *
  * @param dataPath - Path of the data file.
  * @param rootShape - Settings to save.
- * @param sidecar - What was last found beside the data file. An unreadable sidecar is replaced.
+ * @param sidecar - What was last found beside the data file.
  * @param isOverwriting - Whether to replace a sidecar that another program wrote since then.
  * @returns Sidecar as it is on disk now.
  * @throws FileError when the sidecar cannot be written, or another program wrote it.
@@ -74,16 +80,18 @@ export async function writeSidecar(
 ): Promise<ReadSidecar> {
     const path = buildSidecarPath(dataPath);
     const text = writeSchema(rootShape);
-    if (sidecar.kind === "missing" && !isOverwriting && (await isOnDisk(path))) {
+    let encoding: Encoding = "utf8";
+    if (sidecar.kind === "read") {
+        encoding = sidecar.encoding;
+    }
+    if (!isOverwriting && (await findSidecarChange(dataPath, sidecar)) === "changed") {
         throw new FileError("changedOnDisk");
     }
-    if (sidecar.kind !== "read") {
-        const stamp = await writeTextFile(path, text, "utf8", null);
-        return { kind: "read", rootShape, encoding: "utf8", stamp };
-    }
 
-    const { encoding } = sidecar;
-    const expectedStamp = isOverwriting ? null : sidecar.stamp;
+    let expectedStamp: Stamp | null = null;
+    if (sidecar.kind !== "missing" && !isOverwriting) {
+        expectedStamp = sidecar.stamp;
+    }
     try {
         const stamp = await writeTextFile(path, text, encoding, expectedStamp);
         return { kind: "read", rootShape, encoding, stamp };
@@ -96,14 +104,20 @@ export async function writeSidecar(
     }
 }
 
-async function isOnDisk(path: string): Promise<boolean> {
-    try {
-        await readStamp(path);
-        return true;
-    } catch (error) {
-        if (error instanceof FileError && error.kind === "notFound") {
-            return false;
-        }
-        throw error;
+/**
+ * Change that another program made to a sidecar.
+ *
+ * @param dataPath - Path of the data file.
+ * @param sidecar - What was last found beside the data file.
+ * @returns Change, null for none or when the system does not tell. A new sidecar counts as changed.
+ */
+export async function findSidecarChange(dataPath: string, sidecar: Sidecar): Promise<OutsideChange | null> {
+    if (sidecar.kind === "unreadable" && sidecar.stamp === null) {
+        return null; // nothing to compare with
     }
+    let lastStamp: Stamp | null = null;
+    if (sidecar.kind !== "missing") {
+        lastStamp = sidecar.stamp;
+    }
+    return findOutsideChange(buildSidecarPath(dataPath), lastStamp);
 }

@@ -210,24 +210,32 @@
         return false;
     }
 
-    async function saveSidecar(file: OpenFile, dataPath: string, isOverwriting = false): Promise<void> {
-        const path = buildSidecarPath(dataPath);
+    async function saveSidecar(file: OpenFile, path: string): Promise<void> {
         try {
-            await file.saveSidecar(isOverwriting);
+            await file.saveSidecar();
         } catch (error) {
-            const isChanged = error instanceof FileError && error.kind === "changedOnDisk";
-            if (!isChanged) {
-                errorMessage = buildSidecarErrorMessage(path, error);
+            if (error instanceof FileError && error.kind === "changedOnDisk") {
+                await askToOverwriteSidecar(file, path);
                 return;
             }
-            const answer = await ask({
-                title: `Overwrite ${splitPath(path).name}?`,
-                text: "Another program saved field types in this file. Saving replaces them.",
-                choices: [{ label: "Overwrite", answer: "overwrite", variant: "destructive" }],
-            });
-            if (answer === "overwrite") {
-                await saveSidecar(file, dataPath, true);
-            }
+            errorMessage = buildSidecarErrorMessage(buildSidecarPath(path), error);
+        }
+    }
+
+    async function askToOverwriteSidecar(file: OpenFile, path: string): Promise<void> {
+        const answer = await ask({
+            title: `Overwrite ${file.sidecarName}?`,
+            text: "It holds other field types. Saving replaces them.",
+            choices: [{ label: "Overwrite", answer: "overwrite", variant: "destructive" }],
+        });
+        if (answer !== "overwrite") {
+            await file.checkDisk(); // offers to reload
+            return;
+        }
+        try {
+            await file.saveSidecar(true);
+        } catch (error) {
+            errorMessage = buildSidecarErrorMessage(buildSidecarPath(path), error);
         }
     }
 
@@ -239,9 +247,14 @@
         if (path === null || !(await confirmSidecar(file, path))) {
             return;
         }
-        if (await writeFile(file, path)) {
-            await saveSidecar(file, path);
+        if (!(await writeFile(file, path))) {
+            return;
         }
+        if (file.sidecarChange === "changed") {
+            await askToOverwriteSidecar(file, path); // left by the file that was replaced
+            return;
+        }
+        await saveSidecar(file, path);
     }
 
     /** Whether the data is on disk. */
@@ -339,6 +352,7 @@
             onSave={saveFile}
             onSaveAs={saveFileAs}
             onReload={reloadFile}
+            onReloadSidecar={(file) => file.reloadSidecar()}
         />
     {/if}
 </div>

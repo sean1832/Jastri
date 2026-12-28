@@ -165,6 +165,9 @@ data/
 - A file with changed settings is unsaved, unless the user chose not to save them.
 - A sidecar that cannot be read never stops the data from opening. A notice says so, and Jastri asks before it replaces the sidecar.
 - Save As writes a sidecar beside the new file.
+- A file that Save As replaces may have left a sidecar. When its settings differ from those on screen, Jastri asks before it overwrites it.
+- When another program changed the sidecar, a notice offers to reload it. This replaces the settings and leaves the data alone.
+- When the sidecar was moved or deleted, a save puts it back.
 - A data file moved or renamed outside Jastri needs its sidecar moved with it.
 - The sidecar is safe to commit. Personal data, such as recent files, stays in the settings folder of the app.
 

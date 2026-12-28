@@ -369,6 +369,112 @@ test("writes a sidecar beside the new file on Save As", async () => {
     expect(file.isUnsaved).toBe(false);
 });
 
+test("notices a sidecar changed by another program, and takes it without touching the data", async () => {
+    const disk = new PretendDisk('{"opened": "2026-12-28"}');
+    disk.sidecarText = DATE_SIDECAR;
+    const file = await readOpenFile(PATH);
+    await file.checkDisk();
+    expect(file.sidecarChange).toBeNull();
+
+    editRoot(file, '{"opened": "2027-01-01"}');
+    disk.sidecarText = DATE_SIDECAR.replace("date-time", "color");
+    await file.checkDisk();
+    expect([file.outsideChange, file.sidecarChange]).toEqual([null, "changed"]);
+
+    await file.reloadSidecar();
+    expect(findOpenedType(file)).toBe("color");
+    expect(writeJson(file.document)).toBe('{"opened": "2027-01-01"}');
+    expect(file.sidecarChange).toBeNull();
+    expect(file.isSidecarUnsaved).toBe(false);
+    expect(file.isUnsaved).toBe(true); // the data still is
+
+    file.undo();
+    expect(findOpenedType(file)).toBe("dateTime");
+});
+
+test("adds no undo step when the changed sidecar cannot be read", async () => {
+    const disk = new PretendDisk('{"opened": "2026-12-28"}');
+    disk.sidecarText = DATE_SIDECAR;
+    const file = await readOpenFile(PATH);
+    disk.sidecarText = "{";
+    await file.reloadSidecar();
+    expect([file.sidecar.kind, findOpenedType(file), file.canUndo]).toEqual(["unreadable", "dateTime", false]);
+});
+
+test("notices a new sidecar", async () => {
+    const disk = new PretendDisk('{"opened": "2026-12-28"}');
+    const file = await readOpenFile(PATH);
+    disk.sidecarText = DATE_SIDECAR;
+    await file.checkDisk();
+    expect(file.sidecarChange).toBe("changed");
+});
+
+test("notices a repaired sidecar, and does not replace it unasked", async () => {
+    const disk = new PretendDisk('{"opened": "2026-12-28"}');
+    disk.sidecarText = "{";
+    const file = await readOpenFile(PATH);
+    disk.sidecarText = DATE_SIDECAR;
+    setOpenedType(file, "color");
+    await expect(file.saveSidecar()).rejects.toMatchObject({ kind: "changedOnDisk" });
+
+    await file.checkDisk();
+    expect(file.sidecarChange).toBe("changed");
+    await file.reloadSidecar();
+    expect([file.sidecar.kind, findOpenedType(file)]).toEqual(["read", "dateTime"]);
+});
+
+test("notices a deleted sidecar and puts it back on save", async () => {
+    const disk = new PretendDisk('{"opened": "2026-12-28"}');
+    disk.sidecarText = DATE_SIDECAR;
+    const file = await readOpenFile(PATH);
+    disk.sidecarText = null;
+
+    await file.checkDisk();
+    expect(file.sidecarChange).toBe("missing");
+    expect(file.isUnsaved).toBe(true);
+
+    await file.saveSidecar();
+    expect(disk.sidecarText).toBe(DATE_SCHEMA);
+    expect([file.sidecarChange, file.isUnsaved]).toEqual([null, false]);
+});
+
+test("forgets a sidecar that could not be read once it is deleted", async () => {
+    const disk = new PretendDisk("[1]");
+    disk.sidecarText = "{";
+    const file = await readOpenFile(PATH);
+    disk.sidecarText = null;
+    await file.checkDisk();
+    expect([file.sidecar.kind, file.sidecarChange, file.isUnsaved]).toEqual(["missing", null, false]);
+});
+
+test("finds the sidecar of a file that Save As replaced, and clears it only when told to", async () => {
+    const disk = new PretendDisk('{"opened": "2026-12-28"}');
+    disk.sidecarText = DATE_SIDECAR;
+    const file = buildNewFile();
+
+    await file.saveAs(PATH);
+    expect(file.sidecarChange).toBe("changed");
+    await file.saveSidecar();
+    expect(disk.sidecarText).toBe(DATE_SIDECAR);
+
+    await file.saveSidecar(true);
+    expect(disk.sidecarText).not.toContain("x-input");
+    expect(file.sidecarChange).toBeNull();
+});
+
+test("takes a sidecar with the same settings after Save As, and does not write it", async () => {
+    const disk = new PretendDisk('{"opened": "2026-12-28"}');
+    disk.sidecarText = DATE_SIDECAR;
+    const file = buildNewFile();
+    editRoot(file, '{"opened": "2026-12-28"}');
+    setOpenedType(file, "dateTime");
+
+    await file.saveAs(PATH);
+    await file.saveSidecar();
+
+    expect([file.sidecarChange, file.isUnsaved, disk.sidecarWriteCount]).toEqual([null, false, 0]);
+});
+
 // ============ edits and saves ============
 
 function editRoot(file: OpenFile, text: string): void {
@@ -490,6 +596,9 @@ test("notices a deleted file and puts it back on save", async () => {
 
 test("gives a new file its place on the first save", async () => {
     mockIPC((command, values) => {
+        if (command === "read_text_file") {
+            throw { kind: "notFound" }; // no sidecar there
+        }
         expect(command).toBe("write_text_file");
         expect(values).toEqual({ path: PATH, text: "{}\n", encoding: "utf8", expectedStamp: null });
         return stamp;

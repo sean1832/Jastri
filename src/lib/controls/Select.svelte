@@ -18,15 +18,16 @@
         /** Text on the button, such as a short form of the picked label. */
         text: string;
         value: string;
-        items: readonly SelectItem[];
+        /** Choices, with a line between the groups. */
+        groups: readonly (readonly SelectItem[])[];
         class?: string;
         onSelect: (value: string) => void;
     }
 
-    let { label, text, value, items, class: className, onSelect }: Props = $props();
+    let { label, text, value, groups, class: className, onSelect }: Props = $props();
 </script>
 
-<Select.Root type="single" {value} items={[...items]} scrollAlignment="center" onValueChange={onSelect}>
+<Select.Root type="single" {value} items={groups.flat()} scrollAlignment="center" onValueChange={onSelect}>
     <Select.Trigger
         aria-label={`${label}, ${text}`}
         title={label}
@@ -45,19 +46,24 @@
         class="bg-popover text-popover-foreground z-40 max-h-[min(360px,var(--bits-select-content-available-height))] rounded-lg border p-1 font-normal shadow-lg"
     >
         <Select.Viewport>
-            {#each items as item (item.value)}
-                <!-- hovering would move the highlight, and the list scrolls to the highlight -->
-                <Select.Item
-                    value={item.value}
-                    label={item.label}
-                    onpointermove={(event) => event.preventDefault()}
-                    class="hover:bg-accent hover:text-accent-foreground data-highlighted:bg-accent data-highlighted:text-accent-foreground flex min-h-7 cursor-pointer items-center gap-2.5 rounded-md px-2.5 outline-none"
-                >
-                    {#snippet children({ selected })}
-                        <span class="flex-1">{item.label}</span>
-                        <CheckIcon class={["text-muted-foreground size-4 shrink-0", !selected && "invisible"]} />
-                    {/snippet}
-                </Select.Item>
+            {#each groups as items, index (index)}
+                {#if index > 0}
+                    <div role="separator" class="bg-border my-1 h-px"></div>
+                {/if}
+                {#each items as item (item.value)}
+                    <!-- hovering would move the highlight, and the list scrolls to the highlight -->
+                    <Select.Item
+                        value={item.value}
+                        label={item.label}
+                        onpointermove={(event) => event.preventDefault()}
+                        class="hover:bg-accent hover:text-accent-foreground data-highlighted:bg-accent data-highlighted:text-accent-foreground flex min-h-7 cursor-pointer items-center gap-2.5 rounded-md px-2.5 outline-none"
+                    >
+                        {#snippet children({ selected })}
+                            <span class="flex-1">{item.label}</span>
+                            <CheckIcon class={["text-muted-foreground size-4 shrink-0", !selected && "invisible"]} />
+                        {/snippet}
+                    </Select.Item>
+                {/each}
             {/each}
         </Select.Viewport>
     </Select.Content>

@@ -240,7 +240,8 @@ A Date and time holds a date, a time, or both, in ISO 8601 form. The text alone 
 - Each part is a button until the user adds it, then a box. An empty box turns back into its button when the user leaves it.
 - JSON Schema has a format for each of the three and none for all, so Jastri uses its own keyword.
 - A date and time together take the UTC offset that the computer has on that date. It follows daylight saving when the date changes. A time alone takes none.
-- Any other offset in the file stays through a change, and so does the lack of one. The form shows the offset beside the time.
+- Any other offset in the file stays through a change, and so does the lack of one.
+- A list inside the time box shows the offset and changes it. The time on the clock stays, so the text then means another moment.
 
 ### Commands
 

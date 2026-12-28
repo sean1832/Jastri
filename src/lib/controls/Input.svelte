@@ -1,19 +1,42 @@
 <script lang="ts">
+    import type { Snippet } from "svelte";
     import type { HTMLInputAttributes } from "svelte/elements";
     import { twMerge } from "tailwind-merge";
 
     interface Props extends HTMLInputAttributes {
+        /** Class of the whole box, with the controls inside it. */
         class?: string;
+        /** Controls inside the box, after the text, such as a small button or a drop-down list. */
+        controls?: Snippet;
     }
 
-    let { class: className, ...attributes }: Props = $props();
+    let { class: className, controls, ...attributes }: Props = $props();
 </script>
 
-<input
-    class={twMerge(
-        "bg-box border-input h-7 w-full rounded-sm border px-1.75",
-        "placeholder:text-muted-foreground aria-invalid:border-destructive",
-        className,
-    )}
-    {...attributes}
-/>
+{#if controls}
+    <!-- the box looks like a plain input. Its outline shows only while the text has the focus, a control has its own -->
+    <div
+        class={twMerge(
+            "bg-box border-input flex h-7 w-full items-center rounded-sm border pr-0.5",
+            "has-[>input[aria-invalid=true]]:border-destructive",
+            "has-[>input:focus-visible]:outline-ring has-[>input:focus-visible]:outline has-[>input:focus-visible]:-outline-offset-1",
+            className,
+        )}
+    >
+        <!-- without a width of its own, the default one would stretch the box -->
+        <input
+            class="placeholder:text-muted-foreground h-full w-0 flex-1 bg-transparent px-1.75 outline-none"
+            {...attributes}
+        />
+        {@render controls()}
+    </div>
+{:else}
+    <input
+        class={twMerge(
+            "bg-box border-input h-7 w-full rounded-sm border px-1.75",
+            "placeholder:text-muted-foreground aria-invalid:border-destructive",
+            className,
+        )}
+        {...attributes}
+    />
+{/if}

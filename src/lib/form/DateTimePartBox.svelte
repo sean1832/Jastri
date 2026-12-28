@@ -19,7 +19,7 @@
         complete: (typed: string) => string | null;
         /** Whether more typing can finish the text. */
         isStart: (typed: string) => boolean;
-        /** Element around the input. */
+        /** Element around the input and its controls. */
         box?: HTMLElement;
         class?: string;
         /** Receives a whole date or time, or an empty text. */
@@ -27,10 +27,10 @@
         onRemove: () => void;
         /** Receives true when the focus comes in, and false when it leaves. */
         onUseChange: (isInUse: boolean) => void;
-        /** Keys the box does not take itself. */
+        /** Keys pressed in the text that the box does not take itself. */
         onKey?: (event: KeyboardEvent) => void;
-        /** Button that opens a picker. */
-        pickerButton?: Snippet;
+        /** Controls inside the box, before the remove button. */
+        controls?: Snippet;
     }
 
     let {
@@ -48,7 +48,7 @@
         onRemove,
         onUseChange,
         onKey,
-        pickerButton,
+        controls: partControls,
     }: Props = $props();
 
     // typed text, shown until the value changes elsewhere or the focus leaves. 14:30 is saved as 14:30:00
@@ -76,6 +76,13 @@
         onUseChange(false);
     }
 
+    // a finished text then shows as saved. An unfinished one stays while a control of the box is used
+    function leaveText(): void {
+        if (draft !== null && complete(draft.typed) === draft.savedText) {
+            draft = null;
+        }
+    }
+
     function runKey(event: KeyboardEvent): void {
         if (event.isComposing) {
             return;
@@ -93,17 +100,9 @@
 </script>
 
 <div class={twMerge("grid max-w-full content-start gap-1", className)}>
-    <div
-        bind:this={box}
-        role="presentation"
-        class="relative"
-        onfocusin={() => onUseChange(true)}
-        onfocusout={leave}
-        onkeydown={runKey}
-    >
+    <div bind:this={box} role="presentation" onfocusin={() => onUseChange(true)} onfocusout={leave}>
         <Input
             {id}
-            class={pickerButton ? "pr-14" : "pr-8"}
             autocomplete="off"
             {placeholder}
             value={typed ?? text}
@@ -111,20 +110,23 @@
             aria-invalid={isWrong}
             aria-describedby={isWrong ? `${id}-message` : undefined}
             oninput={(event) => update(event.currentTarget.value)}
-        />
-        <div class="absolute top-0.5 right-0.5 flex">
-            {@render pickerButton?.()}
-            <Button
-                variant="ghost"
-                class="text-muted-foreground size-6 p-0"
-                title={removeLabel}
-                aria-label={removeLabel}
-                tabindex={-1}
-                onclick={onRemove}
-            >
-                <XIcon />
-            </Button>
-        </div>
+            onblur={leaveText}
+            onkeydown={runKey}
+        >
+            {#snippet controls()}
+                {@render partControls?.()}
+                <Button
+                    variant="ghost"
+                    class="text-muted-foreground size-6 p-0"
+                    title={removeLabel}
+                    aria-label={removeLabel}
+                    tabindex={-1}
+                    onclick={onRemove}
+                >
+                    <XIcon />
+                </Button>
+            {/snippet}
+        </Input>
     </div>
     {#if isWrong}
         <p

@@ -2,9 +2,11 @@
     import PlusIcon from "@lucide/svelte/icons/plus";
     import { tick } from "svelte";
     import Button from "../controls/Button.svelte";
+    import Select from "../controls/Select.svelte";
     import { changeParts, completeTime, isTimeStart, joinDateTime, splitDateTime } from "./date-time-text";
     import DateBox from "./DateBox.svelte";
     import DateTimePartBox from "./DateTimePartBox.svelte";
+    import { buildOffsetItems, fromOffsetValue, toOffsetValue } from "./offset-items";
     import TextBox from "./TextBox.svelte";
 
     interface Props {
@@ -46,6 +48,19 @@
         }
     }
 
+    // the clock keeps its time, so the text then means another moment
+    async function changeOffset(offset: string): Promise<void> {
+        if (parts === null || offset === parts.offset) {
+            return;
+        }
+        lastOffset = offset;
+        onInput(joinDateTime({ ...parts, offset }));
+        await tick();
+        if (parts.offset === null) {
+            document.getElementById(timeId)?.focus(); // a time alone without an offset has no list
+        }
+    }
+
     async function addDate(): Promise<void> {
         isDateInUse = true;
         await tick();
@@ -74,12 +89,32 @@
         document.getElementById(timeId)?.focus();
     }
 
+    function buildOffsetText(offset: string): string {
+        if (offset === "") {
+            return "No offset";
+        }
+        return offset === "Z" ? "UTC" : offset;
+    }
+
     function leaveText(event: FocusEvent): void {
         if (document.activeElement !== event.target) {
             isTextInUse = false; // still active when only the window lost the focus
         }
     }
 </script>
+
+{#snippet offsetList()}
+    {#if parts !== null && parts.offset !== null}
+        <Select
+            label="UTC offset"
+            text={buildOffsetText(parts.offset)}
+            value={toOffsetValue(parts.offset)}
+            groups={buildOffsetItems(parts)}
+            class="text-muted-foreground h-6 shrink-0 whitespace-nowrap"
+            onSelect={(value) => changeOffset(fromOffsetValue(value))}
+        />
+    {/if}
+{/snippet}
 
 {#if parts === null || isTextInUse}
     <div role="presentation" onfocusin={() => (isTextInUse = true)} onfocusout={leaveText}>
@@ -95,7 +130,7 @@
         </p>
     {/if}
 {:else}
-    <div role="group" aria-label={label} class="flex flex-wrap items-start gap-1.5">
+    <div role="group" aria-label={label} class="flex min-w-0 flex-wrap items-start gap-1.5">
         {#if hasDateBox}
             <DateBox
                 bind:this={dateBox}
@@ -116,7 +151,7 @@
             <DateTimePartBox
                 id={timeId}
                 label={`${label}, time`}
-                class="w-36"
+                class={parts.offset === null ? "w-36" : "w-56"}
                 text={parts.time}
                 placeholder="hh:mm:ss"
                 message="Time must be from 00:00 to 23:59, such as 14:30."
@@ -126,17 +161,13 @@
                 onInput={(time) => change({ time })}
                 onRemove={removeTime}
                 onUseChange={(isInUse) => (isTimeInUse = isInUse)}
+                controls={offsetList}
             />
         {:else}
             <Button id={timeId} class="h-7" aria-label={`Add a time to ${label}`} onclick={addTime}>
                 <PlusIcon />
                 Time
             </Button>
-        {/if}
-        {#if parts.offset}
-            <span class="text-muted-foreground flex min-h-7 items-center" title="Hours from UTC, saved with the time">
-                {parts.offset === "Z" ? "UTC" : parts.offset}
-            </span>
         {/if}
     </div>
 {/if}

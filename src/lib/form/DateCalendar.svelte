@@ -84,14 +84,14 @@
             label="Month"
             text={MONTHS[shown.month - 1].label.slice(0, 3)}
             value={String(shown.month)}
-            items={MONTHS}
+            groups={[MONTHS]}
             onSelect={(month) => (shownDay = shown.set({ month: Number(month) }))}
         />
         <Select
             label="Year"
             text={String(shown.year)}
             value={String(shown.year)}
-            items={buildYearItems(shown.year)}
+            groups={[buildYearItems(shown.year)]}
             onSelect={(year) => (shownDay = shown.set({ year: Number(year) }))}
         />
     </div>

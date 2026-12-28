@@ -152,8 +152,14 @@ function hasBoth({ date, time }: DateTimeParts): boolean {
     return date !== "" && time !== "";
 }
 
-// such as +11:00, on that day in the time zone of the computer
-function findComputerOffset(date: string, time: string): string {
+/**
+ * UTC offset of this computer at a date and time.
+ *
+ * @param date - Date such as `2026-12-28`.
+ * @param time - Time such as `14:30:00`, on the clock of the computer.
+ * @returns Offset such as `+11:00`, with daylight saving.
+ */
+export function findComputerOffset(date: string, time: string): string {
     const minutesBehind = Math.round(new Date(`${date}T${time}`).getTimezoneOffset()); // -660 for +11:00
     const minutes = Math.abs(minutesBehind);
     const hourText = String(Math.floor(minutes / 60)).padStart(2, "0");

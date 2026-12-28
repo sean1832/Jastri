@@ -121,7 +121,7 @@
     {onRemove}
     onUseChange={changeUse}
     onKey={runKey}
-    pickerButton={calendarButton}
+    controls={calendarButton}
 />
 {#if isOpen && box}
     <DateCalendar

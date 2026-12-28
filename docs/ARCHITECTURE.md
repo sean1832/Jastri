@@ -285,7 +285,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 
 ## Look
 
-- Bits UI supplies the behaviour of menus, dialogs, and tooltips: keyboard, focus, and position.
+- Bits UI supplies the behaviour of menus, dialogs, tooltips, drop-down lists, and the calendar: keyboard, focus, and position.
 - Tailwind supplies the style. `src/app.css` holds the theme: colours, sizes, and fonts.
 - Theme colours are named by role, with the names shadcn uses: `background`, `foreground`, `muted`, `border`, `primary`, `destructive`, `sidebar`.
 - Theme colours are CSS variables. A theme or one area can set them again.
@@ -306,7 +306,6 @@ Tauri draws with the browser of each system: Edge on Windows, WebKit on macOS an
 
 - A CSS or browser feature that WebKit lacks may improve the look. It must not carry a function.
 - The path in a pinned heading and boxes that grow with their text are such features.
-- So is the calendar that the button beside a date opens. It comes from the browser, and a date can always be typed.
 - The build runs on all three systems from the start.
 
 ## Room for later

@@ -2,6 +2,7 @@
     import CalendarIcon from "@lucide/svelte/icons/calendar";
     import Button from "../controls/Button.svelte";
     import { isDateStart, isDateText } from "./date-text";
+    import DateCalendar from "./DateCalendar.svelte";
     import TextBox from "./TextBox.svelte";
 
     interface Props {
@@ -17,8 +18,10 @@
 
     let { id, label, text, onInput }: Props = $props();
 
-    let picker: HTMLInputElement;
+    let box = $state<HTMLElement>();
+    let calendar = $state<DateCalendar>();
     let isTyping = $state(false);
+    let isOpen = $state(false);
 
     const isDate = $derived(isDateText(text));
     const isWrong = $derived(text !== "" && !isDate && !(isTyping && isDateStart(text)));
@@ -28,20 +31,45 @@
             isTyping = false; // still active when only the window lost the focus
         }
     }
+
+    function focusInput(): void {
+        document.getElementById(id)?.focus();
+    }
+
+    function toggleCalendar(): void {
+        focusInput(); // starts a visit, so the pick is its own undo step
+        isOpen = !isOpen;
+    }
+
+    // Alt+Down, the usual shortcut, moves the row
+    function openFromKey(event: KeyboardEvent): void {
+        const isPlain = !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
+        if (event.key !== "ArrowDown" || !isPlain || event.isComposing) {
+            return;
+        }
+        event.preventDefault();
+        if (isOpen) {
+            calendar?.focusDay();
+            return;
+        }
+        isOpen = true;
+    }
+
+    function pickDate(date: string): void {
+        if (date !== text) {
+            onInput(date);
+        }
+        leaveCalendar();
+    }
+
+    function leaveCalendar(): void {
+        isOpen = false;
+        focusInput();
+    }
 </script>
 
-<div class={["relative", text.length <= SHORT_LENGTH_MAX && "max-w-50"]}>
-    <!-- opens the calendar of the system, below the whole box and at the date in it -->
-    <input
-        bind:this={picker}
-        type="date"
-        class="pointer-events-none absolute inset-0 size-full opacity-0"
-        tabindex={-1}
-        aria-hidden="true"
-        value={isDate ? text : ""}
-        oninput={(event) => onInput(event.currentTarget.value)}
-    />
-    <div class="relative" onfocusin={() => (isTyping = true)} onfocusout={endTyping}>
+<div bind:this={box} class={["relative", text.length <= SHORT_LENGTH_MAX && "max-w-50"]}>
+    <div role="presentation" onfocusin={() => (isTyping = true)} onfocusout={endTyping} onkeydown={openFromKey}>
         <TextBox
             {id}
             class="pr-8"
@@ -56,12 +84,26 @@
         class="text-muted-foreground absolute top-0.5 right-0.5 size-6 p-0"
         title="Pick a date"
         aria-label={`Pick a date for ${label}`}
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
         tabindex={-1}
-        onclick={() => picker.showPicker()}
+        onclick={toggleCalendar}
     >
         <CalendarIcon />
     </Button>
 </div>
+{#if isOpen && box}
+    <DateCalendar
+        bind:this={calendar}
+        id={`${id}-calendar`}
+        label={`Date for ${label}`}
+        {text}
+        anchor={box}
+        onPick={pickDate}
+        onEscape={leaveCalendar}
+        onClose={() => (isOpen = false)}
+    />
+{/if}
 {#if isWrong}
     <p
         id={`${id}-message`}

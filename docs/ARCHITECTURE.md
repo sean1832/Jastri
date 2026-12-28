@@ -142,6 +142,10 @@ Jastri draws its own title bar, as VS Code does.
 - `data-tauri-drag-region` marks what moves the window. It does not reach child elements.
 - The close button takes the same way as Alt+F4, so unsaved files are asked about.
 - A dialog overlay starts below the bar. The window can be moved, minimised, and closed while a question is open.
+- `title-bar-menus.ts` lists what the menus hold. Their items run the same commands as the shortcuts.
+- Closing a menu puts the focus back where it was, then runs the picked item.
+- `MenuBar` and `Menu` draw their entries with `MenuEntries`.
+- The GitHub page opens in the browser. It is the only address that `capabilities/default.json` allows.
 
 ### Tabs
 

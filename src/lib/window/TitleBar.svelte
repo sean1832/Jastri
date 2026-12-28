@@ -4,23 +4,46 @@
     import SquareIcon from "@lucide/svelte/icons/square";
     import XIcon from "@lucide/svelte/icons/x";
     import { onMount } from "svelte";
+    import MenuBar from "../controls/MenuBar.svelte";
+    import type { RecentFile } from "../disk/recent-files";
+    import { openProjectPage } from "../disk/web-page";
     import { closeWindow, followMaximized, minimizeWindow, toggleMaximizedWindow } from "../disk/window-buttons";
     import { IS_MAC } from "./file-shortcuts";
+    import type { FileCommand } from "./file-shortcuts";
+    import type { OpenFile } from "./open-file.svelte";
+    import { buildTitleBarMenus } from "./title-bar-menus";
 
     interface Props {
-        /** Whether the start screen shows. */
-        isStartShown: boolean;
+        /** File on screen. Null while the start screen shows. */
+        shownFile: OpenFile | null;
+        /** Newest first. */
+        recentFiles: readonly RecentFile[];
         /** Show the start screen. */
         onShowStart: () => void;
+        /** Run a command picked in a menu. */
+        onRun: (command: FileCommand) => void;
+        /** Receives the path of a recent file. */
+        onOpen: (path: string) => void;
     }
 
     const WINDOW_BUTTON_LOOK = "grid w-11.5 place-items-center hover:bg-accent [&_svg]:size-3.5 [&_svg]:stroke-[1.5]";
 
-    let { isStartShown, onShowStart }: Props = $props();
+    let { shownFile, recentFiles, onShowStart, onRun, onOpen }: Props = $props();
 
     let isMaximized = $state(false);
 
     const maximizeLabel = $derived(isMaximized ? "Restore" : "Maximise");
+
+    const menus = $derived(
+        buildTitleBarMenus({
+            file: shownFile,
+            recentFiles,
+            onRun,
+            onOpen,
+            onExit: closeWindow,
+            onShowProjectPage: openProjectPage,
+        }),
+    );
 
     onMount(() => {
         const stopFollowing = followMaximized((isNowMaximized) => {
@@ -46,7 +69,7 @@
         class="hover:bg-accent grid w-9 cursor-pointer place-items-center"
         title="Start screen"
         aria-label="Start screen"
-        aria-current={isStartShown ? "page" : undefined}
+        aria-current={shownFile === null ? "page" : undefined}
         onclick={onShowStart}
     >
         <span
@@ -56,6 +79,8 @@
             J
         </span>
     </button>
+
+    <MenuBar {menus} />
 
     <!-- an open dialog blocks the page, moving and closing the window still work -->
     <div class="pointer-events-auto flex-1" data-tauri-drag-region></div>

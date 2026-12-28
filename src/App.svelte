@@ -346,6 +346,10 @@
         if (isAsking || isHeld) {
             return;
         }
+        runCommand(command);
+    }
+
+    function runCommand(command: FileCommand): void {
         switch (command) {
             case "new":
                 openNewFile();
@@ -418,7 +422,13 @@
 <svelte:window onkeydown={runShortcut} onkeyup={endTabMoves} onblur={() => tabs.show(tabs.shownFile)} />
 
 <div class="flex h-screen flex-col">
-    <TitleBar isStartShown={tabs.shownFile === null} onShowStart={() => showTab(null)} />
+    <TitleBar
+        shownFile={tabs.shownFile}
+        {recentFiles}
+        onShowStart={() => showTab(null)}
+        onRun={runCommand}
+        onOpen={(path) => openPaths([path])}
+    />
     {#if tabs.files.length > 0}
         <Toolbar
             files={tabs.files}

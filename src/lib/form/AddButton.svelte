@@ -2,7 +2,7 @@
     import ClipboardPasteIcon from "@lucide/svelte/icons/clipboard-paste";
     import PlusIcon from "@lucide/svelte/icons/plus";
     import Menu from "../controls/Menu.svelte";
-    import type { MenuItem } from "../controls/Menu.svelte";
+    import type { MenuItem } from "../controls/MenuEntries.svelte";
     import type { Shape } from "../document/shape";
     import type { GroupValue, JsonValue, ListValue } from "../document/value";
     import type { FieldType } from "./field-types";

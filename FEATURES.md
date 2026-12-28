@@ -113,7 +113,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 
 - [ ] Windows, macOS, and Linux.
 - [x] Own title bar with the window buttons. macOS keeps its system buttons.
-- [ ] File, Edit, and Help menus in the title bar.
+- [x] File, Edit, and Help menus in the title bar.
 - [ ] Light and dark theme.
 - [ ] No web access.
 

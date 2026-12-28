@@ -1,0 +1,143 @@
+<script lang="ts" module>
+    import type { Component } from "svelte";
+
+    /** One action in a menu. */
+    export interface MenuItem {
+        readonly label: string;
+        /** Menus of the title bar have none. */
+        readonly icon?: Component;
+        /** Short note on the right, such as a shortcut. */
+        readonly hint?: string;
+        /** Short note on the right in red, such as a loss of data. */
+        readonly warning?: string;
+        readonly isDisabled?: boolean;
+        /** Whether the action loses data. */
+        readonly isDestructive?: boolean;
+        /** Runs once the menu is closed, so it can move the focus. */
+        readonly onSelect: () => void;
+    }
+
+    /** An entry that opens more items beside the menu. */
+    export interface Submenu {
+        readonly label: string;
+        /** Menus of the title bar have none. */
+        readonly icon?: Component;
+        /** Short note on the right. */
+        readonly hint?: string;
+        /** Short note on the right in red, such as a loss of data. */
+        readonly warning?: string;
+        /** Entries with a line between the groups. */
+        readonly groups: MenuGroups;
+        /** Makes the entry an action too, for a click, Enter, or Space. The right arrow and hovering open the items. */
+        readonly onSelect?: () => void;
+    }
+
+    /** Entries with a line between the groups. */
+    export type MenuGroups = readonly (readonly (MenuItem | Submenu)[])[];
+
+    /** Look of the list that holds the entries. */
+    export const MENU_LIST_CLASS =
+        "bg-popover text-popover-foreground z-30 max-h-[min(480px,var(--bits-menu-content-available-height))] overflow-auto rounded-lg border p-1 shadow-lg";
+</script>
+
+<script lang="ts">
+    import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
+    import { DropdownMenu } from "bits-ui";
+
+    interface Props {
+        groups: MenuGroups;
+        /** Receives the picked action. To be run once the menu is closed. */
+        onPick: (action: () => void) => void;
+        /** Close the menu. */
+        onClose: () => void;
+    }
+
+    const ENTRY_CLASS =
+        "data-highlighted:bg-accent data-highlighted:text-accent-foreground data-[state=open]:bg-accent flex min-h-7 cursor-pointer items-center gap-2.5 rounded-md px-2.5 outline-none data-disabled:cursor-default data-disabled:opacity-50";
+
+    let { groups, onPick, onClose }: Props = $props();
+
+    // the menu turns the right arrow into a click without detail, which opens the items
+    function clickSubmenu(event: MouseEvent, { onSelect }: Submenu): void {
+        if (onSelect === undefined || event.detail === 0) {
+            return;
+        }
+        event.preventDefault(); // the items stay closed
+        onPick(onSelect);
+        onClose();
+    }
+
+    function pressSubmenu(event: KeyboardEvent, { onSelect }: Submenu): void {
+        if (onSelect === undefined || (event.key !== "Enter" && event.key !== " ")) {
+            return;
+        }
+        event.preventDefault(); // the items stay closed
+        onPick(onSelect);
+        onClose();
+    }
+</script>
+
+{#snippet labelAndNotes(entry: MenuItem | Submenu)}
+    <!-- a long note is cut before the label -->
+    <span class="min-w-0 grow truncate">{entry.label}</span>
+    {#if entry.hint}
+        <span class="text-muted-foreground min-w-0 shrink-1000 truncate text-xs">{entry.hint}</span>
+    {/if}
+    {#if entry.warning}
+        <span class="text-destructive text-xs">{entry.warning}</span>
+    {/if}
+{/snippet}
+
+{#snippet itemEntry(item: MenuItem)}
+    <DropdownMenu.Item
+        class={[ENTRY_CLASS, item.isDestructive && "text-destructive data-highlighted:text-destructive"]}
+        disabled={item.isDisabled}
+        onSelect={() => onPick(item.onSelect)}
+    >
+        {#if item.icon}
+            <item.icon class={["size-4 shrink-0", !item.isDestructive && "text-muted-foreground"]} />
+        {/if}
+        {@render labelAndNotes(item)}
+    </DropdownMenu.Item>
+{/snippet}
+
+{#snippet submenuEntry(submenu: Submenu)}
+    <DropdownMenu.Sub>
+        <DropdownMenu.SubTrigger
+            class={ENTRY_CLASS}
+            onclick={(event) => clickSubmenu(event, submenu)}
+            onkeydown={(event) => pressSubmenu(event, submenu)}
+        >
+            {#if submenu.icon}
+                <submenu.icon class="text-muted-foreground size-4 shrink-0" />
+            {/if}
+            {@render labelAndNotes(submenu)}
+            <ChevronRightIcon class="text-muted-foreground size-4 shrink-0" />
+        </DropdownMenu.SubTrigger>
+        <DropdownMenu.Portal>
+            <DropdownMenu.SubContent
+                collisionPadding={8}
+                class={[MENU_LIST_CLASS, "w-max max-w-[min(560px,var(--bits-menu-content-available-width))] min-w-60"]}
+            >
+                {@render entryGroups(submenu.groups)}
+            </DropdownMenu.SubContent>
+        </DropdownMenu.Portal>
+    </DropdownMenu.Sub>
+{/snippet}
+
+{#snippet entryGroups(shownGroups: MenuGroups)}
+    {#each shownGroups as entries, index (index)}
+        {#if index > 0}
+            <DropdownMenu.Separator class="bg-border my-1 h-px" />
+        {/if}
+        {#each entries as entry, entryIndex (entryIndex)}
+            {#if "groups" in entry}
+                {@render submenuEntry(entry)}
+            {:else}
+                {@render itemEntry(entry)}
+            {/if}
+        {/each}
+    {/each}
+{/snippet}
+
+{@render entryGroups(groups)}

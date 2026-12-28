@@ -60,3 +60,51 @@ test("gives every new file its own tab", () => {
     expect(listNames(tabs)).toEqual(["Untitled", "Untitled"]);
     expect(tabs.findFile("Untitled")).toBeUndefined();
 });
+
+test("shows the tab used before the closed one", () => {
+    const tabs = new Tabs();
+    const [first, second, third] = ["D:\\a.json", "D:\\b.json", "D:\\c.json"].map((path) => buildFile(path));
+    tabs.add(first);
+    tabs.add(second);
+    tabs.add(third);
+    tabs.show(first);
+
+    tabs.remove(first);
+    expect(tabs.shownFile).toBe(third);
+    tabs.remove(third);
+    expect(tabs.shownFile).toBe(second);
+    tabs.remove(second);
+    expect(tabs.shownFile).toBeNull();
+    expect(tabs.files).toEqual([]);
+});
+
+test("stays on the same tab when another one closes", () => {
+    const tabs = new Tabs();
+    const first = buildFile("D:\\a.json");
+    const second = buildFile("D:\\b.json");
+    tabs.add(first);
+    tabs.add(second);
+
+    tabs.remove(first);
+    expect(tabs.shownFile).toBe(second);
+});
+
+test("stays on the start screen when a tab closes", () => {
+    const tabs = new Tabs();
+    const first = buildFile("D:\\a.json");
+    tabs.add(first);
+    tabs.add(buildFile("D:\\b.json"));
+    tabs.show(null);
+
+    tabs.remove(first);
+    expect(tabs.shownFile).toBeNull();
+    expect(listNames(tabs)).toEqual(["b.json"]);
+});
+
+test("reads a closed file again when it opens again", () => {
+    const tabs = new Tabs();
+    const file = buildFile("D:\\a.json");
+    tabs.add(file);
+    tabs.remove(file);
+    expect(tabs.findFile("D:\\a.json")).toBeUndefined();
+});

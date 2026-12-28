@@ -5,6 +5,7 @@ import { isSamePath } from "./path-parts";
 export class Tabs {
     private openFiles: readonly OpenFile[] = $state.raw([]);
     private fileOnScreen: OpenFile | null = $state.raw(null);
+    private lastUsedFiles: readonly OpenFile[] = []; // latest last
 
     /** Open files, left to right. */
     get files(): readonly OpenFile[] {
@@ -24,7 +25,7 @@ export class Tabs {
     add(file: OpenFile): void {
         const sameFile = file.place === null ? undefined : this.findFile(file.place.path);
         if (sameFile !== undefined) {
-            this.fileOnScreen = sameFile;
+            this.show(sameFile);
             return;
         }
         let index = this.openFiles.length;
@@ -32,7 +33,7 @@ export class Tabs {
             index = this.openFiles.indexOf(this.fileOnScreen) + 1; // as in VS Code
         }
         this.openFiles = [...this.openFiles.slice(0, index), file, ...this.openFiles.slice(index)];
-        this.fileOnScreen = file;
+        this.show(file);
     }
 
     /**
@@ -42,6 +43,22 @@ export class Tabs {
      */
     show(file: OpenFile | null): void {
         this.fileOnScreen = file;
+        if (file !== null) {
+            this.lastUsedFiles = [...this.lastUsedFiles.filter((usedFile) => usedFile !== file), file];
+        }
+    }
+
+    /**
+     * Take a file and its tab away, with any unsaved changes. The tab used before it then shows, as in VS Code.
+     *
+     * @param file - Open file.
+     */
+    remove(file: OpenFile): void {
+        this.openFiles = this.openFiles.filter((openFile) => openFile !== file);
+        this.lastUsedFiles = this.lastUsedFiles.filter((usedFile) => usedFile !== file);
+        if (file === this.fileOnScreen) {
+            this.fileOnScreen = this.lastUsedFiles.at(-1) ?? null;
+        }
     }
 
     /**

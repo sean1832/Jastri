@@ -1,5 +1,5 @@
 /** File command with a keyboard shortcut. */
-export type FileCommand = "new" | "open" | "save" | "saveAs" | "undo" | "redo";
+export type FileCommand = "new" | "open" | "save" | "saveAs" | "close" | "undo" | "redo";
 
 const IS_MAC = navigator.userAgent.includes("Mac");
 
@@ -32,6 +32,8 @@ export function findFileCommand(press: KeyPress, isMac: boolean = IS_MAC): FileC
             return "open";
         case "s":
             return "save";
+        case "w":
+            return "close";
         case "z":
             return "undo";
         case "y":

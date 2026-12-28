@@ -95,30 +95,60 @@
         }
     }
 
-    /** Whether the window may close. Asks for each unsaved file, with its tab on screen. */
+    // ============ close ============
+
+    async function closeTab(file: OpenFile): Promise<void> {
+        if (question !== null) {
+            return; // one question at a time
+        }
+        if (file.isUnsaved) {
+            showTab(file);
+            if (!(await confirmLeave(file))) {
+                return;
+            }
+        }
+        openErrorMessage = "";
+        tabs.remove(file);
+    }
+
+    /** Whether the window may close. Asks once for all unsaved files. */
     async function confirmClose(): Promise<boolean> {
         if (question !== null) {
             return false; // one question at a time
         }
-        for (const file of tabs.files) {
-            if (!file.isUnsaved) {
-                continue;
-            }
-            showTab(file);
-            if (!(await confirmLeave(file))) {
-                return false;
-            }
+        const files = tabs.files.filter((file) => file.isUnsaved);
+        if (files.length === 0) {
+            return true;
         }
-        return true;
+        if (files.length === 1) {
+            showTab(files[0]);
+            return confirmLeave(files[0]);
+        }
+        const answer = await ask({
+            title: `Save the changes to ${files.length} files?`,
+            text: `${files.map(({ name }) => name).join(", ")}. Your changes are lost if you don't save them.`,
+            choices: [
+                { label: "Don't save", answer: "discard", variant: "destructive" },
+                { label: "Save all", answer: "save", variant: "primary" },
+            ],
+        });
+        switch (answer) {
+            case "discard":
+                return true;
+            case "save":
+                return saveAll(files);
+            default:
+                return false;
+        }
     }
 
     /** Whether the changes to a file are saved, or may be lost. */
     async function confirmLeave(file: OpenFile): Promise<boolean> {
         const answer = await ask({
             title: `Save the changes to ${file.name}?`,
-            text: "Your changes are lost if you discard them.",
+            text: "Your changes are lost if you don't save them.",
             choices: [
-                { label: "Discard changes", answer: "discard", variant: "destructive" },
+                { label: "Don't save", answer: "discard", variant: "destructive" },
                 { label: "Save", answer: "save", variant: "primary" },
             ],
         });
@@ -126,11 +156,22 @@
             case "discard":
                 return true;
             case "save":
-                await saveFile(file);
-                return !file.isUnsaved; // still unsaved when the save failed or was canceled
+                return saveAll([file]);
             default:
                 return false;
         }
+    }
+
+    /** Whether every file is saved. Stops at the first one that is not, with its tab on screen. */
+    async function saveAll(files: readonly OpenFile[]): Promise<boolean> {
+        for (const file of files) {
+            showTab(file); // a save may ask questions
+            await saveFile(file);
+            if (file.isUnsaved) {
+                return false; // failed or canceled
+            }
+        }
+        return true;
     }
 
     function ask(content: Omit<Question, "onAnswer">): Promise<string | null> {
@@ -315,6 +356,11 @@
                     void saveFileAs(tabs.shownFile);
                 }
                 break;
+            case "close":
+                if (tabs.shownFile !== null) {
+                    void closeTab(tabs.shownFile);
+                }
+                break;
             case "undo":
                 tabs.shownFile?.undo();
                 break;
@@ -356,6 +402,7 @@
             files={tabs.files}
             shownFile={tabs.shownFile}
             onShow={showTab}
+            onClose={closeTab}
             onSave={saveFile}
             onSaveAs={saveFileAs}
         />

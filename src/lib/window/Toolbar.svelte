@@ -4,6 +4,7 @@
     import Button from "../controls/Button.svelte";
     import { SHORTCUT_KEY } from "./file-shortcuts";
     import type { OpenFile } from "./open-file.svelte";
+    import Tab from "./Tab.svelte";
 
     interface Props {
         /** Open files, left to right. */
@@ -12,11 +13,13 @@
         shownFile: OpenFile | null;
         /** Receives null for the start screen. */
         onShow: (file: OpenFile | null) => void;
+        /** Close a tab. Not yet confirmed when the file is unsaved. */
+        onClose: (file: OpenFile) => void;
         onSave: (file: OpenFile) => void;
         onSaveAs: (file: OpenFile) => void;
     }
 
-    let { files, shownFile, onShow, onSave, onSaveAs }: Props = $props();
+    let { files, shownFile, onShow, onClose, onSave, onSaveAs }: Props = $props();
 </script>
 
 <header class="bg-sidebar border-sidebar-border flex h-10 shrink-0 items-center gap-1.5 border-b px-2">
@@ -38,27 +41,7 @@
 
     <nav class="flex min-w-0 flex-1 self-stretch" aria-label="Open files">
         {#each files as file (file)}
-            <!-- the tab on screen covers the bar line and joins the page below -->
-            <button
-                type="button"
-                class="group border-sidebar-border text-muted-foreground hover:bg-background aria-[current]:bg-background aria-[current]:text-accent-foreground flex min-w-0 cursor-pointer items-center gap-1.5 border-r pr-2 pl-3.5 first:border-l focus-visible:-outline-offset-1 aria-[current]:-mb-px aria-[current]:shadow-[inset_0_1px_var(--color-primary)]"
-                title={file.place?.path}
-                aria-current={file === shownFile ? "page" : undefined}
-                onclick={() => onShow(file)}
-            >
-                <span class="truncate">{file.name}</span>
-                <!-- always there, so the tabs do not move when a file changes -->
-                <span class="grid size-4 shrink-0 place-items-center">
-                    {#if file.isUnsaved}
-                        <span
-                            class="size-2 rounded-full bg-current"
-                            role="img"
-                            aria-label="Unsaved changes"
-                            title="Unsaved changes"
-                        ></span>
-                    {/if}
-                </span>
-            </button>
+            <Tab {file} isShown={file === shownFile} onShow={() => onShow(file)} onClose={() => onClose(file)} />
         {/each}
     </nav>
 

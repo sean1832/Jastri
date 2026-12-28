@@ -139,6 +139,8 @@ JSON has no comments, but some programs allow them in their files.
 
 - A file opens in a new tab, right of the current one. A file that is already open shows its tab instead.
 - The start screen shows while no tab does. The tabs stay.
+- Closing a tab shows the one used before it. Closing the last one shows the start screen.
+- Closing the window asks one question for all unsaved files. "Save all" stops at the first file that is not saved.
 - Only the form on screen is drawn. Going back to a tab draws it again, in the state that `OpenFile` holds.
 - A list that showed more rows than at first starts again with its first rows.
 - Save As does not replace a file that is open in another tab. Two tabs would then overwrite each other.

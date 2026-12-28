@@ -2,7 +2,7 @@
     import { onMount } from "svelte";
     import QuestionDialog from "./lib/controls/QuestionDialog.svelte";
     import type { Choice, Question } from "./lib/controls/QuestionDialog.svelte";
-    import { chooseOpenPath, chooseSavePath } from "./lib/disk/file-dialog";
+    import { chooseOpenPaths, chooseSavePath } from "./lib/disk/file-dialog";
     import { followFileDrop } from "./lib/disk/file-drop";
     import { addRecentFile, readRecentFiles, writeRecentFiles } from "./lib/disk/recent-files";
     import type { RecentFile } from "./lib/disk/recent-files";
@@ -11,6 +11,7 @@
     import EditorScreen from "./lib/window/EditorScreen.svelte";
     import { buildOpenErrorMessage, buildSaveErrorMessage, buildSidecarErrorMessage } from "./lib/window/file-errors";
     import { findFileCommand } from "./lib/window/file-shortcuts";
+    import type { FileCommand } from "./lib/window/file-shortcuts";
     import { buildNewFile, readOpenFile } from "./lib/window/open-file.svelte";
     import type { OpenFile } from "./lib/window/open-file.svelte";
     import { splitPath } from "./lib/window/path-parts";
@@ -19,6 +20,8 @@
     import StartScreen from "./lib/window/StartScreen.svelte";
     import { Tabs } from "./lib/window/tabs.svelte";
     import Toolbar from "./lib/window/Toolbar.svelte";
+
+    const REPEATABLE_COMMANDS: readonly FileCommand[] = ["undo", "redo", "olderTab", "newerTab", "leftTab", "rightTab"];
 
     const tabs = new Tabs();
     let recentFiles = $state.raw<readonly RecentFile[]>([]);
@@ -33,7 +36,7 @@
                 isFileOver = isOver;
             },
             onDrop: (paths) => {
-                void openPath(paths[0]);
+                void openPaths(paths);
             },
         });
         const stopCloseGuard = guardWindowClose(confirmClose);
@@ -54,15 +57,18 @@
         tabs.add(buildNewFile());
     }
 
-    async function chooseFile(): Promise<void> {
-        const path = await chooseOpenPath();
-        if (path !== null) {
+    async function chooseFiles(): Promise<void> {
+        await openPaths(await chooseOpenPaths());
+    }
+
+    async function openPaths(paths: readonly string[]): Promise<void> {
+        openErrorMessage = "";
+        for (const path of paths) {
             await openPath(path);
         }
     }
 
     async function openPath(path: string): Promise<void> {
-        openErrorMessage = "";
         const openFile = tabs.findFile(path);
         if (openFile !== undefined) {
             tabs.show(openFile);
@@ -75,7 +81,7 @@
                 stopAfterPaint(startTimer("draw form"));
             }
         } catch (error) {
-            openErrorMessage = buildOpenErrorMessage(path, error);
+            openErrorMessage = `${openErrorMessage} ${buildOpenErrorMessage(path, error)}`.trim(); // one per file
             return;
         }
         await rememberPath(path);
@@ -334,7 +340,7 @@
             return;
         }
         event.preventDefault(); // the web view has its own, such as saving the page
-        const isHeld = event.repeat && command !== "undo" && command !== "redo";
+        const isHeld = event.repeat && !REPEATABLE_COMMANDS.includes(command);
         const isAsking = document.querySelector("[role=alertdialog]") !== null; // the form asks questions too
         if (isAsking || isHeld) {
             return;
@@ -344,7 +350,7 @@
                 openNewFile();
                 break;
             case "open":
-                void chooseFile();
+                void chooseFiles();
                 break;
             case "save":
                 if (tabs.shownFile !== null) {
@@ -367,8 +373,22 @@
             case "redo":
                 tabs.shownFile?.redo();
                 break;
+            case "olderTab":
+            case "newerTab":
+            case "leftTab":
+            case "rightTab":
+                openErrorMessage = "";
+                tabs.move(command);
+                break;
             default:
                 command satisfies never;
+        }
+    }
+
+    // Ctrl+Tab goes on to older tabs until Ctrl is released
+    function endTabMoves(event: KeyboardEvent): void {
+        if (event.key === "Control") {
+            tabs.show(tabs.shownFile);
         }
     }
 
@@ -394,7 +414,7 @@
     }
 </script>
 
-<svelte:window onkeydown={runShortcut} />
+<svelte:window onkeydown={runShortcut} onkeyup={endTabMoves} onblur={() => tabs.show(tabs.shownFile)} />
 
 <div class="flex h-screen flex-col">
     {#if tabs.files.length > 0}
@@ -414,8 +434,8 @@
                 {isFileOver}
                 errorMessage={openErrorMessage}
                 onNew={openNewFile}
-                onChoose={chooseFile}
-                onOpen={openPath}
+                onChoose={chooseFiles}
+                onOpen={(path) => openPaths([path])}
                 onForget={forgetPath}
             />
         {:else}

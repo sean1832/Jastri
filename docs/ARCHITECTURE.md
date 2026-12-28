@@ -139,6 +139,9 @@ JSON has no comments, but some programs allow them in their files.
 
 - A file opens in a new tab, right of the current one. A file that is already open shows its tab instead.
 - The start screen shows while no tab does. The tabs stay.
+- Ctrl+Tab goes to the tab used before, and on to older ones while Ctrl is held. Ctrl+PageUp and Ctrl+PageDown go left and right.
+- Files with the same name also show the folder that tells them apart.
+- Tabs keep the width of their name up to a limit. When they do not fit, the bar scrolls.
 - Closing a tab shows the one used before it. Closing the last one shows the start screen.
 - Closing the window asks one question for all unsaved files. "Save all" stops at the first file that is not saved.
 - Only the form on screen is drawn. Going back to a tab draws it again, in the state that `OpenFile` holds.

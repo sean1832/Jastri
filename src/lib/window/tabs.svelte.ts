@@ -1,3 +1,4 @@
+import type { TabMove } from "./file-shortcuts";
 import type { OpenFile } from "./open-file.svelte";
 import { isSamePath } from "./path-parts";
 
@@ -45,6 +46,27 @@ export class Tabs {
         this.fileOnScreen = file;
         if (file !== null) {
             this.lastUsedFiles = [...this.lastUsedFiles.filter((usedFile) => usedFile !== file), file];
+        }
+    }
+
+    /**
+     * Put another open file on screen. The order of last use stays until `show`, so repeated moves reach older tabs.
+     *
+     * @param move - Way to the other tab. Goes round at both ends.
+     */
+    move(move: TabMove): void {
+        const isByUse = move === "olderTab" || move === "newerTab";
+        const files = isByUse ? this.lastUsedFiles : this.openFiles;
+        const isBack = move === "olderTab" || move === "leftTab";
+        const step = isBack ? -1 : 1;
+        if (this.fileOnScreen === null) {
+            this.fileOnScreen = files.at(isBack ? -1 : 0) ?? null; // from the start screen
+        } else {
+            const index = files.indexOf(this.fileOnScreen) + step;
+            this.fileOnScreen = files.at(index % files.length) ?? null; // -1 is the last one
+        }
+        if (!isByUse) {
+            this.show(this.fileOnScreen);
         }
     }
 

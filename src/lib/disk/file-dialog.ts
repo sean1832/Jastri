@@ -1,13 +1,14 @@
 import { open, save } from "@tauri-apps/plugin-dialog";
 
 /**
- * File the user picked to open.
+ * Files the user picked to open.
  *
- * @returns Path of the file. Null when the user cancels.
+ * @returns Paths of the files. Empty when the user cancels.
  */
-export async function chooseOpenPath(): Promise<string | null> {
+export async function chooseOpenPaths(): Promise<readonly string[]> {
     // no filter: macOS would then block JSON files with other endings, such as .webmanifest
-    return open({ multiple: false, directory: false });
+    const paths = await open({ multiple: true, directory: false });
+    return paths ?? [];
 }
 
 /**

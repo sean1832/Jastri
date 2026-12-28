@@ -5,6 +5,8 @@
 
     interface Props {
         file: OpenFile;
+        /** Folder that tells the file from another one with the same name. Empty when the name is enough. */
+        folderHint: string;
         /** Whether the file is on screen. */
         isShown: boolean;
         onShow: () => void;
@@ -13,7 +15,15 @@
 
     const MIDDLE_BUTTON = 1;
 
-    let { file, isShown, onShow, onClose }: Props = $props();
+    let { file, folderHint, isShown, onShow, onClose }: Props = $props();
+
+    let tab: HTMLElement;
+
+    $effect(() => {
+        if (isShown) {
+            tab.scrollIntoView({ block: "nearest", inline: "nearest" }); // the bar may hold more tabs than fit
+        }
+    });
 
     function closeOnMiddleClick(event: MouseEvent): void {
         if (event.button === MIDDLE_BUTTON) {
@@ -30,20 +40,24 @@
 
 <!-- the tab on screen covers the bar line and joins the page below -->
 <div
+    bind:this={tab}
     role="presentation"
-    class="group border-sidebar-border text-muted-foreground hover:bg-background data-[shown=true]:bg-background data-[shown=true]:text-accent-foreground relative flex min-w-0 border-r first:border-l data-[shown=true]:-mb-px data-[shown=true]:shadow-[inset_0_1px_var(--color-primary)]"
+    class="group border-sidebar-border text-muted-foreground hover:bg-background data-[shown=true]:bg-background data-[shown=true]:text-accent-foreground relative flex max-w-60 shrink-0 border-r shadow-[inset_0_-1px_var(--color-sidebar-border)] first:border-l data-[shown=true]:shadow-[inset_0_1px_var(--color-primary)]"
     data-shown={isShown}
     onmousedown={stopMiddleScroll}
     onauxclick={closeOnMiddleClick}
 >
     <button
         type="button"
-        class="flex min-w-0 cursor-pointer items-center pr-8 pl-3.5 focus-visible:-outline-offset-1"
+        class="flex min-w-0 cursor-pointer items-center gap-1.5 pr-8 pl-3.5 focus-visible:-outline-offset-1"
         title={file.place?.path}
         aria-current={isShown ? "page" : undefined}
         onclick={onShow}
     >
         <span class="truncate">{file.name}</span>
+        {#if folderHint !== ""}
+            <span class="text-muted-foreground min-w-8 truncate text-xs">{folderHint}</span>
+        {/if}
         {#if file.isUnsaved}
             <span class="sr-only">, unsaved changes</span>
         {/if}

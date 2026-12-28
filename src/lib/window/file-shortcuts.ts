@@ -1,5 +1,8 @@
 /** File command with a keyboard shortcut. */
-export type FileCommand = "new" | "open" | "save" | "saveAs" | "close" | "undo" | "redo";
+export type FileCommand = "new" | "open" | "save" | "saveAs" | "close" | "undo" | "redo" | TabMove;
+
+/** Way to another tab: by last use, or by place in the bar. */
+export type TabMove = "olderTab" | "newerTab" | "leftTab" | "rightTab";
 
 const IS_MAC = navigator.userAgent.includes("Mac");
 
@@ -17,6 +20,10 @@ export type KeyPress = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "shif
  * @returns Command. Null when the keys are not a file shortcut.
  */
 export function findFileCommand(press: KeyPress, isMac: boolean = IS_MAC): FileCommand | null {
+    const tabMove = findTabMove(press);
+    if (tabMove !== null) {
+        return tabMove;
+    }
     const isHeld = isMac ? press.metaKey && !press.ctrlKey : press.ctrlKey && !press.metaKey;
     if (!isHeld || press.altKey) {
         return null; // AltGr counts as Ctrl and Alt
@@ -41,6 +48,26 @@ export function findFileCommand(press: KeyPress, isMac: boolean = IS_MAC): FileC
         default:
             return null;
     }
+}
+
+// https://code.visualstudio.com/docs/reference/default-keybindings, Ctrl on a Mac too
+function findTabMove(press: KeyPress): TabMove | null {
+    if (!press.ctrlKey || press.metaKey || press.altKey) {
+        return null;
+    }
+    if (press.key === "Tab" && press.shiftKey) {
+        return "newerTab";
+    }
+    if (press.key === "Tab") {
+        return "olderTab";
+    }
+    if (press.key === "PageUp" && !press.shiftKey) {
+        return "leftTab";
+    }
+    if (press.key === "PageDown" && !press.shiftKey) {
+        return "rightTab";
+    }
+    return null;
 }
 
 function findShiftCommand(key: string): FileCommand | null {

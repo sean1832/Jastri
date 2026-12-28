@@ -34,3 +34,31 @@ export function splitPath(path: string): PathParts {
         name: path.slice(slashIndex + 1),
     };
 }
+
+/**
+ * Folder that tells a file from others with the same name, as short as it can be.
+ *
+ * @param path - Path of the file.
+ * @param otherPaths - Paths of the other files.
+ * @returns Last folder, with more folders before it when those are the same. Empty when no other file has the name.
+ */
+export function findFolderHint(path: string, otherPaths: readonly string[]): string {
+    const { folder, name } = splitPath(path);
+    const sameNames = otherPaths.map((otherPath) => splitPath(otherPath)).filter((other) => other.name === name);
+    if (sameNames.length === 0) {
+        return "";
+    }
+    const depth = folder.split(/[\\/]/).length;
+    for (let count = 1; count < depth; count += 1) {
+        const hint = takeLastFolders(folder, count);
+        if (sameNames.every((other) => takeLastFolders(other.folder, count) !== hint)) {
+            return hint;
+        }
+    }
+    return folder;
+}
+
+function takeLastFolders(folder: string, count: number): string {
+    const separator = folder.includes("\\") ? "\\" : "/";
+    return folder.split(separator).slice(-count).join(separator);
+}

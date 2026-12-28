@@ -41,6 +41,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] Notice a change made outside the app, and offer to reload.
 - [x] Explain why a file cannot be opened, with the line.
 - [x] Several open files, each in a tab.
+- [x] Open several files at once, and move between tabs with the keyboard.
 - [x] Close button on each tab. It asks first when the file is unsaved.
 
 ### 2. Adding and editing

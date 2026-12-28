@@ -108,3 +108,54 @@ test("reads a closed file again when it opens again", () => {
     tabs.remove(file);
     expect(tabs.findFile("D:\\a.json")).toBeUndefined();
 });
+
+function buildThreeTabs(): Tabs {
+    const tabs = new Tabs();
+    for (const path of ["D:\\a.json", "D:\\b.json", "D:\\c.json"]) {
+        tabs.add(buildFile(path));
+    }
+    return tabs;
+}
+
+test("goes back and forth between the two tabs used last", () => {
+    const tabs = buildThreeTabs();
+    tabs.show(tabs.files[0]);
+    tabs.move("olderTab");
+    expect(tabs.shownFile?.name).toBe("c.json");
+    tabs.show(tabs.shownFile); // Ctrl is released
+
+    tabs.move("olderTab");
+    expect(tabs.shownFile?.name).toBe("a.json");
+});
+
+test("reaches older tabs while the keys are held, and goes round", () => {
+    const tabs = buildThreeTabs();
+    const names: (string | undefined)[] = [];
+    for (const move of ["olderTab", "olderTab", "olderTab", "newerTab"] as const) {
+        tabs.move(move);
+        names.push(tabs.shownFile?.name);
+    }
+    expect(names).toEqual(["b.json", "a.json", "c.json", "a.json"]);
+});
+
+test("goes left and right by place, and round at both ends", () => {
+    const tabs = buildThreeTabs();
+    const names: (string | undefined)[] = [];
+    for (const move of ["rightTab", "leftTab", "leftTab"] as const) {
+        tabs.move(move);
+        names.push(tabs.shownFile?.name);
+    }
+    expect(names).toEqual(["a.json", "c.json", "b.json"]);
+});
+
+test("leaves the start screen for the tab used last", () => {
+    const tabs = buildThreeTabs();
+    tabs.show(tabs.files[0]);
+    tabs.show(null);
+    tabs.move("olderTab");
+    expect(tabs.shownFile?.name).toBe("a.json");
+
+    const emptyTabs = new Tabs();
+    emptyTabs.move("rightTab");
+    expect(emptyTabs.shownFile).toBeNull();
+});

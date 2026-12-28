@@ -4,6 +4,7 @@
     import Button from "../controls/Button.svelte";
     import { SHORTCUT_KEY } from "./file-shortcuts";
     import type { OpenFile } from "./open-file.svelte";
+    import { findFolderHint } from "./path-parts";
     import Tab from "./Tab.svelte";
 
     interface Props {
@@ -20,6 +21,21 @@
     }
 
     let { files, shownFile, onShow, onClose, onSave, onSaveAs }: Props = $props();
+
+    function findHint(file: OpenFile): string {
+        if (file.place === null) {
+            return "";
+        }
+        const otherFiles = files.filter((otherFile) => otherFile !== file);
+        const otherPaths = otherFiles.flatMap(({ place }) => place?.path ?? []);
+        return findFolderHint(file.place.path, otherPaths);
+    }
+
+    function scrollSideways(event: WheelEvent & { currentTarget: HTMLElement }): void {
+        if (event.deltaX === 0) {
+            event.currentTarget.scrollLeft += event.deltaY; // a mouse wheel only turns up and down
+        }
+    }
 </script>
 
 <header class="bg-sidebar border-sidebar-border flex h-10 shrink-0 items-center gap-1.5 border-b px-2">
@@ -39,9 +55,20 @@
         Jastri
     </Button>
 
-    <nav class="flex min-w-0 flex-1 self-stretch" aria-label="Open files">
+    <!-- lies over the bar line, which the tab on screen then covers -->
+    <nav
+        class="-mb-px flex min-w-0 flex-1 [scrollbar-width:none] self-stretch overflow-x-auto [&::-webkit-scrollbar]:hidden"
+        aria-label="Open files"
+        onwheel={scrollSideways}
+    >
         {#each files as file (file)}
-            <Tab {file} isShown={file === shownFile} onShow={() => onShow(file)} onClose={() => onClose(file)} />
+            <Tab
+                {file}
+                folderHint={findHint(file)}
+                isShown={file === shownFile}
+                onShow={() => onShow(file)}
+                onClose={() => onClose(file)}
+            />
         {/each}
     </nav>
 

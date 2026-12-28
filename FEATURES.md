@@ -87,7 +87,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 
 ### 6. Settings and checks
 
-- [ ] Settings form of a field, opened from the row menu.
+- [x] Settings form of a field, opened from the row menu.
 - [ ] Side panel that follows the selected field.
 - [ ] Label, description, required, options, min, max, and layout.
 - [ ] Message beside the field, and a list of all problems.

@@ -9,14 +9,17 @@ import ToggleLeftIcon from "@lucide/svelte/icons/toggle-left";
 import TypeIcon from "@lucide/svelte/icons/type";
 import type { Component } from "svelte";
 import { isNumberText } from "../document/json";
-import type { Shape, TextType } from "../document/shape";
+import type { Settings, Shape, TextType } from "../document/shape";
 import { buildId, indentGroup } from "../document/value";
 import type { JsonValue } from "../document/value";
 
 /** What the user picks when adding a value. */
 export type FieldType = JsonValue["kind"] | TextType;
 
-/** How a field type looks in a menu. */
+/** A setting that the user changes in the settings form. */
+export type SettingName = Exclude<keyof Settings, "textType">;
+
+/** How a field type looks in a menu, and what the user can set for it. */
 export interface FieldTypeLook {
     readonly type: FieldType;
     readonly label: string;
@@ -25,6 +28,8 @@ export interface FieldTypeLook {
     readonly kind: JsonValue["kind"];
     /** Undefined for a type that is not derived from Text. */
     readonly textType?: TextType;
+    /** Settings in the settings form, in order. Undefined for a type without any. */
+    readonly settings?: readonly SettingName[];
 }
 
 /** Every field type, in menu order. */
@@ -33,7 +38,7 @@ export const FIELD_TYPES: readonly FieldTypeLook[] = [
     { type: "multiline", label: "Multiline", icon: TextAlignStartIcon, kind: "text", textType: "multiline" },
     { type: "dateTime", label: "Date and time", icon: CalendarClockIcon, kind: "text", textType: "dateTime" },
     { type: "color", label: "Colour", icon: PaletteIcon, kind: "text", textType: "color" },
-    { type: "number", label: "Number", icon: HashIcon, kind: "number" },
+    { type: "number", label: "Number", icon: HashIcon, kind: "number", settings: ["minimum", "maximum"] },
     { type: "boolean", label: "Boolean", icon: ToggleLeftIcon, kind: "boolean" },
     { type: "group", label: "Group", icon: BracesIcon, kind: "group" },
     { type: "list", label: "List", icon: BracketsIcon, kind: "list" },
@@ -60,11 +65,15 @@ export function getFieldTypeLook(type: FieldType): FieldTypeLook {
  *
  * @param value - Value to look at.
  * @param shape - Settings of its place, undefined inside a list.
- * @returns Text type for a text that has one, otherwise the kind of the value.
+ * @returns Text type for a text that has one, number for a null with a limit, otherwise the kind of the value.
  */
 export function getFieldType(value: JsonValue, shape: Shape | undefined): FieldType {
     if (value.kind === "text" && shape?.textType !== undefined) {
         return shape.textType;
+    }
+    const hasLimit = shape?.minimum !== undefined || shape?.maximum !== undefined;
+    if (value.kind === "null" && hasLimit) {
+        return "number"; // cleared
     }
     return value.kind;
 }

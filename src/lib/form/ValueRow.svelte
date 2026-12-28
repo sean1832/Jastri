@@ -3,10 +3,10 @@
     import Checkbox from "../controls/Checkbox.svelte";
     import { replaceValue } from "../document/edits";
     import type { Edit } from "../document/edits";
-    import type { TextType } from "../document/shape";
     import type { BooleanValue, JsonValue, NullValue, NumberValue, TextValue } from "../document/value";
     import ColorBox from "./ColorBox.svelte";
     import DateTimeBox from "./DateTimeBox.svelte";
+    import type { FieldType } from "./field-types";
     import NumberBox from "./NumberBox.svelte";
     import TextBox from "./TextBox.svelte";
     import { buildVisit } from "./visit";
@@ -16,8 +16,8 @@
         /** Whether the value is an item. Its label is then a plain number. */
         isItem: boolean;
         value: TextValue | NumberValue | BooleanValue | NullValue;
-        /** Undefined for a plain text and for any other value. */
-        textType?: TextType;
+        /** Number for a cleared number, which is a null. */
+        type: FieldType;
         isSelected: boolean;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
@@ -29,14 +29,14 @@
         actions?: Snippet;
     }
 
-    let { label, isItem, value, textType, isSelected, onEdit, addVisit, nameBox, actions }: Props = $props();
+    let { label, isItem, value, type, isSelected, onEdit, addVisit, nameBox, actions }: Props = $props();
 
     let visit = 0;
     let isNumberVisited = $state(false);
 
     const boxId = $derived(`value-${value.id}`);
-    // a cleared number is null, its box stays until the user leaves
-    const isNumber = $derived(value.kind === "number" || (value.kind === "null" && isNumberVisited));
+    // a cleared number without limits is null, its box stays until the user leaves
+    const isNumber = $derived(type === "number" || (type === "null" && isNumberVisited));
 
     function startVisit(): void {
         visit = addVisit ?? buildVisit();
@@ -92,12 +92,12 @@
     <div class="grid min-h-7 content-center gap-1" onfocusin={startVisit} onfocusout={endVisit}>
         {#if isNumber}
             <NumberBox id={boxId} {label} text={value.kind === "number" ? value.text : ""} onInput={replaceNumber} />
-        {:else if value.kind === "text" && textType === "dateTime"}
+        {:else if value.kind === "text" && type === "dateTime"}
             <DateTimeBox id={boxId} {label} text={value.text} onInput={replaceText} />
-        {:else if value.kind === "text" && textType === "color"}
+        {:else if value.kind === "text" && type === "color"}
             <ColorBox id={boxId} {label} text={value.text} onInput={replaceText} />
         {:else if value.kind === "text"}
-            <TextBox id={boxId} text={value.text} isMultiline={textType === "multiline"} onInput={replaceText} />
+            <TextBox id={boxId} text={value.text} isMultiline={type === "multiline"} onInput={replaceText} />
         {:else if value.kind === "boolean"}
             <Checkbox
                 id={boxId}

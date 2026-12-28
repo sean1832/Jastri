@@ -5,6 +5,7 @@
     import type { Snippet } from "svelte";
     import { twMerge } from "tailwind-merge";
     import Button from "../controls/Button.svelte";
+    import ValidationMessage from "../controls/ValidationMessage.svelte";
     import PickerBox from "./PickerBox.svelte";
 
     interface Props {
@@ -97,7 +98,7 @@
     }
 </script>
 
-<div class={twMerge("grid max-w-full content-start gap-1", className)}>
+<ValidationMessage id={`${id}-message`} text={isWrong ? message : null} class={twMerge("max-w-full", className)}>
     <PickerBox
         bind:this={pickerBox}
         {id}
@@ -136,13 +137,4 @@
             </Button>
         {/snippet}
     </PickerBox>
-    {#if isWrong}
-        <p
-            id={`${id}-message`}
-            role="alert"
-            class="border-destructive bg-destructive/10 w-fit max-w-full rounded-sm border px-2 py-1 wrap-anywhere"
-        >
-            {message}
-        </p>
-    {/if}
-</div>
+</ValidationMessage>

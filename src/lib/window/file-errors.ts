@@ -52,12 +52,12 @@ export function buildSaveErrorMessage(path: string, error: unknown): string {
 export function buildSidecarErrorMessage(path: string, error: unknown): string {
     const { name } = splitPath(path);
     if (error instanceof FileError && error.kind === "permissionDenied") {
-        return `Field types were not saved. ${name} must be a file that you are allowed to change.`;
+        return `Field settings were not saved. ${name} must be a file that you are allowed to change.`;
     }
     if (error instanceof Error) {
-        return `Field types were not saved to ${name}. ${error.message}`;
+        return `Field settings were not saved to ${name}. ${error.message}`;
     }
-    return `Field types were not saved to ${name}. ${String(error)}`;
+    return `Field settings were not saved to ${name}. ${String(error)}`;
 }
 
 function buildFileErrorMessage(name: string, error: FileError): string {

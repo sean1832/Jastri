@@ -6,7 +6,7 @@
     import Button from "../controls/Button.svelte";
     import Menu from "../controls/Menu.svelte";
     import type { JastriDocument } from "../document/document";
-    import { addField, addItem, copyShape, moveEntry, removeEntry, setTextType } from "../document/edits";
+    import { addField, addItem, changeSettings, copyShape, moveEntry, removeEntry } from "../document/edits";
     import type { Edit } from "../document/edits";
     import { EMPTY_SHAPE } from "../document/shape";
     import type { Shape } from "../document/shape";
@@ -21,6 +21,7 @@
     import NameBox from "./NameBox.svelte";
     import { findRowCommand } from "./row-shortcuts";
     import RowMenu from "./RowMenu.svelte";
+    import SettingsForm from "./SettingsForm.svelte";
     import { buildTypeItems } from "./type-items";
     import TypeButton from "./TypeButton.svelte";
     import ValueRow from "./ValueRow.svelte";
@@ -63,6 +64,8 @@
     let menuAnchor = $state.raw<HTMLElement | null>(null);
     let typeMenuId = $state<number | null>(null); // row the menu of types was last opened for
     let typeMenuAnchor = $state.raw<HTMLElement | null>(null);
+    let settingsId = $state<number | null>(null); // row the settings form was last opened for
+    let settingsAnchor = $state.raw<HTMLElement | null>(null);
 
     const isList = $derived(container.kind === "list");
     const entries: readonly Entry[] = $derived(container.kind === "group" ? container.fields : container.items);
@@ -80,6 +83,7 @@
 
     const menuIndex = $derived(menuId === null ? -1 : findIndex(menuId));
     const typeMenuIndex = $derived(typeMenuId === null ? -1 : findIndex(typeMenuId));
+    const settingsIndex = $derived(settingsId === null ? -1 : findIndex(settingsId));
 
     const typeItems = $derived.by(() => {
         if (typeMenuIndex === -1) {
@@ -100,6 +104,18 @@
             return undefined;
         }
         return shape.fields?.get(entry.key) ?? EMPTY_SHAPE;
+    }
+
+    // a cleared number stays a number while its limits are typed
+    function findEntryType(entry: Entry): FieldType {
+        if (entry.value.kind === "null" && settingsAnchor !== null && settingsId === entry.value.id) {
+            return "number";
+        }
+        return getFieldType(entry.value, findEntryShape(entry));
+    }
+
+    function isNullRow(value: JsonValue): boolean {
+        return findEntryType(entries[findIndex(value.id)]) === "null";
     }
 
     // place in the group or list, from the place on screen
@@ -143,7 +159,7 @@
     function add(type: FieldType): void {
         const value = buildFirstValue(type);
         const { textType } = getFieldTypeLook(type);
-        append(value, false, (document) => setTextType(document, value.id, textType));
+        append(value, false, (document) => changeSettings(document, value.id, { textType }));
     }
 
     function append(value: JsonValue, isFilled: boolean, setSettings?: Edit): void {
@@ -250,6 +266,11 @@
     function toggleMenu(id: number): void {
         menuAnchor = menuAnchor !== null && menuId === id ? null : document.getElementById(`menu-${id}`);
         menuId = id;
+    }
+
+    function openSettings(id: number): void {
+        settingsAnchor = document.getElementById(`menu-${id}`);
+        settingsId = id;
     }
 
     function toggleTypeMenu(id: number): void {
@@ -399,7 +420,7 @@
             openIds.add(value.id);
             return;
         }
-        if (value.kind === "null") {
+        if (isNullRow(value)) {
             toggleTypeMenu(value.id);
             return;
         }
@@ -415,7 +436,7 @@
             toggle(value.id);
             return;
         }
-        if (value.kind === "null") {
+        if (isNullRow(value)) {
             toggleTypeMenu(value.id);
             return;
         }
@@ -471,7 +492,7 @@
         <div class="relative flex items-start">
             <TypeButton
                 id={`type-${entry.value.id}`}
-                type={getFieldType(entry.value, findEntryShape(entry))}
+                type={findEntryType(entry)}
                 rowLabel={buildLabel(entry, toIndex(place))}
                 isOpen={typeMenuAnchor !== null && typeMenuId === entry.value.id}
                 onclick={() => toggleTypeMenu(entry.value.id)}
@@ -575,7 +596,7 @@
                 label={buildLabel(entry, toIndex(place))}
                 isItem={isList}
                 value={entry.value}
-                textType={findEntryShape(entry)?.textType}
+                type={findEntryType(entry)}
                 isSelected={selectedId === entry.value.id}
                 {onEdit}
                 addVisit={isList && newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
@@ -596,6 +617,7 @@
     <RowMenu
         anchor={menuAnchor}
         value={entries[menuIndex].value}
+        type={findEntryType(entries[menuIndex])}
         shape={findEntryShape(entries[menuIndex])}
         isItem={isList}
         isFirst={menuIndex === 0}
@@ -603,6 +625,7 @@
         onClose={() => (menuAnchor = null)}
         onRename={() => void openName(entries[menuIndex].value.id)}
         onConvert={(type) => onConvert(entries[menuIndex].value, findEntryShape(entries[menuIndex]), type)}
+        onOpenSettings={() => openSettings(entries[menuIndex].value.id)}
         onDuplicate={() => duplicate(menuIndex)}
         onMove={(step) => moveFromMenu(menuIndex, step)}
         onRemove={() => void remove(menuIndex)}
@@ -611,4 +634,17 @@
 
 {#if typeMenuIndex !== -1}
     <Menu anchor={typeMenuAnchor} groups={[typeItems]} onClose={() => (typeMenuAnchor = null)} />
+{/if}
+
+{#if settingsIndex !== -1 && settingsAnchor !== null}
+    <SettingsForm
+        anchor={settingsAnchor}
+        valueId={entries[settingsIndex].value.id}
+        label={buildLabel(entries[settingsIndex], settingsIndex)}
+        type={findEntryType(entries[settingsIndex])}
+        shape={findEntryShape(entries[settingsIndex]) ?? EMPTY_SHAPE}
+        {onEdit}
+        onEscape={() => void focusFirst(`row-${settingsId}`)}
+        onClose={() => (settingsAnchor = null)}
+    />
 {/if}

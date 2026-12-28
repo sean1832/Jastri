@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { buildDocument } from "../document/document";
 import { addField } from "../document/edits";
 import { readJson, writeJson } from "../document/json";
-import { FIELD_TYPES, buildFirstValue, convertValue } from "./field-types";
+import { FIELD_TYPES, buildFirstValue, convertValue, getFieldType } from "./field-types";
 import type { FieldType } from "./field-types";
 
 test("starts every field type with a value of its kind", () => {
@@ -23,6 +23,12 @@ test("starts every field type with a value of its kind", () => {
         '{"a":[]}',
         '{"a":null}',
     ]);
+});
+
+test("takes a null with a limit for a cleared number", () => {
+    const cleared = readJson("null").root;
+    expect(getFieldType(cleared, { maximum: "5" })).toBe("number");
+    expect(getFieldType(cleared, {})).toBe("null");
 });
 
 test.each<[string, FieldType, string]>([

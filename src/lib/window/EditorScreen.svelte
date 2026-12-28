@@ -67,7 +67,7 @@
     {#if file.sidecarChange === "changed" && file.outsideChange !== "changed"}
         <div role="status" class="bg-muted flex items-center gap-3 border-b px-4 py-1.5">
             <p class="min-w-0 flex-1 wrap-anywhere">
-                {file.sidecarName} holds other field types.
+                {file.sidecarName} holds other field settings.
                 {#if file.isSidecarUnsaved}
                     Reloading replaces your unsaved ones.
                 {/if}
@@ -80,7 +80,7 @@
         </p>
     {:else if file.sidecar.kind === "unreadable"}
         <p role="status" class="bg-muted border-b px-4 py-2 wrap-anywhere">
-            Field types were not loaded. {file.sidecar.errorMessage}
+            Field settings were not loaded. {file.sidecar.errorMessage}
         </p>
     {/if}
 

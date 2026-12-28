@@ -4,7 +4,7 @@
     import Menu from "../controls/Menu.svelte";
     import QuestionDialog from "../controls/QuestionDialog.svelte";
     import type { Question } from "../controls/QuestionDialog.svelte";
-    import { retypeValue, setTextType } from "../document/edits";
+    import { changeSettings, retypeValue } from "../document/edits";
     import type { Edit } from "../document/edits";
     import type { Shape } from "../document/shape";
     import type { JsonValue } from "../document/value";
@@ -72,7 +72,7 @@
         const { textType } = getFieldTypeLook(type);
         onEdit((document) => {
             const retyped = newValue === value ? document : retypeValue(document, id, newValue);
-            return setTextType(retyped, id, textType);
+            return changeSettings(retyped, id, { textType });
         });
         // a null has no box, a root has no heading and no row
         await focusFirst(`value-${id}`, `heading-${id}`, `row-${id}`, `add-${id}`, `type-${id}`);
@@ -188,7 +188,7 @@
             label="Value"
             isItem={false}
             value={root}
-            textType={rootShape.textType}
+            type={getFieldType(root, rootShape)}
             isSelected={false}
             {onEdit}
             actions={typeButton}

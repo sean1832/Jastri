@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onDestroy } from "svelte";
     import Input from "../controls/Input.svelte";
+    import ValidationMessage from "../controls/ValidationMessage.svelte";
     import { renameField } from "../document/edits";
     import type { Edit } from "../document/edits";
     import type { Field, GroupValue } from "../document/value";
@@ -113,7 +114,12 @@
     }
 </script>
 
-<div class="relative grid grid-cols-[minmax(0,1fr)]">
+<ValidationMessage
+    id={`${boxId}-message`}
+    text={problem}
+    class="grid grid-cols-[minmax(0,1fr)]"
+    messageClass="max-w-60"
+>
     <!-- gives the box the width of its text, not every web view has field-sizing -->
     <span
         class="invisible col-start-1 row-start-1 h-7 overflow-hidden border pr-3 pl-1.75 font-semibold whitespace-pre"
@@ -138,13 +144,4 @@
         oninput={(event) => update(event.currentTarget.value)}
         onkeydown={runKey}
     />
-    {#if problem !== null}
-        <p
-            id={`${boxId}-message`}
-            role="alert"
-            class="border-destructive bg-popover text-popover-foreground absolute top-full left-0 z-10 mt-0.5 w-max max-w-60 rounded-sm border px-2 py-1 whitespace-normal"
-        >
-            {problem}
-        </p>
-    {/if}
-</div>
+</ValidationMessage>

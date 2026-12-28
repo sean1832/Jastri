@@ -75,8 +75,8 @@ ${VERSION_LINE},
   },
   "properties": {
     "price": {
-      "minimum": 1.0,
-      "enum": [1.0, 2.50]
+      "enum": [1.0, 2.50],
+      "multipleOf": 0.50
     },
     "opened": {
       "title": "Opened on",
@@ -106,6 +106,29 @@ test("keeps a text type it does not know until another one is set", () => {
     const text = writeSchema({ ...shape, textType: "color" });
     expect(text).toContain('"x-input": "color"');
     expect(text).not.toContain("slider");
+});
+
+test("reads and writes the limits of a number as they are written", () => {
+    const text = `{
+${VERSION_LINE},
+  "properties": {
+    "price": {
+      "minimum": 1.0,
+      "maximum": 2e3
+    }
+  }
+}
+`;
+    const shape = readSchema(text);
+    expect(findShape(shape, ["price"])).toMatchObject({ minimum: "1.0", maximum: "2e3" });
+    expect(writeSchema(shape)).toBe(text);
+});
+
+test("keeps a limit that is not a number until another one is set", () => {
+    const shape = readSchema('{ "minimum": "low" }');
+    expect(shape.minimum).toBeUndefined();
+    expect(writeSchema(shape)).toContain('"minimum": "low"');
+    expect(writeSchema({ ...shape, minimum: "0" })).toBe(`{\n${VERSION_LINE},\n  "minimum": 0\n}\n`);
 });
 
 test("refuses text that is not JSON", () => {

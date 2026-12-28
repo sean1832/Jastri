@@ -1,6 +1,6 @@
 import type { JastriDocument } from "./document";
 import { EMPTY_SHAPE, findShape, replaceShape } from "./shape";
-import type { Shape, TextType } from "./shape";
+import type { Settings, Shape } from "./shape";
 import type { Entry, GroupValue, JsonValue, ListValue } from "./value";
 
 // Every edit takes a document and returns a new one, which shares all unchanged parts.
@@ -38,23 +38,24 @@ export function retypeValue(document: JastriDocument, id: number, newValue: Json
 }
 
 /**
- * Document with another text type for one text. The text stays.
+ * Document with some settings of one value changed. The value stays.
  *
  * @param document - Document to edit.
- * @param id - Id of the text.
- * @param textType - New text type, undefined for plain text.
- * @returns New document, or the same document when nothing changes or the text is inside a list.
+ * @param id - Id of the value.
+ * @param settings - Settings to change. Undefined removes a setting, one left out stays.
+ * @returns New document, or the same document when nothing changes or the value is inside a list.
  */
-export function setTextType(document: JastriDocument, id: number, textType: TextType | undefined): JastriDocument {
+export function changeSettings(document: JastriDocument, id: number, settings: Settings): JastriDocument {
     const keys = findKeys(document.root, id);
     if (keys === undefined) {
         return document;
     }
-    const shape = findShape(document.rootShape, keys);
-    if (shape?.textType === textType) {
+    const shape = findShape(document.rootShape, keys) ?? EMPTY_SHAPE;
+    const names = Object.keys(settings) as (keyof Settings)[]; // Object.keys gives plain strings
+    if (names.every((name) => shape[name] === settings[name])) {
         return document;
     }
-    return placeShape(document, keys, { ...shape, textType });
+    return placeShape(document, keys, { ...shape, ...settings });
 }
 
 /**

@@ -2,7 +2,7 @@ import { readJson, writeJson } from "./json";
 import { TEXT_TYPES, isEmptyShape } from "./shape";
 import type { Shape, TextType } from "./shape";
 import { buildId, copyValue } from "./value";
-import type { Field, GroupValue, JsonValue, TextValue } from "./value";
+import type { Field, GroupValue, JsonValue, NumberValue, TextValue } from "./value";
 
 // JSON Schema 2020-12, https://json-schema.org/draft/2020-12/json-schema-core
 const SCHEMA_VERSION = "https://json-schema.org/draft/2020-12/schema";
@@ -53,10 +53,13 @@ export function writeSchema(rootShape: Shape): string {
 
 function readShape(schema: JsonValue, subject: string): Shape {
     let textType: TextType | undefined;
+    let minimum: string | undefined;
+    let maximum: string | undefined;
     let fields: ReadonlyMap<string, Shape> | undefined;
     const otherKeywords: Field[] = [];
 
     for (const { key, value } of readFields(schema, subject)) {
+        const numberText = value.kind === "number" ? value.text : undefined;
         switch (key) {
             case "properties":
                 fields = readFieldShapes(value);
@@ -67,11 +70,23 @@ function readShape(schema: JsonValue, subject: string): Shape {
                     otherKeywords.push({ key, value: copyValue(value) }); // from a newer version of Jastri
                 }
                 break;
+            case "minimum":
+                minimum = numberText;
+                if (minimum === undefined) {
+                    otherKeywords.push({ key, value: copyValue(value) });
+                }
+                break;
+            case "maximum":
+                maximum = numberText;
+                if (maximum === undefined) {
+                    otherKeywords.push({ key, value: copyValue(value) });
+                }
+                break;
             default:
                 otherKeywords.push({ key, value: copyValue(value) });
         }
     }
-    return { textType, fields, otherKeywords };
+    return { textType, minimum, maximum, fields, otherKeywords };
 }
 
 function readFieldShapes(properties: JsonValue): ReadonlyMap<string, Shape> {
@@ -107,12 +122,20 @@ function isSchemaVersion({ key, value }: Field): boolean {
 // writer
 // ==========================
 
-function buildSchema({ textType, fields, otherKeywords = [] }: Shape): GroupValue {
-    let keywords = [...otherKeywords];
-    if (textType !== undefined) {
-        keywords = keywords.filter(({ key }) => key !== TEXT_TYPE_KEYWORD); // from a newer version of Jastri
-        keywords.push({ key: TEXT_TYPE_KEYWORD, value: buildText(TEXT_TYPE_NAMES[textType]) });
+function buildSchema({ textType, minimum, maximum, fields, otherKeywords = [] }: Shape): GroupValue {
+    const settings: Field[] = [];
+    if (minimum !== undefined) {
+        settings.push({ key: "minimum", value: buildNumber(minimum) });
     }
+    if (maximum !== undefined) {
+        settings.push({ key: "maximum", value: buildNumber(maximum) });
+    }
+    if (textType !== undefined) {
+        settings.push({ key: TEXT_TYPE_KEYWORD, value: buildText(TEXT_TYPE_NAMES[textType]) });
+    }
+    // a setting replaces a keyword that Jastri could not read, such as one from a newer version
+    const keptKeywords = otherKeywords.filter((keyword) => !settings.some(({ key }) => key === keyword.key));
+    const keywords = [...keptKeywords, ...settings];
     if (fields !== undefined && fields.size > 0) {
         const properties = Array.from(fields, ([key, shape]) => ({ key, value: buildSchema(shape) }));
         keywords.push({ key: "properties", value: buildGroup(properties) });
@@ -122,6 +145,10 @@ function buildSchema({ textType, fields, otherKeywords = [] }: Shape): GroupValu
 
 function buildGroup(fields: readonly Field[]): GroupValue {
     return { kind: "group", id: buildId(), fields };
+}
+
+function buildNumber(text: string): NumberValue {
+    return { kind: "number", id: buildId(), text };
 }
 
 function buildText(text: string): TextValue {

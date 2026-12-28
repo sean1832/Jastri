@@ -16,6 +16,7 @@ test("starts every field type with a value of its kind", () => {
         '{"a":""}',
         '{"a":""}',
         '{"a":""}',
+        '{"a":""}',
         '{"a":0}',
         '{"a":false}',
         '{"a":{}}',

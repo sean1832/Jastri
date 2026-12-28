@@ -243,6 +243,18 @@ A Date and time holds a date, a time, or both, in ISO 8601 form. The text alone 
 - Any other offset in the file stays through a change, and so does the lack of one.
 - A list inside the time box shows the offset and changes it. The time on the clock stays, so the text then means another moment.
 
+A Colour holds text in hex or RGB form:
+
+| Form | Opaque | With an opacity |
+| --- | --- | --- |
+| Hex | `#3994bc` | `#3994bc80` |
+| RGB with commas | `rgb(57, 148, 188)` | `rgba(57, 148, 188, 0.5)` |
+| RGB with spaces | `rgb(57 148 188)` | `rgb(57 148 188 / 0.5)` |
+
+- The picker keeps the form in the file, and the case of its hex letters. A new colour is hex.
+- The picker shows numbers for RGB or HSB. This choice does not change the form.
+- Any other text stays as typed, such as `red`. A note says that it is not a hex or RGB colour.
+
 ### Commands
 
 - A command has a label, an optional shortcut, a test for when it is allowed, and an action.

@@ -2,11 +2,10 @@
     import CalendarIcon from "@lucide/svelte/icons/calendar";
     import ClockIcon from "@lucide/svelte/icons/clock";
     import XIcon from "@lucide/svelte/icons/x";
-    import { Popover } from "bits-ui";
     import type { Snippet } from "svelte";
     import { twMerge } from "tailwind-merge";
     import Button from "../controls/Button.svelte";
-    import Input from "../controls/Input.svelte";
+    import PickerBox from "./PickerBox.svelte";
 
     interface Props {
         id: string;
@@ -30,8 +29,8 @@
         onUseChange: (isInUse: boolean) => void;
         /** Controls inside the box, before the button of the picker. */
         controls?: Snippet;
-        /** Content of the pop-up below the box. Receives a function that saves a text, if given one, and closes it. */
-        picker: Snippet<[(newText?: string) => void]>;
+        /** Content of the pop-up below the box. Receives a function that closes it. */
+        picker: Snippet<[() => void]>;
         /** Class of the pop-up. */
         pickerClass: string;
         /** Runs when the focus has to go into the open picker. */
@@ -51,16 +50,13 @@
         onInput,
         onRemove,
         onUseChange,
-        controls: partControls,
+        controls,
         picker,
         pickerClass,
         onPickerFocus,
     }: Props = $props();
 
-    let box = $state<HTMLElement>();
-    let pickerButton = $state<HTMLElement>();
-    let isOpen = $state(false);
-    let isPickerFocused = false; // on opening, the cursor stays in the text otherwise
+    let pickerBox = $state<PickerBox>();
 
     // typed text, shown until the value changes elsewhere or the focus leaves. 14:30 is saved as 14:30:00
     let draft = $state.raw<{ typed: string; savedText: string } | null>(null);
@@ -71,52 +67,7 @@
 
     /** Put the cursor in the box and open the picker below it. */
     export function open(): void {
-        focusInput();
-        isPickerFocused = false;
-        isOpen = true;
-    }
-
-    function focusInput(): void {
-        document.getElementById(id)?.focus();
-    }
-
-    function togglePicker(): void {
-        focusInput(); // starts a visit, so the picks are their own undo step
-        isPickerFocused = true;
-        isOpen = !isOpen;
-    }
-
-    function leavePicker(newText?: string): void {
-        focusInput();
-        isOpen = false;
-        if (newText !== undefined && newText !== text) {
-            onInput(newText);
-        }
-    }
-
-    function closePicker(): void {
-        isOpen = false;
-        if (!box?.contains(document.activeElement)) {
-            onUseChange(false);
-        }
-    }
-
-    function focusOnOpen(event: Event): void {
-        event.preventDefault(); // would go to the first button
-        if (isPickerFocused) {
-            onPickerFocus();
-        }
-    }
-
-    // the text can be typed while the picker is open, any other control of the box closes it
-    function closeOnFocusOutside(event: FocusEvent): void {
-        const { target } = event;
-        if (!(target instanceof Element)) {
-            return;
-        }
-        if (target.id !== id && !pickerButton?.contains(target)) {
-            closePicker();
-        }
+        pickerBox?.open();
     }
 
     function update(newTyped: string): void {
@@ -124,18 +75,6 @@
         draft = { typed: newTyped, savedText: newText };
         if (newText !== text) {
             onInput(newText);
-        }
-    }
-
-    function leave(event: FocusEvent): void {
-        const isWindowLeft = document.activeElement === event.target;
-        const isInside = event.relatedTarget instanceof Node && box?.contains(event.relatedTarget);
-        if (isWindowLeft || isInside) {
-            return;
-        }
-        draft = null;
-        if (!isOpen) {
-            onUseChange(false); // the focus may be on its way into the picker otherwise
         }
     }
 
@@ -147,87 +86,56 @@
     }
 
     function runKey(event: KeyboardEvent): void {
-        if (event.isComposing) {
-            return;
-        }
         const isUndo = (event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "z";
-        if (isUnsaved && (isUndo || event.key === "Enter")) {
-            event.preventDefault();
-            event.stopPropagation();
-            // an unsaved draft is not in the document, so the undo of the app would change another value
-            draft = isUndo ? null : draft;
+        if (!isUnsaved || (!isUndo && event.key !== "Enter")) {
             return;
         }
-        if (event.key === "Escape" && isOpen) {
-            event.preventDefault();
-            event.stopPropagation(); // the row would take the focus
-            isOpen = false;
-            return;
-        }
-        const isPlain = !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
-        if (event.key === "ArrowDown" && isPlain) {
-            event.preventDefault(); // Alt+Down, the usual shortcut, moves the row
-            goIntoPicker();
-        }
-    }
-
-    function goIntoPicker(): void {
-        if (isOpen) {
-            onPickerFocus();
-            return;
-        }
-        isPickerFocused = true;
-        isOpen = true;
+        event.preventDefault();
+        event.stopPropagation();
+        // an unsaved draft is not in the document, so the undo of the app would change another value
+        draft = isUndo ? null : draft;
     }
 </script>
 
 <div class={twMerge("grid max-w-full content-start gap-1", className)}>
-    <div bind:this={box} role="presentation" onfocusin={() => onUseChange(true)} onfocusout={leave}>
-        <Input
-            {id}
-            autocomplete="off"
-            {placeholder}
-            value={typed ?? text}
-            aria-label={`${label}, ${part}`}
-            aria-invalid={isWrong}
-            aria-describedby={isWrong ? `${id}-message` : undefined}
-            oninput={(event) => update(event.currentTarget.value)}
-            onblur={leaveText}
-            onkeydown={runKey}
-        >
-            {#snippet controls()}
-                {@render partControls?.()}
-                <span bind:this={pickerButton} class="contents">
-                    <Button
-                        variant="ghost"
-                        class="text-muted-foreground size-6 p-0"
-                        title={`Pick a ${part}`}
-                        aria-label={`Pick a ${part} for ${label}`}
-                        aria-haspopup="dialog"
-                        aria-expanded={isOpen}
-                        tabindex={-1}
-                        onclick={togglePicker}
-                    >
-                        {#if part === "date"}
-                            <CalendarIcon />
-                        {:else}
-                            <ClockIcon />
-                        {/if}
-                    </Button>
-                </span>
-                <Button
-                    variant="ghost"
-                    class="text-muted-foreground size-6 p-0"
-                    title={`Remove the ${part}`}
-                    aria-label={`Remove the ${part}`}
-                    tabindex={-1}
-                    onclick={onRemove}
-                >
-                    <XIcon />
-                </Button>
-            {/snippet}
-        </Input>
-    </div>
+    <PickerBox
+        bind:this={pickerBox}
+        {id}
+        {label}
+        noun={part}
+        text={typed ?? text}
+        {placeholder}
+        messageId={isWrong ? `${id}-message` : undefined}
+        onInput={update}
+        onTextBlur={leaveText}
+        onTextKey={runKey}
+        onBoxLeave={() => (draft = null)}
+        {onUseChange}
+        controlsBefore={controls}
+        {picker}
+        {pickerClass}
+        {onPickerFocus}
+    >
+        {#snippet icon()}
+            {#if part === "date"}
+                <CalendarIcon />
+            {:else}
+                <ClockIcon />
+            {/if}
+        {/snippet}
+        {#snippet controlsAfter()}
+            <Button
+                variant="ghost"
+                class="text-muted-foreground size-6 p-0"
+                title={`Remove the ${part}`}
+                aria-label={`Remove the ${part}`}
+                tabindex={-1}
+                onclick={onRemove}
+            >
+                <XIcon />
+            </Button>
+        {/snippet}
+    </PickerBox>
     {#if isWrong}
         <p
             id={`${id}-message`}
@@ -238,29 +146,3 @@
         </p>
     {/if}
 </div>
-{#if isOpen && box}
-    <Popover.Root open onOpenChange={(isStillOpen) => !isStillOpen && closePicker()}>
-        <Popover.Portal>
-            <!-- no focus trap, so the text can be typed while the picker is open -->
-            <Popover.Content
-                id={`${id}-picker`}
-                customAnchor={box}
-                align="start"
-                sideOffset={4}
-                collisionPadding={8}
-                trapFocus={false}
-                aria-label={`Pick a ${part} for ${label}`}
-                onOpenAutoFocus={focusOnOpen}
-                onCloseAutoFocus={(event) => event.preventDefault()}
-                onEscapeKeydown={() => leavePicker()}
-                onFocusOutside={closeOnFocusOutside}
-                class={twMerge(
-                    "bg-popover text-popover-foreground z-30 rounded-lg border p-1.5 shadow-lg outline-none",
-                    pickerClass,
-                )}
-            >
-                {@render picker(leavePicker)}
-            </Popover.Content>
-        </Popover.Portal>
-    </Popover.Root>
-{/if}

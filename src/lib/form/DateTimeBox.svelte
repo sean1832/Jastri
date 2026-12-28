@@ -53,6 +53,11 @@
         }
     }
 
+    function pickDate(date: string, leaveCalendar: () => void): void {
+        leaveCalendar(); // starts a visit, so the pick is its own undo step
+        change({ date });
+    }
+
     // the clock keeps its time, so the text then means another moment
     async function changeOffset(offset: string): Promise<void> {
         if (parts === null || offset === parts.offset) {
@@ -155,7 +160,12 @@
                 onPickerFocus={() => calendar?.focusDay()}
             >
                 {#snippet picker(leave)}
-                    <DateCalendar bind:this={calendar} label={`Date for ${label}`} text={parts.date} onPick={leave} />
+                    <DateCalendar
+                        bind:this={calendar}
+                        label={`Date for ${label}`}
+                        text={parts.date}
+                        onPick={(date) => pickDate(date, leave)}
+                    />
                 {/snippet}
             </DateTimePartBox>
         {:else}
@@ -189,7 +199,7 @@
                         bind:this={timePicker}
                         text={parts.time}
                         onPick={(time) => change({ time })}
-                        onDone={() => leave()}
+                        onDone={leave}
                     />
                 {/snippet}
             </DateTimePartBox>

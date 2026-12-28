@@ -53,6 +53,11 @@
     --text-base--line-height: 1.4;
 }
 
+/* shows through a color that is not fully opaque */
+@utility bg-checkerboard {
+    background: repeating-conic-gradient(#c0c0c0 0 25%, #ffffff 0 50%) 0 0 / 8px 8px;
+}
+
 @layer base {
     :root {
         color-scheme: light dark; /* follow the system */

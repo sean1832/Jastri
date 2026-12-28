@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="1024" height="1024">
+    <title>Jastri</title>
+    <path fill="#f0641e" d="M16 4 H48 V16 H16 Z" />
+    <path fill="#1b1c1e" d="M36 20 H48 V44 A16 16 0 0 1 16 44 V40 H28 V44 A4 4 0 0 0 36 44 Z" />
+</svg>

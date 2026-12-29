@@ -7,8 +7,12 @@
         text: string;
         /** Side of the trigger that the text is on. It goes to the opposite one when there is no room. */
         side?: "top" | "bottom" | "left" | "right";
-        /** Whether a click shows the text, for a button that does nothing else. A click hides it by default. */
-        opensOnClick?: boolean;
+        /** Whether the text shows. The owner can bind it to keep the text open. */
+        isOpen?: boolean;
+        /** Whether a click on the trigger hides the text. */
+        closesOnClick?: boolean;
+        /** Runs when the user turns to something else: a press or the focus goes outside, or Escape. */
+        onDismiss?: () => void;
         /** Class of the box with the text, such as its largest width. */
         class?: string;
         /** Element that the text is about. It must take the attributes, and focus for keyboard users. */
@@ -16,27 +20,41 @@
     }
 
     // the pointer covers a text below the trigger, so it is above by default
-    let { text, side = "top", opensOnClick = false, class: className, trigger }: Props = $props();
+    let {
+        text,
+        side = "top",
+        isOpen = $bindable(false),
+        closesOnClick = true,
+        onDismiss,
+        class: className,
+        trigger,
+    }: Props = $props();
 
-    let isOpen = $state(false);
+    let box = $state<HTMLElement | null>(null);
 
-    function openOnClick(): void {
-        if (opensOnClick) {
-            isOpen = true;
+    // a press in the text gives the box the focus, the user may want to select it
+    function dismissOnLeave({ relatedTarget }: FocusEvent): void {
+        if (relatedTarget instanceof Node && !box?.contains(relatedTarget)) {
+            onDismiss?.();
         }
     }
 </script>
 
-<Tooltip.Provider delayDuration={200} disableCloseOnTriggerClick={opensOnClick}>
+<Tooltip.Provider delayDuration={200} disableCloseOnTriggerClick={!closesOnClick}>
     <Tooltip.Root bind:open={isOpen}>
-        <Tooltip.Trigger onclick={openOnClick}>
+        <Tooltip.Trigger onfocusout={dismissOnLeave}>
             {#snippet child({ props: attributes })}
                 {@render trigger(attributes)}
             {/snippet}
         </Tooltip.Trigger>
         <Tooltip.Portal>
             <Tooltip.Content
+                bind:ref={box}
                 {side}
+                hideWhenDetached
+                onInteractOutside={() => onDismiss?.()}
+                onEscapeKeydown={() => onDismiss?.()}
+                onfocusout={dismissOnLeave}
                 sideOffset={2}
                 arrowPadding={6}
                 collisionPadding={8}

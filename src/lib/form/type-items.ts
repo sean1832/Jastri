@@ -17,6 +17,7 @@ type OnPick = (type: FieldType, itemType?: ItemType) => void;
 
 const SHARED_HINT = "Applies to every item";
 const MIXED_HINT = "Makes a mixed list";
+const SAME_HINT = "Same as last";
 
 /**
  * Menu entries that change the type of a value.
@@ -84,6 +85,7 @@ export function buildItemTypeItems(
  * @param shape - Settings of the group or list.
  * @param templates - Templates of the file.
  * @param lastShape - Settings of the last item of a list. Not used for a group.
+ * @param lastTemplate - Template that the last item of a mixed list follows. Undefined for none.
  * @param onAdd - Receives the picked type or template.
  * @returns Entries for every type and template, in groups. The item type of the list, or the type of the last item of a
  * mixed list, comes first.
@@ -93,6 +95,7 @@ export function buildAddItems(
     shape: Shape,
     templates: readonly Template[],
     lastShape: Shape,
+    lastTemplate: Template | undefined,
     onAdd: (type: FieldType | Template, itemType?: ItemType) => void,
 ): MenuGroups {
     const buildItem = ({ type, label, icon }: FieldTypeLook): MenuItem => {
@@ -132,8 +135,13 @@ export function buildAddItems(
     if (lastValue === undefined) {
         return dropEmptyGroups([buildEntries(undefined, buildItem), templateItems]);
     }
+    if (lastTemplate !== undefined) {
+        const lastTemplateItem = { ...templateItems[templates.indexOf(lastTemplate)], hint: SAME_HINT };
+        const otherTemplates = templateItems.filter((_, index) => templates[index] !== lastTemplate);
+        return dropEmptyGroups([[lastTemplateItem], buildEntries(undefined, buildItem), otherTemplates]);
+    }
     const lastType = getFieldType(lastValue, lastShape);
-    const lastItem = { ...buildItem(getFieldTypeLook(lastType)), hint: "Same as last" };
+    const lastItem = { ...buildItem(getFieldTypeLook(lastType)), hint: SAME_HINT };
     if (getFieldTypeLook(lastType).textType !== undefined) {
         return dropEmptyGroups([[lastItem], buildEntries(lastType, buildItem), templateItems]);
     }

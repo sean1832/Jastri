@@ -21,7 +21,7 @@ import { readOptions } from "./options-text";
 export type FieldType = JsonValue["kind"] | TextType;
 
 /** A setting that the user changes in the settings form. */
-export type SettingName = Exclude<keyof Settings, "textType" | "itemKind" | "itemTemplateKey">;
+export type SettingName = Exclude<keyof Settings, "textType" | "templateKey" | "itemKind" | "itemTemplateKey">;
 
 /** How a field type looks in a menu, and what the user can set for it. */
 export interface FieldTypeLook {

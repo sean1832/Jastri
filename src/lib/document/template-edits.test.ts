@@ -6,17 +6,21 @@ import {
     addItem,
     changeItemSettings,
     changeSettings,
+    copyShape,
     findSharingValues,
     removeEntry,
     renameField,
+    replaceValue,
     resolveShape,
     retypeItems,
+    retypeValue,
 } from "./edits";
 import { readJson, writeJson } from "./json";
 import { readSchema } from "./schema";
 import { EVERY_ITEM, findShape } from "./shape";
 import { makeMixedList } from "./shape-home";
-import { makeTemplate, setCopySettings } from "./template-edits";
+import { detachFromTemplate, linkCopy, makeTemplate } from "./template-edits";
+import type { Template } from "./template";
 import { buildId, copyValue } from "./value";
 import type { JsonValue } from "./value";
 
@@ -37,18 +41,84 @@ test("makes a template from an item, has the list follow it, and leaves the data
     );
 });
 
-test("makes a template from a field or an item of a mixed list, with their settings and without a link", () => {
-    const page = readDocument('{ "seo": { "color": "red" }, "blocks": [{ "color": "blue" }, 7] }');
-    for (const holder of [findValue(page.root, "seo"), findItem(findValue(page.root, "blocks"), 0)]) {
+test("makes a template from a field or an item of a mixed list, which alone follows it", () => {
+    const page = readDocument('{ "seo": { "color": "red" }, "blocks": [{ "color": "blue" }, { "color": "" }, 7] }');
+    const seo = findValue(page.root, "seo");
+    const block = findItem(findValue(page.root, "blocks"), 0);
+    for (const holder of [seo, block]) {
         const colored = changeSettings(page, findValue(holder, "color").id, { textType: "color" });
         const edited = makeTemplate(colored, holder.id, "Look");
         expect(edited.root).toBe(page.root);
-        expect(edited.schema).toMatchObject({
-            rootShape: colored.schema.rootShape,
-            itemShapes: colored.schema.itemShapes,
-        });
         expect(edited.schema.templates[0].shape.fields).toEqual(new Map([["color", { textType: "color" }]]));
+        const limited = changeSettings(edited, findValue(holder, "color").id, { textType: "multiline" });
+        expect(limited.schema.templates[0].shape.fields).toEqual(new Map([["color", { textType: "multiline" }]]));
+        expect(findSharingValues(edited, holder.id)).toEqual([holder]);
     }
+    const edited = makeTemplate(page, block.id, "Look");
+    expect([...edited.schema.itemShapes]).toEqual([[block.id, { templateKey: "Look" }]]);
+});
+
+test("shares a setting between everything that follows a template, in a list or not", () => {
+    const { document, template } = readWithTemplate('{ "looks": [{ "color": "a" }], "mixed": [1], "seo": {} }');
+    const inGroup = copyValue(template.value);
+    const inList = copyValue(template.value);
+    const inItem = copyValue(template.value);
+    let page = retypeItems(document, findValue(document.root, "looks").id, template, (value) => value);
+    page = linkCopy(addField(page, page.root.id, 3, "special", inGroup), inGroup.id, template);
+    page = linkCopy(addItem(page, findValue(document.root, "mixed").id, 1, inList), inList.id, template);
+    page = linkCopy(addField(page, findValue(document.root, "seo").id, 0, "look", inItem), inItem.id, template);
+
+    const limited = changeSettings(page, findValue(inList, "color").id, { textType: "multiline" });
+    const looks = findItem(findValue(document.root, "looks"), 0);
+    for (const holder of [looks, inGroup, inList, inItem]) {
+        expect(resolveShape(limited, findValue(holder, "color").id)).toEqual({ textType: "multiline" });
+    }
+    expect(findSharingValues(limited, inGroup.id)).toHaveLength(4);
+});
+
+test("keeps the link on a rename, copies it with a duplicate, and drops it with the field or its type", () => {
+    const { page, copy } = addSpecial();
+    const renamed = renameField(page, copy.id, "today");
+    expect(renamed.schema.rootShape.fields).toEqual(new Map([["today", { templateKey: "Look" }]]));
+
+    const twin = copyValue(copy);
+    const doubled = copyShape(addField(page, page.root.id, 1, "twin", twin), copy.id, twin.id);
+    expect(doubled.schema.rootShape.fields?.get("twin")).toEqual({ templateKey: "Look" });
+
+    const text: JsonValue = { kind: "text", id: buildId(), text: "" };
+    for (const edited of [removeEntry(page, copy.id), retypeValue(page, copy.id, text)]) {
+        expect(edited.schema.rootShape.fields?.get("special")).toBeUndefined();
+        expect(edited.schema.templates).toBe(page.schema.templates);
+    }
+});
+
+test("has a list made of a linked group follow the template", () => {
+    const { page, copy } = addSpecial();
+    const wrapped = retypeValue(page, copy.id, { kind: "list", id: buildId(), items: [{ value: copyValue(copy) }] });
+    expect(resolveShape(wrapped, copy.id)).toEqual({ itemTemplateKey: "Look" });
+});
+
+test("detaches one value, which keeps a copy of the settings", () => {
+    const { page, copy, template } = addSpecial();
+    const detached = detachFromTemplate(page, copy.id);
+    expect(detached.root).toBe(page.root);
+    const changed = changeSettings(detached, findValue(copy, "color").id, { textType: "multiline" });
+    expect(resolveShape(changed, copy.id).fields).toEqual(new Map([["color", { textType: "multiline" }]]));
+    expect(changed.schema.templates).toEqual([template]);
+    expect(detachFromTemplate(detached, copy.id)).toBe(detached);
+
+    const { document } = readWithTemplate('{ "looks": [{ "color": "a" }, { "color": "b" }] }');
+    const list = findValue(document.root, "looks");
+    const looks = retypeItems(document, list.id, template, (value) => value);
+    const loose = detachFromTemplate(looks, findItem(list, 0).id);
+    expect(loose.schema.itemShapes.get(findItem(list, 0).id)).toEqual(template.shape);
+    expect(loose.schema.itemShapes.get(findItem(list, 1).id)).toEqual({ templateKey: "Look" });
+});
+
+test("does not follow a template of another kind", () => {
+    const { page, copy } = addSpecial();
+    const outside = replaceValue(page, copy.id, { kind: "null", id: copy.id }); // as after an edit by another program
+    expect(resolveShape(outside, copy.id)).toEqual({ templateKey: "Look" });
 });
 
 test("makes a template from an item of a list that is the root", () => {
@@ -154,10 +224,10 @@ test("makes a list mixed when an item of another kind joins those of a template,
     expect(resolveShape(added, findValue(item, "price").id)).toEqual({ maximum: "50" });
 });
 
-test("gives a copy in a group the settings of the template, but not over those of other items", () => {
+test("has a copy in a group follow the template, but not where other items have settings", () => {
     const { document, template } = readWithTemplate('{ "looks": [{}, {}] }');
     const inGroup = copyValue(template.value);
-    const added = setCopySettings(addField(document, document.root.id, 1, "seo", inGroup), inGroup.id, template);
+    const added = linkCopy(addField(document, document.root.id, 1, "seo", inGroup), inGroup.id, template);
     expect(resolveShape(added, inGroup.id)).toEqual(template.shape);
 
     const [first, second] = [0, 1].map((index) => findItem(findValue(document.root, "looks"), index));
@@ -167,7 +237,7 @@ test("gives a copy in a group the settings of the template, but not over those o
     });
     const inItem = copyValue(template.value);
     const shared = addField(limited, second.id, 0, "x", inItem);
-    expect(setCopySettings(shared, inItem.id, template)).toBe(shared);
+    expect(linkCopy(shared, inItem.id, template)).toBe(shared);
 });
 
 test.each([
@@ -179,7 +249,7 @@ test.each([
     const list = findValue(document.root, "list");
     const count = list.kind === "list" ? list.items.length : 0;
     const copy = copyValue(template.value);
-    const added = setCopySettings(addItem(document, list.id, count, copy), copy.id, template);
+    const added = linkCopy(addItem(document, list.id, count, copy), copy.id, template);
     expect(resolveShape(added, list.id)).toEqual(expected);
     expect(resolveShape(added, copy.id)).toEqual(template.shape);
     expect(added.schema.itemShapes.size).toBe(ownCount);
@@ -190,6 +260,14 @@ function followTwice(): JastriDocument {
     const menus = readDocument(TWO_MENUS);
     const made = makeTemplate(menus, findItem(findValue(menus.root, "lunch"), 0).id, "Dish");
     return retypeItems(made, findValue(menus.root, "dinner").id, made.schema.templates[0], (value) => value);
+}
+
+// a copy of Look in the field special
+function addSpecial(): { page: JastriDocument; copy: JsonValue; template: Template } {
+    const { document, template } = readWithTemplate("{}");
+    const copy = copyValue(template.value);
+    const page = linkCopy(addField(document, document.root.id, 0, "special", copy), copy.id, template);
+    return { page, copy, template };
 }
 
 // Look has a colour

@@ -4,14 +4,16 @@ import { resolveItemKind } from "./item-kind";
 import { buildTemplateKey } from "./schema";
 import { EMPTY_SHAPE, isEmptyShape } from "./shape";
 import type { Shape } from "./shape";
-import { findShapeHome, isSharedHome, makeMixedList, readHomeShape, writeHomeShape } from "./shape-home";
-import { copyBlank, findItemTemplate } from "./template";
+import { findHomeValues, findOwnHome, isSharedHome, makeMixedList, readHomeShape, writeHomeShape } from "./shape-home";
+import type { ShapeHome } from "./shape-home";
+import { copyBlank, findItemTemplate, findOwnTemplate } from "./template";
 import type { Template } from "./template";
 import type { JsonValue } from "./value";
 
 /**
  * Document with a new template made from a group or list. No value changes.
- * A list of groups or of lists follows the template made from its item. Anything else has no link to it.
+ * The group or list follows it from now on. For an item of a list of groups or of lists, the whole list does. One that
+ * follows a template already keeps that one.
  *
  * @param document - Document to edit.
  * @param valueId - Id of the group or list.
@@ -21,7 +23,8 @@ import type { JsonValue } from "./value";
 export function makeTemplate(document: JastriDocument, valueId: number, name: string): JastriDocument {
     const { schema } = document;
     const value = findValue(document.root, valueId);
-    if (value?.kind !== "group" && value?.kind !== "list") {
+    const home = findOwnHome(document, valueId);
+    if (home === undefined || (value?.kind !== "group" && value?.kind !== "list")) {
         return document;
     }
     const parent = findParent(document.root, valueId);
@@ -31,26 +34,36 @@ export function makeTemplate(document: JastriDocument, valueId: number, name: st
         findItemTemplate(schema.templates, listShape) === undefined &&
         resolveItemKind(parent, listShape, schema.templates) === value.kind;
 
-    const values = isFollowing ? findItems(document, parent.id) : [value];
+    const values = isFollowing ? findItems(document, parent.id) : findHomeValues(document, home);
     const shape = setItemKinds(value, values, resolveShape(document, valueId), schema.templates);
     const template: Template = { key: buildTemplateKey(schema, name), name, value: copyBlank(value), shape };
     const added = { ...document, schema: { ...schema, templates: [...schema.templates, template] } };
-    return isFollowing ? retypeItems(added, parent.id, template, (item) => item) : added;
+    if (isFollowing) {
+        return retypeItems(added, parent.id, template, (item) => item);
+    }
+    const hasTemplate = findOwnTemplate(schema.templates, readHomeShape(schema, home), value) !== undefined;
+    return hasTemplate || isTemplateItem(home) ? added : writeHomeShape(added, home, { templateKey: template.key });
+}
+
+// whether the value follows a template through its list
+function isTemplateItem({ templateKey, place }: ShapeHome): boolean {
+    return templateKey !== undefined && place.length === 0;
 }
 
 /**
- * Document with the settings of a template given to a new copy of it. No value changes.
+ * Document with a new copy of a template that follows it. No value changes.
  * In a list without an item type yet, the list follows the template. A list of another type becomes a mixed list.
  *
  * @param document - Document to edit. It holds the copy already.
  * @param copyId - Id of the copy.
  * @param template - Template that the copy was made from.
- * @returns New document, or the same document when the settings reach the copy already or no value has the id.
+ * @returns New document, or the same document when the copy follows the template already, when its place shares other
+ * settings, and when no value has the id.
  */
-export function setCopySettings(document: JastriDocument, copyId: number, template: Template): JastriDocument {
+export function linkCopy(document: JastriDocument, copyId: number, template: Template): JastriDocument {
     const parent = findParent(document.root, copyId);
     if (parent?.kind !== "list") {
-        return writeCopyShape(document, copyId, template);
+        return writeLink(document, copyId, template);
     }
     const { itemKind, itemTemplateKey, items } = resolveShape(document, parent.id);
     if (itemTemplateKey === template.key) {
@@ -60,24 +73,59 @@ export function setCopySettings(document: JastriDocument, copyId: number, templa
     if (!hasItemType && parent.items.length === 1) {
         return retypeItems(document, parent.id, template, (item) => item);
     }
-    return writeCopyShape(makeMixedList(document, parent.id), copyId, template);
+    return writeLink(makeMixedList(document, parent.id), copyId, template);
 }
 
-function writeCopyShape(document: JastriDocument, copyId: number, { shape }: Template): JastriDocument {
-    const home = findShapeHome(document, copyId);
+/**
+ * Document with a value that no longer follows its template. It keeps a copy of the settings. No value changes.
+ * Its list becomes a mixed list when it was one of the template.
+ *
+ * @param document - Document to edit.
+ * @param valueId - Id of the group or list.
+ * @returns New document, or the same document when the value follows no template.
+ */
+export function detachFromTemplate(document: JastriDocument, valueId: number): JastriDocument {
+    const oldHome = findOwnHome(document, valueId);
+    const parent = findParent(document.root, valueId);
+    const isListItem = oldHome !== undefined && isTemplateItem(oldHome) && parent !== undefined;
+    const loose = isListItem ? makeMixedList(document, parent.id) : document;
+
+    const home = findOwnHome(loose, valueId);
+    const value = findValue(loose.root, valueId);
+    if (home === undefined || value === undefined) {
+        return document;
+    }
+    const template = findOwnTemplate(loose.schema.templates, readHomeShape(loose.schema, home), value);
+    return template === undefined ? document : writeHomeShape(loose, home, template.shape);
+}
+
+function writeLink(document: JastriDocument, copyId: number, { key }: Template): JastriDocument {
+    const home = findOwnHome(document, copyId);
     if (home === undefined || (isSharedHome(home) && !isEmptyShape(readHomeShape(document.schema, home)))) {
         return document; // the settings of other values stay
     }
-    return writeHomeShape(document, home, shape);
+    return writeHomeShape(document, home, { templateKey: key });
 }
 
-// a template holds empty lists, so its shape has to tell what they are for. Lists that differ stay open
-function setItemKinds(
+/**
+ * Shape of a value in a template that tells the item types of its lists. The lists of a template are empty, so they do
+ * not tell it themselves.
+ *
+ * @param source - Value that the template takes over.
+ * @param values - Values at the same place in every item, the source included.
+ * @param shape - Shape of the place.
+ * @param templates - Templates of the file.
+ * @returns New shape, or the same shape without a list to remember. A list whose items differ stays open.
+ */
+export function setItemKinds(
     source: JsonValue,
     values: readonly JsonValue[],
     shape: Shape,
     templates: readonly Template[],
 ): Shape {
+    if (shape.templateKey !== undefined) {
+        return shape; // that template tells it
+    }
     if (source.kind === "list") {
         if (shape.itemKind !== undefined || shape.itemTemplateKey !== undefined) {
             return shape;

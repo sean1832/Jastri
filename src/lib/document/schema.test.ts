@@ -248,6 +248,17 @@ test.each(["Dish", "a/b~c", "50% off", "Caf\u00e9 #1", "~1", "$defs", ""])(
     },
 );
 
+test("reads and writes the link of a field to a template, but not one of the root or of a template", () => {
+    const text = '{ "$ref": "#/$defs/Dish", "$defs": { "Dish": { "default": {}, "$ref": "#/$defs/Dish" } } }';
+    const { rootShape, templates } = readSchema(text);
+    expect([rootShape.templateKey, templates[0].shape.templateKey]).toEqual([undefined, undefined]);
+    expect(writeSchema({ rootShape, templates, items: [] }).match(/"\$ref"/g)).toHaveLength(2);
+
+    const special = readRootShape('{ "properties": { "special": { "title": "Today", "$ref": "#/$defs/Dish" } } }');
+    expect(special.fields?.get("special")?.templateKey).toBe("Dish");
+    expect(writeRootShape(special).replace(/\s/g, "")).toContain('"special":{"$ref":"#/$defs/Dish","title":"Today"}');
+});
+
 test("keeps the definitions of another tool beside its own templates", () => {
     const text = `{
 ${VERSION_LINE},

@@ -89,6 +89,8 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] Add a template anywhere.
 - [ ] Edit, rename, and delete a template.
 - [x] Offer fields that an item lacks, and mark extra ones.
+- [x] Add extra fields to the template from an item.
+- [x] Keep a copy linked to its template, or detach it.
 
 ### 6. Settings and checks
 

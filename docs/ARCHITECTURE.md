@@ -102,7 +102,7 @@ A list is a list of one type, a list of a template, or a mixed list. `["apple", 
 - A new item type converts every item, and those of the lists that share its settings. An item that cannot be converted starts blank, after a question.
 - The settings of the items go with their old type, and so do the own settings of the items of a mixed list.
 - A list of a template works like a list of one type. An item of another kind, or a copy of another template, makes it mixed.
-- A list that stops following a template keeps a copy of its settings, as long as the kind of the items stays.
+- A list that stops following a template keeps a copy of its settings, as long as the kind of the items stays. In one that becomes mixed, each item follows the template on its own.
 - An item that does not fit is kept, such as after an edit by another program. Its type icon turns red and says what the item must be.
 - An item type alone never asks for a sidecar, as the items mostly tell it. It is saved once there is a sidecar.
 
@@ -189,20 +189,25 @@ Jastri draws its own title bar, as VS Code does.
 ## Templates
 
 - A user makes a template from any group or list. The data does not change.
-- "Make template..." in the menu of a group or list asks for a name. A list of groups or of lists then follows the template made from its item. A field and an item of a mixed list have no link to it.
+- "Make template..." in the menu of a group or list asks for a name. The group or list then follows the template. For an item of a list of groups or of lists, the whole list does.
 - A template starts blank: texts and lists are empty, numbers are 0, and booleans are false. It remembers the item type of each list in it, unless the items it was made from differ there.
 - Every menu of item types offers the templates, and every Add menu does too.
 - A list that takes a template as its item type keeps its data. An item of another kind that cannot be converted starts as a copy of the template, after a question.
-- A list whose item type is a template follows it. Labels, settings, and checks come from the template and reach every item.
+- A list whose item type is a template follows it, with all its items. A field and an item of a mixed list follow a template on their own. Labels, settings, and checks come from the template and reach everything that follows it.
 - A new item is a copy of the template, with its default values. A field with no default starts blank.
 - Changing a template never changes existing values.
 - A primitive value that an item lacks shows as an empty field, "Not set". A structured value or a null that it lacks is offered with a button.
 - A missing field shows where it would be added: after the field before it in the template and any extra fields that follow that one, else before the next one that the item has. The file gets it on the first edit.
 - An item may hold extra fields. They are marked, not refused.
-- All of this holds for the groups inside an item too. A copy in a group or a mixed list has no link to the template, so nothing in it is missing or extra.
-- A template added to a group or a mixed list is copied with its settings. The copy has no link back.
+- An item with extra fields has a button that adds them to the template, such as "Update Dish". The menu of an extra field adds that one alone. They go in blank, beside the same fields as in the item. No value changes, and the other items then lack them.
+- The template never loses a field this way. A renamed field is added under its new name, and the old one stays.
+- All of this holds for every group that follows a template, and for the groups inside it. A group inside may follow another template, which then counts for it.
+- A template added to a group or a mixed list is copied. The copy follows the template on its own.
+- The link belongs to the place, as settings do. A rename moves it, a duplicate copies it, and it goes when the field is removed or changes its type.
+- "Detach from template" removes the link. The group or list keeps a copy of the settings. Its list becomes mixed when it was one of the template.
+- A link has no effect while its template is gone, or while the place holds another kind of value.
 - The first template added to an empty list without an item type becomes the item type.
-- Several lists may follow one template. A setting made in an item, or in a field inside it, then reaches the items of all of them.
+- Several lists and fields may follow one template. A setting made in one of them, or in a field inside it, then reaches all of them.
 - The template takes over the settings that the items of the list shared. From then on they belong to the template and reach every list that follows it.
 
 ## Sidecar
@@ -285,6 +290,7 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 | Mixed list | `items: true` |
 | Own settings of an item | entry in `x-items`, with `x-path` and `x-hash` |
 | Template as the item type | `items`, with `$ref` |
+| Field or own item that follows a template | `$ref` |
 | Settings shared by every item | `items`, holding the settings |
 | Label | `title` |
 | Description | `description` |
@@ -415,7 +421,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - A null shows as plain text. Enter or the right arrow on its row opens the same list.
 - The rows of a group or list share one row menu and one menu of types, so a long list stays quick to draw.
 - A list puts its template or item type first in its Add menu, and the other types and templates under "Other type". A mixed list puts the type of its last item first.
-- The heading of a list names its template. The tooltip of its type icon names its item type.
+- The heading of a list names its template. Every group or list that follows one shows its name in a tag. The tooltip of its type icon names its item type.
 - A list whose template holds only primitive values shows as a table.
 - A long list scrolls in its own area, with its Add button below.
 - Only the first part of a very long list is drawn, until the user asks for more.

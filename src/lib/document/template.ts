@@ -30,6 +30,21 @@ export function findItemTemplate(templates: readonly Template[], listShape: Shap
 }
 
 /**
+ * Template that a value follows on its own, such as a copy in a group.
+ *
+ * @param templates - Templates of the file.
+ * @param shape - Settings of the place of the value.
+ * @param value - Value to look at.
+ * @returns Template, undefined without a link, when the template is gone, and for a value of another kind.
+ */
+export function findOwnTemplate(templates: readonly Template[], shape: Shape, value: JsonValue): Template | undefined {
+    if (shape.templateKey === undefined) {
+        return undefined;
+    }
+    return templates.find((template) => template.key === shape.templateKey && template.value.kind === value.kind);
+}
+
+/**
  * Shape that every item of a list shares.
  *
  * @param templates - Templates of the file.

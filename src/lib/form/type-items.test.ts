@@ -108,7 +108,7 @@ test("lists the item types under List, and makes a mixed list on a click", () =>
     const { root } = readJson("{}");
     const [entries] =
         root.kind === "group"
-            ? buildAddItems(root, EMPTY_SHAPE, [], EMPTY_SHAPE, (...picked) => added.push(picked))
+            ? buildAddItems(root, EMPTY_SHAPE, [], EMPTY_SHAPE, undefined, (...picked) => added.push(picked))
             : [];
     const list = findEntry(entries, "List");
     expect("groups" in list && findLabels(list)).toEqual(["Mixed", "Text", "Number", "Boolean", "Group", "List"]);
@@ -144,14 +144,16 @@ test("offers no item types where they would reach other lists unasked", () => {
 
 test("offers the type of the last item with its own settings first in a mixed list", () => {
     const { root } = readJson('[1, "red"]');
-    const groups = root.kind === "list" ? buildAddItems(root, { itemKind: "mixed" }, [], MULTILINE, () => {}) : [];
+    const groups =
+        root.kind === "list" ? buildAddItems(root, { itemKind: "mixed" }, [], MULTILINE, undefined, () => {}) : [];
     expect(groups[0]).toMatchObject([{ label: "Multiline", hint: "Same as last" }]);
     expect(findEntry(groups[1], "Text").hint).toBeUndefined();
 });
 
 test("marks nothing when adding to a group", () => {
     const { root } = readJson("{}");
-    const [entries] = root.kind === "group" ? buildAddItems(root, EMPTY_SHAPE, [], EMPTY_SHAPE, () => {}) : [];
+    const [entries] =
+        root.kind === "group" ? buildAddItems(root, EMPTY_SHAPE, [], EMPTY_SHAPE, undefined, () => {}) : [];
     expect([...entries, ...findTextTypes(entries)].filter(({ hint }) => hint !== undefined)).toEqual([]);
 });
 
@@ -167,7 +169,9 @@ test("puts the template that a list follows first in its Add menu, and other tem
     const added: (FieldType | Template)[] = [];
     const { root } = readJson("[{}]");
     const groups =
-        root.kind === "list" ? buildAddItems(root, DISHES, TEMPLATES, EMPTY_SHAPE, (type) => added.push(type)) : [];
+        root.kind === "list"
+            ? buildAddItems(root, DISHES, TEMPLATES, EMPTY_SHAPE, undefined, (type) => added.push(type))
+            : [];
     expect(groups[0].map(({ label }) => label)).toEqual(["Dish"]);
     groups[0][0].onSelect?.();
     expect(added).toEqual([DISH]);
@@ -187,10 +191,18 @@ test.each([
 ])("offers the templates in the Add menu of %s", (text, index) => {
     const { root } = readJson(text);
     const isContainer = root.kind === "group" || root.kind === "list";
-    const groups = isContainer ? buildAddItems(root, EMPTY_SHAPE, TEMPLATES, EMPTY_SHAPE, () => {}) : [];
+    const groups = isContainer ? buildAddItems(root, EMPTY_SHAPE, TEMPLATES, EMPTY_SHAPE, undefined, () => {}) : [];
     const [entry] = groups[index];
     const shown = entry.label === "Other type" && "groups" in entry ? entry.groups[1] : groups[index];
     expect(shown.map(({ label }) => label)).toEqual(["Dish", "Names"]);
+});
+
+test("puts the template of the last item first in a mixed list", () => {
+    const { root } = readJson("[1, {}]");
+    const groups = root.kind === "list" ? buildAddItems(root, EMPTY_SHAPE, TEMPLATES, EMPTY_SHAPE, DISH, () => {}) : [];
+    expect(groups[0]).toMatchObject([{ label: "Dish", hint: "Same as last" }]);
+    expect(groups[1].map(({ label }) => label)).toContain("Group");
+    expect(groups[2].map(({ label }) => label)).toEqual(["Names"]);
 });
 
 test("offers the templates as item types, but not the one that a list follows", () => {
@@ -210,7 +222,7 @@ test("offers the templates as item types, but not the one that a list follows", 
 
 function buildListAddItems(text: string, shape: Shape): MenuGroups {
     const { root } = readJson(text);
-    return root.kind === "list" ? buildAddItems(root, shape, [], EMPTY_SHAPE, () => {}) : [];
+    return root.kind === "list" ? buildAddItems(root, shape, [], EMPTY_SHAPE, undefined, () => {}) : [];
 }
 
 function findItemType(entries: readonly (MenuItem | Submenu)[], label: string): MenuItem | Submenu {

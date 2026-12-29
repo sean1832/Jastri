@@ -3,7 +3,7 @@ import { fitsItemKind, resolveItemKind } from "./item-kind";
 import type { Schema } from "./schema";
 import { EMPTY_SHAPE, EVERY_ITEM, findShape, isEmptyShape, replaceShape } from "./shape";
 import type { Place, Shape } from "./shape";
-import { findItemTemplate, resolveItemShape } from "./template";
+import { findItemTemplate, findOwnTemplate, resolveItemShape } from "./template";
 import type { Entry, GroupValue, JsonValue, ListValue } from "./value";
 
 /** Values and settings of a document, without the text around them. */
@@ -30,19 +30,37 @@ export interface MixedItem {
 }
 
 /**
- * Home of the settings of a value.
+ * Home of the settings of a value. For one that follows a template, this is the template.
  *
  * @param content - Values and settings.
  * @param id - Id of the value.
  * @returns Home, undefined for an unknown id.
  */
-export function findShapeHome({ root, schema }: Content, id: number): ShapeHome | undefined {
+export function findShapeHome(content: Content, id: number): ShapeHome | undefined {
+    const path = findPath(content.root, id);
+    const home = findOwnHome(content, id);
+    if (path === undefined || home === undefined) {
+        return undefined;
+    }
+    return followTemplate(content.schema, home, path.at(-1)?.entry.value ?? content.root);
+}
+
+/**
+ * Home of the shape at the place of a value, which holds the link of a value that follows a template on its own.
+ * For any other value, it is the home of its settings.
+ *
+ * @param content - Values and settings.
+ * @param id - Id of the value.
+ * @returns Home, undefined for an unknown id.
+ */
+export function findOwnHome({ root, schema }: Content, id: number): ShapeHome | undefined {
     const path = findPath(root, id);
     if (path === undefined) {
         return undefined;
     }
     let home: ShapeHome = { place: [], base: root };
     for (const { container, entry } of path) {
+        home = followTemplate(schema, home, container);
         if ("key" in entry) {
             home = addStep(home, entry.key);
             continue;
@@ -120,7 +138,7 @@ export function writeHomeShape(document: JastriDocument, home: ShapeHome, shape:
 
 /**
  * Document with a list turned into a mixed list, and with it the lists that share its settings.
- * Every item of the old type gets its own copy of the settings that they shared or took from a template.
+ * Every item of the old type gets its own copy of the settings that they shared, or follows their template on its own.
  * No value changes.
  *
  * @param document - Document to edit.
@@ -137,12 +155,13 @@ export function makeMixedList(document: JastriDocument, listId: number): JastriD
     if (itemKind === "mixed" && itemTemplateKey === undefined && items === undefined) {
         return document;
     }
-    const itemShape = resolveItemShape(document.schema.templates, listShape);
+    const template = findItemTemplate(document.schema.templates, listShape);
+    const itemShape = template === undefined ? (items ?? EMPTY_SHAPE) : { templateKey: template.key };
     const itemShapes = new Map(document.schema.itemShapes);
     if (!isEmptyShape(itemShape)) {
-        const sharedKind = findItemTemplate(document.schema.templates, listShape)?.value.kind ?? itemKind;
         for (const { id, kind } of findHomeValues(document, getItemsHome(home))) {
-            if (fitsItemKind(kind, sharedKind)) {
+            const isFitting = template === undefined ? fitsItemKind(kind, itemKind) : kind === template.value.kind;
+            if (isFitting) {
                 itemShapes.set(id, itemShapes.get(id) ?? itemShape);
             }
         }
@@ -167,11 +186,11 @@ export function isSharedHome({ templateKey, place }: ShapeHome): boolean {
 }
 
 /**
- * Values that share the settings kept at a home. For a template, those in every list that follows it.
+ * Values that share the settings kept at a home. For a template, those of everything that follows it.
  *
  * @param content - Values and settings.
  * @param home - Home of the settings. Its base must be from the same content.
- * @returns Values, in file order unless a template holds lists that follow it too.
+ * @returns Values, in file order unless a template holds values that follow it too.
  */
 export function findHomeValues({ root, schema }: Content, { templateKey, base, place }: ShapeHome): JsonValue[] {
     if (templateKey === undefined) {
@@ -199,6 +218,14 @@ function addTemplateItems(
     templateKey: string,
     foundItems: JsonValue[],
 ): void {
+    const template = findOwnTemplate(schema.templates, shape, value);
+    if (template !== undefined) {
+        if (template.key === templateKey) {
+            foundItems.push(value);
+        }
+        addTemplateItems(value, { ...template.shape, templateKey: undefined }, schema, templateKey, foundItems);
+        return;
+    }
     if (value.kind === "group") {
         for (const field of value.fields) {
             const fieldShape = shape.fields?.get(field.key) ?? EMPTY_SHAPE;
@@ -237,6 +264,12 @@ function findValuesAt(value: JsonValue, place: Place): JsonValue[] {
     }
     const fields = value.kind === "group" ? value.fields.filter(({ key }) => key === step) : [];
     return fields.flatMap((field) => findValuesAt(field.value, innerPlace));
+}
+
+// on to the template of a value that follows one on its own
+function followTemplate(schema: Schema, home: ShapeHome, value: JsonValue): ShapeHome {
+    const template = findOwnTemplate(schema.templates, readHomeShape(schema, home), value);
+    return template === undefined ? home : { templateKey: template.key, place: [] };
 }
 
 function addStep(home: ShapeHome, step: string | typeof EVERY_ITEM): ShapeHome {

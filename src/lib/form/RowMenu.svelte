@@ -2,11 +2,13 @@
     import ArrowDownIcon from "@lucide/svelte/icons/arrow-down";
     import ArrowUpIcon from "@lucide/svelte/icons/arrow-up";
     import CopyIcon from "@lucide/svelte/icons/copy";
+    import CopyPlusIcon from "@lucide/svelte/icons/copy-plus";
     import LayoutTemplateIcon from "@lucide/svelte/icons/layout-template";
     import PencilIcon from "@lucide/svelte/icons/pencil";
     import ShapesIcon from "@lucide/svelte/icons/shapes";
     import SlidersHorizontalIcon from "@lucide/svelte/icons/sliders-horizontal";
     import Trash2Icon from "@lucide/svelte/icons/trash-2";
+    import UnlinkIcon from "@lucide/svelte/icons/unlink";
     import Menu from "../controls/Menu.svelte";
     import type { MenuItem, Submenu } from "../controls/MenuEntries.svelte";
     import type { Shape } from "../document/shape";
@@ -32,8 +34,12 @@
         isShared: boolean;
         /** Whether the user is asked how far a change of type goes, as for an item of a list of one type. */
         isAsking: boolean;
-        /** Whether the row is an item that follows a template already. */
+        /** Whether the value follows a template. */
         isFollowing: boolean;
+        /** Whether the template around the value does not have the field. */
+        isExtra: boolean;
+        /** Name of the entry that adds the extra fields of the value to its template. Undefined without any. */
+        updateLabel?: string;
         isFirst: boolean;
         isLast: boolean;
         onClose: () => void;
@@ -42,6 +48,10 @@
         onConvert: (type: FieldType, itemType?: ItemType) => void;
         onOpenSettings: () => void;
         onMakeTemplate: () => void;
+        onUpdateTemplate: () => void;
+        /** Add an extra field to the template around it. */
+        onAddToTemplate: () => void;
+        onDetach: () => void;
         onDuplicate: () => void;
         /** Receives -1 for up, 1 for down. */
         onMove: (step: -1 | 1) => void;
@@ -68,6 +78,22 @@
             icon: LayoutTemplateIcon,
             onSelect: props.onMakeTemplate,
         };
+        const addToTemplate: MenuItem = {
+            label: "Add to template",
+            icon: CopyPlusIcon,
+            onSelect: props.onAddToTemplate,
+        };
+        const update: MenuItem = {
+            label: props.updateLabel ?? "",
+            icon: CopyPlusIcon,
+            onSelect: props.onUpdateTemplate,
+        };
+        const detach: MenuItem = {
+            label: "Detach from template",
+            icon: UnlinkIcon,
+            hint: isAsking ? "Makes a mixed list" : undefined,
+            onSelect: props.onDetach,
+        };
         const isContainer = value.kind === "group" || value.kind === "list";
         const canMakeTemplate = isContainer && !props.isFollowing;
         const hasSettings = getFieldTypeLook(props.type).settings !== undefined;
@@ -77,6 +103,9 @@
                 changeType,
                 ...(hasSettings ? [settings] : []),
                 ...(canMakeTemplate ? [makeTemplate] : []),
+                ...(props.updateLabel === undefined ? [] : [update]),
+                ...(props.isExtra ? [addToTemplate] : []),
+                ...(props.isFollowing ? [detach] : []),
             ],
             [
                 { label: "Duplicate", icon: CopyIcon, onSelect: props.onDuplicate },

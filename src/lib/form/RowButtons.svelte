@@ -14,8 +14,11 @@
         typeName?: string;
         /** What is wrong with the type. Null when nothing is. */
         problem: string | null;
+        /** Name of the button that adds the extra fields of the value to its template. Undefined without any. */
+        updateLabel?: string;
         isTypeMenuOpen: boolean;
         isMenuOpen: boolean;
+        onUpdateTemplate: () => void;
         onToggleTypeMenu: () => void;
         onToggleMenu: () => void;
     }
@@ -26,14 +29,26 @@
         type,
         typeName,
         problem,
+        updateLabel,
         isTypeMenuOpen,
         isMenuOpen,
+        onUpdateTemplate,
         onToggleTypeMenu,
         onToggleMenu,
     }: Props = $props();
 </script>
 
 <div class="relative flex items-start">
+    {#if updateLabel !== undefined}
+        <Button
+            class="mr-1.5 max-w-50"
+            title="Add the extra fields to the template"
+            tabindex={-1}
+            onclick={onUpdateTemplate}
+        >
+            <span class="truncate">{updateLabel}</span>
+        </Button>
+    {/if}
     <TypeButton
         id={`type-${valueId}`}
         {type}

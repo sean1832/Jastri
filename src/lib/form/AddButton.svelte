@@ -21,6 +21,8 @@
         templates: readonly Template[];
         /** Settings of the last item of a list. Not used for a group. */
         lastShape: Shape;
+        /** Template that the last item of a list follows. Undefined for none. */
+        lastTemplate?: Template;
         /** Entries that change the item type of the list. For a list with no row of its own. */
         itemTypes?: MenuGroups;
         /** Receives the picked type or template, and the item type of a new list. */
@@ -29,7 +31,7 @@
         onPaste: (value: JsonValue) => void;
     }
 
-    let { container, shape, templates, lastShape, itemTypes, onAdd, onPaste }: Props = $props();
+    let { container, shape, templates, lastShape, lastTemplate, itemTypes, onAdd, onPaste }: Props = $props();
 
     let button: HTMLButtonElement;
     let anchor = $state.raw<HTMLElement | null>(null);
@@ -42,7 +44,7 @@
     };
 
     const groups = $derived.by((): MenuGroups => {
-        const addItems = buildAddItems(container, shape, templates, lastShape, onAdd);
+        const addItems = buildAddItems(container, shape, templates, lastShape, lastTemplate, onAdd);
         if (itemTypes === undefined) {
             return [...addItems, [pasteItem]];
         }

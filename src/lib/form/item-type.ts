@@ -138,10 +138,11 @@ export function setItemType(document: JastriDocument, listId: number, itemType: 
     if (typeof itemType !== "string") {
         return retypeItems(document, listId, itemType, (value) => value);
     }
-    const changed = changeSettings(document, listId, {
-        itemKind: getItemKind(itemType),
-        itemTemplateKey: undefined,
-    });
+    const { kind } = getFieldTypeLook(itemType);
+    const isFollowing = kind !== "null" && resolveShape(document, listId).itemTemplateKey !== undefined;
+    // the items keep a copy of the settings
+    const loose = isFollowing ? retypeItems(document, listId, kind, (value) => value) : document;
+    const changed = changeSettings(loose, listId, { itemKind: getItemKind(itemType) });
     if (!needsTypeSettings(itemType, resolveShape(changed, listId).items ?? EMPTY_SHAPE)) {
         return changed;
     }

@@ -6,13 +6,14 @@
     import type { JastriDocument } from "../document/document";
     import { addField, addItem, copyShape, moveEntry, removeEntry } from "../document/edits";
     import type { Edit } from "../document/edits";
+    import { addFieldToTemplate, findExtraFields, updateTemplate } from "../document/extra-fields";
     import { addMissingField } from "../document/missing-fields";
     import { EMPTY_SHAPE } from "../document/shape";
     import type { Shape } from "../document/shape";
     import { makeMixedList } from "../document/shape-home";
-    import { findItemTemplate, resolveItemShape } from "../document/template";
+    import { findItemTemplate, findOwnTemplate, resolveItemShape } from "../document/template";
     import type { Template } from "../document/template";
-    import { makeTemplate, setCopySettings } from "../document/template-edits";
+    import { detachFromTemplate, linkCopy, makeTemplate } from "../document/template-edits";
     import { copyValue } from "../document/value";
     import type { Entry, Field, GroupValue, JsonValue, ListValue } from "../document/value";
     import AddButton from "./AddButton.svelte";
@@ -159,7 +160,20 @@
         return entries.findIndex((entry) => entry.value.id === id);
     }
 
+    // the settings of a value that follows a template are in the template
     function resolveEntryShape(entry: Entry): Shape {
+        const ownShape = getOwnShape(entry);
+        return findOwnTemplate(templates, ownShape, entry.value)?.shape ?? ownShape;
+    }
+
+    function findTemplate(entry: Entry): Template | undefined {
+        if (itemTemplate !== undefined) {
+            return itemTemplate.value.kind === entry.value.kind ? itemTemplate : undefined;
+        }
+        return findOwnTemplate(templates, getOwnShape(entry), entry.value);
+    }
+
+    function getOwnShape(entry: Entry): Shape {
         if (!("key" in entry)) {
             const ownShape = listType === "mixed" ? itemShapes.get(entry.value.id) : undefined;
             return ownShape ?? itemShape;
@@ -177,9 +191,9 @@
 
     // for the rows inside a group
     function findTemplateGroup(entry: Entry): GroupValue | undefined {
-        const isField = "key" in entry;
-        const templateField = isField ? templateGroup?.fields.find((field) => field.key === entry.key) : undefined;
-        const value = isField ? templateField?.value : itemTemplate?.value;
+        const templateField =
+            "key" in entry ? templateGroup?.fields.find((field) => field.key === entry.key) : undefined;
+        const value = findTemplate(entry)?.value ?? templateField?.value;
         return value?.kind === "group" ? value : undefined;
     }
 
@@ -189,6 +203,16 @@
 
     function getSummary(entry: Entry, value: GroupValue | ListValue): string {
         return buildSummary(value, isList, findItemTemplate(templates, resolveEntryShape(entry))?.name);
+    }
+
+    // for a group that holds extra fields
+    function findUpdateLabel(entry: Entry): string | undefined {
+        const { value } = entry;
+        const template = findTemplate(entry);
+        if (value.kind !== "group" || template === undefined) {
+            return undefined;
+        }
+        return findExtraFields(value, template, templates).length === 0 ? undefined : `Update ${template.name}`;
     }
 
     function findTypeName(entry: Entry): string | undefined {
@@ -285,12 +309,13 @@
     function add(type: FieldType | Template, itemType?: ItemType): void {
         if (typeof type !== "string") {
             const copy = copyValue(type.value);
-            append(copy, false, (document) => setCopySettings(document, copy.id, type));
+            append(copy, false, (document) => linkCopy(document, copy.id, type));
             return;
         }
         const value = buildFirstValue(type);
         const lastEntry = listType === "mixed" ? entries.at(-1) : undefined;
-        const isSameAsLast = lastEntry !== undefined && findEntryType(lastEntry) === type;
+        const isSameAsLast =
+            lastEntry !== undefined && findEntryType(lastEntry) === type && findTemplate(lastEntry) === undefined;
         append(value, false, (document) => {
             if (itemType !== undefined) {
                 return setItemType(document, value.id, itemType);
@@ -455,6 +480,11 @@
         }
         onEdit((document) => makeTemplate(document, sourceId, name));
         void focusFirst(`row-${sourceId}`);
+    }
+
+    function editLink(id: number, edit: Edit): void {
+        onEdit(edit);
+        void focusFirst(`row-${id}`); // the button may be gone
     }
 
     function toggleTypeMenu(id: number): void {
@@ -693,8 +723,10 @@
             type={findEntryType(entry)}
             typeName={findTypeName(entry)}
             problem={findTypeProblem(entry, toIndex(place))}
+            updateLabel={findUpdateLabel(entry)}
             isTypeMenuOpen={typeMenuAnchor !== null && typeMenuId === entry.value.id}
             isMenuOpen={menuAnchor !== null && menuId === entry.value.id}
+            onUpdateTemplate={() => editLink(entry.value.id, (document) => updateTemplate(document, entry.value.id))}
             onToggleTypeMenu={() => toggleTypeMenu(entry.value.id)}
             onToggleMenu={() => toggleMenu(entry.value.id)}
         />
@@ -712,6 +744,7 @@
                 valueId={entry.value.id}
                 label={getLabel(entry, toIndex(place))}
                 summary={getSummary(entry, entry.value)}
+                templateName={findTemplate(entry)?.name}
                 isItem={isList}
                 isExtra={isExtra(entry)}
                 isOpen={openIds.has(entry.value.id)}
@@ -729,7 +762,7 @@
                     <EntryRows
                         container={entry.value}
                         shape={resolveEntryShape(entry)}
-                        isShared={isEntryShared}
+                        isShared={isEntryShared || findTemplate(entry) !== undefined}
                         templateGroup={findTemplateGroup(entry)}
                         {templates}
                         {itemShapes}
@@ -780,6 +813,7 @@
     {container}
     {shape}
     {templates}
+    lastTemplate={entries.length === 0 ? undefined : findTemplate(entries[entries.length - 1])}
     lastShape={entries.length === 0 ? EMPTY_SHAPE : resolveEntryShape(entries[entries.length - 1])}
     itemTypes={rootItemTypes}
     onAdd={add}
@@ -796,13 +830,27 @@
         isItem={isList}
         isShared={isEntryShared}
         isAsking={isTypedList}
-        isFollowing={itemTemplate !== undefined}
+        isFollowing={findTemplate(entries[menuIndex]) !== undefined}
+        isExtra={isExtra(entries[menuIndex])}
+        updateLabel={findUpdateLabel(entries[menuIndex])}
         isFirst={menuIndex === 0}
         isLast={menuIndex === entries.length - 1}
         onClose={() => (menuAnchor = null)}
         onRename={() => void openName(entries[menuIndex].value.id)}
         onConvert={(type, itemType) => convert(entries[menuIndex], type, itemType)}
         onOpenSettings={() => openSettings(entries[menuIndex].value.id)}
+        onUpdateTemplate={() => {
+            const { id } = entries[menuIndex].value;
+            editLink(id, (document) => updateTemplate(document, id));
+        }}
+        onAddToTemplate={() => {
+            const { id } = entries[menuIndex].value;
+            editLink(id, (document) => addFieldToTemplate(document, id));
+        }}
+        onDetach={() => {
+            const { id } = entries[menuIndex].value;
+            editLink(id, (document) => detachFromTemplate(document, id));
+        }}
         onMakeTemplate={() => openTemplateForm(entries[menuIndex].value.id)}
         onDuplicate={() => duplicate(menuIndex)}
         onMove={(step) => moveFromMenu(menuIndex, step)}

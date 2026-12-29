@@ -4,6 +4,7 @@ import { EMPTY_SHAPE, isEmptyShape } from "./shape";
 import type { ItemKind, Settings, Shape } from "./shape";
 import {
     findHomeValues,
+    findOwnHome,
     findShapeHome,
     getItemsHome,
     isSharedHome,
@@ -39,7 +40,8 @@ export function replaceValue(document: JastriDocument, id: number, newValue: Jso
 
 /**
  * Document with one value replaced by one of another type. The id, key, and place stay.
- * The settings go, unless other values share them. A list made of the value gives them to its items.
+ * The settings and the link to a template go, unless other values share them. A list made of the value gives them to its
+ * items.
  * A list of one type that gets an item of another kind becomes a mixed list.
  *
  * @param document - Document to edit.
@@ -50,14 +52,23 @@ export function replaceValue(document: JastriDocument, id: number, newValue: Jso
 export function retypeValue(document: JastriDocument, id: number, newValue: JsonValue): JastriDocument {
     const parent = findParent(document.root, id);
     const admitted = parent?.kind === "list" ? admitItem(document, parent, newValue.kind) : document;
-    const oldShape = resolveShape(admitted, id);
+    const oldHome = findOwnHome(admitted, id);
+    const oldShape = oldHome === undefined ? EMPTY_SHAPE : readHomeShape(admitted.schema, oldHome);
     const replaced = dropUnusedItemShapes(replaceValue(admitted, id, newValue));
-    const home = findShapeHome(replaced, id);
+    const home = findOwnHome(replaced, id);
     if (home === undefined || isSharedHome(home)) {
         return replaced;
     }
     const isWrapped = newValue.kind === "list" && newValue.items.length > 0 && !isEmptyShape(oldShape);
-    return writeHomeShape(replaced, home, isWrapped ? { items: oldShape } : EMPTY_SHAPE);
+    if (!isWrapped) {
+        return writeHomeShape(replaced, home, EMPTY_SHAPE);
+    }
+    const { templateKey } = oldShape;
+    return writeHomeShape(
+        replaced,
+        home,
+        templateKey === undefined ? { items: oldShape } : { itemTemplateKey: templateKey },
+    );
 }
 
 /**
@@ -180,13 +191,21 @@ export function retypeItems(
     const oldItems = resolveItemShape(templates, shape);
     let items: Shape | undefined = isEmptyShape(oldItems) ? undefined : oldItems;
     if (oldKind !== "mixed" && itemKind !== oldKind) {
-        items = itemKind === "list" && items !== undefined ? { items } : undefined;
+        items = itemKind === "list" ? wrapItems(shape, items) : undefined;
     }
     return writeHomeShape(retyped, home, { ...shape, itemKind, itemTemplateKey: undefined, items });
 }
 
+// settings of the lists that the items became, one each
+function wrapItems({ itemTemplateKey }: Shape, items: Shape | undefined): Shape | undefined {
+    if (itemTemplateKey !== undefined) {
+        return { itemTemplateKey };
+    }
+    return items === undefined ? undefined : { items };
+}
+
 /**
- * Document with the settings of one value copied to another, such as a duplicate.
+ * Document with the settings of one value copied to another, such as a duplicate. A copy follows the same template.
  *
  * @param document - Document to edit.
  * @param sourceId - Id of the value to copy from.
@@ -194,13 +213,14 @@ export function retypeItems(
  * @returns New document, or the same document when there are no settings to copy, as in a list of one type.
  */
 export function copyShape(document: JastriDocument, sourceId: number, targetId: number): JastriDocument {
-    const home = findShapeHome(document, targetId);
+    const sourceHome = findOwnHome(document, sourceId);
+    const targetHome = findOwnHome(document, targetId);
     const source = findValue(document.root, sourceId);
     const target = findValue(document.root, targetId);
-    if (home === undefined || source === undefined || target === undefined) {
+    if (sourceHome === undefined || targetHome === undefined || source === undefined || target === undefined) {
         return document;
     }
-    const copied = writeHomeShape(document, home, resolveShape(document, sourceId));
+    const copied = writeHomeShape(document, targetHome, readHomeShape(document.schema, sourceHome));
     if (copied.schema.itemShapes.size === 0) {
         return copied;
     }
@@ -307,8 +327,8 @@ export function renameField(
     const root = changeValue(document.root, group.id, () => ({ ...group, fields }));
     const renamed = replaceRoot(document, root);
 
-    const oldHome = findShapeHome(document, valueId);
-    const newHome = findShapeHome(renamed, valueId);
+    const oldHome = findOwnHome(document, valueId);
+    const newHome = findOwnHome(renamed, valueId);
     if (oldHome === undefined || newHome === undefined || isHomeUsed(renamed, oldHome)) {
         return renamed;
     }
@@ -330,7 +350,7 @@ export function removeEntry(document: JastriDocument, valueId: number): JastriDo
     const removed = dropUnusedItemShapes(
         changeSiblings(document, valueId, (entries) => entries.filter((entry) => entry.value.id !== valueId)),
     );
-    const home = findShapeHome(document, valueId);
+    const home = findOwnHome(document, valueId);
     const isItem = findParent(document.root, valueId)?.kind === "list";
     if (home === undefined || isItem || isHomeUsed(removed, home)) {
         return removed; // a list keeps the settings that its items share, for the next one

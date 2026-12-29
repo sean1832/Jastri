@@ -10,6 +10,7 @@ import type { Field, GroupValue, JsonValue, ListValue, NumberValue, TextValue } 
 const SCHEMA_VERSION = "https://json-schema.org/draft/2020-12/schema";
 
 const TEMPLATES_KEYWORD = "$defs";
+const REFERENCE_KEYWORD = "$ref";
 const REFERENCE_START = `#/${TEMPLATES_KEYWORD}/`;
 
 // other tools ignore a keyword they do not know
@@ -114,7 +115,7 @@ export function buildTemplateKey({ rootShape, templates }: Omit<Schema, "itemSha
  * @throws SchemaError for JSON that is not a schema.
  */
 export function readSchema(text: string): SavedSchema {
-    const shape = readShape(readJson(text).root, "Schema");
+    const shape = keepReference(readShape(readJson(text).root, "Schema"));
     const templates: Template[] = [];
     const otherDefinitions: Field[] = [];
     for (const definition of findDefinitions(shape.otherKeywords)) {
@@ -188,6 +189,7 @@ function readShape(schema: JsonValue, subject: string): Shape {
     let step: string | undefined;
     let isSlider: boolean | undefined;
     let itemKind: ItemKind | undefined;
+    let templateKey: string | undefined;
     let itemTemplateKey: string | undefined;
     let items: Shape | undefined;
     let fields: ReadonlyMap<string, Shape> | undefined;
@@ -225,6 +227,10 @@ function readShape(schema: JsonValue, subject: string): Shape {
                 step = numberText;
                 isRead = step !== undefined;
                 break;
+            case REFERENCE_KEYWORD:
+                templateKey = readReference(value);
+                isRead = templateKey !== undefined;
+                break;
             case "items":
                 itemTemplateKey = findTemplateKey(value);
                 if (itemTemplateKey === undefined) {
@@ -255,12 +261,22 @@ function readShape(schema: JsonValue, subject: string): Shape {
         isInteger,
         isSlider,
         step,
+        templateKey,
         itemKind,
         itemTemplateKey,
         items: items !== undefined && isEmptyShape(items) ? undefined : items,
         fields,
         otherKeywords,
     };
+}
+
+// neither the root nor a template follows a template, so a reference there is from another tool
+function keepReference({ templateKey, ...shape }: Shape): Shape {
+    if (templateKey === undefined) {
+        return shape;
+    }
+    const reference = { key: REFERENCE_KEYWORD, value: buildReferenceText(templateKey) };
+    return { ...shape, otherKeywords: [...(shape.otherKeywords ?? []), reference] };
 }
 
 // the kind belongs to the list, not to its items
@@ -293,7 +309,7 @@ function readTemplate({ key, value: definition }: Field): Template | undefined {
     if (value?.kind !== "group" && value?.kind !== "list") {
         return undefined;
     }
-    const shape = readShape(definition, `Schema of ${JSON.stringify(key)}`);
+    const shape = keepReference(readShape(definition, `Schema of ${JSON.stringify(key)}`));
     const otherKeywords = shape.otherKeywords?.filter((keyword) => !["title", "default"].includes(keyword.key));
     return { key, name: title?.kind === "text" ? title.text : key, value, shape: { ...shape, otherKeywords } };
 }
@@ -332,7 +348,12 @@ function findTemplateKey(itemSchema: JsonValue): string | undefined {
         return undefined;
     }
     const [{ key, value }] = itemSchema.fields;
-    if (key !== "$ref" || value.kind !== "text" || !value.text.startsWith(REFERENCE_START)) {
+    return key === REFERENCE_KEYWORD ? readReference(value) : undefined;
+}
+
+// undefined for anything but a template of the same file
+function readReference(value: JsonValue): string | undefined {
+    if (value.kind !== "text" || !value.text.startsWith(REFERENCE_START)) {
         return undefined;
     }
     return readPointerPart(value.text.slice(REFERENCE_START.length));
@@ -425,8 +446,13 @@ function buildSavedItemSchema({ path, hash, shape }: SavedItem): GroupValue {
 }
 
 function buildSchema({ items, fields, otherKeywords = [], ...shape }: Shape): GroupValue {
-    const { textType, options, minimum, maximum, isInteger, isSlider, step, itemKind, itemTemplateKey } = shape;
+    const { textType, options, minimum, maximum, isInteger, isSlider, step, templateKey, itemKind, itemTemplateKey } =
+        shape;
+    const links: Field[] = [];
     const settings: Field[] = [];
+    if (templateKey !== undefined) {
+        links.push({ key: REFERENCE_KEYWORD, value: buildReferenceText(templateKey) });
+    }
     if (options !== undefined) {
         settings.push({ key: "enum", value: buildTextList(options) });
     }
@@ -449,14 +475,16 @@ function buildSchema({ items, fields, otherKeywords = [], ...shape }: Shape): Gr
         settings.push({ key: STEP_KEYWORD, value: buildNumber(step) });
     }
     if (itemTemplateKey !== undefined) {
-        settings.push({ key: "items", value: buildReference(itemTemplateKey) });
+        const reference = { key: REFERENCE_KEYWORD, value: buildReferenceText(itemTemplateKey) };
+        settings.push({ key: "items", value: buildGroup([reference]) });
     }
     if (itemTemplateKey === undefined && (itemKind !== undefined || items !== undefined)) {
         settings.push({ key: "items", value: buildItemSchema(itemKind, items) });
     }
     // a setting replaces a keyword that Jastri could not read, such as one from a newer version
-    const keptKeywords = otherKeywords.filter((keyword) => !settings.some(({ key }) => key === keyword.key));
-    const keywords = [...keptKeywords, ...settings];
+    const written = [...links, ...settings];
+    const keptKeywords = otherKeywords.filter((keyword) => !written.some(({ key }) => key === keyword.key));
+    const keywords = [...links, ...keptKeywords, ...settings];
     if (fields !== undefined && fields.size > 0) {
         const properties = Array.from(fields, ([key, shape]) => ({ key, value: buildSchema(shape) }));
         keywords.push({ key: "properties", value: buildGroup(properties) });
@@ -477,9 +505,8 @@ function buildItemSchema(itemKind: ItemKind | undefined, items: Shape | undefine
     return buildGroup([type, ...fields.filter(({ key }) => key !== "type")]);
 }
 
-function buildReference(templateKey: string): GroupValue {
-    const part = encodeURIComponent(escapePointerPart(templateKey));
-    return buildGroup([{ key: "$ref", value: buildText(REFERENCE_START + part) }]);
+function buildReferenceText(templateKey: string): JsonValue {
+    return buildText(REFERENCE_START + encodeURIComponent(escapePointerPart(templateKey)));
 }
 
 function buildGroup(fields: readonly Field[]): GroupValue {

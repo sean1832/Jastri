@@ -2,6 +2,7 @@
     import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
     import type { Snippet } from "svelte";
     import ExtraMark from "./ExtraMark.svelte";
+    import TemplateTag from "./TemplateTag.svelte";
 
     interface Props {
         /** Id of the group or list. */
@@ -9,6 +10,8 @@
         label: string;
         /** Short text on the content, beside the label. */
         summary: string;
+        /** Name of the template that the group or list follows. Undefined for none. */
+        templateName?: string;
         /** Whether the row is an item, which has no name to change. */
         isItem: boolean;
         /** Whether the template of the item does not have the field. */
@@ -29,6 +32,7 @@
         valueId,
         label,
         summary,
+        templateName,
         isItem,
         isExtra,
         isOpen,
@@ -40,6 +44,8 @@
         onRename,
         onkeydown,
     }: Props = $props();
+
+    const description = $derived([label, summary, templateName, isExtra ? "extra" : undefined].filter(Boolean));
 </script>
 
 <div
@@ -59,7 +65,7 @@
         type="button"
         id={`heading-${valueId}`}
         class="absolute inset-0 cursor-pointer"
-        aria-label={`${label}, ${summary}${isExtra ? ", extra" : ""}`}
+        aria-label={description.join(", ")}
         aria-expanded={isOpen}
         onclick={onToggle}
     ></button>
@@ -84,7 +90,10 @@
                 <ExtraMark />
             {/if}
         {/if}
-        <span class="text-muted-foreground min-w-0 flex-1 truncate">{summary}</span>
+        {#if templateName !== undefined}
+            <TemplateTag name={templateName} />
+        {/if}
+        <span class="text-muted-foreground min-w-0 truncate">{summary}</span>
     </div>
     {@render actions()}
 </div>

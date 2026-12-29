@@ -76,14 +76,17 @@
     aria-valuemin={minWidth}
     aria-valuemax={maxWidth}
     tabindex="0"
-    class={[
-        "hover:bg-ring focus-visible:bg-ring absolute inset-y-0 -left-0.5 z-10 w-1 cursor-col-resize touch-none outline-none",
-        drag !== null && "bg-ring",
-    ]}
+    class="group absolute inset-y-0 -left-0.75 z-10 w-2.25 cursor-col-resize touch-none outline-none"
+    data-dragged={drag !== null}
     onpointerdown={startDrag}
     onpointermove={moveDrag}
     onpointerup={endDrag}
     onpointercancel={endDrag}
     onmousedown={(event) => event.preventDefault()}
     onkeydown={runKey}
-></div>
+>
+    <!-- waits a little, so it does not flash when the pointer only passes -->
+    <div
+        class="bg-ring ml-0.25 h-full w-0.75 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-hover:delay-300 group-focus-visible:opacity-100 group-data-[dragged=true]:opacity-100 group-data-[dragged=true]:delay-0"
+    ></div>
+</div>

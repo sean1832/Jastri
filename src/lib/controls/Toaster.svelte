@@ -2,7 +2,7 @@
     import { Toaster } from "svelte-sonner";
 
     const SHOW_MILLISECONDS = 8000; // time to read a sentence and reach the button
-    const OFFSET = { bottom: 20, right: 36 }; // px from the window, the scroll bar of the page takes about 16 on the right
+    const OFFSET = { bottom: 20, right: 30 }; // px from the window, the scroll bar of the page takes 10 on the right
 </script>
 
 <!-- unstyled, as its own styles would win over Tailwind classes -->

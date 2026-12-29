@@ -103,6 +103,7 @@ One verb has one meaning:
 - A component in `controls/` takes a `class` prop. `tailwind-merge` lets the passed class win over the default.
 - A button or list inside an input goes in the `controls` snippet of `Input`, never on top of the input.
 - A tooltip is `data-tooltip` on the element, never `title`. `HoverTooltip` shows it. A shortcut goes in `data-tooltip-keys`, not in the text. The tooltip is not a name for screen readers, so an icon needs an `aria-label` too.
+- Scroll bars get their look once, in `app.css`. Never set `scrollbar-color` or `scrollbar-width: thin`, as either brings back the scroll bar of the system. `scrollbar-width: none` is fine.
 - Repeated markup becomes a component. `@apply` is not used.
 - A `<style>` block is for what Tailwind says badly, such as pinned headings.
 - Every control works with the keyboard and has a name for screen readers.

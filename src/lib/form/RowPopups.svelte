@@ -1,0 +1,177 @@
+<script lang="ts">
+    import Menu from "../controls/Menu.svelte";
+    import type { Edit } from "../document/edits";
+    import { addFieldToTemplate, updateTemplate } from "../document/extra-fields";
+    import type { Shape } from "../document/shape";
+    import type { Template } from "../document/template";
+    import { detachFromTemplate, makeTemplate } from "../document/template-edits";
+    import type { Entry } from "../document/value";
+    import type { FieldType } from "./field-types";
+    import { focusFirst } from "./focus";
+    import type { ItemType } from "./item-type";
+    import type { RowPopupSet } from "./row-popup.svelte";
+    import RowMenu from "./RowMenu.svelte";
+    import SettingsForm from "./SettingsForm.svelte";
+    import TemplateForm from "./TemplateForm.svelte";
+    import { buildTypeItems } from "./type-items";
+
+    interface RowDetails {
+        /** Name of the value. */
+        readonly label: string;
+        readonly type: FieldType;
+        /** Settings of the value. */
+        readonly shape: Shape;
+        /** Whether the value follows a template. */
+        readonly isFollowing: boolean;
+        /** Whether the template around the value does not have the field. */
+        readonly isExtra: boolean;
+        /** Name of the menu entry that adds the extra fields to the template. Undefined without any. */
+        readonly updateLabel?: string;
+    }
+
+    interface Props {
+        /** Which of the menus and forms are open, and for which row. */
+        popups: RowPopupSet;
+        /** All fields or items of the group or list. */
+        entries: readonly Entry[];
+        /** Templates of the file. */
+        templates: readonly Template[];
+        /** Whether the rows are items of a list. */
+        isList: boolean;
+        /** Whether other values share the settings of a row, as in a list of one type. */
+        isShared: boolean;
+        /** Whether the user is asked how far a change of type goes, as in a list of one type. */
+        isAsking: boolean;
+        /** What the menus and forms show of the row at a place in the group or list. */
+        getDetails: (index: number) => RowDetails;
+        /** Edits with the same visit are one undo step. */
+        onEdit: (edit: Edit, visit?: number) => void;
+        /** Receives an edit of the link to a template, and the id of the value. */
+        onEditLink: (id: number, edit: Edit) => void;
+        onRename: (id: number) => void;
+        /** Receives the picked type, and the picked item type of a list. */
+        onConvert: (entry: Entry, type: FieldType, itemType?: ItemType) => void;
+        onDuplicate: (index: number) => void;
+        /** Receives -1 for up, 1 for down. */
+        onMove: (index: number, step: -1 | 1) => void;
+        onRemove: (index: number) => void;
+    }
+
+    let {
+        popups,
+        entries,
+        templates,
+        isList,
+        isShared,
+        isAsking,
+        getDetails,
+        onEdit,
+        onEditLink,
+        onRename,
+        onConvert,
+        onDuplicate,
+        onMove,
+        onRemove,
+    }: Props = $props();
+
+    const menuIndex = $derived(findIndex(popups.menu.valueId));
+    const typeMenuIndex = $derived(findIndex(popups.typeMenu.valueId));
+    const settingsIndex = $derived(findIndex(popups.settings.valueId));
+    const menuDetails = $derived(menuIndex === -1 ? null : getDetails(menuIndex));
+    const settingsDetails = $derived(settingsIndex === -1 ? null : getDetails(settingsIndex));
+
+    const typeItems = $derived.by(() => {
+        if (typeMenuIndex === -1) {
+            return [];
+        }
+        const entry = entries[typeMenuIndex];
+        const { shape } = getDetails(typeMenuIndex);
+        return buildTypeItems(entry.value, shape, templates, isShared, isAsking, (type, itemType) => {
+            onConvert(entry, type, itemType);
+        });
+    });
+
+    function findIndex(id: number | null): number {
+        return id === null ? -1 : entries.findIndex((entry) => entry.value.id === id);
+    }
+
+    function moveFromMenu(step: -1 | 1): void {
+        document.getElementById(`menu-${entries[menuIndex].value.id}`)?.focus(); // the closing menu still has it
+        onMove(menuIndex, step);
+    }
+
+    function addTemplate(name: string): void {
+        const sourceId = popups.templateForm.valueId;
+        if (sourceId === null) {
+            return;
+        }
+        onEdit((document) => makeTemplate(document, sourceId, name));
+        void focusFirst(`row-${sourceId}`);
+    }
+</script>
+
+{#if menuDetails !== null}
+    <RowMenu
+        anchor={popups.menu.anchor}
+        value={entries[menuIndex].value}
+        type={menuDetails.type}
+        shape={menuDetails.shape}
+        {templates}
+        isItem={isList}
+        {isShared}
+        {isAsking}
+        isFollowing={menuDetails.isFollowing}
+        isExtra={menuDetails.isExtra}
+        updateLabel={menuDetails.updateLabel}
+        isFirst={menuIndex === 0}
+        isLast={menuIndex === entries.length - 1}
+        onClose={() => popups.menu.close()}
+        onRename={() => onRename(entries[menuIndex].value.id)}
+        onConvert={(type, itemType) => onConvert(entries[menuIndex], type, itemType)}
+        onOpenSettings={() => popups.settings.open(entries[menuIndex].value.id)}
+        onUpdateTemplate={() => {
+            const { id } = entries[menuIndex].value;
+            onEditLink(id, (document) => updateTemplate(document, id));
+        }}
+        onAddToTemplate={() => {
+            const { id } = entries[menuIndex].value;
+            onEditLink(id, (document) => addFieldToTemplate(document, id));
+        }}
+        onDetach={() => {
+            const { id } = entries[menuIndex].value;
+            onEditLink(id, (document) => detachFromTemplate(document, id));
+        }}
+        onMakeTemplate={() => popups.templateForm.open(entries[menuIndex].value.id)}
+        onDuplicate={() => onDuplicate(menuIndex)}
+        onMove={moveFromMenu}
+        onRemove={() => onRemove(menuIndex)}
+    />
+{/if}
+
+{#if typeMenuIndex !== -1}
+    <Menu anchor={popups.typeMenu.anchor} groups={[typeItems]} onClose={() => popups.typeMenu.close()} />
+{/if}
+
+{#if settingsDetails !== null && popups.settings.anchor !== null}
+    <SettingsForm
+        anchor={popups.settings.anchor}
+        valueId={entries[settingsIndex].value.id}
+        label={settingsDetails.label}
+        type={settingsDetails.type}
+        shape={settingsDetails.shape}
+        {isShared}
+        {onEdit}
+        onEscape={() => void focusFirst(`row-${popups.settings.valueId}`)}
+        onClose={() => popups.settings.close()}
+    />
+{/if}
+
+{#if popups.templateForm.anchor !== null}
+    <TemplateForm
+        anchor={popups.templateForm.anchor}
+        {templates}
+        onMake={addTemplate}
+        onEscape={() => void focusFirst(`row-${popups.templateForm.valueId}`)}
+        onClose={() => popups.templateForm.close()}
+    />
+{/if}

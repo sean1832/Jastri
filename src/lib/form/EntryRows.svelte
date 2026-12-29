@@ -1,19 +1,18 @@
 <script lang="ts">
     import { tick } from "svelte";
     import type { SvelteSet } from "svelte/reactivity";
-    import Menu from "../controls/Menu.svelte";
     import { checkItemKind } from "../document/checks";
     import type { JastriDocument } from "../document/document";
     import { addField, addItem, copyShape, moveEntry, removeEntry } from "../document/edits";
     import type { Edit } from "../document/edits";
-    import { addFieldToTemplate, findExtraFields, updateTemplate } from "../document/extra-fields";
+    import { findExtraFields, updateTemplate } from "../document/extra-fields";
     import { addMissingField } from "../document/missing-fields";
     import { EMPTY_SHAPE } from "../document/shape";
     import type { Shape } from "../document/shape";
     import { makeMixedList } from "../document/shape-home";
     import { findItemTemplate, findOwnTemplate, resolveItemShape } from "../document/template";
     import type { Template } from "../document/template";
-    import { detachFromTemplate, linkCopy, makeTemplate } from "../document/template-edits";
+    import { linkCopy } from "../document/template-edits";
     import { copyValue } from "../document/value";
     import type { Entry, Field, GroupValue, JsonValue, ListValue } from "../document/value";
     import AddButton from "./AddButton.svelte";
@@ -30,12 +29,11 @@
     import { buildGroupRows, isOffered } from "./missing-rows";
     import MissingRow from "./MissingRow.svelte";
     import NameBox from "./NameBox.svelte";
+    import { buildRowPopups } from "./row-popup.svelte";
     import { findRowCommand } from "./row-shortcuts";
     import RowButtons from "./RowButtons.svelte";
-    import RowMenu from "./RowMenu.svelte";
-    import SettingsForm from "./SettingsForm.svelte";
-    import TemplateForm from "./TemplateForm.svelte";
-    import { buildItemTypeItems, buildTypeItems } from "./type-items";
+    import RowPopups from "./RowPopups.svelte";
+    import { buildItemTypeItems } from "./type-items";
     import ValueRow from "./ValueRow.svelte";
     import { buildVisit } from "./visit";
 
@@ -93,14 +91,8 @@
     let addedCount = $state(0); // rows at the end that show even when rows before them do not
     let namingId = $state<number | null>(null); // group or list whose name is a box
     let newEntry = $state.raw<NewEntry | null>(null);
-    let menuId = $state<number | null>(null); // row the menu was last opened for
-    let menuAnchor = $state.raw<HTMLElement | null>(null);
-    let typeMenuId = $state<number | null>(null); // row the menu of types was last opened for
-    let typeMenuAnchor = $state.raw<HTMLElement | null>(null);
-    let settingsId = $state<number | null>(null); // row the settings form was last opened for
-    let settingsAnchor = $state.raw<HTMLElement | null>(null);
-    let templateSourceId = $state<number | null>(null); // row the template form was last opened for
-    let templateAnchor = $state.raw<HTMLElement | null>(null);
+
+    const popups = buildRowPopups();
 
     const isList = $derived(container.kind === "list");
     const itemShape = $derived(resolveItemShape(templates, shape));
@@ -130,21 +122,6 @@
         if (newEntry !== null && findIndex(newEntry.value.id) === -1) {
             newEntry = null;
         }
-    });
-
-    const menuIndex = $derived(menuId === null ? -1 : findIndex(menuId));
-    const typeMenuIndex = $derived(typeMenuId === null ? -1 : findIndex(typeMenuId));
-    const settingsIndex = $derived(settingsId === null ? -1 : findIndex(settingsId));
-
-    const typeItems = $derived.by(() => {
-        if (typeMenuIndex === -1) {
-            return [];
-        }
-        const entry = entries[typeMenuIndex];
-        const entryShape = resolveEntryShape(entry);
-        return buildTypeItems(entry.value, entryShape, templates, isEntryShared, isTypedList, (type, itemType) => {
-            convert(entry, type, itemType);
-        });
     });
 
     const rootItemTypes = $derived.by(() => {
@@ -232,7 +209,7 @@
 
     // a cleared number stays a number while its limits are typed
     function findEntryType(entry: Entry): FieldType {
-        if (entry.value.kind === "null" && settingsAnchor !== null && settingsId === entry.value.id) {
+        if (entry.value.kind === "null" && popups.settings.isOpen(entry.value.id)) {
             return "number";
         }
         return getFieldType(entry.value, resolveEntryShape(entry));
@@ -250,7 +227,7 @@
             type,
             itemType,
             list: listType !== undefined && isLeavingType(type) ? { id: container.id, itemType: listType } : undefined,
-            onOpenSettings: () => openSettings(value.id),
+            onOpenSettings: () => popups.settings.open(value.id),
         });
     }
 
@@ -302,7 +279,7 @@
     function openMissingOptions(id: number): void {
         const entry = entries[findIndex(id)];
         if (findEntryType(entry) === "choice" && resolveEntryShape(entry).options === undefined) {
-            openSettings(id); // nothing to choose from yet
+            popups.settings.open(id); // nothing to choose from yet
         }
     }
 
@@ -392,7 +369,7 @@
             fillMissing(entry, (document) => document);
             await tick();
         }
-        openSettings(entry.value.id);
+        popups.settings.open(entry.value.id);
     }
 
     async function startItem(value: JsonValue): Promise<void> {
@@ -442,11 +419,6 @@
         }
     }
 
-    function moveFromMenu(index: number, step: -1 | 1): void {
-        document.getElementById(`menu-${entries[index].value.id}`)?.focus(); // the closing menu still has it
-        void move(index, step);
-    }
-
     async function remove(index: number): Promise<void> {
         const { id } = entries[index].value;
         const neighbor = entries.at(index + 1) ?? entries[index - 1];
@@ -458,39 +430,9 @@
         await focusFirst(`row-${neighbor.value.id}`);
     }
 
-    function toggleMenu(id: number): void {
-        menuAnchor = menuAnchor !== null && menuId === id ? null : document.getElementById(`menu-${id}`);
-        menuId = id;
-    }
-
-    function openSettings(id: number): void {
-        settingsAnchor = document.getElementById(`menu-${id}`);
-        settingsId = id;
-    }
-
-    function openTemplateForm(id: number): void {
-        templateAnchor = document.getElementById(`menu-${id}`);
-        templateSourceId = id;
-    }
-
-    function addTemplate(name: string): void {
-        const sourceId = templateSourceId;
-        if (sourceId === null) {
-            return;
-        }
-        onEdit((document) => makeTemplate(document, sourceId, name));
-        void focusFirst(`row-${sourceId}`);
-    }
-
     function editLink(id: number, edit: Edit): void {
         onEdit(edit);
         void focusFirst(`row-${id}`); // the button may be gone
-    }
-
-    function toggleTypeMenu(id: number): void {
-        const isOpen = typeMenuAnchor !== null && typeMenuId === id;
-        typeMenuAnchor = isOpen ? null : document.getElementById(`type-${id}`);
-        typeMenuId = id;
     }
 
     // the Add button is next after a null, and in a new group or list
@@ -564,7 +506,7 @@
                 void openName(value.id);
                 break;
             case "openMenu":
-                toggleMenu(value.id);
+                popups.menu.toggle(value.id);
                 break;
             case "moveUp":
                 void move(findIndex(value.id), -1);
@@ -643,7 +585,7 @@
             return;
         }
         if (isNullRow(value)) {
-            toggleTypeMenu(value.id);
+            popups.typeMenu.toggle(value.id);
             return;
         }
         void focusValue(value.id);
@@ -659,7 +601,7 @@
             return;
         }
         if (isNullRow(value)) {
-            toggleTypeMenu(value.id);
+            popups.typeMenu.toggle(value.id);
             return;
         }
         void focusValue(value.id);
@@ -724,11 +666,11 @@
             typeName={findTypeName(entry)}
             problem={findTypeProblem(entry, toIndex(place))}
             updateLabel={findUpdateLabel(entry)}
-            isTypeMenuOpen={typeMenuAnchor !== null && typeMenuId === entry.value.id}
-            isMenuOpen={menuAnchor !== null && menuId === entry.value.id}
+            isTypeMenuOpen={popups.typeMenu.isOpen(entry.value.id)}
+            isMenuOpen={popups.menu.isOpen(entry.value.id)}
             onUpdateTemplate={() => editLink(entry.value.id, (document) => updateTemplate(document, entry.value.id))}
-            onToggleTypeMenu={() => toggleTypeMenu(entry.value.id)}
-            onToggleMenu={() => toggleMenu(entry.value.id)}
+            onToggleTypeMenu={() => popups.typeMenu.toggle(entry.value.id)}
+            onToggleMenu={() => popups.menu.toggle(entry.value.id)}
         />
     {/snippet}
 
@@ -820,68 +762,26 @@
     onPaste={(value) => append(value, true)}
 />
 
-{#if menuIndex !== -1}
-    <RowMenu
-        anchor={menuAnchor}
-        value={entries[menuIndex].value}
-        type={findEntryType(entries[menuIndex])}
-        shape={resolveEntryShape(entries[menuIndex])}
-        {templates}
-        isItem={isList}
-        isShared={isEntryShared}
-        isAsking={isTypedList}
-        isFollowing={findTemplate(entries[menuIndex]) !== undefined}
-        isExtra={isExtra(entries[menuIndex])}
-        updateLabel={findUpdateLabel(entries[menuIndex])}
-        isFirst={menuIndex === 0}
-        isLast={menuIndex === entries.length - 1}
-        onClose={() => (menuAnchor = null)}
-        onRename={() => void openName(entries[menuIndex].value.id)}
-        onConvert={(type, itemType) => convert(entries[menuIndex], type, itemType)}
-        onOpenSettings={() => openSettings(entries[menuIndex].value.id)}
-        onUpdateTemplate={() => {
-            const { id } = entries[menuIndex].value;
-            editLink(id, (document) => updateTemplate(document, id));
-        }}
-        onAddToTemplate={() => {
-            const { id } = entries[menuIndex].value;
-            editLink(id, (document) => addFieldToTemplate(document, id));
-        }}
-        onDetach={() => {
-            const { id } = entries[menuIndex].value;
-            editLink(id, (document) => detachFromTemplate(document, id));
-        }}
-        onMakeTemplate={() => openTemplateForm(entries[menuIndex].value.id)}
-        onDuplicate={() => duplicate(menuIndex)}
-        onMove={(step) => moveFromMenu(menuIndex, step)}
-        onRemove={() => void remove(menuIndex)}
-    />
-{/if}
-
-{#if typeMenuIndex !== -1}
-    <Menu anchor={typeMenuAnchor} groups={[typeItems]} onClose={() => (typeMenuAnchor = null)} />
-{/if}
-
-{#if settingsIndex !== -1 && settingsAnchor !== null}
-    <SettingsForm
-        anchor={settingsAnchor}
-        valueId={entries[settingsIndex].value.id}
-        label={getLabel(entries[settingsIndex], settingsIndex)}
-        type={findEntryType(entries[settingsIndex])}
-        shape={resolveEntryShape(entries[settingsIndex])}
-        isShared={isEntryShared}
-        {onEdit}
-        onEscape={() => void focusFirst(`row-${settingsId}`)}
-        onClose={() => (settingsAnchor = null)}
-    />
-{/if}
-
-{#if templateAnchor !== null}
-    <TemplateForm
-        anchor={templateAnchor}
-        {templates}
-        onMake={addTemplate}
-        onEscape={() => void focusFirst(`row-${templateSourceId}`)}
-        onClose={() => (templateAnchor = null)}
-    />
-{/if}
+<RowPopups
+    {popups}
+    {entries}
+    {templates}
+    {isList}
+    isShared={isEntryShared}
+    isAsking={isTypedList}
+    getDetails={(index) => ({
+        label: getLabel(entries[index], index),
+        type: findEntryType(entries[index]),
+        shape: resolveEntryShape(entries[index]),
+        isFollowing: findTemplate(entries[index]) !== undefined,
+        isExtra: isExtra(entries[index]),
+        updateLabel: findUpdateLabel(entries[index]),
+    })}
+    {onEdit}
+    onEditLink={editLink}
+    onRename={(id) => void openName(id)}
+    onConvert={convert}
+    onDuplicate={duplicate}
+    onMove={(index, step) => void move(index, step)}
+    onRemove={(index) => void remove(index)}
+/>

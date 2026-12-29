@@ -83,6 +83,7 @@ export function attachMatches(
         }
     }
     // after the fields, a list that becomes mixed moves the settings of the fields in it
+    // whole file once per list, slow for thousands of lists. See the backlog in FEATURES.md
     for (const { listId, itemIds } of lists.values()) {
         edited = attachItems(edited, listId, itemIds, template);
     }

@@ -19,10 +19,12 @@
         label: string;
         /** Text as in the file. It may hold something other than a date and time. */
         text: string;
+        /** What is wrong with a blank text. Null when nothing is. */
+        problem: string | null;
         onInput: (text: string) => void;
     }
 
-    let { id, label, text, onInput }: Props = $props();
+    let { id, label, text, problem, onInput }: Props = $props();
 
     let dateBox = $state<DateTimePartBox>();
     let timeBox = $state<DateTimePartBox>();
@@ -37,9 +39,14 @@
     const parts = $derived(splitDateTime(text));
     const hasDateBox = $derived(isDateInUse || (parts !== null && parts.date !== ""));
     const hasTimeBox = $derived(isTimeInUse || (parts !== null && parts.time !== ""));
+    // a box in use has a message of its own
+    const buttonProblem = $derived(hasDateBox || hasTimeBox ? null : problem);
     const isTimeFirst = $derived(hasTimeBox && !hasDateBox);
     const dateId = $derived(isTimeFirst ? `${id}-date` : id);
     const timeId = $derived(isTimeFirst ? id : `${id}-time`);
+
+    const blankMessageId = $derived(buttonProblem === null ? undefined : `${id}-blank-message`);
+    const buttonLook = $derived(buttonProblem === null ? "h-7" : "border-destructive h-7");
 
     function change(newParts: { date?: string; time?: string }): void {
         if (parts === null) {
@@ -137,74 +144,88 @@
         </div>
     </ValidationMessage>
 {:else}
-    <div role="group" aria-label={label} class="flex min-w-0 flex-wrap items-start gap-1.5">
-        {#if hasDateBox}
-            <DateTimePartBox
-                bind:this={dateBox}
-                id={dateId}
-                {label}
-                part="date"
-                class="w-50"
-                text={parts.date}
-                placeholder="YYYY-MM-DD"
-                message="Date must be a day that exists, such as 2026-12-28."
-                complete={completeDate}
-                isStart={isDateStart}
-                onInput={(date) => change({ date })}
-                onRemove={removeDate}
-                onUseChange={(isInUse) => (isDateInUse = isInUse)}
-                pickerClass="w-50"
-                onPickerFocus={() => calendar?.focusDay()}
-            >
-                {#snippet picker(leave)}
-                    <DateCalendar
-                        bind:this={calendar}
-                        label={`Date for ${label}`}
-                        text={parts.date}
-                        onPick={(date) => pickDate(date, leave)}
-                    />
-                {/snippet}
-            </DateTimePartBox>
-        {:else}
-            <Button id={dateId} class="h-7" aria-label={`Add a date to ${label}`} onclick={addDate}>
-                <PlusIcon />
-                Date
-            </Button>
-        {/if}
-        {#if hasTimeBox}
-            <DateTimePartBox
-                bind:this={timeBox}
-                id={timeId}
-                {label}
-                part="time"
-                class={parts.offset === null ? "w-36" : "w-56"}
-                text={parts.time}
-                placeholder="hh:mm:ss"
-                message="Time must be from 00:00 to 23:59, such as 14:30."
-                complete={completeTime}
-                isStart={isTimeStart}
-                onInput={(time) => change({ time })}
-                onRemove={removeTime}
-                onUseChange={(isInUse) => (isTimeInUse = isInUse)}
-                controls={offsetList}
-                pickerClass="w-36"
-                onPickerFocus={() => timePicker?.focusHour()}
-            >
-                {#snippet picker(leave)}
-                    <!-- stays open, since a time takes more than one pick -->
-                    <TimePicker
-                        bind:this={timePicker}
-                        text={parts.time}
-                        onPick={(time) => change({ time })}
-                        onDone={leave}
-                    />
-                {/snippet}
-            </DateTimePartBox>
-        {:else}
-            <Button id={timeId} class="h-7" aria-label={`Add a time to ${label}`} onclick={addTime}>
-                <PlusIcon />
-                Time
-            </Button>
-        {/if}
-    </div>
+    <ValidationMessage id={`${id}-blank-message`} text={buttonProblem}>
+        <div role="group" aria-label={label} class="flex min-w-0 flex-wrap items-start gap-1.5">
+            {#if hasDateBox}
+                <DateTimePartBox
+                    bind:this={dateBox}
+                    id={dateId}
+                    {label}
+                    part="date"
+                    class="w-50"
+                    text={parts.date}
+                    placeholder="YYYY-MM-DD"
+                    message="Date must be a day that exists, such as 2026-12-28."
+                    complete={completeDate}
+                    isStart={isDateStart}
+                    onInput={(date) => change({ date })}
+                    onRemove={removeDate}
+                    onUseChange={(isInUse) => (isDateInUse = isInUse)}
+                    pickerClass="w-50"
+                    onPickerFocus={() => calendar?.focusDay()}
+                >
+                    {#snippet picker(leave)}
+                        <DateCalendar
+                            bind:this={calendar}
+                            label={`Date for ${label}`}
+                            text={parts.date}
+                            onPick={(date) => pickDate(date, leave)}
+                        />
+                    {/snippet}
+                </DateTimePartBox>
+            {:else}
+                <Button
+                    id={dateId}
+                    class={buttonLook}
+                    aria-label={`Add a date to ${label}`}
+                    aria-describedby={blankMessageId}
+                    onclick={addDate}
+                >
+                    <PlusIcon />
+                    Date
+                </Button>
+            {/if}
+            {#if hasTimeBox}
+                <DateTimePartBox
+                    bind:this={timeBox}
+                    id={timeId}
+                    {label}
+                    part="time"
+                    class={parts.offset === null ? "w-36" : "w-56"}
+                    text={parts.time}
+                    placeholder="hh:mm:ss"
+                    message="Time must be from 00:00 to 23:59, such as 14:30."
+                    complete={completeTime}
+                    isStart={isTimeStart}
+                    onInput={(time) => change({ time })}
+                    onRemove={removeTime}
+                    onUseChange={(isInUse) => (isTimeInUse = isInUse)}
+                    controls={offsetList}
+                    pickerClass="w-36"
+                    onPickerFocus={() => timePicker?.focusHour()}
+                >
+                    {#snippet picker(leave)}
+                        <!-- stays open, since a time takes more than one pick -->
+                        <TimePicker
+                            bind:this={timePicker}
+                            text={parts.time}
+                            onPick={(time) => change({ time })}
+                            onDone={leave}
+                        />
+                    {/snippet}
+                </DateTimePartBox>
+            {:else}
+                <Button
+                    id={timeId}
+                    class={buttonLook}
+                    aria-label={`Add a time to ${label}`}
+                    aria-describedby={blankMessageId}
+                    onclick={addTime}
+                >
+                    <PlusIcon />
+                    Time
+                </Button>
+            {/if}
+        </div>
+    </ValidationMessage>
 {/if}

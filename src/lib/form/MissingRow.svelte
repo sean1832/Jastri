@@ -7,13 +7,15 @@
         name: string;
         /** Help text of the field. Undefined for none. */
         description?: string;
+        /** Whether the field must not be missing. */
+        isRequired?: boolean;
         /** Id of the group that lacks it. */
         groupId: number;
         /** Add the field. */
         onAdd: () => void;
     }
 
-    let { name, description, groupId, onAdd }: Props = $props();
+    let { name, description, isRequired = false, groupId, onAdd }: Props = $props();
 </script>
 
 <!-- lines up with the heading of a group or list -->
@@ -23,7 +25,7 @@
         type="button"
         class="hover:bg-accent focus:bg-muted absolute inset-0 cursor-pointer"
         data-tooltip={`Add ${name}`}
-        aria-label={`Add ${name}`}
+        aria-label={isRequired ? `Add ${name}, required` : `Add ${name}`}
         data-stop
         data-container={groupId}
         onclick={onAdd}
@@ -34,6 +36,10 @@
         {#if description !== undefined}
             <DescriptionMark label={name} text={description} />
         {/if}
-        <span>Not set</span>
+        {#if isRequired}
+            <span class="text-destructive">Required, not set</span>
+        {:else}
+            <span>Not set</span>
+        {/if}
     </div>
 </div>

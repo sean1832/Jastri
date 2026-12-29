@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Checkbox from "../controls/Checkbox.svelte";
     import Input from "../controls/Input.svelte";
     import Textarea from "../controls/Textarea.svelte";
     import { changeFieldSettings } from "../document/edits";
@@ -39,6 +40,10 @@
         onEdit((document) => changeFieldSettings(document, valueId, { [name]: toSetting(typed) }), visit);
     }
 
+    function setRequired(isRequired: boolean): void {
+        onEdit((document) => changeFieldSettings(document, valueId, { isRequired: isRequired || undefined }));
+    }
+
     function dropDraft(event: FocusEvent): void {
         if (document.activeElement !== event.currentTarget) {
             draft = null; // still active when only the window lost the focus
@@ -73,4 +78,12 @@
             oninput={(event) => update("description", event.currentTarget.value)}
         />
     </div>
+    <label class="flex items-center gap-2">
+        <Checkbox
+            id={`required-${valueId}`}
+            checked={field.isRequired === true}
+            onchange={(event) => setRequired(event.currentTarget.checked)}
+        />
+        Required
+    </label>
 </div>

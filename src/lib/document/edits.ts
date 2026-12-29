@@ -41,7 +41,7 @@ export function replaceValue(document: JastriDocument, id: number, newValue: Jso
 /**
  * Document with one value replaced by one of another type. The id, key, and place stay.
  * The settings and the link to a template go, unless other values share them. A list made of the value gives them to its
- * items. The label and description of a field stay.
+ * items. The settings of the field itself, such as its label, stay.
  * A list of one type that gets an item of another kind becomes a mixed list.
  *
  * @param document - Document to edit.

@@ -52,6 +52,10 @@ _Avoid_: Trivia, whitespace
 Said of a **Field** with nothing filled in.
 _Avoid_: Empty, unset
 
+**Required**:
+Said of a **Field** that must not be **Blank**.
+_Avoid_: Mandatory
+
 ## Structure
 
 **Label**:

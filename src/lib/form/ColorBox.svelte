@@ -12,12 +12,14 @@
         label: string;
         /** Text as in the file. It may hold something other than a color. */
         text: string;
+        /** What is wrong with a blank text. Null when nothing is. */
+        problem: string | null;
         onInput: (text: string) => void;
     }
 
     const SHORT_LENGTH_MAX = 26; // rgba(157, 148, 188, 0.125). A longer text needs the full width
 
-    let { id, label, text, onInput }: Props = $props();
+    let { id, label, text, problem, onInput }: Props = $props();
 
     let colorPicker = $state<ColorPicker>();
     let isInUse = $state(false);
@@ -25,7 +27,8 @@
 
     const isColor = $derived(isColorText(text));
     const isWrong = $derived(text !== "" && !isColor && !(isInUse && isColorStart(text)));
-    const messageId = $derived(isWrong ? `${id}-message` : undefined);
+    const message = $derived(isWrong ? "Not a hex or RGB colour, such as #3994bc or rgb(57, 148, 188)." : problem);
+    const messageId = $derived(message === null ? undefined : `${id}-message`);
 
     function leaveText(event: FocusEvent): void {
         if (document.activeElement !== event.target) {
@@ -34,10 +37,7 @@
     }
 </script>
 
-<ValidationMessage
-    id={`${id}-message`}
-    text={isWrong ? "Not a hex or RGB colour, such as #3994bc or rgb(57, 148, 188)." : null}
->
+<ValidationMessage id={`${id}-message`} text={message}>
     {#if isTextInUse || /[\r\n]/.test(text)}
         <div role="presentation" onfocusin={() => (isTextInUse = true)} onfocusout={leaveText}>
             <TextBox {id} {text} {messageId} {onInput} />

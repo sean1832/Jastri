@@ -412,3 +412,21 @@ test("keeps the description of a template that another tool wrote", () => {
         '{ "$defs": { "Dish": { "title": "Dish", "description": "On the menu", "default": { "name": "" } } } }';
     expect(writeSchema(readSchema(text))).toContain('"description": "On the menu"');
 });
+
+test("reads required fields, also those without a schema of their own", () => {
+    const shape = readRootShape('{ "required": ["name", "price"], "properties": { "price": { "minimum": 1 } } }');
+    expect(shape.fields?.get("name")).toEqual({ isRequired: true });
+    expect(shape.fields?.get("price")).toMatchObject({ isRequired: true, minimum: "1" });
+    expect(shape.otherKeywords).toEqual([]);
+});
+
+test("writes required fields as a list of their group", () => {
+    const shape: Shape = { fields: new Map([["name", { isRequired: true }]]) };
+    expect(writeRootShape(shape)).toBe(`{\n${VERSION_LINE},\n  "required": [\n    "name"\n  ]\n}\n`);
+});
+
+test.each(['["name", 5]', "[]", "true"])("keeps a required keyword it cannot read: %s", (value) => {
+    const shape = readRootShape(`{ "required": ${value} }`);
+    expect(shape.fields).toBeUndefined();
+    expect(shape.otherKeywords?.map(({ key }) => key)).toEqual(["required"]);
+});

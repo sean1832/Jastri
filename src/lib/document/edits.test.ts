@@ -487,3 +487,15 @@ test("keeps the description of a field through another type, and copies it to a 
     const copied = copyShape(described, id, findValue(shop.root, "stock").id);
     expect(copied.schema.rootShape.fields?.get("stock")).toEqual({ description: "With tax" });
 });
+
+test("keeps a field required through another type, and in a duplicate", () => {
+    const shop = readDocument(SHOP);
+    const { id } = findValue(shop.root, "price");
+    const required = changeFieldSettings(shop, id, { isRequired: true });
+
+    const retyped = retypeValue(required, id, { kind: "text", id: buildId(), text: "free" });
+    expect(retyped.schema.rootShape.fields?.get("price")).toEqual({ isRequired: true });
+    const copied = copyShape(required, id, findValue(shop.root, "stock").id);
+    expect(copied.schema.rootShape.fields?.get("stock")).toEqual({ isRequired: true });
+    expect(changeFieldSettings(required, id, { isRequired: undefined }).schema.rootShape.fields?.size).toBe(0);
+});

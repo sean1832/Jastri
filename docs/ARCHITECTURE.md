@@ -319,7 +319,7 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 | Integer only | `multipleOf: 1` |
 | Slider | `x-input: slider` |
 | Step | `x-step` |
-| Required | key in `required`, and `minLength: 1` for text |
+| Required | key in `required` of the group |
 | Multiline, Date and time, Colour, Choice | `x-input: multiline`, `x-input: date-time`, `x-input: color`, `x-input: choice` |
 | Item title | `x-title: true` |
 | One heading per item | `x-layout: items` |
@@ -334,6 +334,7 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 - Jastri writes every schema file in the same layout, without comments. A small change then gives a small difference in Git.
 - Jastri writes a `type` only for the items of a list. A field may hold any type of JSON.
 - That `type` allows `null` too, as a cleared number is `null`.
+- A required field gets no `minLength`, as Jastri does not write which fields are texts. Other tools then only check that its key is there.
 - Keywords outside the table are ignored and kept. The form names them in one notice.
 - A kept keyword belongs to its shape, so it follows a rename and goes when the field is removed.
 - An `x-input` that Jastri does not know, such as one from a newer version, is kept until the user picks a text type or a slider.
@@ -345,7 +346,7 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 - Checks run on open and after every edit.
 - A problem never changes the value by itself. The message of a number that does not fit offers the closest one that does, such as "Set to 50".
 - A problem never blocks typing or saving. Saving says how many are left.
-- A blank field is a problem only when it is required.
+- A blank field is a problem only when it is required. `false`, 0, and an empty group or list are not blank.
 - A problem names its field by label and shows the path to it. Choosing it opens the field.
 
 ## Growth points
@@ -464,7 +465,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - In a narrow window the panel gives way first, so the form stays usable.
 - A label takes the place of the key on screen, also in messages and dialogs. Only the question after a rename or removal in a template names the key. The data keeps the key. Going into the name box shows the key, which is what a rename changes. The panel shows both.
 - A field with a description has a question mark beside its name. Pointing at it or reaching it with Tab shows the text in a tooltip. A click keeps the text open until a click elsewhere or Escape. Text in the row would show again in every copy of a template.
-- A label and a description belong to the field, not to its value. They stay when the field gets another type or key, or follows a template. A duplicate gets only the description, and so does a pasted field with another key.
+- A label, a description, and whether a field is required belong to the field, not to its value. They stay when the field gets another type or key, or follows a template. A duplicate gets all but the label, and so does a pasted field with another key.
 - A setting applies as it is typed. One visit to its box is one undo step.
 - A number can be limited to integers. `5.0` is one, as in JSON Schema, and stays as written.
 - A number with both limits can show a slider beside its box. Without both, the slider hides and its setting stays.

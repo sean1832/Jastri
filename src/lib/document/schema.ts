@@ -195,6 +195,7 @@ function readShape(schema: JsonValue, subject: string): Shape {
     let itemTemplateKey: string | undefined;
     let items: Shape | undefined;
     let fields: ReadonlyMap<string, Shape> | undefined;
+    let requiredKeys: readonly string[] | undefined;
     const otherKeywords: Field[] = [];
 
     for (const { key, value } of readFields(schema, subject)) {
@@ -203,6 +204,10 @@ function readShape(schema: JsonValue, subject: string): Shape {
         switch (key) {
             case "properties":
                 fields = readFieldShapes(value);
+                break;
+            case "required":
+                requiredKeys = findRequiredKeys(value);
+                isRead = requiredKeys !== undefined;
                 break;
             case "title":
                 label = findFilledText(value);
@@ -277,7 +282,7 @@ function readShape(schema: JsonValue, subject: string): Shape {
         itemKind,
         itemTemplateKey,
         items: items !== undefined && isEmptyShape(items) ? undefined : items,
-        fields,
+        fields: requiredKeys === undefined ? fields : addRequired(fields, requiredKeys),
         otherKeywords,
     };
 }
@@ -307,6 +312,15 @@ function readFieldShapes(properties: JsonValue): ReadonlyMap<string, Shape> {
         if (!isEmptyShape(shape)) {
             shapes.set(key, shape);
         }
+    }
+    return shapes;
+}
+
+// a field that is only required has no schema of its own
+function addRequired(fields: ReadonlyMap<string, Shape> | undefined, keys: readonly string[]): Map<string, Shape> {
+    const shapes = new Map(fields);
+    for (const key of keys) {
+        shapes.set(key, { ...shapes.get(key), isRequired: true });
     }
     return shapes;
 }
@@ -416,6 +430,21 @@ function findFilledText(value: JsonValue): string | undefined {
     return value.kind === "text" && value.text.trim() !== "" ? value.text : undefined;
 }
 
+// undefined for a list that names no field
+function findRequiredKeys(value: JsonValue): readonly string[] | undefined {
+    if (value.kind !== "list" || value.items.length === 0) {
+        return undefined;
+    }
+    const keys: string[] = [];
+    for (const { value: key } of value.items) {
+        if (key.kind !== "text") {
+            return undefined;
+        }
+        keys.push(key.text);
+    }
+    return keys;
+}
+
 function findTextType(value: JsonValue): TextType | undefined {
     if (value.kind !== "text") {
         return undefined;
@@ -504,15 +533,28 @@ function buildSchema({ items, fields, otherKeywords = [], ...shape }: Shape): Gr
     if (itemTemplateKey === undefined && (itemKind !== undefined || items !== undefined)) {
         settings.push({ key: "items", value: buildItemSchema(itemKind, items) });
     }
-    // a setting replaces a keyword that Jastri could not read, such as one from a newer version
-    const written = [...leadingKeywords, ...settings];
-    const keptKeywords = otherKeywords.filter((keyword) => !written.some(({ key }) => key === keyword.key));
-    const keywords = [...leadingKeywords, ...keptKeywords, ...settings];
-    if (fields !== undefined && fields.size > 0) {
-        const properties = Array.from(fields, ([key, shape]) => ({ key, value: buildSchema(shape) }));
-        keywords.push({ key: "properties", value: buildGroup(properties) });
+    const properties: Field[] = [];
+    const requiredKeys: string[] = [];
+    for (const [key, fieldShape] of fields ?? []) {
+        const fieldSchema = buildSchema(fieldShape);
+        if (fieldSchema.fields.length > 0) {
+            properties.push({ key, value: fieldSchema });
+        }
+        if (fieldShape.isRequired) {
+            requiredKeys.push(key);
+        }
     }
-    return buildGroup(keywords);
+    const fieldKeywords: Field[] = [];
+    if (properties.length > 0) {
+        fieldKeywords.push({ key: "properties", value: buildGroup(properties) });
+    }
+    if (requiredKeys.length > 0) {
+        fieldKeywords.push({ key: "required", value: buildTextList(requiredKeys) });
+    }
+    // a setting replaces a keyword that Jastri could not read, such as one from a newer version
+    const written = [...leadingKeywords, ...settings, ...fieldKeywords];
+    const keptKeywords = otherKeywords.filter((keyword) => !written.some(({ key }) => key === keyword.key));
+    return buildGroup([...leadingKeywords, ...keptKeywords, ...settings, ...fieldKeywords]);
 }
 
 function buildItemSchema(itemKind: ItemKind | undefined, items: Shape | undefined): JsonValue {

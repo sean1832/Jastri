@@ -718,6 +718,7 @@
         <MissingRow
             name={getLabel(entry, shownRows.toIndex(place))}
             description={findFieldSettings(holder, entry).description}
+            isRequired={findFieldSettings(holder, entry).isRequired}
             groupId={container.id}
             onAdd={() => void addMissing(entry)}
         />

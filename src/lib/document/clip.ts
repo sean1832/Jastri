@@ -116,7 +116,7 @@ export function writeClip({ value, key }: Clip, indentation: string): string {
 /**
  * Document with the settings of a clip given to its pasted value. No value changes.
  * Settings that the place shares with other values stay. A template of another file is left out, its settings are not.
- * The label of a field stays behind when the pasted one has another key. An item gets neither label nor description.
+ * The label of a field stays behind when the pasted one has another key. An item gets no settings of a field.
  *
  * @param document - Document to edit. It holds the pasted value already.
  * @param valueId - Id of the pasted value.

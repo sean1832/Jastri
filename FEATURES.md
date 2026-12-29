@@ -104,7 +104,8 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] Options, min, and max.
 - [x] Label of a field, shown in place of its key.
 - [x] Description of a field, shown by a question mark beside its name.
-- [ ] Required, and layout.
+- [x] Required field, with a message while it is blank.
+- [ ] Layout.
 - [ ] Message beside the field, and a list of all problems.
 - [ ] Lock structure.
 - [ ] Leave out a blank value that a template remembers.

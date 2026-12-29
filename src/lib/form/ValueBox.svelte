@@ -1,7 +1,8 @@
 <script lang="ts">
     import Checkbox from "../controls/Checkbox.svelte";
     import Slider from "../controls/Slider.svelte";
-    import { checkChoice, checkNumber } from "../document/checks";
+    import ValidationMessage from "../controls/ValidationMessage.svelte";
+    import { checkChoice, checkNumber, checkRequired } from "../document/checks";
     import type { Shape } from "../document/shape";
     import type { JsonValue, PrimitiveValue } from "../document/value";
     import ChoiceBox from "./ChoiceBox.svelte";
@@ -53,10 +54,13 @@
     const sliderRange = $derived(shape.isSlider ? findSliderRange(shape) : null);
     const problem = $derived.by(() => {
         if (isMissing) {
-            return null;
+            return checkRequired(undefined, shape, subject);
         }
-        return checkNumber(value, shape, subject) ?? checkChoice(value, shape, subject);
+        const blankProblem = checkRequired(value, shape, subject);
+        return blankProblem ?? checkNumber(value, shape, subject) ?? checkChoice(value, shape, subject);
     });
+    const message = $derived(problem?.message ?? null);
+    const messageId = $derived(message === null ? undefined : `${boxId}-message`);
     const placeholder = $derived(isMissing ? "Not set" : "Empty");
     const numberText = $derived(value.kind === "number" && !isMissing ? value.text : "");
     // a cleared number without limits is null, its box stays until the user leaves
@@ -96,7 +100,7 @@
                 {label}
                 text={numberText}
                 {placeholder}
-                problem={problem?.message}
+                problem={message}
                 nearestNumber={problem?.nearestNumber}
                 onInput={replaceNumber}
                 onFix={(text) => onChange({ kind: "number", id: value.id, text })}
@@ -114,9 +118,9 @@
             {/if}
         </div>
     {:else if value.kind === "text" && type === "dateTime"}
-        <DateTimeBox id={boxId} {label} text={value.text} onInput={replaceText} />
+        <DateTimeBox id={boxId} {label} text={value.text} problem={message} onInput={replaceText} />
     {:else if value.kind === "text" && type === "color"}
-        <ColorBox id={boxId} {label} text={value.text} onInput={replaceText} />
+        <ColorBox id={boxId} {label} text={value.text} problem={message} onInput={replaceText} />
     {:else if value.kind === "text" && type === "choice"}
         <ChoiceBox
             id={boxId}
@@ -124,22 +128,44 @@
             text={value.text}
             {placeholder}
             options={shape.options}
-            problem={problem?.message ?? null}
+            problem={message}
             onInput={replaceText}
             {onOpenSettings}
         />
     {:else if value.kind === "text"}
-        <TextBox id={boxId} text={value.text} {placeholder} isMultiline={type === "multiline"} onInput={replaceText} />
+        <ValidationMessage id={`${boxId}-message`} text={message}>
+            <TextBox
+                id={boxId}
+                text={value.text}
+                {placeholder}
+                isMultiline={type === "multiline"}
+                {messageId}
+                onInput={replaceText}
+            />
+        </ValidationMessage>
     {:else if value.kind === "boolean"}
-        <Checkbox
-            id={boxId}
-            checked={value.isTrue}
-            indeterminate={isMissing}
-            data-tooltip={isMissing ? "Not set" : undefined}
-            onchange={(event) => onChange({ kind: "boolean", id: value.id, isTrue: event.currentTarget.checked })}
-        />
+        <ValidationMessage id={`${boxId}-message`} text={message}>
+            <Checkbox
+                id={boxId}
+                checked={value.isTrue}
+                indeterminate={isMissing}
+                data-tooltip={isMissing && message === null ? "Not set" : undefined}
+                aria-invalid={message !== null}
+                aria-describedby={messageId}
+                onchange={(event) => onChange({ kind: "boolean", id: value.id, isTrue: event.currentTarget.checked })}
+            />
+        </ValidationMessage>
     {:else if value.kind === "null"}
         <!-- in line with the text inside the boxes -->
-        <span class="text-muted-foreground border border-transparent px-1.75 font-mono">null</span>
+        <ValidationMessage id={`${boxId}-message`} text={message}>
+            <span
+                class={[
+                    "border border-transparent px-1.75 font-mono",
+                    message === null ? "text-muted-foreground" : "text-destructive",
+                ]}
+            >
+                null
+            </span>
+        </ValidationMessage>
     {/if}
 </div>

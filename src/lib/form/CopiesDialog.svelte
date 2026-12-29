@@ -17,6 +17,7 @@
     import type { CopyField, TemplateField } from "../document/copy-fields";
     import type { Edit } from "../document/edits";
     import type { Schema } from "../document/schema";
+    import { dropFieldSettings } from "../document/shape";
     import { copyBlank } from "../document/template";
     import type { Template } from "../document/template";
     import { isPrimitive } from "../document/value";
@@ -189,7 +190,7 @@
                         value={shownForAll}
                         isMissing={valueForAll === null}
                         type={findType(shownForAll)}
-                        {shape}
+                        shape={dropFieldSettings(shape)}
                         onChange={setForAll}
                     />
                     <Button type="submit" variant="primary" class="h-7" disabled={valueForAll === null}>Apply</Button>

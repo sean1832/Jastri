@@ -46,3 +46,9 @@ test("previews the first values of an item, without its label", () => {
     expect(buildSummary(readContainer(text), true)).toBe("price: 39.0, isNew: true, size: S");
     expect(buildSummary(readContainer('{"tags": []}'), true)).toBe("1 field");
 });
+
+test("previews the values with the labels of their fields", () => {
+    const shape = { fields: new Map([["price", { label: "Price in AUD" }]]) };
+    const dish = readContainer('{"name": "Tee", "price": 39, "size": "S"}');
+    expect(buildSummary(dish, true, undefined, shape)).toBe("Price in AUD: 39, size: S");
+});

@@ -3,7 +3,7 @@ import { applyClipSettings, buildClip, readClip, splitClip, writeClip } from "./
 import type { Clip } from "./clip";
 import { buildDocument } from "./document";
 import type { JastriDocument } from "./document";
-import { addField, addItem, changeSettings, resolveShape } from "./edits";
+import { addField, addItem, changeFieldSettings, changeSettings, resolveShape } from "./edits";
 import { readJson, writeJson } from "./json";
 import { makeMixedList } from "./shape-home";
 import { makeTemplate, renameTemplate } from "./template-edits";
@@ -192,4 +192,26 @@ test("tells what is wrong with the text as it was typed", () => {
     expect(() => readClip("// nothing")).toThrow("Line 1 must have a value");
     expect(() => readClip('"port": 80,\n"host" "x"')).toThrow("Line 2");
     expect(() => readClip('"server": {')).toThrow("Line 1");
+});
+
+test("takes the label of a field along only to the same key", () => {
+    const file = readDocument('{ "port": 80, "server": {} }');
+    const port = findAt(file, "port").id;
+    const labelled = changeSettings(changeFieldSettings(file, port, { label: "Port" }), port, { minimum: "1" });
+    const clip = clipAt(labelled, "port");
+    const server = findAt(file, "server").id;
+
+    const same = pasteField(labelled, server, "port", clip);
+    expect(resolveShape(same, findAt(same, "server", "port").id)).toEqual({ label: "Port", minimum: "1" });
+    const other = pasteField(labelled, file.root.id, "port_2", clip);
+    expect(resolveShape(other, findAt(other, "port_2").id)).toEqual({ minimum: "1" });
+});
+
+test("takes the label along with the link to a template", () => {
+    const file = readDocument('{ "special": { "name": "Pie" }, "menu": {} }');
+    const { id } = findAt(file, "special");
+    const linked = makeTemplate(changeFieldSettings(file, id, { label: "Special" }), id, "Dish");
+    const pasted = pasteField(linked, findAt(file, "menu").id, "special", clipAt(linked, "special"));
+    const menuShape = pasted.schema.rootShape.fields?.get("menu");
+    expect(menuShape?.fields?.get("special")).toEqual({ label: "Special", templateKey: "Dish" });
 });

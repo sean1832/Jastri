@@ -1,6 +1,6 @@
 import { readJson, writeJson } from "./json";
 import { escapePointerPart, unescapePointerPart } from "./json-pointer";
-import { EMPTY_SHAPE, TEXT_TYPES, isEmptyShape } from "./shape";
+import { EMPTY_SHAPE, TEXT_TYPES, dropFieldSettings, isEmptyShape } from "./shape";
 import type { ItemKind, Shape, TextType } from "./shape";
 import type { Template } from "./template";
 import { buildId, copyValue } from "./value";
@@ -181,6 +181,7 @@ export function writeSchema({ rootShape, templates, items }: SavedSchema): strin
 // ==========================
 
 function readShape(schema: JsonValue, subject: string): Shape {
+    let label: string | undefined;
     let textType: TextType | undefined;
     let options: readonly string[] | undefined;
     let minimum: string | undefined;
@@ -201,6 +202,10 @@ function readShape(schema: JsonValue, subject: string): Shape {
         switch (key) {
             case "properties":
                 fields = readFieldShapes(value);
+                break;
+            case "title":
+                label = value.kind === "text" && value.text.trim() !== "" ? value.text : undefined;
+                isRead = label !== undefined;
                 break;
             case INPUT_KEYWORD:
                 textType = findTextType(value);
@@ -254,6 +259,7 @@ function readShape(schema: JsonValue, subject: string): Shape {
         textType = "choice";
     }
     return {
+        label,
         textType,
         options,
         minimum,
@@ -309,7 +315,8 @@ function readTemplate({ key, value: definition }: Field): Template | undefined {
     if (value?.kind !== "group" && value?.kind !== "list") {
         return undefined;
     }
-    const shape = keepReference(readShape(definition, `Schema of ${JSON.stringify(key)}`));
+    // the title is the name of the template, not a label
+    const shape = dropFieldSettings(keepReference(readShape(definition, `Schema of ${JSON.stringify(key)}`)));
     const otherKeywords = shape.otherKeywords?.filter((keyword) => !["title", "default"].includes(keyword.key));
     return { key, name: title?.kind === "text" ? title.text : key, value, shape: { ...shape, otherKeywords } };
 }
@@ -446,12 +453,15 @@ function buildSavedItemSchema({ path, hash, shape }: SavedItem): GroupValue {
 }
 
 function buildSchema({ items, fields, otherKeywords = [], ...shape }: Shape): GroupValue {
-    const { textType, options, minimum, maximum, isInteger, isSlider, step, templateKey, itemKind, itemTemplateKey } =
-        shape;
-    const links: Field[] = [];
+    const { textType, options, minimum, maximum, isInteger, isSlider, step, itemKind, itemTemplateKey } = shape;
+    const { label, templateKey } = shape;
+    const leadingKeywords: Field[] = [];
     const settings: Field[] = [];
     if (templateKey !== undefined) {
-        links.push({ key: REFERENCE_KEYWORD, value: buildReferenceText(templateKey) });
+        leadingKeywords.push({ key: REFERENCE_KEYWORD, value: buildReferenceText(templateKey) });
+    }
+    if (label !== undefined) {
+        leadingKeywords.push({ key: "title", value: buildText(label) });
     }
     if (options !== undefined) {
         settings.push({ key: "enum", value: buildTextList(options) });
@@ -482,9 +492,9 @@ function buildSchema({ items, fields, otherKeywords = [], ...shape }: Shape): Gr
         settings.push({ key: "items", value: buildItemSchema(itemKind, items) });
     }
     // a setting replaces a keyword that Jastri could not read, such as one from a newer version
-    const written = [...links, ...settings];
+    const written = [...leadingKeywords, ...settings];
     const keptKeywords = otherKeywords.filter((keyword) => !written.some(({ key }) => key === keyword.key));
-    const keywords = [...links, ...keptKeywords, ...settings];
+    const keywords = [...leadingKeywords, ...keptKeywords, ...settings];
     if (fields !== undefined && fields.size > 0) {
         const properties = Array.from(fields, ([key, shape]) => ({ key, value: buildSchema(shape) }));
         keywords.push({ key: "properties", value: buildGroup(properties) });

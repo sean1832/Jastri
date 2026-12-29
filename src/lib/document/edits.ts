@@ -1,7 +1,7 @@
 import type { JastriDocument } from "./document";
 import { fitsItemKind, resolveItemKind } from "./item-kind";
-import { EMPTY_SHAPE, isEmptyShape } from "./shape";
-import type { ItemKind, Settings, Shape } from "./shape";
+import { EMPTY_SHAPE, dropFieldSettings, isEmptyShape, pickFieldSettings } from "./shape";
+import type { FieldSettings, ItemKind, Settings, Shape } from "./shape";
 import {
     findHomeValues,
     findOwnHome,
@@ -41,7 +41,7 @@ export function replaceValue(document: JastriDocument, id: number, newValue: Jso
 /**
  * Document with one value replaced by one of another type. The id, key, and place stay.
  * The settings and the link to a template go, unless other values share them. A list made of the value gives them to its
- * items.
+ * items. The label of a field stays.
  * A list of one type that gets an item of another kind becomes a mixed list.
  *
  * @param document - Document to edit.
@@ -59,16 +59,15 @@ export function retypeValue(document: JastriDocument, id: number, newValue: Json
     if (home === undefined || isSharedHome(home)) {
         return replaced;
     }
-    const isWrapped = newValue.kind === "list" && newValue.items.length > 0 && !isEmptyShape(oldShape);
+    const fieldSettings = pickFieldSettings(oldShape);
+    const itemShape = dropFieldSettings(oldShape);
+    const isWrapped = newValue.kind === "list" && newValue.items.length > 0 && !isEmptyShape(itemShape);
     if (!isWrapped) {
-        return writeHomeShape(replaced, home, EMPTY_SHAPE);
+        return writeHomeShape(replaced, home, fieldSettings);
     }
     const { templateKey } = oldShape;
-    return writeHomeShape(
-        replaced,
-        home,
-        templateKey === undefined ? { items: oldShape } : { itemTemplateKey: templateKey },
-    );
+    const links = templateKey === undefined ? { items: itemShape } : { itemTemplateKey: templateKey };
+    return writeHomeShape(replaced, home, { ...fieldSettings, ...links });
 }
 
 /**
@@ -111,6 +110,32 @@ export function changeSettings(document: JastriDocument, id: number, settings: S
     }
     const shape = readHomeShape(document.schema, home);
     const names = Object.keys(settings) as (keyof Settings)[]; // Object.keys gives plain strings
+    if (names.every((name) => shape[name] === settings[name])) {
+        return document;
+    }
+    return writeHomeShape(document, home, { ...shape, ...settings });
+}
+
+/**
+ * Document with some settings of a field changed. They stay with the field when its value follows a template.
+ * Inside a template or a list of one type, this reaches the same field everywhere.
+ *
+ * @param document - Document to edit.
+ * @param valueId - Id of the value in the field.
+ * @param settings - Settings to change. Undefined removes a setting, one left out stays.
+ * @returns New document, or the same document when nothing changes or no field holds the value.
+ */
+export function changeFieldSettings(
+    document: JastriDocument,
+    valueId: number,
+    settings: FieldSettings,
+): JastriDocument {
+    const home = findOwnHome(document, valueId);
+    if (home === undefined || findParent(document.root, valueId)?.kind !== "group") {
+        return document;
+    }
+    const shape = readHomeShape(document.schema, home);
+    const names = Object.keys(settings) as (keyof FieldSettings)[]; // Object.keys gives plain strings
     if (names.every((name) => shape[name] === settings[name])) {
         return document;
     }
@@ -206,6 +231,7 @@ function wrapItems({ itemTemplateKey }: Shape, items: Shape | undefined): Shape 
 
 /**
  * Document with the settings of one value copied to another, such as a duplicate. A copy follows the same template.
+ * It does not get the label of a field, as two fields with one name on screen look the same.
  *
  * @param document - Document to edit.
  * @param sourceId - Id of the value to copy from.
@@ -220,7 +246,7 @@ export function copyShape(document: JastriDocument, sourceId: number, targetId: 
     if (sourceHome === undefined || targetHome === undefined || source === undefined || target === undefined) {
         return document;
     }
-    const copied = writeHomeShape(document, targetHome, readHomeShape(document.schema, sourceHome));
+    const copied = writeHomeShape(document, targetHome, dropFieldSettings(readHomeShape(document.schema, sourceHome)));
     if (copied.schema.itemShapes.size === 0) {
         return copied;
     }

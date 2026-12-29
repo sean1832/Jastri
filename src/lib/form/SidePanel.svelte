@@ -6,6 +6,7 @@
     import type { JsonValue } from "../document/value";
     import { getFieldType, getFieldTypeLook } from "./field-types";
     import type { FieldType } from "./field-types";
+    import FieldSettingsForm from "./FieldSettingsForm.svelte";
     import { focusFirst } from "./focus";
     import { buildListName, getItemType } from "./item-type";
     import { findSelectedValue } from "./selected-value";
@@ -42,6 +43,9 @@
     const selected = $derived(shownId === null ? undefined : findSelectedValue(content, shownId, template));
 
     const type = $derived(selected && findType(selected));
+    const hasSettings = $derived(
+        selected?.key !== undefined || (type !== undefined && getFieldTypeLook(type).settings !== undefined),
+    );
     const typeName = $derived.by(() => {
         if (selected === undefined || type === undefined) {
             return "";
@@ -99,16 +103,28 @@
         {:else if selected === undefined || type === undefined}
             <p class="text-muted-foreground">This field is not in the file.</p>
         {:else}
-            <h2 class="text-accent-foreground text-base font-semibold wrap-anywhere">{selected.label}</h2>
-            <p class="text-muted-foreground mb-4 wrap-anywhere">{typeName}</p>
+            <h2 class="text-accent-foreground text-base font-semibold wrap-anywhere">{selected.name}</h2>
+            <p class="text-muted-foreground wrap-anywhere">{typeName}</p>
+            {#if selected.label !== undefined}
+                <p class="text-muted-foreground wrap-anywhere">Key: {selected.key}</p>
+            {/if}
             {#key selected.value.id}
-                <SettingsForm
-                    valueId={selected.value.id}
-                    {type}
-                    shape={selected.shape}
-                    reach={selected.reach}
-                    {onEdit}
-                />
+                <div class="mt-4 grid gap-3">
+                    {#if selected.key !== undefined}
+                        <FieldSettingsForm
+                            valueId={selected.value.id}
+                            fieldKey={selected.key}
+                            label={selected.label}
+                            {onEdit}
+                        />
+                    {/if}
+                    <SettingsForm valueId={selected.value.id} {type} shape={selected.shape} {onEdit} />
+                    {#if !hasSettings}
+                        <p class="text-muted-foreground">No settings for this type.</p>
+                    {:else if selected.reach !== undefined}
+                        <p class="text-muted-foreground text-xs wrap-anywhere">{selected.reach}</p>
+                    {/if}
+                </div>
             {/key}
         {/if}
     </div>

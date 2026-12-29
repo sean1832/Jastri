@@ -41,6 +41,17 @@ export function resolveEntryShape(holder: EntryHolder, entry: Entry): Shape {
 }
 
 /**
+ * Label of a field. It belongs to the field, also when its value follows a template.
+ *
+ * @param holder - Group or list that holds the entry.
+ * @param entry - Entry to look at.
+ * @returns Label, undefined for a field without one and for an item.
+ */
+export function findEntryLabel(holder: EntryHolder, entry: Entry): string | undefined {
+    return "key" in entry ? getOwnShape(holder, entry).label : undefined;
+}
+
+/**
  * Template that an entry follows, on its own or through its list.
  *
  * @param holder - Group or list that holds the entry.

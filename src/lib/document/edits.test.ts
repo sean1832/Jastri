@@ -6,6 +6,7 @@ import {
     addFields,
     addItem,
     addItems,
+    changeFieldSettings,
     changeItemSettings,
     copyShape,
     findParent,
@@ -439,3 +440,39 @@ function findItem(list: JsonValue, index: number): JsonValue {
 function buildNumber(text: string): JsonValue {
     return { kind: "number", id: buildId(), text };
 }
+
+test("labels a field, and nothing else", () => {
+    const shop = readDocument(SHOP);
+    const price = findValue(shop.root, "price");
+    const labelled = changeFieldSettings(shop, price.id, { label: "Price" });
+
+    expect(resolveShape(labelled, price.id).label).toBe("Price");
+    expect(labelled.root).toBe(shop.root);
+    expect(changeFieldSettings(labelled, price.id, { label: "Price" })).toBe(labelled);
+    expect(changeFieldSettings(shop, shop.root.id, { label: "Shop" })).toBe(shop);
+    expect(changeFieldSettings(shop, findItem(findValue(shop.root, "tags"), 0).id, { label: "Tag" })).toBe(shop);
+});
+
+test("keeps the label of a field through another type and another key", () => {
+    const shop = readDocument(SHOP);
+    const { id } = findValue(shop.root, "price");
+    const limited = changeSettings(changeFieldSettings(shop, id, { label: "Price" }), id, { minimum: "1" });
+
+    const retyped = retypeValue(limited, id, { kind: "text", id: buildId(), text: "free" });
+    expect(retyped.schema.rootShape.fields?.get("price")).toEqual({ label: "Price" });
+
+    const list: JsonValue = { kind: "list", id: buildId(), items: [{ value: buildNumber("1.0") }] };
+    const wrapped = retypeValue(limited, id, list);
+    expect(wrapped.schema.rootShape.fields?.get("price")).toEqual({ label: "Price", items: { minimum: "1" } });
+
+    const renamed = renameField(limited, id, "cost");
+    expect(renamed.schema.rootShape.fields?.get("cost")).toEqual({ label: "Price", minimum: "1" });
+});
+
+test("copies the settings of a field without its label", () => {
+    const shop = readDocument(SHOP);
+    const { id } = findValue(shop.root, "price");
+    const limited = changeSettings(changeFieldSettings(shop, id, { label: "Price" }), id, { minimum: "1" });
+    const copied = copyShape(limited, id, findValue(shop.root, "stock").id);
+    expect(copied.schema.rootShape.fields?.get("stock")).toEqual({ minimum: "1" });
+});

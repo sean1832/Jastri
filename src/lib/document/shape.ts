@@ -17,6 +17,8 @@ export type Place = readonly (string | typeof EVERY_ITEM)[];
 
 /** The settings of one place in the data. */
 export interface Shape {
+    /** Name of the field on screen, never blank. Undefined for the key. Has no effect on an item. */
+    readonly label?: string;
     /** Undefined for plain text. Has no effect while the place holds something other than a text. */
     readonly textType?: TextType;
     /** Texts that a choice offers, at least one. Undefined for none. */
@@ -45,11 +47,34 @@ export interface Shape {
     readonly otherKeywords?: readonly Field[];
 }
 
-/** The settings of one place alone, without those of the fields and items inside. */
-export type Settings = Omit<Shape, "items" | "fields" | "otherKeywords">;
+/** Settings of a field that stay when its value gets another type or follows a template. */
+export type FieldSettings = Pick<Shape, "label">;
+
+/** Settings of the value at one place alone, without those of the fields and items inside. */
+export type Settings = Omit<Shape, keyof FieldSettings | "items" | "fields" | "otherKeywords">;
 
 /** Shape of a place without settings. */
 export const EMPTY_SHAPE: Shape = {};
+
+/**
+ * Settings of a field alone.
+ *
+ * @param shape - Shape of the field.
+ * @returns Shape without the settings of the value. `EMPTY_SHAPE` when none are left.
+ */
+export function pickFieldSettings({ label }: Shape): Shape {
+    return label === undefined ? EMPTY_SHAPE : { label };
+}
+
+/**
+ * Settings of a value without those of its field.
+ *
+ * @param shape - Shape of the field.
+ * @returns Shape for another place, such as an item or a template. The same shape when there are none to drop.
+ */
+export function dropFieldSettings(shape: Shape): Shape {
+    return shape.label === undefined ? shape : { ...shape, label: undefined };
+}
 
 /**
  * Shape of one place.

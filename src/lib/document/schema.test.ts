@@ -367,3 +367,36 @@ function writeRootShape(rootShape: Shape): string {
 function isEmptyText(text: string): boolean {
     return isEmptySchema({ ...readSchema(text), itemShapes: new Map() });
 }
+
+test("reads and writes the label of a field, also beside its link to a template", () => {
+    const text = `{
+  "$defs": {
+    "Dish": {
+      "title": "Dish",
+      "default": {
+        "name": ""
+      }
+    }
+  },
+${VERSION_LINE},
+  "properties": {
+    "special": {
+      "$ref": "#/$defs/Dish",
+      "title": "Special of the day"
+    }
+  }
+}
+`;
+    const schema = readSchema(text);
+    expect(schema.rootShape.fields?.get("special")).toMatchObject({ label: "Special of the day", templateKey: "Dish" });
+    expect(schema.templates[0].name).toBe("Dish");
+    expect(schema.templates[0].shape.label).toBeUndefined();
+    expect(writeSchema(readSchema(writeSchema(schema)))).toBe(writeSchema(schema));
+    expect(writeSchema(schema)).toContain('"$ref": "#/$defs/Dish",\n      "title": "Special of the day"');
+});
+
+test.each(['""', '" "', "5"])("keeps a title that is no label: %s", (title) => {
+    const shape = readRootShape(`{ "properties": { "a": { "title": ${title} } } }`);
+    expect(shape.fields?.get("a")?.label).toBeUndefined();
+    expect(writeRootShape(shape)).toContain(`"title": ${title}`);
+});

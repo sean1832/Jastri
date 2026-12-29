@@ -1,9 +1,11 @@
+import { EMPTY_SHAPE } from "../document/shape";
+import type { Shape } from "../document/shape";
 import type { Entry, Field, GroupValue, JsonValue, ListValue } from "../document/value";
 
 const PREVIEW_FIELDS_MAX = 3;
 
 /**
- * Name of a field or item, for showing on screen.
+ * Name of a field or item on screen, for one without a label of its own.
  *
  * @param entry - Field or item.
  * @param index - Place in its group or list, from 0.
@@ -27,14 +29,20 @@ export function buildLabel(entry: Entry, index: number, itemName = "Item"): stri
  * @param value - Group or list.
  * @param isItem - Whether it is an item. The first values then tell the items of a list apart.
  * @param templateName - Name of the template that a list follows. Undefined for none.
+ * @param shape - Settings of the group or list, for the labels of its fields.
  * @returns First values, or the number of fields or items.
  */
-export function buildSummary(value: GroupValue | ListValue, isItem: boolean, templateName?: string): string {
+export function buildSummary(
+    value: GroupValue | ListValue,
+    isItem: boolean,
+    templateName?: string,
+    shape: Shape = EMPTY_SHAPE,
+): string {
     if (value.kind === "list") {
         const count = buildCount(value.items.length, "item");
         return templateName === undefined ? count : `${count}, ${templateName}`;
     }
-    const preview = isItem ? buildPreview(value) : "";
+    const preview = isItem ? buildPreview(value, shape) : "";
     return preview || buildCount(value.fields.length, "field");
 }
 
@@ -51,7 +59,7 @@ function findTitleField(group: GroupValue): Field | undefined {
     return group.fields.find((field) => field.value.kind === "text" && field.value.text.trim() !== "");
 }
 
-function buildPreview(group: GroupValue): string {
+function buildPreview(group: GroupValue, shape: Shape): string {
     const titleField = findTitleField(group); // already the label
     const parts: string[] = [];
     for (const field of group.fields) {
@@ -59,7 +67,7 @@ function buildPreview(group: GroupValue): string {
         if (field === titleField || text === undefined || text === "") {
             continue;
         }
-        parts.push(`${field.key}: ${text}`);
+        parts.push(`${shape.fields?.get(field.key)?.label ?? field.key}: ${text}`);
         if (parts.length === PREVIEW_FIELDS_MAX) {
             break;
         }

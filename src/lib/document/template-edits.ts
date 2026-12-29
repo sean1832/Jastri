@@ -2,7 +2,8 @@ import type { JastriDocument } from "./document";
 import { findItems, findParent, findValue, resolveShape, retypeItems } from "./edits";
 import { resolveItemKind } from "./item-kind";
 import { buildTemplateKey } from "./schema";
-import { EMPTY_SHAPE, isEmptyShape } from "./shape";
+import type { Schema } from "./schema";
+import { EMPTY_SHAPE, dropFieldSettings, isEmptyShape, pickFieldSettings } from "./shape";
 import type { Shape } from "./shape";
 import { findHomeValues, findOwnHome, isSharedHome, makeMixedList, readHomeShape, writeHomeShape } from "./shape-home";
 import type { ShapeHome } from "./shape-home";
@@ -36,14 +37,20 @@ export function makeTemplate(document: JastriDocument, valueId: number, name: st
         resolveItemKind(parent, listShape, schema.templates) === value.kind;
 
     const values = isFollowing ? findItems(document, parent.id) : findHomeValues(document, home);
-    const shape = setItemKinds(value, values, resolveShape(document, valueId), schema.templates);
+    const oldShape = dropFieldSettings(resolveShape(document, valueId));
+    const shape = setItemKinds(value, values, oldShape, schema.templates);
     const template: Template = { key: buildTemplateKey(schema, name), name, value: copyBlank(value), shape };
     const added = { ...document, schema: { ...schema, templates: [...schema.templates, template] } };
     if (isFollowing) {
         return retypeItems(added, parent.id, template, (item) => item);
     }
     const hasTemplate = findOwnTemplate(schema.templates, readHomeShape(schema, home), value) !== undefined;
-    return hasTemplate || isTemplateItem(home) ? added : writeHomeShape(added, home, { templateKey: template.key });
+    return hasTemplate || isTemplateItem(home) ? added : writeHomeShape(added, home, linkShape(schema, home, template));
+}
+
+// a field that follows a template keeps its label
+function linkShape(schema: Schema, home: ShapeHome, { key }: Template): Shape {
+    return { ...pickFieldSettings(readHomeShape(schema, home)), templateKey: key };
 }
 
 // whether the value follows a template through its list
@@ -96,8 +103,12 @@ export function detachFromTemplate(document: JastriDocument, valueId: number): J
     if (home === undefined || value === undefined) {
         return document;
     }
-    const template = findOwnTemplate(loose.schema.templates, readHomeShape(loose.schema, home), value);
-    return template === undefined ? document : writeHomeShape(loose, home, template.shape);
+    const oldShape = readHomeShape(loose.schema, home);
+    const template = findOwnTemplate(loose.schema.templates, oldShape, value);
+    if (template === undefined) {
+        return document;
+    }
+    return writeHomeShape(loose, home, { ...template.shape, ...pickFieldSettings(oldShape) });
 }
 
 /**
@@ -122,7 +133,7 @@ export function attachToTemplate(document: JastriDocument, valueId: number, temp
     if (parent?.kind === "list") {
         return attachItems(document, parent.id, new Set([valueId]), template);
     }
-    return writeHomeShape(document, home, { templateKey: template.key });
+    return writeHomeShape(document, home, linkShape(document.schema, home, template));
 }
 
 /**
@@ -224,7 +235,7 @@ export function deleteTemplate(document: JastriDocument, templateKey: string): J
 // shape with the settings of a template in every place that follows it
 function replaceLinks(shape: Shape, template: Template, ownShape: Shape): Shape {
     if (shape.templateKey === template.key) {
-        return ownShape;
+        return { ...ownShape, ...pickFieldSettings(shape) };
     }
     const fields = new Map<string, Shape>();
     for (const [key, fieldShape] of shape.fields ?? []) {

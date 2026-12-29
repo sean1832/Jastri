@@ -15,8 +15,6 @@
         valueId: number;
         type: FieldType;
         shape: Shape;
-        /** Which values the settings reach, such as "Applies to every item". Undefined for this value alone. */
-        reach?: string;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
     }
@@ -30,7 +28,7 @@
         step: "Step",
     };
 
-    let { valueId, type, shape, reach, onEdit }: Props = $props();
+    let { valueId, type, shape, onEdit }: Props = $props();
 
     let visit = 0;
 
@@ -118,10 +116,5 @@
                 {@render numberSetting(name, defaultStep ?? "", stepProblem)}
             {/if}
         {/each}
-        {#if reach !== undefined}
-            <p class="text-muted-foreground col-span-2 text-xs wrap-anywhere">{reach}</p>
-        {/if}
     </div>
-{:else}
-    <p class="text-muted-foreground">No settings for this type.</p>
 {/if}

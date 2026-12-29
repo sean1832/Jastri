@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { buildDocument } from "../document/document";
 import type { JastriDocument } from "../document/document";
-import { changeSettings } from "../document/edits";
+import { changeFieldSettings, changeSettings } from "../document/edits";
 import { readJson } from "../document/json";
 import { makeTemplate } from "../document/template-edits";
 import { buildTemplatePage } from "../document/template-page";
@@ -34,15 +34,20 @@ test("gives the name and settings of a field", () => {
 
     const selected = findSelectedValue(changeSettings(document, id, { minimum: "1" }), id);
 
-    expect(selected).toMatchObject({ label: "port", value: { kind: "number", text: "80" }, shape: { minimum: "1" } });
+    expect(selected).toMatchObject({
+        name: "port",
+        key: "port",
+        value: { kind: "number", text: "80" },
+        shape: { minimum: "1" },
+    });
     expect(selected?.reach).toBeUndefined();
 });
 
 test("names an item by its number or its title", () => {
     const { root, schema } = openJson('{ "sizes": [1, 2], "dishes": [{ "name": "Pie" }] }');
 
-    expect(findSelectedValue({ root, schema }, findAt(root, "sizes", 1).id)?.label).toBe("Item 2");
-    expect(findSelectedValue({ root, schema }, findAt(root, "dishes", 0).id)?.label).toBe("Pie");
+    expect(findSelectedValue({ root, schema }, findAt(root, "sizes", 1).id)?.name).toBe("Item 2");
+    expect(findSelectedValue({ root, schema }, findAt(root, "dishes", 0).id)?.name).toBe("Pie");
 });
 
 test("tells that the settings in a list of one type reach every item", () => {
@@ -68,9 +73,20 @@ test("tells the template that the settings reach, in a copy and on its own page"
 test("shows a file that holds a single value", () => {
     const { root, schema } = openJson("5");
 
-    expect(findSelectedValue({ root, schema }, root.id)).toMatchObject({ label: "Value", value: { text: "5" } });
+    expect(findSelectedValue({ root, schema }, root.id)).toMatchObject({ name: "Value", value: { text: "5" } });
 });
 
 test("finds nothing for a value that is not in the file", () => {
     expect(findSelectedValue(openJson("{}"), -1)).toBeUndefined();
+});
+
+test("gives the label of a field, and tells the template that the label reaches", () => {
+    const document = openJson('{ "special": { "name": "Pie" } }');
+    const special = findAt(document.root, "special").id;
+    const name = findAt(document.root, "special", "name").id;
+    const made = makeTemplate(changeFieldSettings(document, special, { label: "Special" }), special, "Dish");
+
+    expect(findSelectedValue(made, special)).toMatchObject({ name: "Special", label: "Special", key: "special" });
+    expect(findSelectedValue(made, special)?.reach).toBeUndefined(); // the label is not in the template
+    expect(findSelectedValue(made, name)?.reach).toBe("Applies to every Dish");
 });

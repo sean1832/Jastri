@@ -14,8 +14,8 @@
         templateName?: string;
         /** Show the template that the group or list follows. */
         onOpenTemplate: () => void;
-        /** Whether the row is an item, which has no name to change. */
-        isItem: boolean;
+        /** Key of the field, which the user can change. Undefined for an item. */
+        fieldKey?: string;
         /** Whether the template of the item does not have the field. */
         isExtra: boolean;
         isOpen: boolean;
@@ -36,7 +36,7 @@
         summary,
         templateName,
         onOpenTemplate,
-        isItem,
+        fieldKey,
         isExtra,
         isOpen,
         isSelected,
@@ -76,14 +76,14 @@
         <ChevronRightIcon class="text-muted-foreground size-4 shrink-0 data-[open=true]:rotate-90" data-open={isOpen} />
         {#if nameBox !== undefined}
             <div class="pointer-events-auto -ml-2 min-w-60">{@render nameBox()}</div>
-        {:else if isItem}
+        {:else if fieldKey === undefined}
             <span class="text-accent-foreground truncate font-semibold">{label}</span>
         {:else}
             <!-- same size and place as the name box -->
             <button
                 type="button"
                 class="text-accent-foreground hover:border-input pointer-events-auto -ml-2 h-7 cursor-text truncate rounded-sm border border-transparent px-1.75 font-semibold"
-                title="Rename (F2)"
+                title={label === fieldKey ? "Rename (F2)" : `Rename ${fieldKey} (F2)`}
                 tabindex={-1}
                 onclick={onRename}
             >

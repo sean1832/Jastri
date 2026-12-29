@@ -459,9 +459,11 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - On a selected row, left goes to the name and right to the content. Escape leaves either box for the row.
 - Del removes the selected row and selects the next one. It does not ask, since undo brings the row back.
 - The side panel shows the settings of the selected field, at the right of the form. It follows the selection and does not take the focus.
-- "Settings" in the row menu, and a Choice without options, open the panel and go to its first box. Escape goes back to the row.
+- "Settings" in the row menu, and a Choice without options, open the panel and go to one of its boxes: the options, the min, or else the label. Escape goes back to the row.
 - The title bar button and Ctrl+Alt+B open and close the panel, as in VS Code. It starts closed.
 - In a narrow window the panel gives way first, so the form stays usable.
+- A label takes the place of the key on screen, also in messages and dialogs. Only the question after a rename or removal in a template names the key. The data keeps the key. Going into the name box shows the key, which is what a rename changes. The panel shows both.
+- A label belongs to the field, not to its value. It stays when the field gets another type or key, or follows a template. A duplicate does not get it, and neither does a pasted field with another key.
 - A setting applies as it is typed. One visit to its box is one undo step.
 - A number can be limited to integers. `5.0` is one, as in JSON Schema, and stays as written.
 - A number with both limits can show a slider beside its box. Without both, the slider hides and its setting stays.

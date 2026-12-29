@@ -21,6 +21,7 @@
     import { buildLabel, buildSummary } from "./entry-labels";
     import {
         findCopiesLabel,
+        findEntryLabel,
         findEntryTemplate,
         findEntryTemplateGroup,
         findLinkedTemplate,
@@ -195,11 +196,12 @@
     }
 
     function getLabel(entry: Entry, index: number): string {
-        return buildLabel(entry, index, itemTemplate?.name);
+        return findEntryLabel(holder, entry) ?? buildLabel(entry, index, itemTemplate?.name);
     }
 
     function getSummary(entry: Entry, value: GroupValue | ListValue): string {
-        return buildSummary(value, isList, findItemTemplate(templates, resolveEntryShape(holder, entry))?.name);
+        const entryShape = resolveEntryShape(holder, entry);
+        return buildSummary(value, isList, findItemTemplate(templates, entryShape)?.name, entryShape);
     }
 
     function findEntryType(entry: Entry): FieldType {
@@ -681,6 +683,7 @@
         {#if container.kind === "group" && "key" in entry}
             <NameBox
                 field={entry}
+                label={findEntryLabel(holder, entry)}
                 group={container}
                 {onEdit}
                 addVisit={newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
@@ -725,7 +728,7 @@
                 summary={getSummary(entry, entry.value)}
                 templateName={findEntryTemplate(holder, entry)?.name}
                 onOpenTemplate={() => openLinkedTemplate(entry)}
-                isItem={isList}
+                fieldKey={"key" in entry ? entry.key : undefined}
                 isExtra={isExtraField(holder, entry)}
                 isOpen={openIds.has(entry.value.id)}
                 isSelected={selectedId === entry.value.id}

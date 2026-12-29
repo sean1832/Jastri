@@ -1,6 +1,6 @@
 import { findParent } from "../document/edits";
 import type { Shape } from "../document/shape";
-import { findShapeHome, isSharedHome, readHomeShape } from "../document/shape-home";
+import { findOwnHome, findShapeHome, isSharedHome, readHomeShape } from "../document/shape-home";
 import type { Content, ShapeHome } from "../document/shape-home";
 import { findItemTemplate } from "../document/template";
 import type { Template } from "../document/template";
@@ -10,8 +10,12 @@ import { buildLabel } from "./entry-labels";
 /** The value of the selected row, as the side panel shows it. */
 export interface SelectedValue {
     readonly value: JsonValue;
-    /** Name of the field or item. */
-    readonly label: string;
+    /** Name of the field or item on screen. */
+    readonly name: string;
+    /** Undefined for an item and for the root. */
+    readonly key?: string;
+    /** Label of the field. Undefined for none. */
+    readonly label?: string;
     /** Settings of the value. */
     readonly shape: Shape;
     /** Which values its settings reach, such as "Applies to every Dish". Undefined for this value alone. */
@@ -28,24 +32,28 @@ export interface SelectedValue {
  */
 export function findSelectedValue(content: Content, id: number, template?: Template): SelectedValue | undefined {
     const home = findShapeHome(content, id);
-    if (home === undefined) {
+    const ownHome = findOwnHome(content, id);
+    if (home === undefined || ownHome === undefined) {
         return undefined;
     }
     const shape = readHomeShape(content.schema, home);
-    const reach = findReach(content, home, template);
+    const reach = findReach(content, ownHome, template);
     const parent = findParent(content.root, id);
     if (parent === undefined) {
-        return { value: content.root, label: "Value", shape, reach };
+        return { value: content.root, name: "Value", shape, reach };
     }
     const entries: readonly Entry[] = parent.kind === "group" ? parent.fields : parent.items;
     const index = entries.findIndex((entry) => entry.value.id === id);
     const entry = entries[index];
-    const { kind } = entry.value;
-    if (parent.kind === "group" || kind === "group" || kind === "list") {
-        const label = buildLabel(entry, index, findItemName(content, parent.id));
-        return { value: entry.value, label, shape, reach };
+    const { value } = entry;
+    if ("key" in entry) {
+        const { label } = readHomeShape(content.schema, ownHome);
+        return { value, name: label ?? buildLabel(entry, index), key: entry.key, label, shape, reach };
     }
-    return { value: entry.value, label: `Item ${index + 1}`, shape, reach }; // its row shows only the number
+    if (value.kind === "group" || value.kind === "list") {
+        return { value, name: buildLabel(entry, index, findItemName(content, parent.id)), shape, reach };
+    }
+    return { value, name: `Item ${index + 1}`, shape, reach }; // its row shows only the number
 }
 
 function findItemName(content: Content, listId: number): string | undefined {

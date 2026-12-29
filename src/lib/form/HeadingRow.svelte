@@ -1,6 +1,7 @@
 <script lang="ts">
     import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
     import type { Snippet } from "svelte";
+    import ExtraMark from "./ExtraMark.svelte";
 
     interface Props {
         /** Id of the group or list. */
@@ -10,6 +11,8 @@
         summary: string;
         /** Whether the row is an item, which has no name to change. */
         isItem: boolean;
+        /** Whether the template of the item does not have the field. */
+        isExtra: boolean;
         isOpen: boolean;
         isSelected: boolean;
         /** Box for the name, in place of the label. Undefined while the name is not edited. */
@@ -27,6 +30,7 @@
         label,
         summary,
         isItem,
+        isExtra,
         isOpen,
         isSelected,
         nameBox,
@@ -55,7 +59,7 @@
         type="button"
         id={`heading-${valueId}`}
         class="absolute inset-0 cursor-pointer"
-        aria-label={`${label}, ${summary}`}
+        aria-label={`${label}, ${summary}${isExtra ? ", extra" : ""}`}
         aria-expanded={isOpen}
         onclick={onToggle}
     ></button>
@@ -76,6 +80,9 @@
             >
                 {label}
             </button>
+            {#if isExtra}
+                <ExtraMark />
+            {/if}
         {/if}
         <span class="text-muted-foreground min-w-0 flex-1 truncate">{summary}</span>
     </div>

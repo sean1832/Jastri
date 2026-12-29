@@ -196,8 +196,10 @@ Jastri draws its own title bar, as VS Code does.
 - A list whose item type is a template follows it. Labels, settings, and checks come from the template and reach every item.
 - A new item is a copy of the template, with its default values. A field with no default starts blank.
 - Changing a template never changes existing values.
-- A primitive value that an item lacks shows as an empty field. A structured value that it lacks is offered.
+- A primitive value that an item lacks shows as an empty field, "Not set". A structured value or a null that it lacks is offered with a button.
+- A missing field shows where it would be added: after the field before it in the template and any extra fields that follow that one, else before the next one that the item has. The file gets it on the first edit.
 - An item may hold extra fields. They are marked, not refused.
+- All of this holds for the groups inside an item too. A copy in a group or a mixed list has no link to the template, so nothing in it is missing or extra.
 - A template added to a group or a mixed list is copied with its settings. The copy has no link back.
 - The first template added to an empty list without an item type becomes the item type.
 - Several lists may follow one template. A setting made in an item, or in a field inside it, then reaches the items of all of them.

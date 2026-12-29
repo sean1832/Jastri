@@ -1,6 +1,5 @@
 <script lang="ts">
     import type { SvelteSet } from "svelte/reactivity";
-    import { tick } from "svelte";
     import Menu from "../controls/Menu.svelte";
     import QuestionDialog from "../controls/QuestionDialog.svelte";
     import type { Question } from "../controls/QuestionDialog.svelte";
@@ -13,6 +12,7 @@
     import { buildSummary } from "./entry-labels";
     import EntryRows from "./EntryRows.svelte";
     import { buildFirstValue, convertValue, getFieldType, getFieldTypeLook, setFieldType } from "./field-types";
+    import { focusFirst } from "./focus";
     import {
         buildListName,
         changeItemType,
@@ -185,17 +185,6 @@
 
     function focusValue(id: number): void {
         void focusFirst(`row-${id}`, `value-${id}`, `add-${id}`);
-    }
-
-    // first element on screen among the ids, with its text selected as Tab does
-    async function focusFirst(...ids: string[]): Promise<void> {
-        await tick();
-        const elements = ids.map((id) => document.getElementById(id));
-        const element = elements.find((candidate) => candidate !== null);
-        element?.focus();
-        if (element instanceof HTMLInputElement) {
-            element.select();
-        }
     }
 
     function openRootSettings(): void {

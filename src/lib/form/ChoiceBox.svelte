@@ -10,6 +10,8 @@
         label: string;
         /** Text as in the file. It may be none of the options. */
         text: string;
+        /** Text in an empty box that has options. */
+        placeholder?: string;
         /** Undefined for none. */
         options: readonly string[] | undefined;
         /** What is wrong with the text. Null when nothing is. */
@@ -19,11 +21,11 @@
         onOpenSettings: () => void;
     }
 
-    let { id, label, text, options, problem, onInput, onOpenSettings }: Props = $props();
+    let { id, label, text, placeholder = "Empty", options, problem, onInput, onOpenSettings }: Props = $props();
 
     let anchor = $state.raw<HTMLElement | null>(null);
 
-    const emptyText = $derived(options === undefined ? "Add options" : "Empty");
+    const emptyText = $derived(options === undefined ? "Add options" : placeholder);
 
     const groups = $derived.by((): MenuItem[][] => {
         const optionItems = (options ?? []).map((option) => ({

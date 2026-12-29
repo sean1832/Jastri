@@ -10,6 +10,7 @@
     import ChoiceBox from "./ChoiceBox.svelte";
     import ColorBox from "./ColorBox.svelte";
     import DateTimeBox from "./DateTimeBox.svelte";
+    import ExtraMark from "./ExtraMark.svelte";
     import type { FieldType } from "./field-types";
     import NumberBox from "./NumberBox.svelte";
     import { findSliderRange } from "./slider-range";
@@ -21,6 +22,10 @@
         /** Whether the value is an item. Its label is then a plain number. */
         isItem: boolean;
         value: TextValue | NumberValue | BooleanValue | NullValue;
+        /** Whether the value is not in the file, as for a field that an item lacks. Its box is then empty. */
+        isMissing?: boolean;
+        /** Whether the template of the item does not have the field. */
+        isExtra?: boolean;
         /** Number for a cleared number, which is a null. */
         type: FieldType;
         /** Settings of the value. */
@@ -37,8 +42,21 @@
         actions?: Snippet;
     }
 
-    let { label, isItem, value, type, shape, isSelected, onEdit, onOpenSettings, addVisit, nameBox, actions }: Props =
-        $props();
+    let {
+        label,
+        isItem,
+        value,
+        isMissing = false,
+        isExtra = false,
+        type,
+        shape,
+        isSelected,
+        onEdit,
+        onOpenSettings,
+        addVisit,
+        nameBox,
+        actions,
+    }: Props = $props();
 
     let visit = 0;
     let isNumberVisited = $state(false);
@@ -46,7 +64,14 @@
     const boxId = $derived(`value-${value.id}`);
     const sliderRange = $derived(shape.isSlider ? findSliderRange(shape) : null);
     const subject = $derived(isItem ? `Item ${label}` : label);
-    const problem = $derived(checkNumber(value, shape, subject) ?? checkChoice(value, shape, subject));
+    const problem = $derived.by(() => {
+        if (isMissing) {
+            return null;
+        }
+        return checkNumber(value, shape, subject) ?? checkChoice(value, shape, subject);
+    });
+    const placeholder = $derived(isMissing ? "Not set" : "Empty");
+    const numberText = $derived(value.kind === "number" && !isMissing ? value.text : "");
     // a cleared number without limits is null, its box stays until the user leaves
     const isNumber = $derived(type === "number" || (type === "null" && isNumberVisited));
 
@@ -71,6 +96,9 @@
 
     function replaceNumber(text: string): void {
         const { id } = value;
+        if (isMissing && text === "") {
+            return; // only spaces typed
+        }
         replace(text === "" ? { kind: "null", id } : { kind: "number", id, text }, visit);
     }
 </script>
@@ -85,17 +113,21 @@
     {#if nameBox}
         <!-- the box border and padding stay left of the text column. A long name covers the value while in use -->
         <div
-            class="relative -ml-2 focus-within:z-10 focus-within:w-max focus-within:max-w-[100cqw] focus-within:min-w-[calc(100%+8px)]"
+            class="group/name relative -ml-2 flex items-center gap-1.5 focus-within:z-10 focus-within:w-max focus-within:max-w-[100cqw] focus-within:min-w-[calc(100%+8px)]"
         >
             <label for={boxId} class="sr-only">{label}</label>
-            {@render nameBox()}
+            <div class={["min-w-0 group-focus-within/name:flex-1", !isExtra && "flex-1"]}>{@render nameBox()}</div>
+            {#if isExtra}
+                <div class="flex shrink-0 group-focus-within/name:hidden"><ExtraMark /></div>
+            {/if}
         </div>
     {:else}
         <label
             for={boxId}
             class={[
-                "flex min-h-7 items-center self-start wrap-anywhere",
-                isItem ? "text-muted-foreground" : "text-accent-foreground font-semibold",
+                "flex min-h-7 items-center gap-1.5 self-start wrap-anywhere",
+                isItem || isMissing ? "text-muted-foreground" : "text-accent-foreground",
+                !isItem && "font-semibold",
             ]}
         >
             {label}
@@ -109,7 +141,8 @@
                     class={sliderRange === null ? "w-full" : "w-24 shrink-0"}
                     messageClass={sliderRange === null ? undefined : "max-w-[min(20rem,50cqw)]"}
                     {label}
-                    text={value.kind === "number" ? value.text : ""}
+                    text={numberText}
+                    {placeholder}
                     problem={problem?.message}
                     nearestNumber={problem?.nearestNumber}
                     onInput={replaceNumber}
@@ -121,7 +154,7 @@
                         id={`${boxId}-slider`}
                         label={`${label}, slider`}
                         {...sliderRange}
-                        value={Number(value.kind === "number" ? value.text : sliderRange.minimum)}
+                        value={Number(numberText || sliderRange.minimum)}
                         onDragStart={startVisit}
                         onInput={replaceNumber}
                     />
@@ -136,17 +169,26 @@
                 id={boxId}
                 {label}
                 text={value.text}
+                {placeholder}
                 options={shape.options}
                 problem={problem?.message ?? null}
                 onInput={replaceText}
                 {onOpenSettings}
             />
         {:else if value.kind === "text"}
-            <TextBox id={boxId} text={value.text} isMultiline={type === "multiline"} onInput={replaceText} />
+            <TextBox
+                id={boxId}
+                text={value.text}
+                {placeholder}
+                isMultiline={type === "multiline"}
+                onInput={replaceText}
+            />
         {:else if value.kind === "boolean"}
             <Checkbox
                 id={boxId}
                 checked={value.isTrue}
+                indeterminate={isMissing}
+                title={isMissing ? "Not set" : undefined}
                 onchange={(event) => replace({ kind: "boolean", id: value.id, isTrue: event.currentTarget.checked })}
             />
         {:else if value.kind === "null"}

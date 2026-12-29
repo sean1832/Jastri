@@ -1,13 +1,12 @@
 <script lang="ts">
-    import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
     import { tick } from "svelte";
     import type { SvelteSet } from "svelte/reactivity";
-    import Button from "../controls/Button.svelte";
     import Menu from "../controls/Menu.svelte";
     import { checkItemKind } from "../document/checks";
     import type { JastriDocument } from "../document/document";
     import { addField, addItem, copyShape, moveEntry, removeEntry } from "../document/edits";
     import type { Edit } from "../document/edits";
+    import { addMissingField } from "../document/missing-fields";
     import { EMPTY_SHAPE } from "../document/shape";
     import type { Shape } from "../document/shape";
     import { makeMixedList } from "../document/shape-home";
@@ -15,7 +14,7 @@
     import type { Template } from "../document/template";
     import { makeTemplate, setCopySettings } from "../document/template-edits";
     import { copyValue } from "../document/value";
-    import type { Entry, GroupValue, JsonValue, ListValue } from "../document/value";
+    import type { Entry, Field, GroupValue, JsonValue, ListValue } from "../document/value";
     import AddButton from "./AddButton.svelte";
     import type { Conversion } from "./conversion";
     import { buildLabel, buildSummary } from "./entry-labels";
@@ -25,14 +24,17 @@
     import type { FieldType } from "./field-types";
     import { buildListName, getItemType, setItemType } from "./item-type";
     import type { ItemType } from "./item-type";
+    import { focusFirst } from "./focus";
     import HeadingRow from "./HeadingRow.svelte";
+    import { buildGroupRows, isOffered } from "./missing-rows";
+    import MissingRow from "./MissingRow.svelte";
     import NameBox from "./NameBox.svelte";
     import { findRowCommand } from "./row-shortcuts";
+    import RowButtons from "./RowButtons.svelte";
     import RowMenu from "./RowMenu.svelte";
     import SettingsForm from "./SettingsForm.svelte";
     import TemplateForm from "./TemplateForm.svelte";
     import { buildItemTypeItems, buildTypeItems } from "./type-items";
-    import TypeButton from "./TypeButton.svelte";
     import ValueRow from "./ValueRow.svelte";
     import { buildVisit } from "./visit";
 
@@ -43,6 +45,8 @@
         shape: Shape;
         /** Whether other values share the settings of the group or list, as in a list of one type. */
         isShared: boolean;
+        /** Group of a template that stands for the shown group. Undefined for one that follows none and for a list. */
+        templateGroup?: GroupValue;
         /** Whether the group or list is the root, which has no row of its own. */
         isRoot?: boolean;
         /** Templates of the file. */
@@ -73,6 +77,7 @@
         container,
         shape,
         isShared,
+        templateGroup,
         isRoot = false,
         templates,
         itemShapes,
@@ -108,6 +113,16 @@
     const shownEntries = $derived(
         hiddenCount === 0 ? entries : [...entries.slice(0, shownCount), ...entries.slice(shownCount + hiddenCount)],
     );
+
+    const missingDrafts = new WeakMap<Field, Field>();
+    // a very long group shows the fields it lacks together with its last rows
+    const groupRows = $derived.by(() => {
+        if (container.kind !== "group" || templateGroup === undefined || hiddenCount > 0) {
+            return undefined;
+        }
+        return buildGroupRows(container, templateGroup, missingDrafts);
+    });
+    const rows = $derived(groupRows?.entries ?? shownEntries);
 
     // the new entry was undone
     $effect.pre(() => {
@@ -150,6 +165,22 @@
             return ownShape ?? itemShape;
         }
         return shape.fields?.get(entry.key) ?? EMPTY_SHAPE;
+    }
+
+    function isMissing(entry: Entry): boolean {
+        return groupRows?.missingIds.has(entry.value.id) ?? false;
+    }
+
+    function isExtra(entry: Entry): boolean {
+        return "key" in entry && templateGroup?.fields.every((field) => field.key !== entry.key) === true;
+    }
+
+    // for the rows inside a group
+    function findTemplateGroup(entry: Entry): GroupValue | undefined {
+        const isField = "key" in entry;
+        const templateField = isField ? templateGroup?.fields.find((field) => field.key === entry.key) : undefined;
+        const value = isField ? templateField?.value : itemTemplate?.value;
+        return value?.kind === "group" ? value : undefined;
     }
 
     function getLabel(entry: Entry, index: number): string {
@@ -314,6 +345,31 @@
         void openName(value.id);
     }
 
+    // an edit of a value that is not in the document yet adds it
+    function fillMissing(entry: Entry, edit: Edit, visit?: number): void {
+        const group = templateGroup;
+        if (group === undefined || !("key" in entry)) {
+            return;
+        }
+        onEdit((document) => edit(addMissingField(document, container.id, group, entry)), visit);
+    }
+
+    async function addMissing(entry: Entry): Promise<void> {
+        const { value } = entry;
+        openIds.add(value.id);
+        fillMissing(entry, (document) => document);
+        await focusNewValue(value);
+    }
+
+    // the options of a choice belong to a value of the document
+    async function openEntrySettings(entry: Entry): Promise<void> {
+        if (isMissing(entry)) {
+            fillMissing(entry, (document) => document);
+            await tick();
+        }
+        openSettings(entry.value.id);
+    }
+
     async function startItem(value: JsonValue): Promise<void> {
         await focusNewValue(value);
         openMissingOptions(value.id);
@@ -428,22 +484,6 @@
         await focusFirst(`value-${id}`, `heading-${id}`, `row-${id}`); // a null has no box
     }
 
-    // first element on screen among the ids, with its text selected as Tab does
-    async function focusFirst(...ids: string[]): Promise<void> {
-        await tick();
-        for (const id of ids) {
-            const element = document.getElementById(id);
-            if (element === null) {
-                continue;
-            }
-            element.focus();
-            if (element instanceof HTMLInputElement) {
-                element.select();
-            }
-            return;
-        }
-    }
-
     function endNaming(): void {
         namingId = null;
         newEntry = null;
@@ -452,6 +492,29 @@
     function endNewItem(event: FocusEvent, id: number): void {
         if (newEntry?.value.id === id && isList && document.activeElement !== event.target) {
             newEntry = null; // still active when only the window lost the focus
+        }
+    }
+
+    // a missing field has a box, and nothing to rename, move, or remove
+    function runMissingKey(event: KeyboardEvent, value: JsonValue): void {
+        const { key, target: box, currentTarget: row } = event;
+        if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+            return;
+        }
+        if (box === row && (key === "Enter" || key === " " || key === "ArrowRight")) {
+            event.preventDefault();
+            void focusValue(value.id);
+            return;
+        }
+        if (key === "Escape" && box !== row && row instanceof HTMLElement) {
+            event.preventDefault();
+            row.focus();
+            return;
+        }
+        const isLast = rows.at(-1)?.value.id === value.id;
+        if (key === "Enter" && isLast && box instanceof HTMLInputElement) {
+            event.preventDefault();
+            document.getElementById(`add-${container.id}`)?.focus();
         }
     }
 
@@ -523,7 +586,7 @@
             row.focus(); // out of the box, the arrow keys then move between rows
             return;
         }
-        const isLast = entries.at(-1)?.value.id === value.id;
+        const isLast = entries.at(-1)?.value.id === value.id && rows.at(-1)?.value.id === value.id;
         if (key !== "Enter" || !isLast || !(box instanceof HTMLInputElement)) {
             return;
         }
@@ -592,6 +655,11 @@
     }
 </script>
 
+<!-- keeps the boxes as wide as those of the other rows -->
+{#snippet noButtons()}
+    <div class="w-13"></div>
+{/snippet}
+
 {#snippet showMore()}
     <button
         type="button"
@@ -603,7 +671,7 @@
     </button>
 {/snippet}
 
-{#each shownEntries as entry, place (entry.value.id)}
+{#each rows as entry, place (entry.value.id)}
     {#snippet nameBox()}
         {#if container.kind === "group" && "key" in entry}
             <NameBox
@@ -619,43 +687,33 @@
     {/snippet}
 
     {#snippet rowButtons()}
-        <div class="relative flex items-start">
-            <TypeButton
-                id={`type-${entry.value.id}`}
-                type={findEntryType(entry)}
-                typeName={findTypeName(entry)}
-                problem={findTypeProblem(entry, toIndex(place))}
-                rowLabel={getLabel(entry, toIndex(place))}
-                isOpen={typeMenuAnchor !== null && typeMenuId === entry.value.id}
-                onclick={() => toggleTypeMenu(entry.value.id)}
-            />
-            <Button
-                id={`menu-${entry.value.id}`}
-                variant="ghost"
-                class="text-muted-foreground size-6.5 p-0"
-                title="More actions (Ctrl+.)"
-                aria-label={`Actions for ${getLabel(entry, toIndex(place))}`}
-                aria-haspopup="menu"
-                aria-expanded={menuAnchor !== null && menuId === entry.value.id}
-                tabindex={-1}
-                onclick={() => toggleMenu(entry.value.id)}
-            >
-                <EllipsisIcon />
-            </Button>
-        </div>
+        <RowButtons
+            valueId={entry.value.id}
+            rowLabel={getLabel(entry, toIndex(place))}
+            type={findEntryType(entry)}
+            typeName={findTypeName(entry)}
+            problem={findTypeProblem(entry, toIndex(place))}
+            isTypeMenuOpen={typeMenuAnchor !== null && typeMenuId === entry.value.id}
+            isMenuOpen={menuAnchor !== null && menuId === entry.value.id}
+            onToggleTypeMenu={() => toggleTypeMenu(entry.value.id)}
+            onToggleMenu={() => toggleMenu(entry.value.id)}
+        />
     {/snippet}
 
     {#if hiddenCount > 0 && place === shownCount}
         {@render showMore()}
     {/if}
 
-    {#if entry.value.kind === "group" || entry.value.kind === "list"}
+    {#if isMissing(entry) && isOffered(entry.value)}
+        <MissingRow name={getLabel(entry, toIndex(place))} onAdd={() => void addMissing(entry)} />
+    {:else if entry.value.kind === "group" || entry.value.kind === "list"}
         <section>
             <HeadingRow
                 valueId={entry.value.id}
                 label={getLabel(entry, toIndex(place))}
                 summary={getSummary(entry, entry.value)}
                 isItem={isList}
+                isExtra={isExtra(entry)}
                 isOpen={openIds.has(entry.value.id)}
                 isSelected={selectedId === entry.value.id}
                 nameBox={namingId === entry.value.id ? nameBox : undefined}
@@ -672,6 +730,7 @@
                         container={entry.value}
                         shape={resolveEntryShape(entry)}
                         isShared={isEntryShared}
+                        templateGroup={findTemplateGroup(entry)}
                         {templates}
                         {itemShapes}
                         {openIds}
@@ -691,21 +750,23 @@
             tabindex="-1"
             data-stop
             onfocusin={() => onSelect(entry.value.id)}
-            onkeydown={(event) => runRowKey(event, entry.value)}
+            onkeydown={(event) => (isMissing(entry) ? runMissingKey : runRowKey)(event, entry.value)}
             onfocusout={(event) => endNewItem(event, entry.value.id)}
         >
             <ValueRow
                 label={getLabel(entry, toIndex(place))}
                 isItem={isList}
                 value={entry.value}
+                isMissing={isMissing(entry)}
+                isExtra={isExtra(entry)}
                 type={findEntryType(entry)}
                 shape={resolveEntryShape(entry)}
                 isSelected={selectedId === entry.value.id}
-                {onEdit}
-                onOpenSettings={() => openSettings(entry.value.id)}
+                onEdit={isMissing(entry) ? (edit, visit) => fillMissing(entry, edit, visit) : onEdit}
+                onOpenSettings={() => void openEntrySettings(entry)}
                 addVisit={isList && newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
-                nameBox={isList ? undefined : nameBox}
-                actions={rowButtons}
+                nameBox={isList || isMissing(entry) ? undefined : nameBox}
+                actions={isMissing(entry) ? noButtons : rowButtons}
             />
         </div>
     {/if}

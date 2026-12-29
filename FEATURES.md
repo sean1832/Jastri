@@ -88,7 +88,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] Set a template as the item type of a list.
 - [x] Add a template anywhere.
 - [ ] Edit, rename, and delete a template.
-- [ ] Offer fields that an item lacks, and mark extra ones.
+- [x] Offer fields that an item lacks, and mark extra ones.
 
 ### 6. Settings and checks
 

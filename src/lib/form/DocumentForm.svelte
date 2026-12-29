@@ -52,8 +52,9 @@
         page?: HTMLElement;
         /** Receives the distance the page is scrolled down, in pixels. */
         onScroll: (scrollTop: number) => void;
-        /** Problems of the data, for the panel below the form. Null while it is closed. */
-        problemList: ProblemList | null;
+        /** Problems of the data. */
+        problemList: ProblemList;
+        isProblemsPanelOpen: boolean;
         /** Width of the side panel, in pixels. Null while it is closed. */
         panelWidth: number | null;
         onOpenPanel: () => void;
@@ -102,6 +103,7 @@
         page = $bindable(),
         onScroll,
         problemList,
+        isProblemsPanelOpen,
         panelWidth,
         onOpenPanel,
         onResizePanel,
@@ -120,6 +122,8 @@
     const content = $derived(template === undefined ? document : buildTemplatePage(document, template));
     const copiesTemplate = $derived(templates.find(({ key }) => key === copiesView?.field.templateKey));
     const copiesDefault = $derived(copiesView === null ? undefined : findDefaultValue(templates, copiesView.field));
+
+    const problemHolderIds = $derived(new Set(problemList.problems.flatMap(({ containerIds }) => containerIds)));
 
     // undo may take a new field out of its template again
     $effect(() => {
@@ -332,6 +336,7 @@
                 {template}
                 {openIds}
                 {selectedId}
+                {problemHolderIds}
                 {onSelect}
                 onEdit={editContent}
                 onExtendTemplate={extendTemplate}
@@ -342,7 +347,7 @@
                 {onReadClipboard}
             />
         </main>
-        {#if problemList !== null}
+        {#if isProblemsPanelOpen}
             <ProblemsPanel
                 {problemList}
                 onChoose={(problem) => void goToProblem(problem)}

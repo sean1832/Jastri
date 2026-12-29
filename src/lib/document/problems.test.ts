@@ -86,6 +86,7 @@ test("finds a repeated key, beside the problem of its value", () => {
         "a must be 5 or less.",
         '"" must be unique in its group.',
     ]);
+    expect(findProblems(document).map(({ isKeyProblem }) => isKeyProblem)).toEqual([true, undefined, true]);
 });
 
 test("finds the problem of an item with settings of its own", () => {

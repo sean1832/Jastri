@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onMount, tick } from "svelte";
     import type { SvelteSet } from "svelte/reactivity";
+    import { findRepeatedIds } from "../document/checks";
     import { applyClipSettings, splitClip } from "../document/clip";
     import type { Clip } from "../document/clip";
     import type { JastriDocument } from "../document/document";
@@ -77,6 +78,8 @@
         openIds: SvelteSet<number>;
         /** Id of the value in the selected row. Null when no row is selected. */
         selectedId: number | null;
+        /** Ids of the groups and lists with a problem inside. */
+        problemHolderIds: ReadonlySet<number>;
         /** Cut, copy, and paste for the rows. */
         clipboard: RowClipboard;
         onSelect: (id: number) => void;
@@ -115,6 +118,7 @@
         itemShapes,
         openIds,
         selectedId,
+        problemHolderIds,
         clipboard,
         onSelect,
         onConvert,
@@ -149,6 +153,8 @@
         itemShapes,
     });
     const entries: readonly Entry[] = $derived(container.kind === "group" ? container.fields : container.items);
+
+    const repeatedIds = $derived(findRepeatedIds(container));
 
     const missingDrafts = new WeakMap<Field, Field>();
     // a very long group shows the fields it lacks together with its last rows
@@ -697,6 +703,7 @@
             <NameBox
                 field={entry}
                 group={container}
+                isRepeated={repeatedIds.has(entry.value.id)}
                 {onEdit}
                 addVisit={newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
                 onDone={() => void leaveName(entry.value.id)}
@@ -744,6 +751,8 @@
                 onOpenTemplate={() => openLinkedTemplate(entry)}
                 isItem={isList}
                 isExtra={isExtraField(holder, entry)}
+                isRepeated={repeatedIds.has(entry.value.id)}
+                hasInnerProblem={problemHolderIds.has(entry.value.id)}
                 isOpen={openIds.has(entry.value.id)}
                 isSelected={selectedId === entry.value.id}
                 nameBox={namingId === entry.value.id ? nameBox : undefined}
@@ -766,6 +775,7 @@
                         {itemShapes}
                         {openIds}
                         {selectedId}
+                        {problemHolderIds}
                         {clipboard}
                         {onSelect}
                         {onConvert}

@@ -135,7 +135,8 @@
         templateKey={file.templateKey}
         openIds={file.openIds}
         selectedId={file.selectedId}
-        problemList={isProblemsPanelOpen ? file.problemList : null}
+        problemList={file.problemList}
+        {isProblemsPanelOpen}
         {panelWidth}
         onSelect={(id) => (file.selectedId = id)}
         onScroll={(scrollTop) => (file.scrollTop = scrollTop)}

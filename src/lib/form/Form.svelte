@@ -51,6 +51,8 @@
         openIds: SvelteSet<number>;
         /** Id of the value in the selected row. Null when no row is selected. */
         selectedId: number | null;
+        /** Ids of the groups and lists with a problem inside. */
+        problemHolderIds: ReadonlySet<number>;
         /** Receives null when the focus goes to an Add button, which is not a row. */
         onSelect: (id: number | null) => void;
         /** Edits with the same visit are one undo step. */
@@ -88,6 +90,7 @@
         template,
         openIds,
         selectedId,
+        problemHolderIds,
         onSelect,
         onEdit,
         onExtendTemplate,
@@ -119,7 +122,8 @@
      *
      * @param problem - Problem to go to. Without a row for a missing field, its group gets the focus.
      */
-    export async function goToProblem({ containerIds, valueId, missingKey }: FoundProblem): Promise<void> {
+    export async function goToProblem(problem: FoundProblem): Promise<void> {
+        const { containerIds, valueId, isKeyProblem, missingKey } = problem;
         for (const [index, containerId] of containerIds.entries()) {
             if (containerId !== root.id) {
                 openIds.add(containerId); // the root is always open
@@ -133,7 +137,8 @@
         const groupId = containerIds.at(-1) ?? root.id;
         const missingId = missingKey && clipboard.openRows.get(groupId)?.findMissingId(missingKey);
         const id = valueId ?? missingId ?? groupId;
-        await focusFirst(`value-${id}`, `heading-${id}`, `row-${id}`, `add-${id}`);
+        const nameIds = isKeyProblem ? [`name-${id}`] : [];
+        await focusFirst(...nameIds, `value-${id}`, `heading-${id}`, `row-${id}`, `add-${id}`);
     }
 
     // asks first when the change loses data, or could be meant for the whole list
@@ -440,6 +445,7 @@
                 {itemShapes}
                 {openIds}
                 {selectedId}
+                {problemHolderIds}
                 {clipboard}
                 {onSelect}
                 onConvert={convert}

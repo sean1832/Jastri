@@ -4,7 +4,7 @@ import { fitsItemKind } from "./item-kind";
 import type { FieldSettings, ItemKind, Settings, Shape } from "./shape";
 import { findItemTemplate } from "./template";
 import type { Template } from "./template";
-import type { JsonValue } from "./value";
+import type { GroupValue, JsonValue, ListValue } from "./value";
 
 /** What is wrong with a value. */
 export interface Problem {
@@ -51,6 +51,24 @@ export function checkRequired(
 ): Problem | null {
     const isBlank = value === undefined || value.kind === "null" || (value.kind === "text" && value.text === "");
     return isRequired && isBlank ? { message: `${label} must be filled in.` } : null;
+}
+
+/**
+ * Fields whose key an earlier field of the group has. JSON allows them, but most programs read only one of the values.
+ *
+ * @param container - Group to check.
+ * @returns Ids of the values in those fields. Empty for a list.
+ */
+export function findRepeatedIds(container: GroupValue | ListValue): ReadonlySet<number> {
+    const repeatedIds = new Set<number>();
+    const keys = new Set<string>();
+    for (const { key, value } of container.kind === "group" ? container.fields : []) {
+        if (keys.has(key)) {
+            repeatedIds.add(value.id);
+        }
+        keys.add(key);
+    }
+    return repeatedIds;
 }
 
 /**

@@ -457,6 +457,8 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - A long list scrolls in its own area, with its Add button below.
 - Only the first part of a very long list is drawn, until the user asks for more. Going to a hidden row draws about 100 rows around it, with a "Show more" button in each gap.
 - Going to a problem opens the groups and lists around it. Its box gets the focus, or else its row. A missing field without a row leads to its group.
+- A closed group or list with a problem inside has a red dot at the end of its row. An open one has none, as the rows inside show where the problem is.
+- A repeated key has a red border around its name, on every field but the first. Its problem goes to the name, not to the value.
 - The problems panel below the form lists every problem of the data. Choosing one goes to it, and the panel stays open. A template on screen makes way for the data.
 - The count in the title bar and Ctrl+Shift+M open and close the problems panel, as in VS Code. It starts closed. The count hides when there is no problem.
 - The up and down arrows move through the list, Enter goes to the problem, and Escape goes back to the form. It draws the first 200 problems, until the user asks for more.

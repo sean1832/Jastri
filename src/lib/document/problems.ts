@@ -1,4 +1,4 @@
-import { checkItemKind, checkRequired, checkValue } from "./checks";
+import { checkItemKind, checkRequired, checkValue, findRepeatedIds } from "./checks";
 import type { Problem } from "./checks";
 import { buildEntryHomes, findContentHome, readHomeShape } from "./shape-home";
 import type { Content, ShapeHome } from "./shape-home";
@@ -10,6 +10,8 @@ export interface FoundProblem {
     readonly message: string;
     /** Id of the value. Undefined for a field that its group lacks. */
     readonly valueId?: number;
+    /** Whether the key of the field is wrong, not its value. */
+    readonly isKeyProblem?: boolean;
     /** Key of the field that the group lacks. Undefined for a value in the file. */
     readonly missingKey?: string;
     /** Ids of the groups and lists around it, the root first. Empty for the root itself. */
@@ -67,12 +69,13 @@ function addProblems(
         return;
     }
 
+    const repeatedIds = findRepeatedIds(container);
     const keys = new Set<string>();
     for (const field of container.fields) {
         const { key, value } = field;
         const label = buildKeyLabel(key);
-        const repeat = keys.has(key) ? { message: `${label} must be unique in its group.` } : null;
-        addFound(problems, repeat, { valueId: value.id, containerIds });
+        const repeat = repeatedIds.has(value.id) ? { message: `${label} must be unique in its group.` } : null;
+        addFound(problems, repeat, { valueId: value.id, isKeyProblem: true, containerIds });
         keys.add(key);
         const fieldHome = findHome(field);
         const problem = checkValue(value, readHomeShape(schema, fieldHome), label);

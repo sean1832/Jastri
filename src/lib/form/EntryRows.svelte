@@ -2,23 +2,22 @@
     import { onMount, tick } from "svelte";
     import type { SvelteSet } from "svelte/reactivity";
     import { findRepeatedIds } from "../document/checks";
-    import { applyClipSettings, splitClip } from "../document/clip";
+    import { splitClip } from "../document/clip";
     import type { Clip } from "../document/clip";
     import type { JastriDocument } from "../document/document";
-    import { addFields, addItems, copyShape, moveEntry, removeEntry } from "../document/edits";
+    import { moveEntry, removeEntry } from "../document/edits";
     import type { Edit } from "../document/edits";
     import { addFieldToTemplate, findExtraFields, updateTemplate } from "../document/extra-fields";
     import { keepItemKind, takesPastedItem } from "../document/lock";
     import { addMissingField } from "../document/missing-fields";
     import { EMPTY_SHAPE, dropFieldSettings } from "../document/shape";
     import type { Shape } from "../document/shape";
-    import { makeMixedList } from "../document/shape-home";
     import { findItemTemplate } from "../document/template";
     import type { Template } from "../document/template";
-    import { linkCopy } from "../document/template-edits";
-    import { copyValue } from "../document/value";
     import type { Entry, Field, GroupValue, JsonValue, ListValue } from "../document/value";
     import AddButton from "./AddButton.svelte";
+    import { applyAddition, buildAddition, buildDuplicate, buildPasted } from "./addition";
+    import type { Addition } from "./addition";
     import type { Conversion } from "./conversion";
     import EmptyNote from "./EmptyNote.svelte";
     import { buildLabel, buildSummary } from "./entry-labels";
@@ -26,19 +25,19 @@
         findCopiesLabel,
         findEntryTemplate,
         findEntryTemplateGroup,
+        findEntryType,
         findFieldSettings,
         findLinkedTemplate,
         findTypeName,
         findTypeProblem,
         findUpdateLabel,
         isExtraField,
+        isOtherItemType,
         resolveEntryShape,
     } from "./entry-settings";
     import EntryRows from "./EntryRows.svelte"; // groups and lists nest
-    import { buildNewName, buildNewNames } from "./field-name";
-    import { buildFirstValue, getFieldType, setFieldType } from "./field-types";
     import type { FieldType } from "./field-types";
-    import { getItemType, setItemType } from "./item-type";
+    import { getItemType } from "./item-type";
     import type { ItemType } from "./item-type";
     import { focusFirst } from "./focus";
     import HeadingRow from "./HeadingRow.svelte";
@@ -47,8 +46,8 @@
     import MissingRow from "./MissingRow.svelte";
     import NameBox from "./NameBox.svelte";
     import type { RowClipboard } from "./row-clipboard";
+    import { runMissingRowKey, runRowKey } from "./row-keys";
     import { buildRowPopups } from "./row-popup.svelte";
-    import { findRowCommand } from "./row-shortcuts";
     import RowButtons from "./RowButtons.svelte";
     import RowPopups from "./RowPopups.svelte";
     import { ShownRows } from "./shown-rows.svelte";
@@ -229,14 +228,6 @@
         return isDefault ? dropFieldSettings(entryShape) : entryShape;
     }
 
-    function findEntryType(entry: Entry): FieldType {
-        return getFieldType(entry.value, resolveEntryShape(holder, entry));
-    }
-
-    function isNullRow(value: JsonValue): boolean {
-        return findEntryType(entries[findIndex(value.id)]) === "null";
-    }
-
     // below an open group or list is inside it
     function canPasteBelow(entry: Entry): boolean {
         const { value } = entry;
@@ -262,14 +253,11 @@
             shape: resolveEntryShape(holder, entry),
             type,
             itemType,
-            list: listType !== undefined && isLeavingType(type) ? { id: container.id, itemType: listType } : undefined,
+            list:
+                listType !== undefined && isOtherItemType(holder, type)
+                    ? { id: container.id, itemType: listType }
+                    : undefined,
         });
-    }
-
-    // whether an item of the type makes a list of one type mixed
-    function isLeavingType(type: FieldType): boolean {
-        const itemType = itemTemplate?.value.kind ?? listType;
-        return isTypedList && type !== "null" && type !== itemType;
     }
 
     function toggle(id: number): void {
@@ -315,51 +303,27 @@
         if (isLocked) {
             return;
         }
-        if (findEntryType(entry) === "choice" && resolveEntryShape(holder, entry).options === undefined) {
+        if (findEntryType(holder, entry) === "choice" && resolveEntryShape(holder, entry).options === undefined) {
             onOpenSettings(id); // nothing to choose from yet
         }
     }
 
     function add(type: FieldType | Template, itemType?: ItemType): void {
-        if (typeof type !== "string") {
-            const copy = copyValue(type.value);
-            append(copy, (document) => linkCopy(document, copy.id, type));
-            return;
-        }
-        const value = buildFirstValue(type);
-        const lastEntry = listType === "mixed" ? entries.at(-1) : undefined;
-        const isSameAsLast =
-            lastEntry !== undefined &&
-            findEntryType(lastEntry) === type &&
-            findEntryTemplate(holder, lastEntry) === undefined;
-        append(value, (document) => {
-            if (itemType !== undefined) {
-                return setItemType(document, value.id, itemType);
-            }
-            if (isSameAsLast) {
-                return copyShape(document, lastEntry.value.id, value.id);
-            }
-            const list = isLeavingType(type) ? makeMixedList(document, container.id) : document;
-            return setFieldType(list, value.id, type);
-        });
-    }
-
-    function append(value: JsonValue, setSettings: Edit): void {
+        const addition = buildAddition(holder, type, itemType);
+        const [{ value }] = addition.fields;
         if (value.kind === "group" || value.kind === "list") {
             openIds.add(value.id);
         }
-        const newName = container.kind === "group" ? buildNewName(container) : "";
-        insert(entries.length, value, newName, false, setSettings);
+        insert(entries.length, addition, false);
     }
 
     function duplicate(index: number): void {
         const entry = entries[index];
-        const value = copyValue(entry.value);
+        const addition = buildDuplicate(container, entry);
         if (openIds.has(entry.value.id)) {
-            openIds.add(value.id);
+            openIds.add(addition.fields[0].value.id);
         }
-        const newName = container.kind === "group" && "key" in entry ? buildNewName(container, entry.key) : "";
-        insert(index + 1, value, newName, true, (document) => copyShape(document, entry.value.id, value.id));
+        insert(index + 1, addition, true);
     }
 
     // selects the last new row, closed and with no name box, so Ctrl+V again pastes below it
@@ -370,21 +334,11 @@
             await focusFirst(`row-${selectedId}`, `add-${container.id}`);
             return;
         }
-        const keys = clips.map(({ key }) => key ?? "new_field");
-        const names = container.kind === "group" ? buildNewNames(container, keys) : keys;
-        const newFields = clips.map(({ value }, place): Field => ({ key: names[place], value: copyValue(value) }));
-        const setSettings = (document: JastriDocument): JastriDocument => {
-            if (isLocked) {
-                return document; // settings do not change
-            }
-            return newFields.reduce(
-                (edited, { value }, place) => applyClipSettings(edited, value.id, clips[place]),
-                document,
-            );
-        };
-        shownRows.makeRoom(index, newFields.length);
-        onEdit(buildAddition(index, newFields, setSettings), buildVisit());
-        const ids = newFields.map(({ value }) => value.id);
+        const { fields, setSettings } = buildPasted(container, clips);
+        const addition: Addition = { fields, setSettings: isLocked ? (document) => document : setSettings };
+        shownRows.makeRoom(index, fields.length);
+        onEdit((document) => applyAddition(document, container, index, addition), buildVisit());
+        const ids = fields.map(({ value }) => value.id);
         await focusFirst(`row-${ids.at(-1)}`, `row-${ids[0]}`); // not all of very many show
         if (!isList) {
             onFieldsSettled(ids);
@@ -395,25 +349,13 @@
         return container.kind === "list" && takesPastedItem(value, container, shape, templates);
     }
 
-    // an item has no name
-    function buildAddition(index: number, newFields: readonly Field[], setSettings: Edit): Edit {
-        const { id } = container;
-        return (document) => {
-            if (!isList) {
-                return setSettings(addFields(document, id, index, newFields));
-            }
-            const values = newFields.map(({ value }) => value);
-            return setSettings(addItems(document, id, index, values));
-        };
-    }
-
-    function insert(index: number, value: JsonValue, name: string, isFilled: boolean, setSettings: Edit): void {
+    function insert(index: number, addition: Addition, isFilled: boolean): void {
         const visit = buildVisit();
-        const addition = buildAddition(index, [{ key: name, value }], setSettings);
+        const { value } = addition.fields[0];
         shownRows.makeRoom(index);
         onEdit((document) => {
             newEntry = { value, isFilled, visit, documentBefore: document };
-            return addition(document);
+            return applyAddition(document, container, index, addition);
         }, visit);
         if (isList) {
             void startItem(value);
@@ -572,169 +514,58 @@
         }
     }
 
-    // a missing field has a box, and nothing to rename, move, or remove
-    function runMissingKey(event: KeyboardEvent, value: JsonValue): void {
-        const { key, target: box, currentTarget: row } = event;
-        if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+    function runKey(event: KeyboardEvent, entry: Entry): void {
+        const { value } = entry;
+        const { id } = value;
+        const isLastRow = rows.at(-1)?.value.id === id;
+        const onFocusValue = (): void => void focusValue(id);
+        const onContinue = (): void => continueAfter(entry);
+        if (isMissing(entry)) {
+            runMissingRowKey(event, { isLast: isLastRow, onFocusValue, onContinue });
             return;
         }
-        if (box === row && (key === "Enter" || key === " " || key === "ArrowRight")) {
-            event.preventDefault();
-            void focusValue(value.id);
-            return;
-        }
-        if (key === "Escape" && box !== row && row instanceof HTMLElement) {
-            event.preventDefault();
-            row.focus();
-            return;
-        }
-        const isLast = rows.at(-1)?.value.id === value.id;
-        if (key === "Enter" && isLast && box instanceof HTMLInputElement) {
-            event.preventDefault();
-            document.getElementById(`add-${container.id}`)?.focus();
-        }
-    }
-
-    // F2 as in file lists, Alt+Up and Ctrl+. as in VS Code
-    function runRowKey(event: KeyboardEvent, value: JsonValue): void {
-        if (event.isComposing) {
-            return;
-        }
-        const command = findRowCommand(event);
-        if (command === null) {
-            runValueKey(event, value);
-            return;
-        }
-        event.preventDefault();
-        switch (command) {
-            case "rename":
-                void openName(value.id);
-                break;
-            case "copyValue":
-                clipboard.onCopyValue(value.id);
-                break;
-            case "openMenu":
-                popups.menu.toggle(value.id);
-                break;
-            case "moveUp":
-                void move(findIndex(value.id), -1);
-                break;
-            case "moveDown":
-                void move(findIndex(value.id), 1);
-                break;
-            default:
-                command satisfies never;
-        }
-    }
-
-    function runValueKey(event: KeyboardEvent, value: JsonValue): void {
-        const { key, target: box, currentTarget: row } = event;
-        if (box === row && (key === "Enter" || key === " ")) {
-            event.preventDefault();
-            activate(event, value);
-            return;
-        }
-        if (!(box instanceof HTMLElement)) {
-            return;
-        }
-        const isOnRow = box === row || box.id === `heading-${value.id}`;
-        if (isOnRow && (key === "ArrowLeft" || key === "ArrowRight")) {
-            runSideArrow(event, value);
-            return;
-        }
-        if (isOnRow && key === "Delete" && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
-            event.preventDefault();
-            if (!event.repeat) {
-                void remove(findIndex(value.id)); // a held key would clear the whole group
-            }
-            return;
-        }
-        const boxId = `value-${value.id}`;
-        if (box.id !== boxId && !box.id.startsWith(`${boxId}-`)) {
-            // a date and time has two boxes
-            return;
-        }
-        const isNewItem = isList && newEntry?.value.id === value.id && !newEntry.isFilled;
-        const isBlankItem = isNewItem && isBlank(value, newEntry?.value);
-        if (key === "Escape" && isBlankItem) {
-            event.preventDefault();
-            void cancelNewEntry();
-            return;
-        }
-        if (key === "Escape" && row instanceof HTMLElement) {
-            event.preventDefault();
-            row.focus(); // out of the box, the arrow keys then move between rows
-            return;
-        }
-        const isLast = entries.at(-1)?.value.id === value.id && rows.at(-1)?.value.id === value.id;
-        if (key !== "Enter" || !isLast || !(box instanceof HTMLInputElement)) {
-            return;
-        }
-        event.preventDefault();
-        const isUnfinished = value.kind === "number" && box.value !== value.text;
-        if (event.repeat || isUnfinished) {
-            return;
-        }
-        continueAfter(value, isBlankItem);
-    }
-
-    // left to the name, right to the content
-    function runSideArrow(event: KeyboardEvent, value: JsonValue): void {
-        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
-            return;
-        }
-        event.preventDefault();
-        if (event.key === "ArrowLeft") {
-            void openName(value.id);
-            return;
-        }
-        if (value.kind === "group" || value.kind === "list") {
-            openIds.add(value.id);
-            return;
-        }
-        if (isNullRow(value)) {
-            toggleTypeMenu(value.id);
-            return;
-        }
-        void focusValue(value.id);
-    }
-
-    // opens or closes a group or list, goes into the box of a primitive value, offers types for a null
-    function activate(event: KeyboardEvent, value: JsonValue): void {
-        if (event.repeat) {
-            return;
-        }
-        if (value.kind === "group" || value.kind === "list") {
-            toggle(value.id);
-            return;
-        }
-        if (isNullRow(value)) {
-            toggleTypeMenu(value.id);
-            return;
-        }
-        void focusValue(value.id);
+        runRowKey(event, {
+            value,
+            isNull: findEntryType(holder, entry) === "null",
+            isBlankItem: isBlankItem(value),
+            isLast: isLastRow && entries.at(-1)?.value.id === id,
+            onFocusValue,
+            onContinue,
+            onRename: () => void openName(id),
+            onCopyValue: () => clipboard.onCopyValue(id),
+            onOpenMenu: () => popups.menu.toggle(id),
+            onOpenTypeMenu: () => toggleTypeMenu(id),
+            onMove: (step) => void move(findIndex(id), step),
+            onRemove: () => void remove(findIndex(id)),
+            onOpen: () => openIds.add(id),
+            onToggle: () => toggle(id),
+            onCancelItem: () => void cancelNewEntry(),
+        });
     }
 
     // a list gets the next item, a group goes on to its Add button
-    function continueAfter(value: JsonValue, isBlankItem: boolean): void {
+    function continueAfter(entry: Entry): void {
         if (!isList) {
             document.getElementById(`add-${container.id}`)?.focus();
             return;
         }
-        if (isBlankItem && value.kind !== "boolean") {
+        if (isBlankItem(entry.value) && entry.value.kind !== "boolean") {
             void cancelNewEntry(); // ends the run, an unchecked box is an answer though
             return;
         }
-        const type = findEntryType(entries[findIndex(value.id)]);
-        if (!takesEntries || (isLocked && isLeavingType(type))) {
+        const type = findEntryType(holder, entry);
+        if (!takesEntries || (isLocked && isOtherItemType(holder, type))) {
             return;
         }
         add(type === "null" ? "number" : type); // only a cleared number is a null with a box
     }
 
     // untouched, or typed in and cleared again
-    function isBlank(value: JsonValue, firstValue?: JsonValue): boolean {
-        return value === firstValue || value.kind === "null" || (value.kind === "text" && value.text === "");
+    function isBlankItem(value: JsonValue): boolean {
+        if (!isList || newEntry?.value.id !== value.id || newEntry.isFilled) {
+            return false;
+        }
+        return value === newEntry.value || value.kind === "null" || (value.kind === "text" && value.text === "");
     }
 </script>
 
@@ -776,7 +607,7 @@
         <RowButtons
             valueId={entry.value.id}
             rowLabel={getLabel(entry, shownRows.toIndex(place))}
-            type={findEntryType(entry)}
+            type={findEntryType(holder, entry)}
             typeName={findTypeName(holder, entry)}
             problem={findTypeProblem(holder, entry, shownRows.toIndex(place))}
             updateLabel={isLocked ? undefined : findUpdateLabel(holder, entry)}
@@ -821,7 +652,7 @@
                 onSelect={() => onSelect(entry.value.id)}
                 onToggle={() => toggle(entry.value.id)}
                 onRename={() => void openName(entry.value.id)}
-                onkeydown={(event) => runRowKey(event, entry.value)}
+                onkeydown={(event) => runKey(event, entry)}
             />
             {#if openIds.has(entry.value.id)}
                 <!-- guide line under the chevron, 17px per level -->
@@ -861,7 +692,7 @@
             data-stop
             data-container={isMissing(entry) ? container.id : undefined}
             onfocusin={() => onSelect(entry.value.id)}
-            onkeydown={(event) => (isMissing(entry) ? runMissingKey : runRowKey)(event, entry.value)}
+            onkeydown={(event) => runKey(event, entry)}
             onfocusout={(event) => endNewItem(event, entry.value.id)}
         >
             <ValueRow
@@ -873,7 +704,7 @@
                 isExtra={isExtraField(holder, entry)}
                 isRepeated={repeatedIds.has(entry.value.id)}
                 {isLocked}
-                type={findEntryType(entry)}
+                type={findEntryType(holder, entry)}
                 shape={findBoxShape(entry)}
                 isSelected={selectedId === entry.value.id}
                 onEdit={isMissing(entry) ? (edit, visit) => fillMissing(entry, edit, visit) : onEdit}
@@ -920,7 +751,7 @@
     isAsking={isTypedList}
     getDetails={(index) => ({
         label: getLabel(entries[index], index),
-        type: findEntryType(entries[index]),
+        type: findEntryType(holder, entries[index]),
         shape: resolveEntryShape(holder, entries[index]),
         isFollowing: findEntryTemplate(holder, entries[index]) !== undefined,
         linkedTemplateName: findLinkedTemplate(holder, entries[index])?.name,

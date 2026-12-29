@@ -27,7 +27,7 @@ test.each<[string, ItemType, string, number]>([
     const document = buildDocument(readJson(text));
     const changed = changeItemType(document, document.root.id, itemType);
     expect(writeJson(changed)).toBe(expected);
-    expect(countItemLosses(document.root, document.root.id, itemType)).toBe(lossCount);
+    expect(countItemLosses(document, document.root.id, itemType)).toBe(lossCount);
     expect(readRootItemType(changed)).toBe(itemType);
 });
 
@@ -52,7 +52,15 @@ test("drops the settings of the old type, and gives them to the lists that the i
         itemKind: "list",
         items: { items: { minimum: "0" } },
     });
-    expect(changeItemType(limited, id, "mixed").schema.rootShape.items).toEqual({ minimum: "0" });
+
+    const [first, second] = readItemIds(document.root);
+    const mixed = changeItemType(limited, id, "mixed");
+    expect(mixed.schema.rootShape).toEqual({ itemKind: "mixed" });
+    expect(mixed.schema.itemShapes).toEqual(new Map([first, second].map((itemId) => [itemId, { minimum: "0" }])));
+    expect(changeItemType(mixed, id, "number").schema).toMatchObject({
+        rootShape: { itemKind: "number" },
+        itemShapes: new Map(),
+    });
 });
 
 test("offers the texts of a list as options, and none for an empty list", () => {

@@ -25,8 +25,10 @@
         /** Settings of the value. */
         shape: Shape;
         isItem: boolean;
-        /** Whether the value is inside a list, whose items share their settings. */
+        /** Whether other values share its settings, as in a list of one type. */
         isShared: boolean;
+        /** Whether the user is asked how far a change of type goes, as for an item of a list of one type. */
+        isAsking: boolean;
         /** Whether the list that holds the row follows a template. */
         isListFollowing: boolean;
         isFirst: boolean;
@@ -50,7 +52,7 @@
         const changeType: Submenu = {
             label: "Change type",
             icon: ShapesIcon,
-            groups: [buildTypeItems(props.value, props.shape, props.isShared, props.onConvert)],
+            groups: [buildTypeItems(props.value, props.shape, props.isShared, props.isAsking, props.onConvert)],
         };
         const settings: MenuItem = {
             label: "Settings",

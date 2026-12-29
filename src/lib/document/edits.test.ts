@@ -19,7 +19,9 @@ import {
 } from "./edits";
 import type { Edit } from "./edits";
 import { readJson, writeJson } from "./json";
+import { buildSavedSchema } from "./saved-schema";
 import { readSchema, writeSchema } from "./schema";
+import type { Schema } from "./schema";
 import { EVERY_ITEM, findShape } from "./shape";
 import { buildId, copyValue } from "./value";
 import type { JsonValue } from "./value";
@@ -227,10 +229,10 @@ test("copies the settings to a duplicate", () => {
 });
 
 test("moves keywords that Jastri does not use when a field is renamed, and removes them with it", () => {
-    const schema = readSchema('{ "properties": { "price": { "minimum": 0 } } }');
+    const schema = readFileSchema('{ "properties": { "price": { "minimum": 0 } } }');
     const shop = { ...readDocument(SHOP), schema };
     const { id } = findValue(shop.root, "price");
-    expect(writeSchema(renameField(shop, id, "cost").schema)).toBe(
+    expect(writeSchema(buildSavedSchema(renameField(shop, id, "cost")))).toBe(
         writeSchema(readSchema('{ "properties": { "cost": { "minimum": 0 } } }')),
     );
     expect(removeEntry(shop, id).schema.rootShape.fields).toEqual(new Map());
@@ -311,6 +313,56 @@ test("makes a list of one kind mixed once an item of another kind is in it", () 
     expect(addItem(document, id, 2, text).schema).toBe(document.schema);
 });
 
+const MIXED = '{"tags": ["#fff", "b", {"at": "x", "sub": ["c", 1]}]}';
+
+test("gives an item of a mixed list settings of its own", () => {
+    const document = readDocument(MIXED);
+    const tags = findValue(document.root, "tags");
+    const [first, second, group] = [0, 1, 2].map((index) => findItem(tags, index));
+    const colored = changeSettings(document, first.id, { textType: "color" });
+    expect(resolveShape(colored, first.id)).toEqual({ textType: "color" });
+    expect(resolveShape(colored, second.id)).toEqual({});
+    expect(colored.schema.rootShape.fields?.get("tags")).toEqual({ itemKind: "mixed" });
+
+    const dated = changeSettings(colored, findValue(group, "at").id, { textType: "dateTime" });
+    expect(dated.schema.itemShapes.get(group.id)?.fields).toEqual(new Map([["at", DATE]]));
+    expect(changeSettings(dated, first.id, { textType: undefined }).schema.itemShapes.has(first.id)).toBe(false);
+});
+
+test("moves, duplicates, and removes an item with its own settings", () => {
+    const document = readDocument(MIXED);
+    const tags = findValue(document.root, "tags");
+    const group = findItem(tags, 2);
+    const sub = findItem(findValue(group, "sub"), 0);
+    const colored = changeSettings(document, sub.id, { textType: "color" });
+    expect(resolveShape(moveEntry(colored, group.id, 0), sub.id)).toEqual({ textType: "color" });
+
+    const copy = copyValue(group);
+    const added = copyShape(addItem(colored, tags.id, 3, copy), group.id, copy.id);
+    expect(resolveShape(added, findItem(findValue(copy, "sub"), 0).id)).toEqual({ textType: "color" });
+    expect(removeEntry(colored, group.id).schema.itemShapes.size).toBe(0);
+});
+
+test("copies shared settings to every item once their list becomes mixed, and to its like in other items", () => {
+    const document = readDocument('[{ "tags": ["a", "b"] }, { "tags": ["c"] }]');
+    const [first, second] = [0, 1].map((index) => findValue(findItem(document.root, index), "tags"));
+    const colored = changeSettings(document, findItem(first, 0).id, { textType: "color" });
+    const mixed = addItem(colored, first.id, 2, buildNumber("1"));
+    expect(findShape(mixed.schema.rootShape, [EVERY_ITEM, "tags"])).toEqual({ itemKind: "mixed" });
+    for (const item of [findItem(first, 0), findItem(first, 1), findItem(second, 0)]) {
+        expect(resolveShape(mixed, item.id)).toEqual({ textType: "color" });
+    }
+    const plain = changeSettings(mixed, findItem(first, 0).id, { textType: undefined });
+    expect(resolveShape(plain, findItem(first, 1).id)).toEqual({ textType: "color" });
+});
+
+test("drops the own settings of an item that changes its type", () => {
+    const document = readDocument('["a", 1]');
+    const { id } = findItem(document.root, 0);
+    const colored = changeSettings(document, id, { textType: "color" });
+    expect(retypeValue(colored, id, buildNumber("2")).schema.itemShapes.size).toBe(0);
+});
+
 test("sets the settings of the items of an empty list", () => {
     const empty = readDocument("[]");
     expect(changeItemSettings(empty, empty.root.id, { textType: "dateTime" }).schema.rootShape).toEqual({
@@ -376,7 +428,7 @@ test("makes a template from an item of a list that is the root", () => {
 test("gives a template another key when the schema file has its name already", () => {
     const list = readDocument('[{"name": "Pie"}]');
     const { id } = findItem(list.root, 0);
-    const once = makeItemTemplate({ ...list, schema: readSchema('{ "$defs": { "Dish": {} } }') }, id, "Dish");
+    const once = makeItemTemplate({ ...list, schema: readFileSchema('{ "$defs": { "Dish": {} } }') }, id, "Dish");
     const twice = makeItemTemplate(once, id, "Dish");
     expect(twice.schema.templates.map(({ key }) => key)).toEqual(["Dish_2", "Dish_3"]);
 });
@@ -393,6 +445,10 @@ function readDatedEvent(): JastriDocument {
     const event = readDocument(EVENT);
     const dated = changeSettings(event, findValue(event.root, "day").id, { textType: "dateTime" });
     return changeSettings(dated, findValue(findValue(event.root, "venue"), "opened").id, { textType: "dateTime" });
+}
+
+function readFileSchema(text: string): Schema {
+    return { ...readSchema(text), itemShapes: new Map() };
 }
 
 function readDocument(text: string): JastriDocument {

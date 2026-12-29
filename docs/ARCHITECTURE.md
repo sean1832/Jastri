@@ -75,6 +75,7 @@ interface JastriDocument {
 interface Schema {
   readonly rootShape: Shape;
   readonly templates: readonly Template[];
+  readonly itemShapes: ReadonlyMap<number, Shape>;  // items of mixed lists, by id
   readonly isLocked: boolean;      // not built yet
 }
 ```
@@ -85,7 +86,8 @@ interface Schema {
 - A value, field, or item read from a file holds its original text and the text around it: spaces, line breaks, and comments.
 - An edit is a function in `document/`: document in, new document out.
 - A shape belongs to the keys that lead to its field. A rename moves it, a duplicate copies it, and it goes when the field is removed or changes to another type of JSON. Moving and typing leave it alone.
-- All items of a list share one shape, as the position of an item changes. A setting made in one item, or in a field inside it, reaches every item. No template is needed.
+- All items of a list of one type share one shape. A setting made in one item, or in a field inside it, reaches every item. No template is needed.
+- An item of a mixed list has a shape of its own, kept by the id of the item. Moving the item changes nothing.
 - A shared shape stays while another item uses it, so removing, renaming, or retyping in one item leaves it alone. The shape of the items themselves stays with the list, even when it is empty.
 - A component redraws only when the value it received is a different record.
 
@@ -94,10 +96,11 @@ interface Schema {
 A list is a list of one type, or a mixed list. `["apple", { "name": "pear" }]` is mixed.
 
 - A list that never got an item type takes the one that all its items have. Items that differ make it mixed, and so does an empty list. `null` has no say, as it stands for a blank value.
-- Adding an item of another type to a list of one type makes it mixed. So does changing one item alone.
+- Adding an item of another type to a list of one type makes it mixed. So does changing one item alone. Each item then gets its own copy of the settings that they shared.
+- A text type counts as a type here. A list with a Colour and a Choice is mixed.
 - Changing one item to another type asks whether to change this item or every item.
 - A new item type converts every item, and those of the lists that share its settings. An item that cannot be converted starts blank, after a question.
-- The settings of the items go with their old type. A mixed list keeps them.
+- The settings of the items go with their old type, and so do the own settings of the items of a mixed list.
 - An item that does not fit is kept, such as after an edit by another program. Its type icon turns red and says what the item must be.
 - An item type alone never asks for a sidecar, as the items mostly tell it. It is saved once there is a sidecar.
 
@@ -219,6 +222,31 @@ data/
 - A data file moved or renamed outside Jastri needs its sidecar moved with it.
 - The sidecar is safe to commit. Personal data, such as recent files, stays in the settings folder of the app.
 
+### Items of a mixed list
+
+An item has no key, so its settings need another way back to it. The sidecar names each item that has settings by its path, and holds a hash of its content:
+
+```json
+"x-items": [
+  { "x-path": "/tags/2", "x-hash": "0c3a51f0b2d94e", "x-input": "color" }
+]
+```
+
+On open and on reload, Jastri looks for the item of each entry:
+
+1. The item at the path has the same hash. It gets the settings.
+2. It has another hash. Jastri looks for the hash in the same list, and in the lists like it, such as the tags of every dish. One match gets the settings, as another program moved it.
+3. No item matches, or several equal ones do. The settings are left out, and the item shows as its basic type. A notice names the list. Nothing is guessed, and the data does not change.
+
+- The path is a JSON Pointer (RFC 6901). It counts items from 0.
+- The hash leaves out all that a program may change when it writes the file again: spacing, comments, the order of keys, and number format such as `1.0`. The key of the list is not part of it.
+- The hash is cyrb53, which gives 53 bits. CRC-32 is too short: in a list of 20,000 items, two would share a hash about 1 time in 20. MD5 and SHA-256 cost more and add nothing, as this is not security.
+- Only items with settings are hashed on save and on open. The rest of a list is hashed only when an item is not where it was. Typing hashes nothing.
+- The sidecar is written with every save of changed data while an item has own settings, as the hashes change with the data.
+- Settings that were left out stay in the sidecar until the next time it is saved.
+- A list whose key another program renamed loses these settings, like any other field that it renames.
+- Lists of one type need none of this, since their items share one shape.
+
 ### Project folder, from 0.2
 
 Opening a folder makes it a project. Its settings go into `.jastri/` in that folder, and its files share templates. Jastri never creates `.jastri/` for a single file.
@@ -247,6 +275,7 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 | New item of a template, with its default values | `default`, holding all fields |
 | Item type of a list | `items`, with `type`, such as `["string", "null"]` |
 | Mixed list | `items: true` |
+| Own settings of an item | entry in `x-items`, with `x-path` and `x-hash` |
 | Template as the item type | `items`, with `$ref` |
 | Settings shared by every item | `items`, holding the settings |
 | Label | `title` |
@@ -392,7 +421,8 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - A number with both limits can show a slider beside its box. Without both, the slider hides and its setting stays.
 - One drag of the slider is one undo step. The step only affects the slider, so any number can be typed.
 - A blank step is 1, or 0.01 when the range is 1 or less. For integers it is always 1.
-- Inside a list, the settings form and the types that change a setting say "Applies to every item".
+- Inside a list of one type, the settings form and the types that change a setting say "Applies to every item". An item of a mixed list has its own settings.
+- "Same as last" in a mixed list also copies the settings of the last item.
 - The side panel follows the selected field and never takes the focus. It shows the same settings form.
 
 ## Look

@@ -238,7 +238,7 @@ test("reads and writes a template and the list that follows it", () => {
     expect(templates[0]).toMatchObject({ key: "Main dish", name: "Dish", value: { kind: "group" } });
     expect(findShape(templates[0].shape, ["price"])?.maximum).toBe("50");
     expect(findShape(rootShape, ["dishes"])?.itemTemplateKey).toBe("Main dish");
-    expect(writeSchema({ rootShape, templates })).toBe(MENU_TEMPLATES);
+    expect(writeSchema({ rootShape, templates, items: [] })).toBe(MENU_TEMPLATES);
 });
 
 test.each(["Dish", "a/b~c", "50% off", "Caf\u00e9 #1", "~1", "$defs", ""])(
@@ -334,15 +334,15 @@ test("reads no shape for items without settings", () => {
 });
 
 test("is empty only without templates and settings", () => {
-    expect(isEmptySchema(readSchema("{}"))).toBe(true);
-    expect(isEmptySchema(readSchema('{ "$defs": { "Dish": { "default": [] } } }'))).toBe(false);
-    expect(isEmptySchema(readSchema('{ "maximum": 5 }'))).toBe(false);
-    expect(isEmptySchema(readSchema('{ "properties": { "a": { "items": { "minimum": 0 } } } }'))).toBe(false);
+    expect(isEmptyText("{}")).toBe(true);
+    expect(isEmptyText('{ "$defs": { "Dish": { "default": [] } } }')).toBe(false);
+    expect(isEmptyText('{ "maximum": 5 }')).toBe(false);
+    expect(isEmptyText('{ "properties": { "a": { "items": { "minimum": 0 } } } }')).toBe(false);
 });
 
 test("is empty with item kinds alone, which are not worth a sidecar", () => {
     const text = '{ "properties": { "a": { "items": { "type": "string" } }, "b": { "items": { "items": true } } } }';
-    expect(isEmptySchema(readSchema(text))).toBe(true);
+    expect(isEmptyText(text)).toBe(true);
 });
 
 function readRootShape(text: string): Shape {
@@ -350,5 +350,9 @@ function readRootShape(text: string): Shape {
 }
 
 function writeRootShape(rootShape: Shape): string {
-    return writeSchema({ rootShape, templates: [] });
+    return writeSchema({ rootShape, templates: [], items: [] });
+}
+
+function isEmptyText(text: string): boolean {
+    return isEmptySchema({ ...readSchema(text), itemShapes: new Map() });
 }

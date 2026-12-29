@@ -2,14 +2,12 @@ import BracketsIcon from "@lucide/svelte/icons/brackets";
 import LayoutTemplateIcon from "@lucide/svelte/icons/layout-template";
 import ShapesIcon from "@lucide/svelte/icons/shapes";
 import type { MenuGroups, MenuItem, Submenu } from "../controls/MenuEntries.svelte";
-import { fitsItemKind } from "../document/item-kind";
-import { EMPTY_SHAPE } from "../document/shape";
 import type { Shape } from "../document/shape";
 import type { Template } from "../document/template";
 import type { GroupValue, JsonValue, ListValue } from "../document/value";
 import { FIELD_TYPES, convertValue, getFieldType, getFieldTypeLook, needsTypeSettings } from "./field-types";
 import type { FieldType, FieldTypeLook } from "./field-types";
-import { convertToList, getItemKind, getItemType } from "./item-type";
+import { convertToList, getItemType } from "./item-type";
 import type { ItemType } from "./item-type";
 
 type TypeEntry = MenuItem | Submenu;
@@ -25,14 +23,21 @@ const MIXED_HINT = "Makes a mixed list";
  *
  * @param value - Value to change.
  * @param shape - Settings of its place.
- * @param isShared - Whether the value is inside a list, whose items share their settings.
+ * @param isShared - Whether other values share its settings, as in a list of one type.
+ * @param isAsking - Whether the user is asked later how far the change goes, as for an item of a list of one type.
  * @param onConvert - Receives the picked type.
  * @returns One entry for every other type, with a warning where the change loses data. Text holds the text types, and
  * List the item types.
  */
-export function buildTypeItems(value: JsonValue, shape: Shape, isShared: boolean, onConvert: OnPick): TypeEntry[] {
+export function buildTypeItems(
+    value: JsonValue,
+    shape: Shape,
+    isShared: boolean,
+    isAsking: boolean,
+    onConvert: OnPick,
+): TypeEntry[] {
     const buildItem = ({ type, label, icon }: FieldTypeLook): MenuItem => {
-        const hint = isShared && needsTypeSettings(type, shape) ? SHARED_HINT : undefined;
+        const hint = isShared && !isAsking && needsTypeSettings(type, shape) ? SHARED_HINT : undefined;
         const warning = convertValue(value, type) === null ? "Loses data" : undefined;
         const itemType = type === "list" && !isShared ? "mixed" : undefined;
         return { label, icon, hint, warning, onSelect: () => onConvert(type, itemType) };
@@ -50,7 +55,7 @@ export function buildTypeItems(value: JsonValue, shape: Shape, isShared: boolean
  *
  * @param value - List to change, or the value that becomes a list.
  * @param shape - Settings of its place.
- * @param isShared - Whether the list is inside another list, whose items share their settings.
+ * @param isShared - Whether other lists share its settings, as in a list of one type.
  * @param onPick - Receives the picked item type.
  * @returns One entry for every other item type, with a warning where the change loses data.
  */
@@ -71,6 +76,7 @@ export function buildItemTypeItems(
  * @param container - Group or list to add to.
  * @param shape - Settings of the group or list.
  * @param itemTemplate - Template that the list follows. Undefined for none.
+ * @param lastShape - Settings of the last item of a list. Not used for a group.
  * @param onAdd - Receives the picked type or template.
  * @returns Entries for every type, in groups. The template, the item type of the list, or the type of the last item of a
  * mixed list comes first.
@@ -79,6 +85,7 @@ export function buildAddItems(
     container: GroupValue | ListValue,
     shape: Shape,
     itemTemplate: Template | undefined,
+    lastShape: Shape,
     onAdd: (type: FieldType | Template, itemType?: ItemType) => void,
 ): MenuGroups {
     if (container.kind === "group") {
@@ -104,15 +111,14 @@ export function buildAddItems(
         return [[templateItem], buildEntries(undefined, buildItemEntryBuilder(itemTemplate.shape, onAdd))];
     }
 
-    const itemShape = shape.items ?? EMPTY_SHAPE;
-    const buildItem = buildItemEntryBuilder(itemShape, onAdd);
+    const buildItem = ({ type, label, icon }: FieldTypeLook): MenuItem => {
+        return { label, icon, onSelect: () => onAdd(type) };
+    };
     const itemType = getItemType(container, shape);
     if (itemType !== "mixed") {
         const { label, icon } = getFieldTypeLook(itemType);
         const buildOtherItem = (look: FieldTypeLook): MenuItem => {
-            const item = buildItem(look);
-            const isMixing = !fitsItemKind(look.kind, getItemKind(itemType));
-            return isMixing ? { ...item, hint: MIXED_HINT } : item;
+            return { ...buildItem(look), hint: look.type === "null" ? undefined : MIXED_HINT };
         };
         const otherTypes: Submenu = {
             label: "Other type",
@@ -126,7 +132,7 @@ export function buildAddItems(
     if (lastValue === undefined) {
         return [buildEntries(undefined, buildItem)];
     }
-    const lastType = getFieldType(lastValue, itemShape);
+    const lastType = getFieldType(lastValue, lastShape);
     const lastItem = { ...buildItem(getFieldTypeLook(lastType)), hint: "Same as last" };
     if (getFieldTypeLook(lastType).textType !== undefined) {
         return [[lastItem], buildEntries(lastType, buildItem)];
@@ -186,7 +192,9 @@ function buildEntries(
         const groups = look.type === "text" ? [textTypeItems] : itemTypes;
         if (groups !== undefined && (look.type === "text" || look.type === "list")) {
             const { label, icon, hint, warning, onSelect } = buildItem(look);
-            entries.push({ label, icon, hint, warning, groups, onSelect: isCurrent ? undefined : onSelect });
+            // the current type is no action, it only opens its items
+            const action = isCurrent ? {} : { hint, warning, onSelect };
+            entries.push({ label, icon, groups, ...action });
             continue;
         }
         if (!isCurrent) {

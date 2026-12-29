@@ -72,7 +72,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [ ] List, lists of lists included:
   - [x] List of one type, whose items share their settings.
   - [x] Mixed list, with items of any type.
-  - [ ] Own settings for each item of a mixed list.
+  - [x] Own settings for each item of a mixed list, kept when another program moves the item.
   - [ ] List of a template.
 
 ### 4. Form

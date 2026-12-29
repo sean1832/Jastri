@@ -9,7 +9,7 @@ export type TextType = (typeof TEXT_TYPES)[number];
 /** Kind of JSON that every item of a list has. Mixed for a list whose items may differ. */
 export type ItemKind = "mixed" | Exclude<JsonValue["kind"], "null">;
 
-/** Step from a list to its items. They share one shape, since the position of an item changes. */
+/** Step from a list of one type to its items, which share one shape. */
 export const EVERY_ITEM = Symbol("every item");
 
 /** Way from the root to one place in the data: the key of a field, or `EVERY_ITEM`. Empty for the root. */
@@ -35,7 +35,7 @@ export interface Shape {
     readonly itemKind?: ItemKind;
     /** Key of the template that every item of the list follows. Undefined for none. */
     readonly itemTemplateKey?: string;
-    /** Shape of every item of the list. Undefined without settings, and for a list that follows a template. */
+    /** Shape that every item shares. Undefined without settings, for a mixed list, and for one that follows a template. */
     readonly items?: Shape;
     /** Shapes of the fields inside, by key. A field without settings has none. */
     readonly fields?: ReadonlyMap<string, Shape>;

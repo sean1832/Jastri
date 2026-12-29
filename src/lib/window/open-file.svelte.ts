@@ -7,8 +7,8 @@ import { buildHistory, recordEdit, redo, undo } from "../document/history";
 import type { History } from "../document/history";
 import { readJson, writeJson } from "../document/json";
 import type { JsonFile } from "../document/json";
+import { buildSavedSchema, resolveSavedSchema } from "../document/saved-schema";
 import { isEmptySchema, writeSchema } from "../document/schema";
-import type { Schema } from "../document/schema";
 import type { JsonValue } from "../document/value";
 import { findOutsideChange } from "./outside-change";
 import type { OutsideChange } from "./outside-change";
@@ -33,7 +33,7 @@ export type SidecarChoice = "ask" | "save" | "skip";
 export class OpenFile {
     private history: History<JastriDocument>;
     private savedRoot: JsonValue; // in the data file
-    private savedSchema: Schema; // in the sidecar, when there is one
+    private savedSettings: JastriDocument; // in the sidecar, when there is one. Its values are what the hashes stand for
     /** Null until the first save of a new file. */
     place: DiskPlace | null;
     /** What is beside the file since the last open, reload, or save. */
@@ -46,6 +46,8 @@ export class OpenFile {
     outsideChange: OutsideChange | null = $state(null);
     /** Why the last save or reload did not work. Empty when there is nothing to report. */
     errorMessage = $state("");
+    /** Keys of the lists whose items lost settings, as another program changed them. Empty for a list without a key. */
+    resetKeys: readonly string[] = $state.raw([]);
     /** Whether a save is running. */
     isSaving = $state(false);
     /** Ids of the groups and lists that are open on screen. */
@@ -67,10 +69,10 @@ export class OpenFile {
         sidecar: Sidecar = { kind: "missing" },
         private readonly newName = "Untitled",
     ) {
-        const document = buildDocument(json, findSchema(sidecar));
+        const document = this.resolveDocument(json, sidecar);
         this.history = $state.raw(buildHistory(document));
         this.savedRoot = $state.raw(document.root);
-        this.savedSchema = $state.raw(document.schema);
+        this.savedSettings = $state.raw(document);
         this.place = $state.raw(place);
         this.sidecar = $state.raw(sidecar);
         if (sidecar.kind === "read") {
@@ -107,9 +109,10 @@ export class OpenFile {
         if (this.sidecarChoice === "skip") {
             return false;
         }
-        const { schema } = this.document;
+        const { root, schema } = this.document;
         if (this.sidecar.kind === "read" && this.sidecarChange !== "missing") {
-            return schema !== this.savedSchema;
+            const isHashOld = schema.itemShapes.size > 0 && root !== this.savedSettings.root;
+            return schema !== this.savedSettings.schema || isHashOld;
         }
         return !isEmptySchema(schema);
     }
@@ -190,12 +193,16 @@ export class OpenFile {
         if (this.place === null || (!this.isSidecarUnsaved && !isOverwriting)) {
             return;
         }
-        const { schema } = this.document; // later edits stay unsaved
+        const document = this.document; // later edits stay unsaved
         this.isSaving = true;
         try {
+            const stop = import.meta.env.MODE !== "production" ? startTimer("hash items") : null;
+            const schema = buildSavedSchema(document);
+            stop?.();
             this.sidecar = await writeSidecar(this.place.path, schema, this.sidecar, isOverwriting);
-            this.savedSchema = schema;
+            this.savedSettings = document;
             this.sidecarChange = null;
+            this.resetKeys = [];
             this.sidecarChoice = "save";
         } finally {
             this.isSaving = false;
@@ -215,7 +222,7 @@ export class OpenFile {
         }
         const { path } = this.place;
         const [{ text, encoding, stamp }, sidecar] = await Promise.all([readTextFile(path), readSidecar(path)]);
-        const document = buildDocument(readJson(text), findSchema(sidecar) ?? this.document.schema);
+        const document = this.resolveDocument(readJson(text), sidecar, this.document);
         this.history = recordEdit(this.history, document);
         this.savedRoot = document.root;
         this.place = { path, encoding, stamp };
@@ -235,9 +242,8 @@ export class OpenFile {
         if (place !== this.place || this.isSaving) {
             return; // saved meanwhile
         }
-        const schema = findSchema(sidecar);
-        if (schema !== undefined) {
-            this.history = recordEdit(this.history, { ...this.document, schema });
+        if (sidecar.kind === "read") {
+            this.history = recordEdit(this.history, this.resolveDocument(this.document, sidecar));
         }
         this.takeSidecar(sidecar);
     }
@@ -268,12 +274,22 @@ export class OpenFile {
         return this.document.root !== this.savedRoot;
     }
 
-    private takeSidecar(sidecar: Sidecar): void {
+    // document with the settings of the sidecar, or else with those of the old document
+    private resolveDocument(json: JsonFile, sidecar: Sidecar, oldDocument?: JastriDocument): JastriDocument {
+        const stop = import.meta.env.MODE !== "production" ? startTimer("match items") : null;
+        const schema = sidecar.kind === "read" ? sidecar.schema : oldDocument && buildSavedSchema(oldDocument);
+        const resolved = schema && resolveSavedSchema(json.root, schema);
+        stop?.();
+        this.resetKeys = resolved?.resetKeys ?? [];
+        return buildDocument(json, resolved?.schema);
+    }
+
+    private takeSidecar(sidecar: Sidecar, document = this.document): void {
         this.sidecar = sidecar;
         this.sidecarChange = null;
         switch (sidecar.kind) {
             case "read":
-                this.savedSchema = sidecar.schema;
+                this.savedSettings = document;
                 this.sidecarChoice = "save";
                 break;
             case "missing":
@@ -289,10 +305,11 @@ export class OpenFile {
     }
 
     // Save As may replace a file that has a sidecar of its own
-    private meetSidecar(sidecar: Sidecar, schema: Schema): void {
-        const isSame = sidecar.kind === "read" && writeSchema(sidecar.schema) === writeSchema(schema);
+    private meetSidecar(sidecar: Sidecar, document: JastriDocument): void {
+        const isSame =
+            sidecar.kind === "read" && writeSchema(sidecar.schema) === writeSchema(buildSavedSchema(document));
         if (isSame) {
-            this.takeSidecar({ ...sidecar, schema });
+            this.takeSidecar(sidecar, document);
             return;
         }
         this.takeSidecar({ kind: "missing" }); // the one of the old file stays with the old file
@@ -330,7 +347,7 @@ export class OpenFile {
             stopWritingFile?.();
 
             if (path !== this.place?.path) {
-                this.meetSidecar(await readSidecar(path), document.schema);
+                this.meetSidecar(await readSidecar(path), document);
             }
             this.place = { path, encoding, stamp };
             this.savedRoot = document.root;
@@ -373,11 +390,4 @@ export async function readOpenFile(path: string): Promise<OpenFile> {
     stopReadingJson?.();
 
     return new OpenFile(json, { path, encoding, stamp }, sidecar);
-}
-
-function findSchema(sidecar: Sidecar): Schema | undefined {
-    if (sidecar.kind !== "read") {
-        return undefined;
-    }
-    return sidecar.schema;
 }

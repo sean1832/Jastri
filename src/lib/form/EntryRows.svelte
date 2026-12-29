@@ -9,9 +9,9 @@
     import type { JastriDocument } from "../document/document";
     import { addField, addItem, copyShape, makeItemTemplate, moveEntry, removeEntry } from "../document/edits";
     import type { Edit } from "../document/edits";
-    import { fitsItemKind } from "../document/item-kind";
     import { EMPTY_SHAPE } from "../document/shape";
     import type { Shape } from "../document/shape";
+    import { makeMixedList } from "../document/shape-home";
     import { findItemTemplate, resolveItemShape } from "../document/template";
     import type { Template } from "../document/template";
     import { copyValue } from "../document/value";
@@ -21,9 +21,9 @@
     import { buildLabel, buildSummary } from "./entry-labels";
     import EntryRows from "./EntryRows.svelte"; // groups and lists nest
     import { buildNewName } from "./field-name";
-    import { buildFirstValue, getFieldType, getFieldTypeLook, setFieldType } from "./field-types";
+    import { buildFirstValue, getFieldType, setFieldType } from "./field-types";
     import type { FieldType } from "./field-types";
-    import { buildListName, getItemKind, getItemType, setItemType } from "./item-type";
+    import { buildListName, getItemType, setItemType } from "./item-type";
     import type { ItemType } from "./item-type";
     import NameBox from "./NameBox.svelte";
     import { findRowCommand } from "./row-shortcuts";
@@ -40,12 +40,14 @@
         container: GroupValue | ListValue;
         /** Settings of the group or list. */
         shape: Shape;
-        /** Whether the group or list is inside a list, whose items share their settings. */
+        /** Whether other values share the settings of the group or list, as in a list of one type. */
         isShared: boolean;
         /** Whether the group or list is the root, which has no row of its own. */
         isRoot?: boolean;
         /** Templates of the file. */
         templates: readonly Template[];
+        /** Settings of the items of mixed lists, by the id of the item. */
+        itemShapes: ReadonlyMap<number, Shape>;
         /** Ids of the open groups and lists. */
         openIds: SvelteSet<number>;
         /** Id of the value in the selected row. Null when no row is selected. */
@@ -73,6 +75,7 @@
         isShared,
         isRoot = false,
         templates,
+        itemShapes,
         openIds,
         selectedId,
         onSelect,
@@ -94,13 +97,14 @@
     let templateAnchor = $state.raw<HTMLElement | null>(null);
 
     const isList = $derived(container.kind === "list");
-    const isEntryShared = $derived(isShared || isList);
     const itemShape = $derived(resolveItemShape(templates, shape));
     const itemTemplate = $derived(isList ? findItemTemplate(templates, shape) : undefined);
     // undefined for a group and for a list that follows a template
     const listType = $derived(
         container.kind === "list" && itemTemplate === undefined ? getItemType(container, shape) : undefined,
     );
+    const isTypedList = $derived(listType !== undefined && listType !== "mixed");
+    const isEntryShared = $derived(isList ? listType !== "mixed" : isShared);
     const entries: readonly Entry[] = $derived(container.kind === "group" ? container.fields : container.items);
     const hiddenCount = $derived(Math.max(0, entries.length - shownCount - addedCount));
     const shownEntries = $derived(
@@ -124,7 +128,7 @@
         }
         const entry = entries[typeMenuIndex];
         const entryShape = resolveEntryShape(entry);
-        return buildTypeItems(entry.value, entryShape, isEntryShared, (type, itemType) => {
+        return buildTypeItems(entry.value, entryShape, isEntryShared, isTypedList, (type, itemType) => {
             convert(entry, type, itemType);
         });
     });
@@ -144,7 +148,8 @@
 
     function resolveEntryShape(entry: Entry): Shape {
         if (!("key" in entry)) {
-            return itemShape;
+            const ownShape = listType === "mixed" ? itemShapes.get(entry.value.id) : undefined;
+            return ownShape ?? itemShape;
         }
         return shape.fields?.get(entry.key) ?? EMPTY_SHAPE;
     }
@@ -187,15 +192,19 @@
 
     function convert(entry: Entry, type: FieldType, itemType?: ItemType): void {
         const { value } = entry;
-        const isLeaving = listType !== undefined && !fitsItemKind(getFieldTypeLook(type).kind, getItemKind(listType));
         onConvert({
             value,
             shape: resolveEntryShape(entry),
             type,
             itemType,
-            list: isLeaving ? { id: container.id, itemType: listType } : undefined,
+            list: listType !== undefined && isLeavingType(type) ? { id: container.id, itemType: listType } : undefined,
             onOpenSettings: () => openSettings(value.id),
         });
+    }
+
+    // whether an item of the type makes a list of one type mixed
+    function isLeavingType(type: FieldType): boolean {
+        return isTypedList && type !== "null" && type !== listType;
     }
 
     // place in the group or list, from the place on screen
@@ -250,11 +259,17 @@
             return;
         }
         const value = buildFirstValue(type);
+        const lastEntry = listType === "mixed" ? entries.at(-1) : undefined;
+        const isSameAsLast = lastEntry !== undefined && findEntryType(lastEntry) === type;
         append(value, false, (document) => {
             if (itemType !== undefined) {
                 return setItemType(document, value.id, itemType);
             }
-            return setFieldType(document, value.id, type);
+            if (isSameAsLast) {
+                return copyShape(document, lastEntry.value.id, value.id);
+            }
+            const list = isLeavingType(type) ? makeMixedList(document, container.id) : document;
+            return setFieldType(list, value.id, type);
         });
     }
 
@@ -568,7 +583,7 @@
             void cancelNewEntry(); // ends the run, an unchecked box is an answer though
             return;
         }
-        const type = getFieldType(value, itemShape);
+        const type = findEntryType(entries[findIndex(value.id)]);
         add(type === "null" ? "number" : type); // only a cleared number is a null with a box
     }
 
@@ -692,6 +707,7 @@
                         shape={resolveEntryShape(entry)}
                         isShared={isEntryShared}
                         {templates}
+                        {itemShapes}
                         {openIds}
                         {selectedId}
                         {onSelect}
@@ -737,6 +753,7 @@
     {container}
     {shape}
     {itemTemplate}
+    lastShape={entries.length === 0 ? EMPTY_SHAPE : resolveEntryShape(entries[entries.length - 1])}
     itemTypes={rootItemTypes}
     onAdd={add}
     onPaste={(value) => append(value, true)}
@@ -750,6 +767,7 @@
         shape={resolveEntryShape(entries[menuIndex])}
         isItem={isList}
         isShared={isEntryShared}
+        isAsking={isTypedList}
         isListFollowing={itemTemplate !== undefined}
         isFirst={menuIndex === 0}
         isLast={menuIndex === entries.length - 1}

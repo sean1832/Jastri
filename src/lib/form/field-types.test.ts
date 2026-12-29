@@ -36,16 +36,23 @@ test("starts a choice with its text as the first option, and drops the options w
 });
 
 test("starts a choice in a list with the texts of every item", () => {
-    const { document, ids } = readList('["red", "", 5, "blue", "red"]');
+    const { document, ids } = readList('["red", "", null, "blue", "red"]');
     const choice = setFieldType(document, ids[3], "choice");
     expect(choice.schema.rootShape.items).toEqual({ textType: "choice", options: ["red", "blue"] });
 });
 
 test("keeps the options and the type of a list when another item takes the same type or holds no text", () => {
-    const { document, ids } = readList('["red", "blue", 5]');
+    const { document, ids } = readList('["red", "blue", null]');
     const choice = changeSettings(document, ids[0], { textType: "choice", options: ["red"] });
     expect(setFieldType(choice, ids[1], "choice")).toBe(choice);
-    expect(setFieldType(choice, ids[2], "number")).toBe(choice);
+    expect(setFieldType(choice, ids[2], "null")).toBe(choice);
+});
+
+test("starts a choice in a mixed list with its own text alone", () => {
+    const { document, ids } = readList('["red", 5, "blue"]');
+    const choice = setFieldType(document, ids[2], "choice");
+    expect(choice.schema.itemShapes).toEqual(new Map([[ids[2], { textType: "choice", options: ["blue"] }]]));
+    expect(choice.schema.rootShape).toEqual({ itemKind: "mixed" });
 });
 
 test("takes a null with a limit for a cleared number", () => {

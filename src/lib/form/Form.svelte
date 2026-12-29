@@ -7,6 +7,7 @@
     import { findItems, retypeValue } from "../document/edits";
     import type { Edit } from "../document/edits";
     import type { Schema } from "../document/schema";
+    import { makeMixedList } from "../document/shape-home";
     import type { JsonValue } from "../document/value";
     import type { Conversion, TypedList } from "./conversion";
     import { buildSummary } from "./entry-labels";
@@ -55,7 +56,7 @@
 
     let { root, schema, openIds, selectedId, onSelect, onEdit }: Props = $props();
 
-    const { rootShape, templates } = $derived(schema);
+    const { rootShape, templates, itemShapes } = $derived(schema);
 
     let form: HTMLElement;
     let question = $state.raw<Question | null>(null);
@@ -77,7 +78,7 @@
         const convertAll = (): void => {
             convertItems(list, type, conversion);
         };
-        if (findItems(root, list.id).every((item) => item.id === value.id || item.kind === "null")) {
+        if (findItems({ root, schema }, list.id).every((item) => item.id === value.id || item.kind === "null")) {
             convertAll(); // no other item to ask about
             return;
         }
@@ -108,7 +109,7 @@
             onEdit((document) => changeItemType(document, list.id, itemType));
             void finish(conversion);
         };
-        const lossCount = countItemLosses(root, list.id, itemType);
+        const lossCount = countItemLosses({ root, schema }, list.id, itemType);
         if (lossCount === 0) {
             change();
             return;
@@ -157,13 +158,14 @@
     }
 
     function replace(conversion: Conversion, newValue: JsonValue): void {
-        const { value, type, itemType } = conversion;
+        const { value, type, itemType, list } = conversion;
         const { id } = value;
         if (newValue.kind === "group" || newValue.kind === "list") {
             openIds.add(id);
         }
         onEdit((document) => {
-            const retyped = newValue === value ? document : retypeValue(document, id, newValue);
+            const mixed = list === undefined ? document : makeMixedList(document, list.id);
+            const retyped = newValue === value ? mixed : retypeValue(mixed, id, newValue);
             if (itemType !== undefined) {
                 return setItemType(retyped, id, itemType);
             }
@@ -280,6 +282,7 @@
                 isShared={false}
                 isRoot
                 {templates}
+                {itemShapes}
                 {openIds}
                 {selectedId}
                 {onSelect}
@@ -312,7 +315,7 @@
         <Menu
             anchor={typeMenuAnchor}
             groups={[
-                buildTypeItems(root, rootShape, false, (type, itemType) => {
+                buildTypeItems(root, rootShape, false, false, (type, itemType) => {
                     convert({ value: root, shape: rootShape, type, itemType, onOpenSettings: openRootSettings });
                 }),
             ]}

@@ -6,6 +6,7 @@ import { JsonError, readJson, writeJson } from "../document/json";
 import { readSchema, writeSchema } from "../document/schema";
 import { findShape } from "../document/shape";
 import type { TextType } from "../document/shape";
+import type { JsonValue } from "../document/value";
 import { buildNewFile, readOpenFile, OpenFile } from "./open-file.svelte";
 
 vi.stubGlobal("window", globalThis); // Tauri keeps its calls on window, which Node lacks
@@ -339,6 +340,46 @@ function setTagKind(file: OpenFile): void {
     const { root } = file.document;
     const tags = root.kind === "group" ? root.fields[0].value : root;
     file.edit(changeSettings(file.document, tags.id, { itemKind: "text" }));
+}
+
+test("saves new hashes with every change of data, and keeps the settings of the items", async () => {
+    const disk = new PretendDisk('{"tags": ["#fff", 1]}');
+    const file = await readOpenFile(PATH);
+    const color = findTag(file, 0);
+    file.edit(changeSettings(file.document, color.id, { textType: "color" }));
+    await file.saveSidecar();
+    expect(file.isUnsaved).toBe(false);
+
+    file.edit(replaceValue(file.document, color.id, { kind: "text", id: color.id, text: "#000" }));
+    expect(file.isSidecarUnsaved).toBe(true);
+    await file.save();
+    await file.saveSidecar();
+    expect(file.isUnsaved).toBe(false);
+
+    const reopened = await readOpenFile(PATH);
+    expect(reopened.document.schema.itemShapes.get(findTag(reopened, 0).id)).toMatchObject({ textType: "color" });
+    expect(reopened.resetKeys).toEqual([]);
+
+    disk.text = '{"tags": ["#123", 1]}';
+    const changed = await readOpenFile(PATH);
+    expect(changed.document.schema.itemShapes.size).toBe(0);
+    expect(changed.resetKeys).toEqual(["tags"]);
+    expect(changed.isUnsaved).toBe(false);
+});
+
+test("matches the settings of items to the new content on reload, also without a sidecar", async () => {
+    const disk = new PretendDisk('{"tags": ["#fff", 1]}');
+    const file = await readOpenFile(PATH);
+    file.edit(changeSettings(file.document, findTag(file, 0).id, { textType: "color" }));
+    disk.text = '{"tags": [1, "#fff"]}';
+    await file.reload();
+    expect([...file.document.schema.itemShapes.keys()]).toEqual([findTag(file, 1).id]);
+});
+
+function findTag(file: OpenFile, index: number): JsonValue {
+    const { root } = file.document;
+    const tags = root.kind === "group" ? root.fields[0].value : root;
+    return tags.kind === "list" ? tags.items[index].value : tags;
 }
 
 test("has no settings to save once the user chose not to save them", async () => {

@@ -1,7 +1,7 @@
 import { FileError, readTextFile, writeTextFile } from "../disk/text-file";
 import type { Encoding, Stamp } from "../disk/text-file";
 import { readSchema, writeSchema } from "../document/schema";
-import type { Schema } from "../document/schema";
+import type { SavedSchema } from "../document/schema";
 import { buildOpenErrorMessage } from "./file-errors";
 import { findOutsideChange } from "./outside-change";
 import type { OutsideChange } from "./outside-change";
@@ -12,7 +12,7 @@ export type Sidecar = ReadSidecar | MissingSidecar | UnreadableSidecar;
 /** A sidecar with templates and settings to use. */
 export interface ReadSidecar {
     readonly kind: "read";
-    readonly schema: Schema;
+    readonly schema: SavedSchema;
     readonly encoding: Encoding;
     readonly stamp: Stamp;
 }
@@ -74,7 +74,7 @@ export async function readSidecar(dataPath: string): Promise<Sidecar> {
  */
 export async function writeSidecar(
     dataPath: string,
-    schema: Schema,
+    schema: SavedSchema,
     sidecar: Sidecar,
     isOverwriting: boolean,
 ): Promise<ReadSidecar> {

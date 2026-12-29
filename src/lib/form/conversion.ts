@@ -17,7 +17,7 @@ export interface Conversion {
     readonly type: FieldType;
     /** Type of the items, for a list. Undefined for a list that keeps its own. */
     readonly itemType?: ItemType;
-    /** List that holds the value, when all of its items have one type and the new one differs. */
+    /** List of one type that holds the value, when the new type differs from it. */
     readonly list?: TypedList;
     /** Opens the settings form of the value. */
     readonly onOpenSettings: () => void;

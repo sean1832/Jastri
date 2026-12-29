@@ -1,5 +1,7 @@
 import type { JastriDocument } from "../document/document";
 import { changeItemSettings, changeSettings, findItems, resolveShape, retypeItems } from "../document/edits";
+import { makeMixedList } from "../document/shape-home";
+import type { Content } from "../document/shape-home";
 import { fitsItemKind, resolveItemKind } from "../document/item-kind";
 import { EMPTY_SHAPE } from "../document/shape";
 import type { ItemKind, Shape } from "../document/shape";
@@ -72,17 +74,18 @@ export function convertToList(value: JsonValue, itemType: ItemType): ListValue |
 /**
  * Number of items that lose data when a list changes its item type.
  *
- * @param root - Root of the document.
+ * @param content - Values and settings.
  * @param listId - Id of the list.
  * @param itemType - Type to change to.
  * @returns Number of items, those of the lists that share its settings included.
  */
-export function countItemLosses(root: JsonValue, listId: number, itemType: ItemType): number {
-    return findItems(root, listId).filter((item) => convertItem(item, itemType) === null).length;
+export function countItemLosses(content: Content, listId: number, itemType: ItemType): number {
+    return findItems(content, listId).filter((item) => convertItem(item, itemType) === null).length;
 }
 
 /**
  * Document with every item of a list turned into one type. An item that cannot be converted starts blank.
+ * In a mixed list, every item keeps its type and its settings.
  *
  * @param document - Document to edit.
  * @param listId - Id of the list. It follows no template.
@@ -90,11 +93,12 @@ export function countItemLosses(root: JsonValue, listId: number, itemType: ItemT
  * @returns New document.
  */
 export function changeItemType(document: JastriDocument, listId: number, itemType: ItemType): JastriDocument {
-    if (itemType === "mixed") {
-        return changeSettings(document, listId, { itemKind: "mixed" });
+    const itemKind = getItemKind(itemType);
+    if (itemKind === "mixed") {
+        return makeMixedList(document, listId);
     }
-    const retyped = retypeItems(document, listId, getItemKind(itemType), (value) => {
-        return convertItem(value, itemType) ?? buildFirstValue(itemType);
+    const retyped = retypeItems(document, listId, itemKind, (value) => {
+        return convertItem(value, itemType) ?? buildFirstValue(itemKind);
     });
     return setItemType(retyped, listId, itemType);
 }
@@ -109,13 +113,13 @@ export function changeItemType(document: JastriDocument, listId: number, itemTyp
  */
 export function setItemType(document: JastriDocument, listId: number, itemType: ItemType): JastriDocument {
     if (itemType === "mixed") {
-        return changeSettings(document, listId, { itemKind: "mixed" });
+        return makeMixedList(document, listId);
     }
     const changed = changeSettings(document, listId, { itemKind: getItemKind(itemType) });
     if (!needsTypeSettings(itemType, resolveShape(changed, listId).items ?? EMPTY_SHAPE)) {
         return changed;
     }
-    return changeItemSettings(changed, listId, buildTypeSettings(itemType, findItems(changed.root, listId)));
+    return changeItemSettings(changed, listId, buildTypeSettings(itemType, findItems(changed, listId)));
 }
 
 // null when the item would lose data

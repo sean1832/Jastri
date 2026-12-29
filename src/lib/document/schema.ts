@@ -1,4 +1,5 @@
 import { readJson, writeJson } from "./json";
+import { escapePointerPart, unescapePointerPart } from "./json-pointer";
 import { EMPTY_SHAPE, TEXT_TYPES, isEmptyShape } from "./shape";
 import type { ItemKind, Shape, TextType } from "./shape";
 import type { Template } from "./template";
@@ -14,6 +15,9 @@ const REFERENCE_START = `#/${TEMPLATES_KEYWORD}/`;
 // other tools ignore a keyword they do not know
 const INPUT_KEYWORD = "x-input";
 const STEP_KEYWORD = "x-step";
+const ITEMS_KEYWORD = "x-items";
+const PATH_KEYWORD = "x-path";
+const HASH_KEYWORD = "x-hash";
 
 const SLIDER_NAME = "slider";
 
@@ -37,10 +41,27 @@ export interface Schema {
     /** Settings of the root and of everything in it. */
     readonly rootShape: Shape;
     readonly templates: readonly Template[];
+    /** Settings of the items of mixed lists, by the id of the item. An item without settings has none. */
+    readonly itemShapes: ReadonlyMap<number, Shape>;
 }
 
 /** Schema of a file without templates and settings. */
-export const EMPTY_SCHEMA: Schema = { rootShape: EMPTY_SHAPE, templates: [] };
+export const EMPTY_SCHEMA: Schema = { rootShape: EMPTY_SHAPE, templates: [], itemShapes: new Map() };
+
+/** What a schema file holds. */
+export interface SavedSchema extends Omit<Schema, "itemShapes"> {
+    /** Settings of the items of mixed lists. */
+    readonly items: readonly SavedItem[];
+}
+
+/** An item of a mixed list in a schema file. */
+export interface SavedItem {
+    /** JSON Pointer to the item. */
+    readonly path: string;
+    /** Hash of the item when it was saved. */
+    readonly hash: string;
+    readonly shape: Shape;
+}
 
 /** JSON that is not a schema file, with the part to fix in the message. */
 export class SchemaError extends Error {}
@@ -51,8 +72,9 @@ export class SchemaError extends Error {}
  * @param schema - Schema to look at.
  * @returns True without templates and settings. Item kinds do not count, the items of a list mostly tell them.
  */
-export function isEmptySchema({ rootShape, templates }: Schema): boolean {
-    return templates.length === 0 && isEmptyShape(dropItemKinds(rootShape));
+export function isEmptySchema({ rootShape, templates, itemShapes }: Schema): boolean {
+    const shapes = [rootShape, ...itemShapes.values()];
+    return templates.length === 0 && shapes.every((shape) => isEmptyShape(dropItemKinds(shape)));
 }
 
 function dropItemKinds(shape: Shape): Shape {
@@ -73,7 +95,7 @@ function dropItemKinds(shape: Shape): Shape {
  * @param name - Name of the template.
  * @returns The name, with a number when the schema file has that key already.
  */
-export function buildTemplateKey({ rootShape, templates }: Schema, name: string): string {
+export function buildTemplateKey({ rootShape, templates }: Omit<Schema, "itemShapes">, name: string): string {
     const otherDefinitions = findDefinitions(rootShape.otherKeywords);
     const takenKeys = new Set([...templates, ...otherDefinitions].map(({ key }) => key));
     let key = name;
@@ -91,7 +113,7 @@ export function buildTemplateKey({ rootShape, templates }: Schema, name: string)
  * @throws JsonError for text that is not JSON.
  * @throws SchemaError for JSON that is not a schema.
  */
-export function readSchema(text: string): Schema {
+export function readSchema(text: string): SavedSchema {
     const shape = readShape(readJson(text).root, "Schema");
     const templates: Template[] = [];
     const otherDefinitions: Field[] = [];
@@ -105,8 +127,14 @@ export function readSchema(text: string): Schema {
     }
 
     const otherKeywords: Field[] = [];
+    let items: readonly SavedItem[] = [];
     for (const keyword of shape.otherKeywords ?? []) {
         if (isSchemaVersion(keyword)) {
+            continue;
+        }
+        const savedItems = keyword.key === ITEMS_KEYWORD ? readSavedItems(keyword.value) : undefined;
+        if (savedItems !== undefined) {
+            items = savedItems;
             continue;
         }
         if (keyword.key !== TEMPLATES_KEYWORD || templates.length === 0) {
@@ -117,7 +145,7 @@ export function readSchema(text: string): Schema {
             otherKeywords.push({ key: TEMPLATES_KEYWORD, value: buildGroup(otherDefinitions) });
         }
     }
-    return { rootShape: { ...shape, otherKeywords }, templates };
+    return { rootShape: { ...shape, otherKeywords }, templates, items };
 }
 
 /**
@@ -126,7 +154,7 @@ export function readSchema(text: string): Schema {
  * @param schema - Schema to write.
  * @returns Whole text of the schema file, without a byte order mark.
  */
-export function writeSchema({ rootShape, templates }: Schema): string {
+export function writeSchema({ rootShape, templates, items }: SavedSchema): string {
     let keywords = [...buildSchema(rootShape).fields];
     if (templates.length > 0) {
         const definitions = [
@@ -135,6 +163,11 @@ export function writeSchema({ rootShape, templates }: Schema): string {
         ];
         keywords = keywords.filter(({ key }) => key !== TEMPLATES_KEYWORD);
         keywords.unshift({ key: TEMPLATES_KEYWORD, value: buildGroup(definitions) });
+    }
+    if (items.length > 0) {
+        const itemSchemas = items.map((item) => ({ value: buildSavedItemSchema(item) }));
+        keywords = keywords.filter(({ key }) => key !== ITEMS_KEYWORD);
+        keywords.push({ key: ITEMS_KEYWORD, value: { kind: "list", id: buildId(), items: itemSchemas } });
     }
     if (!keywords.some(({ key }) => key === "$schema")) {
         keywords.unshift({ key: "$schema", value: buildText(SCHEMA_VERSION) });
@@ -265,6 +298,28 @@ function readTemplate({ key, value: definition }: Field): Template | undefined {
     return { key, name: title?.kind === "text" ? title.text : key, value, shape: { ...shape, otherKeywords } };
 }
 
+// undefined for a list that a newer version wrote in another way
+function readSavedItems(value: JsonValue): readonly SavedItem[] | undefined {
+    if (value.kind !== "list") {
+        return undefined;
+    }
+    const items: SavedItem[] = [];
+    for (const { value: itemSchema } of value.items) {
+        if (itemSchema.kind !== "group") {
+            return undefined;
+        }
+        const path = itemSchema.fields.find(({ key }) => key === PATH_KEYWORD)?.value;
+        const hash = itemSchema.fields.find(({ key }) => key === HASH_KEYWORD)?.value;
+        if (path?.kind !== "text" || hash?.kind !== "text") {
+            return undefined;
+        }
+        const shape = readShape(itemSchema, `Schema of ${path.text}`);
+        const otherKeywords = shape.otherKeywords?.filter(({ key }) => key !== PATH_KEYWORD && key !== HASH_KEYWORD);
+        items.push({ path: path.text, hash: hash.text, shape: { ...shape, otherKeywords } });
+    }
+    return items;
+}
+
 // none when another tool wrote something else there
 function findDefinitions(keywords: readonly Field[] = []): readonly Field[] {
     const definitions = keywords.find(({ key }) => key === TEMPLATES_KEYWORD)?.value;
@@ -294,7 +349,7 @@ function readPointerPart(encoded: string): string | undefined {
     if (part.includes("/")) {
         return undefined; // deeper than a definition
     }
-    return part.replaceAll("~1", "/").replaceAll("~0", "~");
+    return unescapePointerPart(part);
 }
 
 function readFields(value: JsonValue, subject: string): readonly Field[] {
@@ -361,6 +416,14 @@ function buildTemplateSchema({ name, value, shape }: Template): GroupValue {
     return buildGroup([...keywords, ...buildSchema(shape).fields]);
 }
 
+function buildSavedItemSchema({ path, hash, shape }: SavedItem): GroupValue {
+    const keywords = [
+        { key: PATH_KEYWORD, value: buildText(path) },
+        { key: HASH_KEYWORD, value: buildText(hash) },
+    ];
+    return buildGroup([...keywords, ...buildSchema(shape).fields]);
+}
+
 function buildSchema({ items, fields, otherKeywords = [], ...shape }: Shape): GroupValue {
     const { textType, options, minimum, maximum, isInteger, isSlider, step, itemKind, itemTemplateKey } = shape;
     const settings: Field[] = [];
@@ -415,7 +478,7 @@ function buildItemSchema(itemKind: ItemKind | undefined, items: Shape | undefine
 }
 
 function buildReference(templateKey: string): GroupValue {
-    const part = encodeURIComponent(templateKey.replaceAll("~", "~0").replaceAll("/", "~1"));
+    const part = encodeURIComponent(escapePointerPart(templateKey));
     return buildGroup([{ key: "$ref", value: buildText(REFERENCE_START + part) }]);
 }
 

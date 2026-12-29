@@ -63,6 +63,16 @@
         </p>
     {/if}
 
+    {#if file.resetKeys.length > 0}
+        <div role="status" class="bg-muted flex items-center gap-3 border-b px-4 py-1.5">
+            <p class="min-w-0 flex-1 wrap-anywhere">
+                Some settings in {file.resetKeys.map((key) => key || "the list").join(", ")} were reset because the file was
+                changed outside Jastri.
+            </p>
+            <Button onclick={() => (file.resetKeys = [])}>Dismiss</Button>
+        </div>
+    {/if}
+
     <!-- reloading a changed data file takes the sidecar too -->
     {#if file.sidecarChange === "changed" && file.outsideChange !== "changed"}
         <div role="status" class="bg-muted flex items-center gap-3 border-b px-4 py-1.5">

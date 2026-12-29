@@ -20,6 +20,10 @@
         isMissing?: boolean;
         /** Whether the template of the item does not have the field. */
         isExtra?: boolean;
+        /** Whether an earlier field of the group has the same name. The name box shows it by itself. */
+        isRepeated?: boolean;
+        /** Whether the structure is locked, so the value keeps its type and its settings. */
+        isLocked: boolean;
         /** Number for a cleared number, which is a null. */
         type: FieldType;
         /** Settings of the value. */
@@ -43,6 +47,8 @@
         value,
         isMissing = false,
         isExtra = false,
+        isRepeated = false,
+        isLocked,
         type,
         shape,
         isSelected,
@@ -92,12 +98,16 @@
                     "wrap-anywhere",
                     isItem || isMissing ? "text-muted-foreground" : "text-accent-foreground",
                     !isItem && "font-semibold",
+                    isRepeated && "text-destructive underline",
                 ]}
             >
                 {label}
             </label>
             {#if description !== undefined}
                 <DescriptionMark {label} text={description} />
+            {/if}
+            {#if isExtra}
+                <ExtraMark />
             {/if}
         </div>
     {/if}
@@ -109,9 +119,10 @@
         {isMissing}
         {type}
         {shape}
+        {isLocked}
         {addVisit}
         onChange={(newValue, visit) => onEdit((document) => replaceValue(document, value.id, newValue), visit)}
-        {onOpenSettings}
+        onOpenSettings={isLocked ? undefined : onOpenSettings}
     />
     {@render actions?.()}
 </div>

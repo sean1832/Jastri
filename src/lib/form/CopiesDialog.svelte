@@ -243,6 +243,7 @@
             {isMissing}
             type={findType(value)}
             {shape}
+            isLocked={schema.isLocked}
             onChange={(newValue, visit) => {
                 onEdit((document) => setCopyField(document, copyId, field, newValue), visit);
             }}

@@ -12,7 +12,7 @@
     import type { FieldType } from "./field-types";
     import type { ItemType } from "./item-type";
     import type { PasteRequest } from "./row-clipboard";
-    import { buildAddItems } from "./type-items";
+    import { buildAddItems, buildLockedAddItems } from "./type-items";
 
     interface Props {
         /** Group or list to add to. */
@@ -25,6 +25,8 @@
         lastShape: Shape;
         /** Template that the last item of a list follows. Undefined for none. */
         lastTemplate?: Template;
+        /** Whether the structure is locked. Only for a list with an item type. */
+        isLocked: boolean;
         /** Entries that change the item type of the list. For a list with no row of its own. */
         itemTypes?: MenuGroups;
         /** Receives the key of the template to show. Undefined where the menu does not offer the templates of the file. */
@@ -43,6 +45,7 @@
         templates,
         lastShape,
         lastTemplate,
+        isLocked,
         itemTypes,
         onOpenTemplate,
         onAdd,
@@ -60,7 +63,9 @@
     };
 
     const groups = $derived.by((): MenuGroups => {
-        const addItems = buildAddItems(container, shape, templates, lastShape, lastTemplate, onAdd);
+        const addItems = isLocked
+            ? buildLockedAddItems(container, shape, templates, onAdd)
+            : buildAddItems(container, shape, templates, lastShape, lastTemplate, onAdd);
         const fileItems: Submenu[] = [];
         if (itemTypes !== undefined) {
             fileItems.push({ label: "Change item type", icon: ShapesIcon, groups: itemTypes });

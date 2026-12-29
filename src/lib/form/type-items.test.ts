@@ -5,7 +5,7 @@ import { EMPTY_SHAPE } from "../document/shape";
 import type { Shape } from "../document/shape";
 import type { Template } from "../document/template";
 import type { FieldType } from "./field-types";
-import { buildAddItems, buildTypeItems } from "./type-items";
+import { buildAddItems, buildLockedAddItems, buildTypeItems } from "./type-items";
 
 const MULTILINE: Shape = { textType: "multiline" };
 const DISH: Template = { key: "Dish", name: "Dish", value: { kind: "group", id: 0, fields: [] }, shape: {} };
@@ -246,3 +246,20 @@ function findTextTypes(entries: readonly (MenuItem | Submenu)[]): readonly (Menu
 function findLabels(submenu: Submenu): readonly string[] {
     return submenu.groups.flat().map(({ label }) => label);
 }
+
+test("offers only the item type of a list while the structure is locked", () => {
+    const readLabels = (json: string, shape: Shape): string[] => {
+        const { root } = readJson(json);
+        if (root.kind !== "group" && root.kind !== "list") {
+            throw new Error("The JSON must be a group or list.");
+        }
+        return buildLockedAddItems(root, shape, TEMPLATES, () => {}).flatMap((group) =>
+            group.map(({ label }) => label),
+        );
+    };
+    expect(readLabels('["red"]', { items: MULTILINE })).toEqual(["Multiline"]);
+    expect(readLabels("[]", DISHES)).toEqual(["Dish"]);
+    expect(readLabels('[{ "a": 1 }]', EMPTY_SHAPE)).toEqual([]);
+    expect(readLabels('["red", 1]', EMPTY_SHAPE)).toEqual([]);
+    expect(readLabels("{}", EMPTY_SHAPE)).toEqual([]);
+});

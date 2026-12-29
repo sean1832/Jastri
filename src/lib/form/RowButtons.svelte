@@ -17,6 +17,8 @@
         problem: string | null;
         /** Name of the button that adds the extra fields of the value to its template. Undefined without any. */
         updateLabel?: string;
+        /** Whether the structure is locked. */
+        isLocked: boolean;
         isTypeMenuOpen: boolean;
         isMenuOpen: boolean;
         onUpdateTemplate: () => void;
@@ -31,6 +33,7 @@
         typeName,
         problem,
         updateLabel,
+        isLocked,
         isTypeMenuOpen,
         isMenuOpen,
         onUpdateTemplate,
@@ -56,6 +59,7 @@
         {typeName}
         {problem}
         {rowLabel}
+        {isLocked}
         isOpen={isTypeMenuOpen}
         onclick={onToggleTypeMenu}
     />

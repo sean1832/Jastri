@@ -24,6 +24,8 @@
         isExtra: boolean;
         /** Whether an earlier field of the group has the same name. */
         isRepeated: boolean;
+        /** Whether the structure is locked, so the name cannot change. */
+        isLocked: boolean;
         /** Whether a value inside has a problem. */
         hasInnerProblem: boolean;
         isOpen: boolean;
@@ -48,6 +50,7 @@
         isItem,
         isExtra,
         isRepeated,
+        isLocked,
         hasInnerProblem,
         isOpen,
         isSelected,
@@ -97,8 +100,10 @@
         <ChevronRightIcon class="text-muted-foreground size-4 shrink-0 data-[open=true]:rotate-90" data-open={isOpen} />
         {#if nameBox !== undefined}
             <div class="pointer-events-auto -ml-2 min-w-60">{@render nameBox()}</div>
-        {:else if isItem}
-            <span class="text-accent-foreground truncate font-semibold">{label}</span>
+        {:else if isItem || isLocked}
+            <span class={["text-accent-foreground truncate font-semibold", isRepeated && "text-destructive underline"]}>
+                {label}
+            </span>
         {:else}
             <!-- same size and place as the name box -->
             <button
@@ -114,6 +119,8 @@
             >
                 {label}
             </button>
+        {/if}
+        {#if nameBox === undefined}
             {#if description !== undefined}
                 <DescriptionMark {label} text={description} />
             {/if}

@@ -8,6 +8,7 @@
     import { addFields, addItems, copyShape, moveEntry, removeEntry } from "../document/edits";
     import type { Edit } from "../document/edits";
     import { addFieldToTemplate, findExtraFields, updateTemplate } from "../document/extra-fields";
+    import { keepItemKind, takesPastedItem } from "../document/lock";
     import { addMissingField } from "../document/missing-fields";
     import { EMPTY_SHAPE, dropFieldSettings } from "../document/shape";
     import type { Shape } from "../document/shape";
@@ -19,6 +20,7 @@
     import type { Entry, Field, GroupValue, JsonValue, ListValue } from "../document/value";
     import AddButton from "./AddButton.svelte";
     import type { Conversion } from "./conversion";
+    import EmptyNote from "./EmptyNote.svelte";
     import { buildLabel, buildSummary } from "./entry-labels";
     import {
         findCopiesLabel,
@@ -40,7 +42,7 @@
     import type { ItemType } from "./item-type";
     import { focusFirst } from "./focus";
     import HeadingRow from "./HeadingRow.svelte";
-    import ListDefaultNote from "./ListDefaultNote.svelte";
+    import { showLockMessage } from "./lock-message";
     import { buildGroupRows, isOffered } from "./missing-rows";
     import MissingRow from "./MissingRow.svelte";
     import NameBox from "./NameBox.svelte";
@@ -70,6 +72,8 @@
         isRoot?: boolean;
         /** Whether the rows are the default values of a template. */
         isDefault: boolean;
+        /** Whether the structure is locked. Fields then stay as they are, items come and go. */
+        isLocked: boolean;
         /** Templates of the file. */
         templates: readonly Template[];
         /** Settings of the items of mixed lists, by the id of the item. */
@@ -114,6 +118,7 @@
         templateName,
         isRoot = false,
         isDefault,
+        isLocked,
         templates,
         itemShapes,
         openIds,
@@ -141,6 +146,8 @@
     // undefined for a group
     const listType = $derived(container.kind === "list" ? getItemType(container, shape, templates) : undefined);
     const isTypedList = $derived(listType !== undefined && listType !== "mixed");
+    const isFixed = $derived(isLocked && !isList);
+    const takesEntries = $derived(!isLocked || isTypedList);
     const isEntryShared = $derived(isList ? listType !== "mixed" : isShared);
     const holder = $derived({
         container,
@@ -172,6 +179,7 @@
         }
         const { id } = container;
         clipboard.openRows.set(id, {
+            takesPaste: () => takesEntries,
             paste: (index, clip) => void paste(index, clip),
             remove: (valueId) => void remove(findIndex(valueId)),
             reveal: (valueId) => shownRows.reveal(findIndex(valueId)),
@@ -191,7 +199,7 @@
     });
 
     const rootItemTypes = $derived.by(() => {
-        if (!isRoot || listType === undefined) {
+        if (!isRoot || isLocked || listType === undefined) {
             return undefined;
         }
         return buildItemTypeItems(container, shape, templates, false, (itemType) => {
@@ -229,6 +237,24 @@
         return findEntryType(entries[findIndex(value.id)]) === "null";
     }
 
+    // below an open group or list is inside it
+    function canPasteBelow(entry: Entry): boolean {
+        const { value } = entry;
+        const isInside = (value.kind === "group" || value.kind === "list") && openIds.has(value.id);
+        if (!isLocked || !isInside) {
+            return takesEntries;
+        }
+        return value.kind === "list" && getItemType(value, resolveEntryShape(holder, entry), templates) !== "mixed";
+    }
+
+    function toggleTypeMenu(id: number): void {
+        if (isLocked) {
+            showLockMessage();
+            return;
+        }
+        popups.typeMenu.toggle(id);
+    }
+
     function convert(entry: Entry, type: FieldType, itemType?: ItemType): void {
         const { value } = entry;
         onConvert({
@@ -258,6 +284,10 @@
         if (isList) {
             return; // items have no name
         }
+        if (isFixed) {
+            showLockMessage();
+            return;
+        }
         namingId = id;
         await tick();
         const box = document.getElementById(`name-${id}`);
@@ -282,6 +312,9 @@
 
     function openMissingOptions(id: number): void {
         const entry = entries[findIndex(id)];
+        if (isLocked) {
+            return;
+        }
         if (findEntryType(entry) === "choice" && resolveEntryShape(holder, entry).options === undefined) {
             onOpenSettings(id); // nothing to choose from yet
         }
@@ -332,10 +365,18 @@
     // selects the last new row, closed and with no name box, so Ctrl+V again pastes below it
     async function paste(index: number, clip: Clip): Promise<void> {
         const clips = splitClip(clip, container.kind);
+        if (isLocked && !clips.every(({ value }) => takesPasted(value))) {
+            showLockMessage();
+            await focusFirst(`row-${selectedId}`, `add-${container.id}`);
+            return;
+        }
         const keys = clips.map(({ key }) => key ?? "new_field");
         const names = container.kind === "group" ? buildNewNames(container, keys) : keys;
         const newFields = clips.map(({ value }, place): Field => ({ key: names[place], value: copyValue(value) }));
         const setSettings = (document: JastriDocument): JastriDocument => {
+            if (isLocked) {
+                return document; // settings do not change
+            }
             return newFields.reduce(
                 (edited, { value }, place) => applyClipSettings(edited, value.id, clips[place]),
                 document,
@@ -348,6 +389,10 @@
         if (!isList) {
             onFieldsSettled(ids);
         }
+    }
+
+    function takesPasted(value: JsonValue): boolean {
+        return container.kind === "list" && takesPastedItem(value, container, shape, templates);
     }
 
     // an item has no name
@@ -429,6 +474,10 @@
     }
 
     async function move(index: number, step: -1 | 1): Promise<void> {
+        if (isFixed) {
+            showLockMessage();
+            return;
+        }
         const target = index + step;
         if (target < 0 || target >= entries.length) {
             return;
@@ -444,9 +493,16 @@
     }
 
     async function remove(index: number): Promise<void> {
+        if (isFixed) {
+            showLockMessage();
+            return;
+        }
         const { id } = entries[index].value;
         const neighbor = entries.at(index + 1) ?? entries[index - 1];
-        onEdit((document) => removeEntry(document, id), buildVisit());
+        onEdit((document) => {
+            // a locked list without items could not get a type again
+            return removeEntry(isLocked ? keepItemKind(document, container.id) : document, id);
+        }, buildVisit());
         if (neighbor === undefined) {
             await focusFirst(`add-${container.id}`);
         } else {
@@ -493,7 +549,7 @@
             return;
         }
         if (value.kind === "null") {
-            await focusFirst(`add-${container.id}`);
+            await focusFirst(`add-${container.id}`, `row-${value.id}`); // no Add button in a locked group
             return;
         }
         const isFromTemplate = value.kind === "group" && newEntry?.value === value && !newEntry.isFilled;
@@ -637,7 +693,7 @@
             return;
         }
         if (isNullRow(value)) {
-            popups.typeMenu.toggle(value.id);
+            toggleTypeMenu(value.id);
             return;
         }
         void focusValue(value.id);
@@ -653,7 +709,7 @@
             return;
         }
         if (isNullRow(value)) {
-            popups.typeMenu.toggle(value.id);
+            toggleTypeMenu(value.id);
             return;
         }
         void focusValue(value.id);
@@ -670,6 +726,9 @@
             return;
         }
         const type = findEntryType(entries[findIndex(value.id)]);
+        if (!takesEntries || (isLocked && isLeavingType(type))) {
+            return;
+        }
         add(type === "null" ? "number" : type); // only a cleared number is a null with a box
     }
 
@@ -720,11 +779,12 @@
             type={findEntryType(entry)}
             typeName={findTypeName(holder, entry)}
             problem={findTypeProblem(holder, entry, shownRows.toIndex(place))}
-            updateLabel={findUpdateLabel(holder, entry)}
+            updateLabel={isLocked ? undefined : findUpdateLabel(holder, entry)}
+            {isLocked}
             isTypeMenuOpen={popups.typeMenu.isOpen(entry.value.id)}
             isMenuOpen={popups.menu.isOpen(entry.value.id)}
             onUpdateTemplate={() => extendTemplate(entry)}
-            onToggleTypeMenu={() => popups.typeMenu.toggle(entry.value.id)}
+            onToggleTypeMenu={() => toggleTypeMenu(entry.value.id)}
             onToggleMenu={() => popups.menu.toggle(entry.value.id)}
         />
     {/snippet}
@@ -752,10 +812,11 @@
                 isItem={isList}
                 isExtra={isExtraField(holder, entry)}
                 isRepeated={repeatedIds.has(entry.value.id)}
+                {isLocked}
                 hasInnerProblem={problemHolderIds.has(entry.value.id)}
                 isOpen={openIds.has(entry.value.id)}
                 isSelected={selectedId === entry.value.id}
-                nameBox={namingId === entry.value.id ? nameBox : undefined}
+                nameBox={namingId === entry.value.id && !isLocked ? nameBox : undefined}
                 actions={rowButtons}
                 onSelect={() => onSelect(entry.value.id)}
                 onToggle={() => toggle(entry.value.id)}
@@ -786,6 +847,7 @@
                         {onOpenTemplate}
                         {onFieldsSettled}
                         {isDefault}
+                        {isLocked}
                     />
                 </div>
             {/if}
@@ -809,13 +871,15 @@
                 value={entry.value}
                 isMissing={isMissing(entry)}
                 isExtra={isExtraField(holder, entry)}
+                isRepeated={repeatedIds.has(entry.value.id)}
+                {isLocked}
                 type={findEntryType(entry)}
                 shape={findBoxShape(entry)}
                 isSelected={selectedId === entry.value.id}
                 onEdit={isMissing(entry) ? (edit, visit) => fillMissing(entry, edit, visit) : onEdit}
                 onOpenSettings={() => void openEntrySettings(entry)}
                 addVisit={isList && newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
-                nameBox={isList || isMissing(entry) ? undefined : nameBox}
+                nameBox={isList || isMissing(entry) || isLocked ? undefined : nameBox}
                 actions={isMissing(entry) ? noButtons : rowButtons}
             />
         </div>
@@ -826,21 +890,24 @@
 
 {#if isDefault && isList}
     {#if entries.length === 0}
-        <ListDefaultNote listId={container.id} itemTypes={rootItemTypes} />
+        <EmptyNote containerId={container.id} text="Starts empty in a new copy" itemTypes={rootItemTypes} />
     {/if}
-{:else}
+{:else if takesEntries}
     <AddButton
         {container}
         {shape}
         {templates}
         lastTemplate={entries.length === 0 ? undefined : findEntryTemplate(holder, entries[entries.length - 1])}
         lastShape={entries.length === 0 ? EMPTY_SHAPE : resolveEntryShape(holder, entries[entries.length - 1])}
+        {isLocked}
         itemTypes={rootItemTypes}
-        onOpenTemplate={isRoot && !isDefault ? onOpenTemplate : undefined}
+        onOpenTemplate={isRoot && !isDefault && !isLocked ? onOpenTemplate : undefined}
         onAdd={add}
         onPaste={(clip) => void paste(entries.length, clip)}
         onAskForJson={clipboard.onAskForJson}
     />
+{:else if rows.length === 0}
+    <EmptyNote containerId={container.id} text={isList ? "No items" : "No fields"} />
 {/if}
 
 <RowPopups
@@ -848,6 +915,7 @@
     {entries}
     {templates}
     {isList}
+    {isLocked}
     isShared={isEntryShared}
     isAsking={isTypedList}
     getDetails={(index) => ({
@@ -856,6 +924,7 @@
         shape: resolveEntryShape(holder, entries[index]),
         isFollowing: findEntryTemplate(holder, entries[index]) !== undefined,
         linkedTemplateName: findLinkedTemplate(holder, entries[index])?.name,
+        canPaste: canPasteBelow(entries[index]),
         isExtra: isExtraField(holder, entries[index]),
         updateLabel: findUpdateLabel(holder, entries[index]),
         copiesLabel: findCopiesLabel(holder, entries[index]),

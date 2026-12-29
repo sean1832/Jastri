@@ -4,6 +4,8 @@ import type { Content } from "../document/shape-home";
 
 /** Rows of a group or list on screen, for commands that start outside them. */
 export interface OpenRows {
+    /** Tells whether anything can be pasted. False for a group and for a mixed list while the structure is locked. */
+    readonly takesPaste: () => boolean;
     /** Add a clip at a place, from 0. */
     readonly paste: (index: number, clip: Clip) => void;
     /** Remove the row of a value. */

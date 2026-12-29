@@ -13,6 +13,8 @@
         problem?: string | null;
         /** Label of the row, for screen readers. */
         rowLabel: string;
+        /** Whether the type cannot be changed. Only the icon is left then. */
+        isLocked: boolean;
         /** Whether the menu of types is open. */
         isOpen: boolean;
         /** Whether Tab stops here. For a value with no row that the arrow keys reach. */
@@ -20,22 +22,46 @@
         onclick: () => void;
     }
 
-    let { id, type, typeName, problem = null, rowLabel, isOpen, isTabStop = false, onclick }: Props = $props();
+    let {
+        id,
+        type,
+        typeName,
+        problem = null,
+        rowLabel,
+        isLocked,
+        isOpen,
+        isTabStop = false,
+        onclick,
+    }: Props = $props();
 
     const look = $derived(getFieldTypeLook(type));
     const name = $derived(typeName ?? look.label);
+    const label = $derived(`Type of ${rowLabel}, ${name}${problem === null ? "" : `. ${problem}`}`);
+    const color = $derived(problem === null ? "text-muted-foreground" : "text-destructive");
 </script>
 
-<Button
-    {id}
-    variant="ghost"
-    class={problem === null ? "text-muted-foreground size-6.5 p-0" : "text-destructive size-6.5 p-0"}
-    data-tooltip={`${problem ?? `${name}.`} Click to change the type`}
-    aria-label={`Type of ${rowLabel}, ${name}${problem === null ? "" : `. ${problem}`}`}
-    aria-haspopup="menu"
-    aria-expanded={isOpen}
-    tabindex={isTabStop ? 0 : -1}
-    {onclick}
->
-    <look.icon />
-</Button>
+{#if isLocked}
+    <span
+        {id}
+        role="img"
+        class={["grid size-6.5 place-items-center", color]}
+        data-tooltip={problem ?? name}
+        aria-label={label}
+    >
+        <look.icon class="size-4" />
+    </span>
+{:else}
+    <Button
+        {id}
+        variant="ghost"
+        class={`${color} size-6.5 p-0`}
+        data-tooltip={`${problem ?? `${name}.`} Click to change the type`}
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={isOpen}
+        tabindex={isTabStop ? 0 : -1}
+        {onclick}
+    >
+        <look.icon />
+    </Button>
+{/if}

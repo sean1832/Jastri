@@ -19,7 +19,14 @@ import { readJson, writeJson } from "./json";
 import { readSchema } from "./schema";
 import { EVERY_ITEM, findShape } from "./shape";
 import { makeMixedList } from "./shape-home";
-import { deleteTemplate, detachFromTemplate, linkCopy, makeTemplate, renameTemplate } from "./template-edits";
+import {
+    attachToTemplate,
+    deleteTemplate,
+    detachFromTemplate,
+    linkCopy,
+    makeTemplate,
+    renameTemplate,
+} from "./template-edits";
 import type { Template } from "./template";
 import { buildId, copyValue } from "./value";
 import type { JsonValue } from "./value";
@@ -168,6 +175,48 @@ test("detaches one value, which keeps a copy of the settings", () => {
     const loose = detachFromTemplate(looks, findItem(list, 0).id);
     expect(loose.schema.itemShapes.get(findItem(list, 0).id)).toEqual(template.shape);
     expect(loose.schema.itemShapes.get(findItem(list, 1).id)).toEqual({ templateKey: "Look" });
+});
+
+test("attaches a detached item again, and the list with it", () => {
+    const { document, template } = readWithTemplate('{ "looks": [{ "color": "a" }, null, { "color": "b" }] }');
+    const list = findValue(document.root, "looks");
+    const looks = retypeItems(document, list.id, template, (value) => value);
+    const first = findItem(list, 0).id;
+    const third = findItem(list, 2).id;
+
+    const loose = detachFromTemplate(detachFromTemplate(looks, first), third);
+    const half = attachToTemplate(loose, first, template);
+    expect(resolveShape(half, list.id).itemKind).toBe("mixed");
+    expect(half.schema.itemShapes.get(first)).toEqual({ templateKey: "Look" });
+
+    const whole = attachToTemplate(half, third, template);
+    expect(whole.root).toBe(document.root);
+    expect(resolveShape(whole, list.id)).toMatchObject({ itemTemplateKey: "Look" });
+    expect(whole.schema.itemShapes.size).toBe(0);
+});
+
+test("attaches a list of one type as a whole only when every item matches", () => {
+    const alike = readWithTemplate('{ "looks": [{ "color": "a" }, { "color": "b" }] }');
+    const list = findValue(alike.document.root, "looks");
+    const whole = attachToTemplate(alike.document, findItem(list, 0).id, alike.template);
+    expect(resolveShape(whole, list.id)).toMatchObject({ itemTemplateKey: "Look" });
+
+    const unlike = readWithTemplate('{ "looks": [{ "color": "a" }, { "size": 1 }] }');
+    const otherList = findValue(unlike.document.root, "looks");
+    const alone = attachToTemplate(unlike.document, findItem(otherList, 0).id, unlike.template);
+    expect(resolveShape(alone, otherList.id).itemKind).toBe("mixed");
+    expect([...alone.schema.itemShapes]).toEqual([[findItem(otherList, 0).id, { templateKey: "Look" }]]);
+});
+
+test("attaches a field again, and nothing that differs from the template", () => {
+    const { page, copy, template } = addSpecial();
+    const loose = detachFromTemplate(page, copy.id);
+    const attached = attachToTemplate(loose, copy.id, template);
+    expect(attached.root).toBe(page.root);
+    expect(attached.schema.rootShape).toEqual(page.schema.rootShape);
+
+    const extra = addField(loose, copy.id, 0, "note", { kind: "text", id: buildId(), text: "" });
+    expect(attachToTemplate(extra, copy.id, template)).toBe(extra);
 });
 
 test("does not follow a template of another kind", () => {

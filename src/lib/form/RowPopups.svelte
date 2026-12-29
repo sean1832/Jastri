@@ -3,7 +3,8 @@
     import type { Edit } from "../document/edits";
     import type { Shape } from "../document/shape";
     import type { Template } from "../document/template";
-    import { detachFromTemplate, makeTemplate } from "../document/template-edits";
+    import { attachToTemplate, detachFromTemplate, makeTemplate } from "../document/template-edits";
+    import { findMatchingTemplates } from "../document/template-match";
     import type { Entry } from "../document/value";
     import type { FieldType } from "./field-types";
     import { focusFirst } from "./focus";
@@ -92,6 +93,13 @@
     const menuDetails = $derived(menuIndex === -1 ? null : getDetails(menuIndex));
     const settingsDetails = $derived(settingsIndex === -1 ? null : getDetails(settingsIndex));
 
+    const matchingTemplates = $derived.by(() => {
+        if (menuDetails === null || menuDetails.isFollowing) {
+            return [];
+        }
+        return findMatchingTemplates(entries[menuIndex].value, templates);
+    });
+
     const typeItems = $derived.by(() => {
         if (typeMenuIndex === -1) {
             return [];
@@ -115,6 +123,12 @@
     function detach(): void {
         const { id } = entries[menuIndex].value;
         onEdit((document) => detachFromTemplate(document, id));
+        void focusFirst(`row-${id}`);
+    }
+
+    function attach(template: Template): void {
+        const { id } = entries[menuIndex].value;
+        onEdit((document) => attachToTemplate(document, id, template));
         void focusFirst(`row-${id}`);
     }
 
@@ -153,7 +167,9 @@
         onAddToTemplate={() => onAddToTemplate(entries[menuIndex])}
         onEditCopies={() => onEditCopies(entries[menuIndex].value.id)}
         onOpenTemplate={() => onOpenTemplate(entries[menuIndex])}
+        {matchingTemplates}
         onDetach={detach}
+        onAttach={attach}
         onMakeTemplate={() => popups.templateForm.open(entries[menuIndex].value.id)}
         onDuplicate={() => onDuplicate(menuIndex)}
         onMove={moveFromMenu}

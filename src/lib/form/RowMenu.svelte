@@ -4,6 +4,7 @@
     import CopyIcon from "@lucide/svelte/icons/copy";
     import CopyPlusIcon from "@lucide/svelte/icons/copy-plus";
     import LayoutTemplateIcon from "@lucide/svelte/icons/layout-template";
+    import LinkIcon from "@lucide/svelte/icons/link";
     import PencilIcon from "@lucide/svelte/icons/pencil";
     import ShapesIcon from "@lucide/svelte/icons/shapes";
     import SlidersHorizontalIcon from "@lucide/svelte/icons/sliders-horizontal";
@@ -37,6 +38,8 @@
         isAsking: boolean;
         /** Whether the value follows a template. */
         isFollowing: boolean;
+        /** Templates that the value could follow, as it has their structure. */
+        matchingTemplates: readonly Template[];
         /** Name of the template that the value or its items follow. Undefined for none. */
         linkedTemplateName?: string;
         /** Whether the template around the value does not have the field. */
@@ -57,6 +60,8 @@
         /** Add an extra field to the template around it. */
         onAddToTemplate: () => void;
         onDetach: () => void;
+        /** Receives the template to follow. */
+        onAttach: (template: Template) => void;
         /** Show the template that the value or its items follow. */
         onOpenTemplate: () => void;
         /** Edit the field in every copy of its template. */
@@ -113,6 +118,15 @@
             hint: isAsking ? "Makes a mixed list" : undefined,
             onSelect: props.onDetach,
         };
+        const attachItems = props.matchingTemplates.map((template): MenuItem => ({
+            label: template.name,
+            icon: LayoutTemplateIcon,
+            onSelect: () => props.onAttach(template),
+        }));
+        const attach: MenuItem | Submenu =
+            attachItems.length === 1
+                ? { ...attachItems[0], label: `Attach to ${attachItems[0].label}`, icon: LinkIcon }
+                : { label: "Attach to template", icon: LinkIcon, groups: [attachItems] };
         const isContainer = value.kind === "group" || value.kind === "list";
         const canMakeTemplate = isContainer && !props.isFollowing;
         const hasSettings = getFieldTypeLook(props.type).settings !== undefined;
@@ -122,6 +136,7 @@
                 changeType,
                 ...(hasSettings ? [settings] : []),
                 ...(canMakeTemplate ? [makeTemplate] : []),
+                ...(attachItems.length === 0 ? [] : [attach]),
                 ...(props.updateLabel === undefined ? [] : [update]),
                 ...(props.isExtra ? [addToTemplate] : []),
                 ...(props.copiesLabel === undefined ? [] : [editCopies]),

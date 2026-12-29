@@ -312,7 +312,7 @@
         insert(index + 1, value, newName, true, (document) => copyShape(document, entry.value.id, value.id));
     }
 
-    // selects the last new row, so the next one goes below it. A closed one, so the next one does not go into it
+    // selects the last new row, closed and with no name box, so Ctrl+V again pastes below it
     async function paste(index: number, clip: Clip): Promise<void> {
         const clips = splitClip(clip, container.kind);
         const keys = clips.map(({ key }) => key ?? "new_field");
@@ -324,10 +324,6 @@
                 document,
             );
         };
-        if (!isList && clips.length === 1 && names[0] !== clips[0].key) {
-            insert(index, newFields[0].value, names[0], true, setSettings);
-            return;
-        }
         shownRows.makeRoom(index, newFields.length);
         onEdit(buildAddition(index, newFields, setSettings), buildVisit());
         const ids = newFields.map(({ value }) => value.id);

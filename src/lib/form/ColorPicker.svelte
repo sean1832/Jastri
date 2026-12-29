@@ -134,7 +134,7 @@
             type="range"
             aria-label={name}
             aria-valuetext={valueText}
-            title={name}
+            data-tooltip={name}
             min="0"
             {max}
             {value}

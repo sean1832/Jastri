@@ -69,7 +69,7 @@
     <button
         type="button"
         class="hover:bg-accent grid w-9 cursor-pointer place-items-center"
-        title="Start screen"
+        data-tooltip="Start screen"
         aria-label="Start screen"
         aria-current={shownFile === null ? "page" : undefined}
         onclick={onShowStart}
@@ -93,7 +93,7 @@
                 "hover:bg-accent mx-1 my-0.5 grid w-7 cursor-pointer place-items-center rounded-sm [&_svg]:size-4",
                 isSidePanelOpen ? "bg-accent text-accent-foreground" : "text-muted-foreground",
             ]}
-            title={`Side panel (${SHORTCUT_KEY}+Alt+B)`}
+            data-tooltip={`Side panel (${SHORTCUT_KEY}+Alt+B)`}
             aria-label="Side panel"
             aria-pressed={isSidePanelOpen}
             onmousedown={keepFocus}
@@ -110,7 +110,7 @@
                 class={WINDOW_BUTTON_LOOK}
                 tabindex="-1"
                 onmousedown={keepFocus}
-                title="Minimise"
+                data-tooltip="Minimise"
                 aria-label="Minimise"
                 onclick={minimizeWindow}
             >
@@ -121,7 +121,7 @@
                 class={WINDOW_BUTTON_LOOK}
                 tabindex="-1"
                 onmousedown={keepFocus}
-                title={maximizeLabel}
+                data-tooltip={maximizeLabel}
                 aria-label={maximizeLabel}
                 onclick={toggleMaximizedWindow}
             >
@@ -136,7 +136,7 @@
                 class={[WINDOW_BUTTON_LOOK, "hover:bg-window-close hover:text-white"]}
                 tabindex="-1"
                 onmousedown={keepFocus}
-                title="Close"
+                data-tooltip="Close"
                 aria-label="Close window"
                 onclick={closeWindow}
             >

@@ -1,65 +1,56 @@
 <script lang="ts">
     import { Tooltip } from "bits-ui";
-    import type { Snippet } from "svelte";
     import { twMerge } from "tailwind-merge";
 
     interface Props {
         text: string;
-        /** Side of the trigger that the text is on. It goes to the opposite one when there is no room. */
+        /** Element the text is about. The text shows while the tooltip is drawn. */
+        anchor: HTMLElement;
+        /** Side of the anchor that the text is on. It goes to the opposite one when there is no room. */
         side?: "top" | "bottom" | "left" | "right";
-        /** Whether the text shows. The owner can bind it to keep the text open. */
-        isOpen?: boolean;
-        /** Whether a click on the trigger hides the text. */
-        closesOnClick?: boolean;
-        /** Runs when the user turns to something else: a press or the focus goes outside, or Escape. */
-        onDismiss?: () => void;
         /** Class of the box with the text, such as its largest width. */
         class?: string;
-        /** Element that the text is about. It must take the attributes, and focus for keyboard users. */
-        trigger: Snippet<[attributes: Record<string, unknown>]>;
+        /**
+         * Runs when the user turns to something else: a press or the focus goes outside, or Escape.
+         * The user can select the text then. Without it, presses go through the box.
+         */
+        onDismiss?: () => void;
     }
 
-    // the pointer covers a text below the trigger, so it is above by default
-    let {
-        text,
-        side = "top",
-        isOpen = $bindable(false),
-        closesOnClick = true,
-        onDismiss,
-        class: className,
-        trigger,
-    }: Props = $props();
+    // the pointer covers a text below the anchor, so it is above by default
+    let { text, anchor, side = "top", class: className, onDismiss }: Props = $props();
 
     let box = $state<HTMLElement | null>(null);
 
-    // a press in the text gives the box the focus, the user may want to select it
-    function dismissOnLeave({ relatedTarget }: FocusEvent): void {
-        if (relatedTarget instanceof Node && !box?.contains(relatedTarget)) {
+    // a press in the text gives the box the focus
+    function dismissOutside({ target }: Event): void {
+        if (target instanceof Node && !box?.contains(target) && !anchor.contains(target)) {
             onDismiss?.();
         }
     }
 </script>
 
-<Tooltip.Provider delayDuration={200} disableCloseOnTriggerClick={!closesOnClick}>
-    <Tooltip.Root bind:open={isOpen}>
-        <Tooltip.Trigger onfocusout={dismissOnLeave}>
-            {#snippet child({ props: attributes })}
-                {@render trigger(attributes)}
-            {/snippet}
-        </Tooltip.Trigger>
+<svelte:window onfocusin={dismissOutside} />
+
+<Tooltip.Provider disableHoverableContent={onDismiss === undefined}>
+    <!-- the owner alone opens and closes it -->
+    <Tooltip.Root bind:open={() => true, () => {}}>
         <Tooltip.Portal>
+            <!-- without onDismiss, Escape and a press are left to the pop-up or dialog below -->
             <Tooltip.Content
                 bind:ref={box}
+                customAnchor={anchor}
                 {side}
                 hideWhenDetached
-                onInteractOutside={() => onDismiss?.()}
+                interactOutsideBehavior={onDismiss === undefined ? "defer-otherwise-ignore" : "close"}
+                escapeKeydownBehavior={onDismiss === undefined ? "defer-otherwise-ignore" : "close"}
+                onInteractOutside={dismissOutside}
                 onEscapeKeydown={() => onDismiss?.()}
-                onfocusout={dismissOnLeave}
                 sideOffset={2}
                 arrowPadding={6}
                 collisionPadding={8}
                 class={twMerge(
-                    "bg-tooltip text-tooltip-foreground z-30 max-w-75 rounded-md px-2 py-1 text-xs wrap-anywhere whitespace-pre-line shadow-lg",
+                    "bg-tooltip text-tooltip-foreground z-60 max-w-75 rounded-md px-2 py-1 text-xs wrap-anywhere whitespace-pre-line shadow-lg",
                     className,
                 )}
             >

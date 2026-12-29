@@ -206,7 +206,7 @@
                             <span class="truncate font-semibold">{getName(copyId).label}</span>
                             <span
                                 class="text-muted-foreground min-w-6 flex-1 truncate"
-                                title={getName(copyId).location}
+                                data-tooltip={getName(copyId).location}
                             >
                                 {getName(copyId).location}
                             </span>

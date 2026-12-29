@@ -135,7 +135,7 @@
             id={boxId}
             checked={value.isTrue}
             indeterminate={isMissing}
-            title={isMissing ? "Not set" : undefined}
+            data-tooltip={isMissing ? "Not set" : undefined}
             onchange={(event) => onChange({ kind: "boolean", id: value.id, isTrue: event.currentTarget.checked })}
         />
     {:else if value.kind === "null"}

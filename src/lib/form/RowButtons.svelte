@@ -42,7 +42,7 @@
     {#if updateLabel !== undefined}
         <Button
             class="mr-1.5 max-w-50"
-            title="Add the extra fields to the template"
+            data-tooltip="Add the extra fields to the template"
             tabindex={-1}
             onclick={onUpdateTemplate}
         >
@@ -62,7 +62,7 @@
         id={`menu-${valueId}`}
         variant="ghost"
         class="text-muted-foreground size-6.5 p-0"
-        title="More actions (Ctrl+.)"
+        data-tooltip="More actions (Ctrl+.)"
         aria-label={`Actions for ${rowLabel}`}
         aria-haspopup="menu"
         aria-expanded={isMenuOpen}

@@ -87,7 +87,7 @@
             <button
                 type="button"
                 class="text-accent-foreground hover:border-input pointer-events-auto -ml-2 h-7 cursor-text truncate rounded-sm border border-transparent px-1.75 font-semibold"
-                title={label === fieldKey ? "Rename (F2)" : `Rename ${fieldKey} (F2)`}
+                data-tooltip={label === fieldKey ? "Rename (F2)" : `Rename ${fieldKey} (F2)`}
                 tabindex={-1}
                 onclick={onRename}
             >

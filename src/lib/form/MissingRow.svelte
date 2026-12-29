@@ -22,7 +22,7 @@
     <button
         type="button"
         class="hover:bg-accent focus:bg-muted absolute inset-0 cursor-pointer"
-        title={`Add ${name}`}
+        data-tooltip={`Add ${name}`}
         aria-label={`Add ${name}`}
         data-stop
         data-container={groupId}

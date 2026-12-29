@@ -147,7 +147,7 @@
         class="text-accent-foreground hover:border-input focus:bg-box aria-invalid:border-destructive col-start-1 row-start-1 border-transparent bg-transparent font-semibold text-ellipsis"
         value={shownName}
         placeholder={'""'}
-        title={field.key}
+        data-tooltip={field.key}
         aria-label={`Name of ${field.key}`}
         aria-invalid={problem !== null}
         aria-describedby={problem === null ? undefined : `${boxId}-message`}

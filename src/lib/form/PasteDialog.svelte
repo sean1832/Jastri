@@ -131,7 +131,7 @@
             {/if}
             <div class="mt-2 flex justify-end gap-2">
                 <Button onclick={onClose}>Cancel</Button>
-                <Button variant="primary" title="Add (Ctrl+Enter)" onclick={add}>Add</Button>
+                <Button variant="primary" data-tooltip="Add (Ctrl+Enter)" onclick={add}>Add</Button>
             </div>
         </Dialog.Content>
     </Dialog.Portal>

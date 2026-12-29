@@ -99,7 +99,7 @@
                         {...props}
                         variant="ghost"
                         class="text-muted-foreground size-6.5 p-0"
-                        title="Previous month"
+                        data-tooltip="Previous month"
                         aria-label="Previous month"
                     >
                         <ChevronLeftIcon />
@@ -113,7 +113,7 @@
                         {...props}
                         variant="ghost"
                         class="text-muted-foreground size-6.5 p-0"
-                        title="Next month"
+                        data-tooltip="Next month"
                         aria-label="Next month"
                     >
                         <ChevronRightIcon />

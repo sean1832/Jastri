@@ -102,6 +102,7 @@ One verb has one meaning:
 - Emphasis is `font-semibold`. `font-medium` looks like normal text in Segoe UI, the Windows font.
 - A component in `controls/` takes a `class` prop. `tailwind-merge` lets the passed class win over the default.
 - A button or list inside an input goes in the `controls` snippet of `Input`, never on top of the input.
+- A tooltip is `data-tooltip` on the element, never `title`. `HoverTooltip` shows it. It is not a name for screen readers, so an icon needs an `aria-label` too.
 - Repeated markup becomes a component. `@apply` is not used.
 - A `<style>` block is for what Tailwind says badly, such as pinned headings.
 - Every control works with the keyboard and has a name for screen readers.

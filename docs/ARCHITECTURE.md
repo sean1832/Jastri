@@ -475,6 +475,8 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 
 ## Look
 
+- One tooltip serves the whole app and follows the pointer and the Tab key. In a test, a tooltip around each of 600 buttons took 90 ms to draw, a plain attribute on each took 8 ms.
+- A tooltip stays away when its element shows the same text in full.
 - Bits UI supplies the behaviour of menus, dialogs, tooltips, drop-down lists, and the calendar: keyboard, focus, and position.
 - Tailwind supplies the style. `src/app.css` holds the theme: colours, sizes, and fonts.
 - Theme colours are named by role, with the names shadcn uses: `background`, `foreground`, `muted`, `border`, `primary`, `destructive`, `sidebar`.

@@ -11,25 +11,25 @@
 
     let { label, text }: Props = $props();
 
-    let isPointedAt = $state(false); // or reached with Tab
+    const textId = $props.id();
+
+    let mark = $state.raw<HTMLButtonElement>();
     let isPinned = $state(false); // by a click
 </script>
 
-<Tooltip
-    {text}
-    closesOnClick={false}
-    onDismiss={() => (isPinned = false)}
-    bind:isOpen={() => isPointedAt || isPinned, (isOpen) => (isPointedAt = isOpen)}
+<button
+    bind:this={mark}
+    type="button"
+    class="text-muted-foreground hover:text-foreground pointer-events-auto flex size-5 shrink-0 items-center justify-center rounded-sm"
+    data-tooltip={isPinned ? undefined : text}
+    aria-label={`Description of ${label}`}
+    aria-describedby={textId}
+    onclick={() => (isPinned = true)}
 >
-    {#snippet trigger(attributes)}
-        <button
-            {...attributes}
-            type="button"
-            class="text-muted-foreground hover:text-foreground pointer-events-auto flex size-5 shrink-0 items-center justify-center rounded-sm"
-            aria-label={`Description of ${label}`}
-            onclick={() => (isPinned = true)}
-        >
-            <CircleQuestionMarkIcon class="size-3.5" />
-        </button>
-    {/snippet}
-</Tooltip>
+    <CircleQuestionMarkIcon class="size-3.5" />
+</button>
+<span id={textId} hidden>{text}</span>
+
+{#if isPinned && mark}
+    <Tooltip {text} anchor={mark} onDismiss={() => (isPinned = false)} />
+{/if}

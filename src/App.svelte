@@ -1,5 +1,6 @@
 <script lang="ts">
     import { onMount } from "svelte";
+    import HoverTooltip from "./lib/controls/HoverTooltip.svelte";
     import QuestionDialog from "./lib/controls/QuestionDialog.svelte";
     import type { Choice, Question } from "./lib/controls/QuestionDialog.svelte";
     import Toaster from "./lib/controls/Toaster.svelte";
@@ -487,3 +488,4 @@
 
 <QuestionDialog {question} />
 <Toaster />
+<HoverTooltip />

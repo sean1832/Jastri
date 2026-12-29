@@ -5,9 +5,10 @@
     import ShapesIcon from "@lucide/svelte/icons/shapes";
     import Menu from "../controls/Menu.svelte";
     import type { MenuGroups, MenuItem, Submenu } from "../controls/MenuEntries.svelte";
+    import type { Clip } from "../document/clip";
     import type { Shape } from "../document/shape";
     import type { Template } from "../document/template";
-    import type { GroupValue, JsonValue, ListValue } from "../document/value";
+    import type { GroupValue, ListValue } from "../document/value";
     import type { FieldType } from "./field-types";
     import type { ItemType } from "./item-type";
     import type { PasteRequest } from "./row-clipboard";
@@ -30,8 +31,8 @@
         onOpenTemplate?: (key: string) => void;
         /** Receives the picked type or template, and the item type of a new list. */
         onAdd: (type: FieldType | Template, itemType?: ItemType) => void;
-        /** Receives a value that was pasted as JSON. */
-        onPaste: (value: JsonValue) => void;
+        /** Receives what was pasted as JSON. */
+        onPaste: (clip: Clip) => void;
         /** Show the box to paste JSON into. */
         onAskForJson: (request: PasteRequest) => void;
     }

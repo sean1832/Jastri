@@ -38,3 +38,11 @@ test("follows a row that moves to a hidden place", () => {
     rows.splice(199, 2, 200, 199);
     expect(shown.findShown(rows).slice(-2)).toEqual([199, 299]);
 });
+
+test("shows only some of very many new rows", () => {
+    const start = new ShownRows(() => 5000);
+    start.makeRoom(3, 4000);
+    expect(start.startCount).toBe(400);
+    start.makeRoom(5000, 4000);
+    expect(start.endCount).toBe(200);
+});

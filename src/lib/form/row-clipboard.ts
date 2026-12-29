@@ -1,12 +1,10 @@
-import { buildClip, buildPlainClip, writeClip } from "../document/clip";
+import { buildClip, readClip, writeClip } from "../document/clip";
 import type { Clip } from "../document/clip";
-import { readJson } from "../document/json";
 import type { Content } from "../document/shape-home";
-import type { JsonValue } from "../document/value";
 
 /** Rows of a group or list on screen, for commands that start outside them. */
 export interface OpenRows {
-    /** Add the value of a clip at a place, from 0. */
+    /** Add a clip at a place, from 0. */
     readonly paste: (index: number, clip: Clip) => void;
     /** Remove the row of a value. */
     readonly remove: (id: number) => void;
@@ -16,8 +14,8 @@ export interface OpenRows {
 export interface PasteRequest {
     /** Text to start with. Empty to have the user paste it. */
     readonly text: string;
-    /** Receives the value once the dialog is closed, so it can move the focus. */
-    readonly onPaste: (value: JsonValue) => void;
+    /** Receives the clip once the dialog is closed, so it can move the focus. */
+    readonly onPaste: (clip: Clip) => void;
     /** Runs once the dialog is closed without a value. */
     readonly onCancel: () => void;
 }
@@ -64,12 +62,12 @@ export function buildClipboardText(content: Content, id: number, indentation: st
  *
  * @param text - Text to paste.
  * @returns The last clip while the text is still its own, else one without a key or settings.
- * @throws JsonError for text that is not JSON.
+ * @throws JsonError for text that is neither JSON nor some fields or items of it.
  */
 export function readClipboardText(text: string): Clip {
     // Windows programs may change the line endings
     if (lastClip !== null && lastClip.text === text.replaceAll("\r\n", "\n")) {
         return lastClip.clip;
     }
-    return buildPlainClip(readJson(text).root);
+    return readClip(text);
 }

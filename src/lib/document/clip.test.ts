@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { applyClipSettings, buildClip, buildPlainClip, writeClip } from "./clip";
+import { applyClipSettings, buildClip, readClip, splitClip, writeClip } from "./clip";
 import type { Clip } from "./clip";
 import { buildDocument } from "./document";
 import type { JastriDocument } from "./document";
@@ -143,6 +143,47 @@ test("gives each item of a pasted mixed list its own settings", () => {
 
 test("changes no settings for a value from outside", () => {
     const file = readDocument('{ "a": 1 }');
-    const pasted = pasteField(file, file.root.id, "b", buildPlainClip(readJson('{ "c": [1, "x"] }').root));
+    const pasted = pasteField(file, file.root.id, "b", readClip('{ "c": [1, "x"] }'));
     expect(pasted.schema).toBe(file.schema);
+});
+
+/** What a text adds to a group or list: the keys, and the JSON of the values. */
+function split(text: string, containerKind: "group" | "list"): (string | undefined)[][] {
+    return splitClip(readClip(text), containerKind).map((clip) => [clip.key, writeClip(clip, "  ")]);
+}
+
+test("reads fields without braces, with a trailing comma and comments", () => {
+    const fields = [
+        ["port", "80"],
+        ["host", '"x"'],
+    ];
+    expect(split('"port": 80, "host": "x"', "group")).toEqual(fields);
+    expect(split('  "port": 80, // fixed\n  "host": "x", // later', "group")).toEqual(fields);
+    expect(split('"a\\"b": 1', "group")).toEqual([['a"b', "1"]]);
+});
+
+test("reads items without brackets", () => {
+    expect(split('1, "x",', "list")).toEqual([
+        [undefined, "1"],
+        [undefined, '"x"'],
+    ]);
+    expect(split('"http://x", 2', "list")).toHaveLength(2);
+});
+
+test("keeps the brackets of a piece where its parts do not fit", () => {
+    expect(split('"port": 80, "host": "x"', "list")).toEqual([[undefined, '{"port": 80, "host": "x"}']]);
+    expect(split("1, 2", "group")).toEqual([[undefined, "[1, 2]"]]);
+});
+
+test("does not split a whole value", () => {
+    expect(split('{ "port": 80, "host": "x" }', "group")).toEqual([[undefined, '{ "port": 80, "host": "x" }']]);
+    expect(split("[1, 2]", "list")).toEqual([[undefined, "[1, 2]"]]);
+    expect(split('"text"', "group")).toEqual([[undefined, '"text"']]);
+});
+
+test("tells what is wrong with the text as it was typed", () => {
+    expect(() => readClip("hello")).toThrow("Line 1 must have a value");
+    expect(() => readClip("// nothing")).toThrow("Line 1 must have a value");
+    expect(() => readClip('"port": 80,\n"host" "x"')).toThrow("Line 2");
+    expect(() => readClip('"server": {')).toThrow("Line 1");
 });

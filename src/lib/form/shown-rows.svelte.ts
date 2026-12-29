@@ -43,16 +43,19 @@ export class ShownRows {
     }
 
     /**
-     * Keep a new row and the rows around it on screen. Call it before the row is added.
+     * Keep new rows and the rows around them on screen. Of very many, only the first or the last ones show. Call it
+     * before the rows are added.
      *
-     * @param index - Index that the row gets.
+     * @param index - Index that the first row gets.
+     * @param count - Number of new rows. 1 by default.
      */
-    makeRoom(index: number): void {
+    makeRoom(index: number, count = 1): void {
+        const shownCount = Math.min(count, ROWS_STEP);
         if (index <= this.startCount) {
-            this.startCount += 1;
+            this.startCount += shownCount;
             return;
         }
-        this.endCount += 1;
+        this.endCount += shownCount;
     }
 
     /**

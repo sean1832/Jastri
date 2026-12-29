@@ -1,6 +1,6 @@
 import type { JastriDocument } from "./document";
 import { copyItemShapes, findParent, findValue } from "./edits";
-import { writeJson } from "./json";
+import { JsonError, readJson, writeJson } from "./json";
 import { EMPTY_SCHEMA } from "./schema";
 import type { Schema } from "./schema";
 import { isEmptyShape } from "./shape";
@@ -12,11 +12,16 @@ import type { Template } from "./template";
 import { copyValue } from "./value";
 import type { JsonValue } from "./value";
 
+const STARTS_WITH_KEY = /^\s*"(?:[^"\\]|\\.)*"\s*:/;
+const ENDS_IN_LINE_COMMENT = /\/\/[^\n]*$/; // or in an address, a line break does no harm there
+
 /** A value that was cut or copied, ready to paste. */
 export interface Clip {
     readonly value: JsonValue;
     /** Key of the field it was in. Undefined for an item and for the root. */
     readonly key?: string;
+    /** Whether only the fields or items of the value are to paste, as their text had no brackets around them. */
+    readonly isPiece?: boolean;
     /** The root shape holds the settings of the value. The templates are those of its file. */
     readonly schema: Schema;
 }
@@ -43,13 +48,59 @@ export function buildClip(content: Content, id: number): Clip | undefined {
 }
 
 /**
- * Clip of a value from outside Jastri.
+ * Clip of JSON from outside Jastri. It may be a piece of a file, such as `"port": 80, "host": "x"`.
  *
- * @param value - Value to paste.
+ * @param text - Text to read.
  * @returns Clip without a key or settings.
+ * @throws JsonError for text that is neither JSON nor some fields or items of it.
  */
-export function buildPlainClip(value: JsonValue): Clip {
-    return { value, schema: EMPTY_SCHEMA };
+export function readClip(text: string): Clip {
+    // a line comment would hide the closing bracket
+    const end = ENDS_IN_LINE_COMMENT.test(text) ? "\n" : "";
+    if (STARTS_WITH_KEY.test(text)) {
+        return { value: readJson(`{${text}${end}}`).root, isPiece: true, schema: EMPTY_SCHEMA };
+    }
+    try {
+        return { value: readJson(text).root, schema: EMPTY_SCHEMA };
+    } catch (error) {
+        const items = readItems(`[${text}${end}]`);
+        if (items === undefined) {
+            throw error;
+        }
+        return { value: items, isPiece: true, schema: EMPTY_SCHEMA };
+    }
+}
+
+// undefined for text that is not JSON, and for a list without items
+function readItems(text: string): JsonValue | undefined {
+    try {
+        const { root } = readJson(text);
+        return root.kind === "list" && root.items.length > 0 ? root : undefined;
+    } catch (error) {
+        if (error instanceof JsonError) {
+            return undefined;
+        }
+        throw error;
+    }
+}
+
+/**
+ * Clips to paste one after another for one clip.
+ *
+ * @param clip - Clip to split.
+ * @param containerKind - Kind of the value that they are pasted into.
+ * @returns One for each field in a group and for each item in a list. The clip alone when it is no piece, or a piece of
+ * the other kind, which then keeps its brackets.
+ */
+export function splitClip(clip: Clip, containerKind: "group" | "list"): readonly Clip[] {
+    const { value, isPiece, schema } = clip;
+    if (!isPiece || value.kind !== containerKind) {
+        return [clip];
+    }
+    if (value.kind === "group") {
+        return value.fields.map((field) => ({ value: field.value, key: field.key, schema }));
+    }
+    return value.items.map((item) => ({ value: item.value, schema }));
 }
 
 /**
@@ -73,7 +124,7 @@ export function writeClip({ value }: Clip, indentation: string): string {
  * @returns New document, or the same document without settings to give and when no value has the id.
  */
 export function applyClipSettings(document: JastriDocument, valueId: number, clip: Clip): JastriDocument {
-    const value = findValue(document.root, valueId);
+    const value = clip.schema === EMPTY_SCHEMA ? undefined : findValue(document.root, valueId);
     if (value === undefined) {
         return document;
     }

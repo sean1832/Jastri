@@ -4,7 +4,6 @@
     import Menu from "../controls/Menu.svelte";
     import QuestionDialog from "../controls/QuestionDialog.svelte";
     import type { Question } from "../controls/QuestionDialog.svelte";
-    import { buildPlainClip } from "../document/clip";
     import type { Clip } from "../document/clip";
     import { findItems, findParent, findValue, retypeValue } from "../document/edits";
     import type { Edit } from "../document/edits";
@@ -61,8 +60,8 @@
         onEditCopies: (id: number) => void;
         /** Receives the key of the template to show. */
         onOpenTemplate: (key: string) => void;
-        /** Receives the id of a value once its field got its name, or was removed. */
-        onFieldSettled: (id: number) => void;
+        /** Receives the id of a value once its field got its name, or was removed. Several for fields that were pasted at once. */
+        onFieldsSettled: (ids: readonly number[]) => void;
         /** Gives the text on the clipboard, empty without any. */
         onReadClipboard: () => Promise<string>;
     }
@@ -90,7 +89,7 @@
         onExtendTemplate,
         onEditCopies,
         onOpenTemplate,
-        onFieldSettled,
+        onFieldsSettled,
         onReadClipboard,
     }: Props = $props();
 
@@ -292,7 +291,7 @@
             }
             pasteRequest = {
                 text,
-                onPaste: (value) => rows.paste(place.index, buildPlainClip(value)),
+                onPaste: (pasted) => rows.paste(place.index, pasted),
                 onCancel: () => void focusFirst(`row-${rowId}`, `add-${place.containerId}`),
             };
             return;
@@ -428,7 +427,7 @@
                 {onExtendTemplate}
                 {onEditCopies}
                 {onOpenTemplate}
-                {onFieldSettled}
+                {onFieldsSettled}
                 isDefault={template !== undefined}
                 templateGroup={template !== undefined && root.kind === "group" ? root : undefined}
                 templateName={template?.name}

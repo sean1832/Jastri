@@ -171,7 +171,8 @@
     }
 
     // the copies keep their fields when the template changes, unless the user says otherwise
-    function settleField(valueId: number): void {
+    function settleFields(valueIds: readonly number[]): void {
+        const [valueId] = valueIds; // several are all new
         const start = visitStart;
         // an undo is no edit to ask about, and a name box that goes away still sees the document from before
         if (start === null || document !== editedDocument) {
@@ -181,7 +182,7 @@
         const oldField = findPageField(start.document, valueId);
         const newField = findPageField(document, valueId);
         if (oldField === undefined) {
-            announceFields(newField === undefined ? [] : [newField]);
+            announceFields(valueIds.flatMap((id) => findPageField(document, id) ?? []));
             return;
         }
         const oldKey = oldField.keys[oldField.keys.length - 1];
@@ -287,7 +288,7 @@
     onExtendTemplate={extendTemplate}
     onEditCopies={editCopies}
     onOpenTemplate={onShowTemplate}
-    onFieldSettled={settleField}
+    onFieldsSettled={settleFields}
     {onReadClipboard}
 />
 

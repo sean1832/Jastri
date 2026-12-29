@@ -441,7 +441,10 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - The clipboard holds plain JSON of the value, for other programs. Jastri remembers the clip, with its key and settings, and uses it while the clipboard still holds the same text.
 - A pasted field keeps its key. One that is taken or unknown gets a new name, and its box opens.
 - A clip gives its settings and template link to the new place, unless that place shares settings with other values. In another file the link goes, and the settings of the template are copied.
-- Pasted text that is not JSON opens the Paste JSON dialog, with the problem.
+- Fields without braces, such as `"port": 80, "host": "x"`, are pasted as several fields, and items without brackets as several items. It is one undo step, and the last new row is selected.
+- Fields that go into a list are pasted as one group, and items that go into a group as one list. Nothing is lost then.
+- Of several pasted fields, one whose key is taken gets a number, such as `port_2`. No name box opens.
+- Pasted text that is not JSON opens the Paste JSON dialog, with the problem. The dialog takes the same texts as Ctrl+V.
 - A primitive value or a group that becomes a list is kept as its first item.
 - A type change that loses data has a red note in the menu, and asks first. Undo brings the data back.
 - Every field and item shows the icon of its type. A click on it opens the list of types.

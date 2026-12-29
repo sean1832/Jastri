@@ -1,10 +1,10 @@
 <script lang="ts">
     import { onMount, tick } from "svelte";
     import type { SvelteSet } from "svelte/reactivity";
-    import { applyClipSettings } from "../document/clip";
+    import { applyClipSettings, splitClip } from "../document/clip";
     import type { Clip } from "../document/clip";
     import type { JastriDocument } from "../document/document";
-    import { addField, addItem, copyShape, moveEntry, removeEntry } from "../document/edits";
+    import { addFields, addItems, copyShape, moveEntry, removeEntry } from "../document/edits";
     import type { Edit } from "../document/edits";
     import { addFieldToTemplate, findExtraFields, updateTemplate } from "../document/extra-fields";
     import { addMissingField } from "../document/missing-fields";
@@ -31,7 +31,7 @@
         resolveEntryShape,
     } from "./entry-settings";
     import EntryRows from "./EntryRows.svelte"; // groups and lists nest
-    import { buildNewName } from "./field-name";
+    import { buildNewName, buildNewNames } from "./field-name";
     import { buildFirstValue, getFieldType, setFieldType } from "./field-types";
     import type { FieldType } from "./field-types";
     import { getItemType, setItemType } from "./item-type";
@@ -87,8 +87,8 @@
         onEditCopies: (id: number) => void;
         /** Receives the key of the template to show. */
         onOpenTemplate: (key: string) => void;
-        /** Receives the id of a value once its field got its name, or was removed. */
-        onFieldSettled: (id: number) => void;
+        /** Receives the id of a value once its field got its name, or was removed. Several for fields that were pasted at once. */
+        onFieldsSettled: (ids: readonly number[]) => void;
     }
 
     /** A field without its own name yet, or an item the user has not left yet. */
@@ -118,7 +118,7 @@
         onExtendTemplate,
         onEditCopies,
         onOpenTemplate,
-        onFieldSettled,
+        onFieldsSettled,
     }: Props = $props();
 
     let namingId = $state<number | null>(null); // group or list whose name is a box
@@ -273,7 +273,7 @@
     function add(type: FieldType | Template, itemType?: ItemType): void {
         if (typeof type !== "string") {
             const copy = copyValue(type.value);
-            append(copy, false, (document) => linkCopy(document, copy.id, type));
+            append(copy, (document) => linkCopy(document, copy.id, type));
             return;
         }
         const value = buildFirstValue(type);
@@ -282,7 +282,7 @@
             lastEntry !== undefined &&
             findEntryType(lastEntry) === type &&
             findEntryTemplate(holder, lastEntry) === undefined;
-        append(value, false, (document) => {
+        append(value, (document) => {
             if (itemType !== undefined) {
                 return setItemType(document, value.id, itemType);
             }
@@ -294,12 +294,12 @@
         });
     }
 
-    function append(value: JsonValue, isFilled: boolean, setSettings?: Edit): void {
+    function append(value: JsonValue, setSettings: Edit): void {
         if (value.kind === "group" || value.kind === "list") {
             openIds.add(value.id);
         }
         const newName = container.kind === "group" ? buildNewName(container) : "";
-        insert(entries.length, value, newName, isFilled, setSettings);
+        insert(entries.length, value, newName, false, setSettings);
     }
 
     function duplicate(index: number): void {
@@ -312,35 +312,46 @@
         insert(index + 1, value, newName, true, (document) => copyShape(document, entry.value.id, value.id));
     }
 
-    // selects the new row, so the next one goes below it. A closed one, so the next one does not go into it
+    // selects the last new row, so the next one goes below it. A closed one, so the next one does not go into it
     async function paste(index: number, clip: Clip): Promise<void> {
-        const value = copyValue(clip.value);
-        const name = container.kind === "group" ? buildNewName(container, clip.key) : "";
-        const setSettings = (document: JastriDocument): JastriDocument => applyClipSettings(document, value.id, clip);
-        if (!isList && name !== clip.key) {
-            insert(index, value, name, true, setSettings);
+        const clips = splitClip(clip, container.kind);
+        const keys = clips.map(({ key }) => key ?? "new_field");
+        const names = container.kind === "group" ? buildNewNames(container, keys) : keys;
+        const newFields = clips.map(({ value }, place): Field => ({ key: names[place], value: copyValue(value) }));
+        const setSettings = (document: JastriDocument): JastriDocument => {
+            return newFields.reduce(
+                (edited, { value }, place) => applyClipSettings(edited, value.id, clips[place]),
+                document,
+            );
+        };
+        if (!isList && clips.length === 1 && names[0] !== clips[0].key) {
+            insert(index, newFields[0].value, names[0], true, setSettings);
             return;
         }
-        shownRows.makeRoom(index);
-        onEdit(buildAddition(index, value, name, setSettings), buildVisit());
-        await focusFirst(`row-${value.id}`);
+        shownRows.makeRoom(index, newFields.length);
+        onEdit(buildAddition(index, newFields, setSettings), buildVisit());
+        const ids = newFields.map(({ value }) => value.id);
+        await focusFirst(`row-${ids.at(-1)}`, `row-${ids[0]}`); // not all of very many show
         if (!isList) {
-            onFieldSettled(value.id);
+            onFieldsSettled(ids);
         }
     }
 
     // an item has no name
-    function buildAddition(index: number, value: JsonValue, name: string, setSettings?: Edit): Edit {
+    function buildAddition(index: number, newFields: readonly Field[], setSettings: Edit): Edit {
         const { id } = container;
         return (document) => {
-            const added = isList ? addItem(document, id, index, value) : addField(document, id, index, name, value);
-            return setSettings?.(added) ?? added;
+            if (!isList) {
+                return setSettings(addFields(document, id, index, newFields));
+            }
+            const values = newFields.map(({ value }) => value);
+            return setSettings(addItems(document, id, index, values));
         };
     }
 
-    function insert(index: number, value: JsonValue, name: string, isFilled: boolean, setSettings?: Edit): void {
+    function insert(index: number, value: JsonValue, name: string, isFilled: boolean, setSettings: Edit): void {
         const visit = buildVisit();
-        const addition = buildAddition(index, value, name, setSettings);
+        const addition = buildAddition(index, [{ key: name, value }], setSettings);
         shownRows.makeRoom(index);
         onEdit((document) => {
             newEntry = { value, isFilled, visit, documentBefore: document };
@@ -429,7 +440,7 @@
             await focusFirst(`row-${neighbor.value.id}`);
         }
         if (!isList) {
-            onFieldSettled(id);
+            onFieldsSettled([id]);
         }
     }
 
@@ -483,7 +494,7 @@
     function endNaming(id: number): void {
         namingId = null;
         newEntry = null;
-        onFieldSettled(id);
+        onFieldsSettled([id]);
     }
 
     function endNewItem(event: FocusEvent, id: number): void {
@@ -748,7 +759,7 @@
                         {onExtendTemplate}
                         {onEditCopies}
                         {onOpenTemplate}
-                        {onFieldSettled}
+                        {onFieldsSettled}
                         {isDefault}
                     />
                 </div>
@@ -803,7 +814,7 @@
         itemTypes={rootItemTypes}
         onOpenTemplate={isRoot && !isDefault ? onOpenTemplate : undefined}
         onAdd={add}
-        onPaste={(value) => append(value, true)}
+        onPaste={(clip) => void paste(entries.length, clip)}
         onAskForJson={clipboard.onAskForJson}
     />
 {/if}

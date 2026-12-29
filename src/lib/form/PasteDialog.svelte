@@ -2,9 +2,9 @@
     import { Dialog } from "bits-ui";
     import Button from "../controls/Button.svelte";
     import Textarea from "../controls/Textarea.svelte";
-    import { JsonError, readJson } from "../document/json";
-    import { copyValue } from "../document/value";
-    import type { JsonValue } from "../document/value";
+    import type { Clip } from "../document/clip";
+    import { JsonError } from "../document/json";
+    import { readClipboardText } from "./row-clipboard";
     import type { PasteRequest } from "./row-clipboard";
 
     interface Props {
@@ -17,7 +17,7 @@
 
     let text = $state("");
     let problem = $state("");
-    let pasted: JsonValue | null = null;
+    let pasted: Clip | null = null;
     let openRequest: PasteRequest | null = null; // the closing dialog has none any more
 
     function update(typed: string): void {
@@ -27,7 +27,7 @@
 
     function read(): void {
         try {
-            pasted = copyValue(readJson(text).root); // takes the layout of this file
+            pasted = readClipboardText(text);
         } catch (error) {
             if (!(error instanceof JsonError)) {
                 throw error;
@@ -62,17 +62,17 @@
 
     function finish(event: Event): void {
         event.preventDefault();
-        const value = pasted;
+        const clip = pasted;
         const closedRequest = openRequest;
         pasted = null;
         openRequest = null;
         text = "";
         problem = "";
-        if (value === null) {
+        if (clip === null) {
             closedRequest?.onCancel();
             return;
         }
-        closedRequest?.onPaste(value);
+        closedRequest?.onPaste(clip);
     }
 
     function keepForTitleBar(event: PointerEvent): void {

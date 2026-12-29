@@ -56,9 +56,9 @@ function addProblems(
     const containerIds = [...outerIds, container.id];
 
     if (container.kind === "list") {
-        for (const [index, item] of container.items.entries()) {
+        for (const item of container.items) {
             const { value } = item;
-            const label = `Item ${index + 1}`;
+            const label = "Item"; // its path has the number
             const itemHome = findHome(item);
             const problem =
                 checkItemKind(value, containerShape, schema.templates, label) ??

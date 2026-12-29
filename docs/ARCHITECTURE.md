@@ -348,7 +348,7 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 - `checkValue` serves both the box and the list of problems, so the two never disagree.
 - A blank field is a problem only when it is required. `false`, 0, and an empty group or list are not blank.
 - The default values of a template are not in the data, so the list leaves them out. A required field may be blank there.
-- A problem names its field by key and shows the path to it. Choosing it opens the field.
+- A problem names its field by key and shows the path to its group, such as `menu > dishes[4]`. Items are counted from 0 there, as in code. Choosing it opens the field.
 
 ## Growth points
 
@@ -462,6 +462,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - The problems panel below the form lists every problem of the data. Choosing one goes to it, and the panel stays open. A template on screen makes way for the data.
 - The count in the title bar and Ctrl+Shift+M open and close the problems panel, as in VS Code. It starts closed. The count hides when there is no problem.
 - The up and down arrows move through the list, Enter goes to the problem, and Escape goes back to the form. It draws the first 200 problems, until the user asks for more.
+- Each line starts with its number in the list. A right-click offers to copy the message, alone or with its path. Ctrl+C copies the message.
 - A click anywhere in a row selects it. The row stays selected and takes the row shortcuts until another row or an Add button is.
 - The up and down arrows move the selection through the rows and Add buttons on screen. Enter or Space opens or closes a group or list, and goes into the box of a primitive value.
 - On a selected row, left goes to the name and right to the content. Escape leaves either box for the row.

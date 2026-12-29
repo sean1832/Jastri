@@ -80,7 +80,7 @@
         readonly onChange: () => void;
     }
 
-    const OWN_KEYS = "[role=menu], [role=dialog], [role=alertdialog], aside"; // these keep their keys and clipboard
+    const OWN_KEYS = "[role=menu], [role=dialog], [role=alertdialog], aside, #problems"; // these keep their keys and clipboard
     const ROW_KEYS = ["Enter", " ", "ArrowLeft", "ArrowRight", "Delete"];
 
     let {

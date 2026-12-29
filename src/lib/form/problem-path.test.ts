@@ -1,40 +1,39 @@
 import { expect, test } from "vitest";
 import { buildDocument } from "../document/document";
-import { findProblems } from "../document/problems";
 import { readJson } from "../document/json";
-import { resolveSavedSchema } from "../document/saved-schema";
-import { readSchema } from "../document/schema";
+import { findProblems } from "../document/problems";
+import type { Shape } from "../document/shape";
 import { buildProblemPath } from "./problem-path";
 
-const REQUIRED_PRICE = { properties: { price: { type: "number" } }, required: ["price"] };
+const PRICE_GROUP: Shape = { fields: new Map([["price", { isRequired: true, maximum: "50" }]]) };
+const PRICE_LIST: Shape = { itemKind: "group", items: PRICE_GROUP };
 
-/** Message and path of each problem in a file. */
-function findPaths(json: string, sidecar: object): string[] {
-    const file = readJson(json);
-    const { schema } = resolveSavedSchema(file.root, readSchema(JSON.stringify(sidecar)));
-    const content = buildDocument(file, schema);
-    return findProblems(content).map(({ message, containerIds }) => {
-        return `${message} ${buildProblemPath(content, containerIds)}`.trim();
-    });
+/** Path of each problem in a file. */
+function findPaths(json: string, rootShape: Shape): string[] {
+    const document = buildDocument(readJson(json));
+    const problems = findProblems({ ...document, schema: { ...document.schema, rootShape } });
+    return problems.map((problem) => buildProblemPath(document.root, problem));
 }
 
-test("names the groups and lists around a problem as their rows do", () => {
-    const sidecar = { properties: { menu: { properties: { dishes: { items: REQUIRED_PRICE } } } } };
-    const json = '{"menu": {"dishes": [{"name": "Pie"}, {"price": 2}, {"size": 3}]}}';
-    expect(findPaths(json, sidecar)).toEqual([
-        "price must be filled in. menu > dishes > Pie",
-        "price must be filled in. menu > dishes > Item 3",
+test("counts the items around a field from 0", () => {
+    const menuShape: Shape = { fields: new Map([["dishes", PRICE_LIST]]) };
+    const json = '{"menu": {"dishes": [{"price": 80}, {"price": 2}, {"name": "Pie"}]}}';
+    expect(findPaths(json, { fields: new Map([["menu", menuShape]]) })).toEqual([
+        "menu > dishes[0]",
+        "menu > dishes[2]",
     ]);
 });
 
-test("calls an item without a name after its template", () => {
-    const sidecar = {
-        properties: { dishes: { items: { $ref: "#/$defs/Dish" } } },
-        $defs: { Dish: { title: "Dish", default: { price: 0 }, ...REQUIRED_PRICE } },
-    };
-    expect(findPaths('{"dishes": [{}]}', sidecar)).toEqual(["price must be filled in. dishes > Dish 1"]);
+test("ends with the item that has the problem itself", () => {
+    expect(findPaths('[{ "price": 1 }, 7]', PRICE_LIST)).toEqual(["[1]"]);
+    expect(findPaths("[[1], [2, 60]]", { items: { items: { maximum: "50" } } })).toEqual(["[1][1]"]);
 });
 
-test("has no path for a problem at the top of the file", () => {
-    expect(findPaths("{}", REQUIRED_PRICE)).toEqual(["price must be filled in."]);
+test("shows a group with an empty key", () => {
+    expect(findPaths('{"": {}}', { fields: new Map([["", PRICE_GROUP]]) })).toEqual(['""']);
+});
+
+test("is empty for a field at the top of the file and for the root", () => {
+    expect(findPaths('{"price": 80}', PRICE_GROUP)).toEqual([""]);
+    expect(findPaths("80", { maximum: "50" })).toEqual([""]);
 });

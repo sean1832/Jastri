@@ -66,7 +66,7 @@ test("finds the problems of a template in every copy, in file order", () => {
         ["special > price", "price must be 1 or more."],
         ["special > name?", "name must be filled in."],
         ["dishes > 1 > name", "name must be filled in."],
-        ["dishes > 2", "Item 3 must be a group."],
+        ["dishes > 2", "Item must be a group."],
     ]);
 });
 
@@ -95,7 +95,7 @@ test("finds the problem of an item with settings of its own", () => {
     const ids = root.kind === "list" ? root.items.map(({ value }) => value.id) : [];
     const itemShapes = new Map(ids.map((id) => [id, { textType: "color" } satisfies Shape]));
     expect(findMessages({ ...document, schema: { ...schema, itemShapes } })).toEqual([
-        "Item 1 must be a hex or RGB colour, such as #3994bc or rgb(57, 148, 188).",
+        "Item must be a hex or RGB colour, such as #3994bc or rgb(57, 148, 188).",
     ]);
 });
 

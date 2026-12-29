@@ -2,6 +2,7 @@
 
 mod encoding;
 mod text_file;
+mod window_start;
 
 use std::path::PathBuf;
 
@@ -43,6 +44,10 @@ pub fn run() {
             write_text_file,
             read_stamp
         ])
+        .setup(|app| {
+            window_start::show(app)?;
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

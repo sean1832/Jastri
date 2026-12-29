@@ -28,6 +28,7 @@
         setItemType,
     } from "./item-type";
     import type { ItemType } from "./item-type";
+    import { showLockMessage } from "./lock-message";
     import { findPlaceAtEnd, findPlaceBelow } from "./paste-place";
     import type { PastePlace } from "./paste-place";
     import PasteDialog from "./PasteDialog.svelte";
@@ -101,7 +102,7 @@
         onReadClipboard,
     }: Props = $props();
 
-    const { rootShape, templates, itemShapes } = $derived(schema);
+    const { rootShape, templates, itemShapes, isLocked } = $derived(schema);
 
     let form: HTMLElement;
     let question = $state.raw<Question | null>(null);
@@ -268,6 +269,10 @@
         typeMenuAnchor = typeMenuAnchor === null ? document.getElementById(`type-${root.id}`) : null;
     }
 
+    function isFixedField(id: number): boolean {
+        return isLocked && findParent(root, id)?.kind === "group";
+    }
+
     async function copyRow(id: number, command: "cut" | "copy" | "copyValue"): Promise<void> {
         const text = buildClipboardText({ root, schema }, id, indentation, command === "copyValue") ?? "";
         try {
@@ -303,6 +308,10 @@
         if (place === undefined || rows === undefined) {
             return; // the root is a primitive value
         }
+        if (!rows.takesPaste()) {
+            showLockMessage();
+            return;
+        }
         if (text.trim() === "") {
             toast("The clipboard holds no text.");
             return;
@@ -333,6 +342,11 @@
     function runCopy(event: ClipboardEvent): void {
         const isTextSelected = window.getSelection()?.isCollapsed === false;
         if (selectedId === null || isTextSelected || !isForRows(event)) {
+            return;
+        }
+        if (event.type === "cut" && isFixedField(selectedId)) {
+            event.preventDefault();
+            showLockMessage();
             return;
         }
         const text = buildClipboardText({ root, schema }, selectedId, indentation);
@@ -441,6 +455,7 @@
                 shape={rootShape}
                 isShared={false}
                 isRoot
+                {isLocked}
                 {templates}
                 {itemShapes}
                 {openIds}
@@ -466,6 +481,7 @@
                 id={`type-${root.id}`}
                 type={getFieldType(root, rootShape)}
                 rowLabel="Value"
+                {isLocked}
                 isOpen={typeMenuAnchor !== null}
                 isTabStop
                 onclick={toggleTypeMenu}
@@ -478,6 +494,7 @@
             type={getFieldType(root, rootShape)}
             shape={rootShape}
             isSelected={false}
+            {isLocked}
             {onEdit}
             onOpenSettings={() => onOpenSettings(root.id)}
             actions={typeButton}

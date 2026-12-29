@@ -1,4 +1,6 @@
 <script lang="ts">
+    import LockIcon from "@lucide/svelte/icons/lock";
+    import LockOpenIcon from "@lucide/svelte/icons/lock-open";
     import type { OpenFile } from "./open-file.svelte";
     import { findFolderHint } from "./path-parts";
     import Tab from "./Tab.svelte";
@@ -11,9 +13,12 @@
         onShow: (file: OpenFile) => void;
         /** Close a tab. Not yet confirmed when the file is unsaved. */
         onClose: (file: OpenFile) => void;
+        onToggleLock: (file: OpenFile) => void;
     }
 
-    let { files, shownFile, onShow, onClose }: Props = $props();
+    let { files, shownFile, onShow, onClose, onToggleLock }: Props = $props();
+
+    const lockLabel = $derived(shownFile?.isLocked ? "Unlock structure" : "Lock structure");
 
     function findHint(file: OpenFile): string {
         if (file.place === null) {
@@ -48,4 +53,26 @@
             />
         {/each}
     </nav>
+    <!-- buttons for the file on screen, as the editor actions of VS Code. A press leaves the focus in the form -->
+    {#if shownFile !== null}
+        <div class="flex shrink-0 items-center px-1.5">
+            <button
+                type="button"
+                class={[
+                    "hover:bg-accent grid size-7 cursor-pointer place-items-center rounded-sm [&_svg]:size-4",
+                    shownFile.isLocked ? "bg-accent text-accent-foreground" : "text-muted-foreground",
+                ]}
+                data-tooltip={lockLabel}
+                aria-label={lockLabel}
+                onmousedown={(event) => event.preventDefault()}
+                onclick={() => onToggleLock(shownFile)}
+            >
+                {#if shownFile.isLocked}
+                    <LockIcon />
+                {:else}
+                    <LockOpenIcon />
+                {/if}
+            </button>
+        </div>
+    {/if}
 </div>

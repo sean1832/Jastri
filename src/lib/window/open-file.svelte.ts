@@ -141,6 +141,11 @@ export class OpenFile {
         return this.history.future.length > 0;
     }
 
+    /** Whether keys, types, settings, and templates are kept from changes. */
+    get isLocked(): boolean {
+        return this.document.schema.isLocked;
+    }
+
     /** Whether a save has anything to write. */
     get canSave(): boolean {
         return this.place === null || this.isUnsaved || this.outsideChange !== null;
@@ -175,12 +180,13 @@ export class OpenFile {
     }
 
     /**
-     * Show a template or the data, as the user left it. Does nothing when it is on screen already.
+     * Show a template or the data, as the user left it. Does nothing when it is on screen already, and for a template
+     * while the structure is locked.
      *
      * @param key - Key of the template. Null for the data.
      */
     showTemplate(key: string | null): void {
-        if (key === this.templateKey) {
+        if (key === this.templateKey || (this.isLocked && key !== null)) {
             return;
         }
         this.pageViews.set(this.templateKey, { selectedId: this.selectedId, scrollTop: this.scrollTop });
@@ -315,8 +321,9 @@ export class OpenFile {
 
     private setHistory(history: History<JastriDocument>): void {
         this.history = history;
-        if (this.document.schema.templates.every(({ key }) => key !== this.templateKey)) {
-            this.showTemplate(null); // the template on screen is gone
+        const isGone = this.document.schema.templates.every(({ key }) => key !== this.templateKey);
+        if (isGone || this.isLocked) {
+            this.showTemplate(null); // a page of a template is only for changing it
         }
     }
 

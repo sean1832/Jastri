@@ -77,7 +77,7 @@ interface Schema {
   readonly rootShape: Shape;
   readonly templates: readonly Template[];
   readonly itemShapes: ReadonlyMap<number, Shape>;  // items of mixed lists, by id
-  readonly isLocked: boolean;      // not built yet
+  readonly isLocked: boolean;
 }
 ```
 
@@ -338,6 +338,18 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 - A kept keyword belongs to its shape, so it follows a rename and goes when the field is removed.
 - An `x-input` that Jastri does not know, such as one from a newer version, is kept until the user picks a text type or a slider.
 - The lock prevents mistakes. It is not security.
+- A button at the right end of the tab bar turns the lock on and off, as one undo step. Buttons that act on the file on screen go there, as the editor actions of VS Code. A locked file has a lock icon in its tab.
+- The lock is a setting like any other, so a locked file gets a sidecar.
+- The lock fixes fields. Values stay free, and so do the items of a list.
+- A locked group takes the missing fields of its template, as they belong to its structure.
+- A locked list takes new and pasted items of its item type. A mixed list takes none, but its items can be duplicated, moved, and removed.
+- No new group is offered in a list of groups without a template, as it could not get any fields.
+- A locked list keeps its item type in its settings when an item is removed. Without items it would become a mixed list.
+- A locked number cannot be cleared to `null` where its settings do not say that it is a number. The old number comes back.
+- The side panel shows the name, type, and description of a field in a locked file, without boxes.
+- A template cannot be opened while the file is locked, as its page is only for changing it. A page on screen makes way for the data.
+- What the lock stops is hidden from the form. A shortcut that it stops shows a short message.
+- `document/lock.ts` holds the rules for lists.
 
 ## Checks
 

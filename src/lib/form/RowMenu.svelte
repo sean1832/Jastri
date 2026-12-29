@@ -37,6 +37,10 @@
         /** Templates of the file. */
         templates: readonly Template[];
         isItem: boolean;
+        /** Whether the structure is locked. Fields then stay as they are, items come and go. */
+        isLocked: boolean;
+        /** Whether something can be pasted below the row. */
+        canPaste: boolean;
         /** Whether other values share its settings, as in a list of one type. */
         isShared: boolean;
         /** Whether the user is asked how far a change of type goes, as for an item of a list of one type. */
@@ -147,25 +151,46 @@
         const isContainer = value.kind === "group" || value.kind === "list";
         const canMakeTemplate = isContainer && !props.isFollowing;
         const hasSettings = !props.isItem || getFieldTypeLook(props.type).settings !== undefined;
-        return [
+        const copyItems = props.copiesLabel === undefined ? [] : [editCopies];
+        const structureItems = [
+            ...(props.isItem ? [] : [rename]),
+            changeType,
+            ...(hasSettings ? [settings] : []),
+            ...(canMakeTemplate ? [makeTemplate] : []),
+            ...(attachItems.length === 0 ? [] : [attach]),
+            ...(props.updateLabel === undefined ? [] : [update]),
+            ...(props.isExtra ? [addToTemplate] : []),
+            ...copyItems,
+            ...(props.linkedTemplateName === undefined ? [] : [openTemplate]),
+            ...(props.isFollowing ? [detach] : []),
+        ];
+        const cut: MenuItem = {
+            label: "Cut",
+            icon: ScissorsIcon,
+            hint: `${SHORTCUT_KEY}+X`,
+            onSelect: props.onCut,
+        };
+        const paste: MenuItem = {
+            label: "Paste",
+            icon: ClipboardPasteIcon,
+            hint: `${SHORTCUT_KEY}+V`,
+            onSelect: props.onPaste,
+        };
+        const isFixed = props.isLocked && !props.isItem;
+        const firstGroups = [
+            props.isLocked ? copyItems : structureItems,
             [
-                ...(props.isItem ? [] : [rename]),
-                changeType,
-                ...(hasSettings ? [settings] : []),
-                ...(canMakeTemplate ? [makeTemplate] : []),
-                ...(attachItems.length === 0 ? [] : [attach]),
-                ...(props.updateLabel === undefined ? [] : [update]),
-                ...(props.isExtra ? [addToTemplate] : []),
-                ...(props.copiesLabel === undefined ? [] : [editCopies]),
-                ...(props.linkedTemplateName === undefined ? [] : [openTemplate]),
-                ...(props.isFollowing ? [detach] : []),
-            ],
-            [
-                { label: "Cut", icon: ScissorsIcon, hint: `${SHORTCUT_KEY}+X`, onSelect: props.onCut },
+                ...(isFixed ? [] : [cut]),
                 { label: "Copy", icon: CopyIcon, hint: `${SHORTCUT_KEY}+C`, onSelect: props.onCopy },
                 ...(props.isItem ? [] : [copyValue]),
-                { label: "Paste", icon: ClipboardPasteIcon, hint: `${SHORTCUT_KEY}+V`, onSelect: props.onPaste },
+                ...(props.canPaste ? [paste] : []),
             ],
+        ].filter((entries) => entries.length > 0);
+        if (isFixed) {
+            return firstGroups;
+        }
+        return [
+            ...firstGroups,
             [
                 { label: "Duplicate", icon: FilesIcon, onSelect: props.onDuplicate },
                 {

@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import type { FileErrorKind, Stamp, TextFile } from "../disk/text-file";
 import { changeSettings, replaceValue } from "../document/edits";
 import { JsonError, readJson, writeJson } from "../document/json";
+import { toggleLock } from "../document/lock";
 import { readSchema, writeSchema } from "../document/schema";
 import { findShape } from "../document/shape";
 import type { TextType } from "../document/shape";
@@ -286,6 +287,22 @@ test("writes a new sidecar and leaves unchanged data alone", async () => {
     expect(disk.sidecarText).toBe(DATE_SCHEMA);
     expect(file.isUnsaved).toBe(false);
     expect(findOpenedType(await readOpenFile(PATH))).toBe("dateTime");
+});
+
+test("keeps a lock in the sidecar, and takes it back with one undo", async () => {
+    const disk = new PretendDisk('{"opened": "2026-12-28"}');
+    const file = await readOpenFile(PATH);
+    file.edit(toggleLock(file.document));
+    expect([file.isLocked, file.isUnsaved]).toEqual([true, true]);
+
+    await file.save();
+    await file.saveSidecar();
+
+    expect(disk.sidecarText).toContain('"x-locked": true');
+    expect(disk.writeCount).toBe(0);
+    expect((await readOpenFile(PATH)).isLocked).toBe(true);
+    file.undo();
+    expect([file.isLocked, file.isUnsaved]).toEqual([false, true]);
 });
 
 test("keeps a template in the sidecar", async () => {
@@ -743,4 +760,21 @@ test("goes back to the data when the template on screen is gone", () => {
     file.showTemplate(key);
     file.undo();
     expect([file.templateKey, file.document.schema.templates.length]).toEqual([null, 0]);
+});
+
+test("leaves the page of a template when the file is locked, and opens none", () => {
+    const file = buildFileWithTemplate();
+    file.showTemplate("Dish");
+    expect(file.templateKey).toBe("Dish");
+
+    file.edit(toggleLock(file.document));
+    expect(file.templateKey).toBeNull();
+    file.showTemplate("Dish");
+    expect(file.templateKey).toBeNull();
+
+    file.undo();
+    file.showTemplate("Dish");
+    expect(file.templateKey).toBe("Dish");
+    file.redo();
+    expect(file.templateKey).toBeNull();
 });

@@ -6,6 +6,8 @@ import type { FieldSettings, Shape } from "../document/shape";
 import { findItemTemplate, findOwnTemplate, resolveItemShape } from "../document/template";
 import type { Template } from "../document/template";
 import type { Entry, GroupValue, ListValue } from "../document/value";
+import { getFieldType } from "./field-types";
+import type { FieldType } from "./field-types";
 import { buildListName, getItemType } from "./item-type";
 import type { ItemType } from "./item-type";
 
@@ -38,6 +40,31 @@ export interface EntryHolder {
 export function resolveEntryShape(holder: EntryHolder, entry: Entry): Shape {
     const ownShape = getOwnShape(holder, entry);
     return findOwnTemplate(holder.templates, ownShape, entry.value)?.shape ?? ownShape;
+}
+
+/**
+ * Field type of the value in an entry.
+ *
+ * @param holder - Group or list that holds the entry.
+ * @param entry - Entry to look at.
+ * @returns Type, number for a cleared number with a limit.
+ */
+export function findEntryType(holder: EntryHolder, entry: Entry): FieldType {
+    return getFieldType(entry.value, resolveEntryShape(holder, entry));
+}
+
+/**
+ * Whether an item of some type makes a list of one type mixed.
+ *
+ * @param holder - Group or list to look at.
+ * @param type - Type of the item.
+ * @returns False for the item type of the list and for null. Always false for a group and for a mixed list.
+ */
+export function isOtherItemType({ listType, itemTemplate }: EntryHolder, type: FieldType): boolean {
+    if (listType === undefined || listType === "mixed" || type === "null") {
+        return false;
+    }
+    return type !== (itemTemplate?.value.kind ?? listType);
 }
 
 /**

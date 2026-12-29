@@ -2,6 +2,7 @@ import BracketsIcon from "@lucide/svelte/icons/brackets";
 import LayoutTemplateIcon from "@lucide/svelte/icons/layout-template";
 import ShapesIcon from "@lucide/svelte/icons/shapes";
 import type { MenuGroups, MenuItem, Submenu } from "../controls/MenuEntries.svelte";
+import { canStartItem } from "../document/lock";
 import type { Shape } from "../document/shape";
 import type { Template } from "../document/template";
 import type { GroupValue, JsonValue, ListValue } from "../document/value";
@@ -149,6 +150,32 @@ export function buildAddItems(
     const isLast = ({ label }: TypeEntry): boolean => label === lastItem.label;
     const lastEntries = entries.filter(isLast).map((entry) => ({ ...entry, hint: lastItem.hint }));
     return dropEmptyGroups([lastEntries, entries.filter((entry) => !isLast(entry)), templateItems]);
+}
+
+/**
+ * Menu entries that add a value while the structure is locked.
+ *
+ * @param container - Group or list to add to.
+ * @param shape - Settings of the group or list.
+ * @param templates - Templates of the file.
+ * @param onAdd - Receives the item type of the list.
+ * @returns One entry for the item type of the list. None where a new item could not be filled in, and for a group.
+ */
+export function buildLockedAddItems(
+    container: GroupValue | ListValue,
+    shape: Shape,
+    templates: readonly Template[],
+    onAdd: (type: FieldType | Template) => void,
+): MenuGroups {
+    if (container.kind === "group" || !canStartItem(container, shape, templates)) {
+        return [];
+    }
+    const itemType = getItemType(container, shape, templates);
+    if (itemType === "mixed") {
+        return [];
+    }
+    const { label, icon } = typeof itemType === "string" ? getFieldTypeLook(itemType) : getTemplateLook(itemType);
+    return [[{ label, icon, onSelect: () => onAdd(itemType) }]];
 }
 
 /** Name and icon of a type in a menu. */

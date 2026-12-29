@@ -25,6 +25,8 @@
         readonly isFollowing: boolean;
         /** Name of the template that the value or its items follow. Undefined for none. */
         readonly linkedTemplateName?: string;
+        /** Whether something can be pasted below the row. */
+        readonly canPaste: boolean;
         /** Whether the template around the value does not have the field. */
         readonly isExtra: boolean;
         /** Name of the menu entry that adds the extra fields to the template. Undefined without any. */
@@ -42,6 +44,8 @@
         templates: readonly Template[];
         /** Whether the rows are items of a list. */
         isList: boolean;
+        /** Whether the structure is locked. */
+        isLocked: boolean;
         /** Whether other values share the settings of a row, as in a list of one type. */
         isShared: boolean;
         /** Whether the user is asked how far a change of type goes, as in a list of one type. */
@@ -76,6 +80,7 @@
         entries,
         templates,
         isList,
+        isLocked,
         isShared,
         isAsking,
         getDetails,
@@ -160,6 +165,8 @@
         shape={menuDetails.shape}
         {templates}
         isItem={isList}
+        {isLocked}
+        canPaste={menuDetails.canPaste}
         {isShared}
         {isAsking}
         isFollowing={menuDetails.isFollowing}

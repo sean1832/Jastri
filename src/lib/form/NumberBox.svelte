@@ -12,6 +12,8 @@
         text: string;
         /** Text in a cleared box. */
         placeholder?: string;
+        /** Whether an empty box is an answer. Otherwise the number comes back once the box is left. */
+        canClear?: boolean;
         /** What is wrong with the number. Null when nothing is. */
         problem?: string | null;
         /** Closest number without the problem. The message then offers it. */
@@ -33,6 +35,7 @@
         label,
         text,
         placeholder = "Empty",
+        canClear = true,
         problem = null,
         nearestNumber,
         class: className,
@@ -62,7 +65,7 @@
 
     function update(typed: string): void {
         const trimmed = typed.trim(); // pasted spaces
-        if (trimmed === "" || isNumberText(trimmed)) {
+        if ((trimmed === "" && canClear) || isNumberText(trimmed)) {
             draft = null;
             onInput(trimmed);
             return;

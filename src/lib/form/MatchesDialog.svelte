@@ -1,5 +1,7 @@
 <script lang="ts">
+    import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
     import { Dialog } from "bits-ui";
+    import { onDestroy } from "svelte";
     import { SvelteMap } from "svelte/reactivity";
     import Button from "../controls/Button.svelte";
     import Checkbox from "../controls/Checkbox.svelte";
@@ -9,6 +11,7 @@
     import { attachMatches, findTemplateMatches } from "../document/template-search";
     import type { TemplateMatch } from "../document/template-search";
     import { findCopyNames } from "./copy-names";
+    import { focusFirst } from "./focus";
     import { buildMatchNote } from "./match-note";
 
     interface Props {
@@ -23,16 +26,23 @@
     }
 
     const ROWS_STEP = 200; // more at once makes the page slow
+    const SLICE_MILLISECONDS = 50; // work between two looks at the mouse and keyboard
 
     let { fileName, document, template, onAttach, onClose }: Props = $props();
 
     const changedTicks = new SvelteMap<number, boolean>(); // by match, for those the user clicked
     let shownCount = $state(ROWS_STEP);
+    let attachedCount = $state<number | null>(null); // null while nothing runs long enough to show
+    let isClosed = false;
 
     const matches = $derived(findTemplateMatches(document, template));
     const names = $derived(findCopyNames(document.root, new Set(matches.map(({ id }) => id))));
     const tickedMatches = $derived(matches.filter(isTicked));
     const valueCount = $derived(tickedMatches.reduce((sum, { count }) => sum + count, 0));
+
+    onDestroy(() => {
+        isClosed = true; // stops the work
+    });
 
     // a match that lacks fields may be something else, the user decides
     function isTicked({ id, missingNames }: TemplateMatch): boolean {
@@ -45,9 +55,30 @@
         }
     }
 
-    function attach(): void {
-        const ids = new Set(tickedMatches.map(({ id }) => id));
-        onAttach((current) => attachMatches(current, template, ids), valueCount);
+    // in slices, so the window never freezes
+    async function attach(): Promise<void> {
+        const start = document;
+        const count = valueCount;
+        const steps = attachMatches(start, template, new Set(tickedMatches.map(({ id }) => id)));
+        let sliceEnd = performance.now() + SLICE_MILLISECONDS;
+        let step = steps.next();
+        while (step.done !== true) {
+            if (performance.now() > sliceEnd) {
+                if (attachedCount === null) {
+                    void focusFirst("matches-cancel"); // the button that has it turns off
+                }
+                attachedCount = step.value;
+                await new Promise((resolve) => setTimeout(resolve));
+                if (isClosed || document !== start) {
+                    attachedCount = null; // the menu bar can undo meanwhile, the result would be out of date
+                    return;
+                }
+                sliceEnd = performance.now() + SLICE_MILLISECONDS;
+            }
+            step = steps.next();
+        }
+        const attached = step.value;
+        onAttach(() => attached, count);
     }
 
     function keepForTitleBar(event: PointerEvent): void {
@@ -74,7 +105,10 @@
                     <Button onclick={onClose}>Close</Button>
                 </div>
             {:else}
-                <label class="flex cursor-pointer items-center gap-2.5 border-b pb-3">
+                <label
+                    class="flex cursor-pointer items-center gap-2.5 border-b pb-3 inert:opacity-50"
+                    inert={attachedCount !== null}
+                >
                     <Checkbox
                         checked={tickedMatches.length === matches.length}
                         indeterminate={tickedMatches.length > 0 && tickedMatches.length < matches.length}
@@ -82,7 +116,11 @@
                     />
                     All matches
                 </label>
-                <ul class="-mx-2 min-h-0 flex-1 overflow-auto" aria-label="Matches">
+                <ul
+                    class="-mx-2 min-h-0 flex-1 overflow-auto inert:opacity-50"
+                    aria-label="Matches"
+                    inert={attachedCount !== null}
+                >
                     {#each matches.slice(0, shownCount) as match (match.id)}
                         <li>
                             <label
@@ -119,9 +157,19 @@
                         </li>
                     {/if}
                 </ul>
-                <div class="flex justify-end gap-2">
-                    <Button onclick={onClose}>Cancel</Button>
-                    <Button variant="primary" disabled={valueCount === 0} onclick={attach}>
+                <div class="flex items-center justify-end gap-2">
+                    {#if attachedCount !== null}
+                        <p class="text-muted-foreground mr-auto flex items-center gap-2">
+                            <LoaderCircleIcon class="size-4 animate-spin" aria-hidden="true" />
+                            Attaching {attachedCount} of {valueCount}...
+                        </p>
+                    {/if}
+                    <Button id="matches-cancel" onclick={onClose}>Cancel</Button>
+                    <Button
+                        variant="primary"
+                        disabled={valueCount === 0 || attachedCount !== null}
+                        onclick={() => void attach()}
+                    >
                         {valueCount === 0 ? "Attach" : `Attach ${valueCount}`}
                     </Button>
                 </div>

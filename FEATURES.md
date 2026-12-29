@@ -155,7 +155,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - Reorder by dragging.
 - User themes.
 - Web previews, with web access off by default.
-- Faster "Find matches" for thousands of separate lists. 5,000 lists, each in an item of a mixed list, take about 9 s to attach. `attachMatches` in `template-search.ts` goes through the whole file once per list, and could do all lists in one pass.
+- Faster "Find matches" for thousands of separate lists. 5,000 lists, each in an item of a mixed list, take about 9 s to attach. The window stays usable and shows progress. `attachMatches` in `template-search.ts` goes through the whole file once per list, and could do all lists in one pass.
 
 ## Not planned
 

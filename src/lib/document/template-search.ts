@@ -56,23 +56,28 @@ export function findTemplateMatches(content: Content, template: Template): reado
 
 /**
  * Document with matches of a template attached to it. The settings of the template replace their own. No value changes.
+ * It is made in short steps, so the caller can show progress or stop.
  *
  * @param document - Document to edit.
  * @param template - Template of the document to follow.
  * @param matchIds - Ids of the matches to attach, from `findTemplateMatches`.
- * @returns New document, or the same document without a match to attach.
+ * @returns Generator that gives the number of values attached so far after each step, and the new document at the end.
+ * That is the same document without a match to attach.
  */
-export function attachMatches(
+export function* attachMatches(
     document: JastriDocument,
     template: Template,
     matchIds: ReadonlySet<number>,
-): JastriDocument {
+): Generator<number, JastriDocument> {
     const matches = findMatches(document, template).filter(({ id }) => matchIds.has(id));
     const lists = new Map<string, { listId: number; itemIds: Set<number> }>(); // by the home of the settings
     let edited = document;
+    let attachedCount = 0;
     for (const { place, valueIds } of matches) {
         if (place.list === undefined) {
             edited = writeHomeShape(edited, place.home, { templateKey: template.key });
+            attachedCount += valueIds.length;
+            yield attachedCount;
             continue;
         }
         const { id: listId, homeKey } = place.list;
@@ -86,6 +91,8 @@ export function attachMatches(
     // whole file once per list, slow for thousands of lists. See the backlog in FEATURES.md
     for (const { listId, itemIds } of lists.values()) {
         edited = attachItems(edited, listId, itemIds, template);
+        attachedCount += itemIds.size;
+        yield attachedCount;
     }
     return edited;
 }

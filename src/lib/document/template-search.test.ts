@@ -36,7 +36,16 @@ function findAt(value: JsonValue, ...steps: readonly (string | number)[]): JsonV
 
 function attachAll(document: JastriDocument, dish: Template): JastriDocument {
     const ids = new Set(findTemplateMatches(document, dish).map(({ id }) => id));
-    return attachMatches(document, dish, ids);
+    return attach(document, dish, ids);
+}
+
+function attach(document: JastriDocument, dish: Template, matchIds: ReadonlySet<number>): JastriDocument {
+    const steps = attachMatches(document, dish, matchIds);
+    let step = steps.next();
+    while (step.done !== true) {
+        step = steps.next();
+    }
+    return step.value;
 }
 
 test("finds groups anywhere, and says what they lack", () => {
@@ -80,7 +89,7 @@ test("takes the fitting items of any other list one by one", () => {
         findAt(root, "mixed", 1).id,
         findAt(root, "mixed", 2).id,
     ]);
-    const attached = attachMatches(document, dish, new Set([matches[0].id, matches[1].id]));
+    const attached = attach(document, dish, new Set([matches[0].id, matches[1].id]));
     expect(resolveShape(attached, findAt(root, "typed").id).itemKind).toBe("mixed");
     expect([...attached.schema.itemShapes.keys()]).toEqual([matches[0].id, matches[1].id]);
     expect(findTemplateMatches(attached, dish).map(({ id }) => id)).toEqual([matches[2].id]);
@@ -116,4 +125,13 @@ test("turns a mixed list into one of the template once every item follows it", (
     const fitting = { ...partly, root: { ...root, items } as JsonValue }; // as after removing the second item
     const loose = { ...fitting, schema: { ...fitting.schema, itemShapes: new Map() } };
     expect(attachAll(loose, dish).schema.rootShape.itemTemplateKey).toBe("Dish");
+});
+
+test("counts the attached values after each step", () => {
+    const { document, dish } = readWithDish(
+        '{ "a": { "name": "Pie" }, "b": [{ "name": "Tea" }, { "name": "Bun" }], "c": ["x", { "name": "Jam" }] }',
+    );
+    const ids = new Set(findTemplateMatches(document, dish).map(({ id }) => id));
+    expect([...attachMatches(document, dish, ids)]).toEqual([1, 3, 4]);
+    expect([...attachMatches(document, dish, new Set())]).toEqual([]);
 });

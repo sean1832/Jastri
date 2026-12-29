@@ -124,6 +124,12 @@
         onMove(menuIndex, step);
     }
 
+    function copy(onCopy: (id: number) => void): void {
+        const { id } = entries[menuIndex].value;
+        onCopy(id);
+        void focusFirst(`row-${id}`);
+    }
+
     function detach(): void {
         const { id } = entries[menuIndex].value;
         onEdit((document) => detachFromTemplate(document, id));
@@ -176,7 +182,8 @@
         onAttach={attach}
         onMakeTemplate={() => popups.templateForm.open(entries[menuIndex].value.id)}
         onCut={() => clipboard.onCut(entries[menuIndex].value.id)}
-        onCopy={() => clipboard.onCopy(entries[menuIndex].value.id)}
+        onCopy={() => copy(clipboard.onCopy)}
+        onCopyValue={() => copy(clipboard.onCopyValue)}
         onPaste={() => clipboard.onPaste(entries[menuIndex].value.id)}
         onDuplicate={() => onDuplicate(menuIndex)}
         onMove={moveFromMenu}

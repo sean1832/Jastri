@@ -1,6 +1,7 @@
 <script lang="ts">
     import ArrowDownIcon from "@lucide/svelte/icons/arrow-down";
     import ArrowUpIcon from "@lucide/svelte/icons/arrow-up";
+    import BracesIcon from "@lucide/svelte/icons/braces";
     import ClipboardPasteIcon from "@lucide/svelte/icons/clipboard-paste";
     import CopyIcon from "@lucide/svelte/icons/copy";
     import CopyPlusIcon from "@lucide/svelte/icons/copy-plus";
@@ -72,6 +73,8 @@
         onEditCopies: () => void;
         onCut: () => void;
         onCopy: () => void;
+        /** Copy the value without its name. */
+        onCopyValue: () => void;
         /** Paste below the row. */
         onPaste: () => void;
         onDuplicate: () => void;
@@ -89,6 +92,12 @@
             label: "Change type",
             icon: ShapesIcon,
             groups: [buildTypeItems(value, shape, templates, isShared, isAsking, onConvert)],
+        };
+        const copyValue: MenuItem = {
+            label: "Copy value",
+            icon: BracesIcon,
+            hint: `${SHORTCUT_KEY}+Shift+C`,
+            onSelect: props.onCopyValue,
         };
         const settings: MenuItem = {
             label: "Settings",
@@ -154,6 +163,7 @@
             [
                 { label: "Cut", icon: ScissorsIcon, hint: `${SHORTCUT_KEY}+X`, onSelect: props.onCut },
                 { label: "Copy", icon: CopyIcon, hint: `${SHORTCUT_KEY}+C`, onSelect: props.onCopy },
+                ...(props.isItem ? [] : [copyValue]),
                 { label: "Paste", icon: ClipboardPasteIcon, hint: `${SHORTCUT_KEY}+V`, onSelect: props.onPaste },
             ],
             [

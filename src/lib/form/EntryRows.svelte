@@ -537,6 +537,9 @@
             case "rename":
                 void openName(value.id);
                 break;
+            case "copyValue":
+                clipboard.onCopyValue(value.id);
+                break;
             case "openMenu":
                 popups.menu.toggle(value.id);
                 break;

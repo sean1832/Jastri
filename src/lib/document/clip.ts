@@ -108,10 +108,11 @@ export function splitClip(clip: Clip, containerKind: "group" | "list"): readonly
  *
  * @param clip - Clip to write.
  * @param indentation - Text of one level.
- * @returns JSON of the value without its key and comments.
+ * @returns JSON of the value without its comments. With a key, it reads as in a group: `"port": 80`.
  */
-export function writeClip({ value }: Clip, indentation: string): string {
-    return writeJson({ before: "", root: copyValue(value), after: "", indentation, lineEnding: "\n" });
+export function writeClip({ value, key }: Clip, indentation: string): string {
+    const before = key === undefined ? "" : `${JSON.stringify(key)}: `;
+    return writeJson({ before, root: copyValue(value), after: "", indentation, lineEnding: "\n" });
 }
 
 /**

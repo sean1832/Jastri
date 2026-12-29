@@ -26,6 +26,8 @@ export interface RowClipboard {
     readonly openRows: Map<number, OpenRows>;
     readonly onCut: (id: number) => void;
     readonly onCopy: (id: number) => void;
+    /** Copy a value without its key. */
+    readonly onCopyValue: (id: number) => void;
     /** Paste below the row of a value. */
     readonly onPaste: (id: number) => void;
     readonly onAskForJson: (request: PasteRequest) => void;
@@ -45,13 +47,20 @@ let lastClip: LastClip | null = null; // for every open file
  * @param content - Values and settings.
  * @param id - Id of the value.
  * @param indentation - Text of one level.
- * @returns JSON, undefined for an unknown id.
+ * @param isValueOnly - Whether the key is left out. False by default.
+ * @returns JSON, such as `"port": 80` for a field. Undefined for an unknown id.
  */
-export function buildClipboardText(content: Content, id: number, indentation: string): string | undefined {
-    const clip = buildClip(content, id);
-    if (clip === undefined) {
+export function buildClipboardText(
+    content: Content,
+    id: number,
+    indentation: string,
+    isValueOnly = false,
+): string | undefined {
+    const fullClip = buildClip(content, id);
+    if (fullClip === undefined) {
         return undefined;
     }
+    const clip = isValueOnly ? { ...fullClip, key: undefined } : fullClip;
     const text = writeClip(clip, indentation);
     lastClip = { clip, text };
     return text;

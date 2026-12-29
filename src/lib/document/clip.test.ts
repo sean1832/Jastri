@@ -46,13 +46,16 @@ function pasteItem(document: JastriDocument, listId: number, clip: Clip): Jastri
     return applyClipSettings(addItem(document, listId, 0, value), value.id, clip);
 }
 
-test("writes the value alone, without comments and the indentation of its place", () => {
+test("writes the key and the value, without comments and the indentation of its place", () => {
     const file = readDocument(
         '{\n  "a": {\n    "server": {\n      "port": 1.0, // fixed\n      "on": true\n    }\n  }\n}',
     );
     const clip = clipAt(file, "a", "server");
     expect(clip.key).toBe("server");
-    expect(writeClip(clip, "  ")).toBe('{\n  "port": 1.0,\n  "on": true\n}');
+    const value = '{\n  "port": 1.0,\n  "on": true\n}';
+    expect(writeClip(clip, "  ")).toBe(`"server": ${value}`);
+    expect(writeClip({ ...clip, key: undefined }, "  ")).toBe(value);
+    expect(writeClip({ ...clip, key: 'a "b"' }, "  ")).toBe(`"a \\"b\\"": ${value}`);
 });
 
 test("has no key for an item, and no clip for an unknown id", () => {
@@ -149,7 +152,10 @@ test("changes no settings for a value from outside", () => {
 
 /** What a text adds to a group or list: the keys, and the JSON of the values. */
 function split(text: string, containerKind: "group" | "list"): (string | undefined)[][] {
-    return splitClip(readClip(text), containerKind).map((clip) => [clip.key, writeClip(clip, "  ")]);
+    return splitClip(readClip(text), containerKind).map((clip) => [
+        clip.key,
+        writeClip({ ...clip, key: undefined }, "  "),
+    ]);
 }
 
 test("reads fields without braces, with a trailing comma and comments", () => {

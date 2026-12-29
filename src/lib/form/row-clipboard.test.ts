@@ -8,12 +8,19 @@ const FILE = buildDocument(readJson('{ "server": { "port": 80 } }'));
 test("gives back the value with its key while the clipboard still holds its text", () => {
     const server = FILE.root.kind === "group" ? FILE.root.fields[0].value : FILE.root;
     const text = buildClipboardText(FILE, server.id, "  ") ?? "";
-    expect(text).toBe('{ "port": 80 }');
+    expect(text).toBe('"server": { "port": 80 }');
     expect(readClipboardText(text)).toMatchObject({ key: "server", value: server });
 
     const other = readClipboardText('{ "port": 81 }');
     expect(other.key).toBeUndefined();
     expect(other.value).toMatchObject({ kind: "group" });
+});
+
+test("copies a value without its key", () => {
+    const server = FILE.root.kind === "group" ? FILE.root.fields[0].value : FILE.root;
+    const text = buildClipboardText(FILE, server.id, "  ", true) ?? "";
+    expect(text).toBe('{ "port": 80 }');
+    expect(readClipboardText(text).key).toBeUndefined();
 });
 
 test("knows its own text after Windows changed the line endings", () => {

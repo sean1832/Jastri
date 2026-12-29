@@ -104,8 +104,9 @@
 
     const clipboard: RowClipboard = {
         openRows: new Map(),
-        onCut: (id) => void copyFromMenu(id, true),
-        onCopy: (id) => void copyFromMenu(id, false),
+        onCut: (id) => void copyRow(id, "cut"),
+        onCopy: (id) => void copyRow(id, "copy"),
+        onCopyValue: (id) => void copyRow(id, "copyValue"),
         onPaste: (id) => void pasteFromMenu(id),
         onAskForJson: (request) => (pasteRequest = request),
     };
@@ -241,19 +242,17 @@
         typeMenuAnchor = typeMenuAnchor === null ? document.getElementById(`type-${root.id}`) : null;
     }
 
-    async function copyFromMenu(id: number, isCut: boolean): Promise<void> {
-        const text = buildClipboardText({ root, schema }, id, indentation) ?? "";
+    async function copyRow(id: number, command: "cut" | "copy" | "copyValue"): Promise<void> {
+        const text = buildClipboardText({ root, schema }, id, indentation, command === "copyValue") ?? "";
         try {
             await navigator.clipboard.writeText(text);
         } catch {
             toast("Could not copy to the clipboard."); // a cut row would be lost
             return;
         }
-        if (isCut) {
+        if (command === "cut") {
             remove(id);
-            return;
         }
-        await focusFirst(`row-${id}`);
     }
 
     async function pasteFromMenu(id: number): Promise<void> {

@@ -225,15 +225,27 @@ export function copyShape(document: JastriDocument, sourceId: number, targetId: 
         return copied;
     }
     const itemShapes = new Map(copied.schema.itemShapes);
-    copyInnerItemShapes(source, target, itemShapes);
+    copyItemShapes(source, target, copied.schema.itemShapes, itemShapes);
     if (itemShapes.size === copied.schema.itemShapes.size) {
         return copied;
     }
     return { ...copied, schema: { ...copied.schema, itemShapes } };
 }
 
-// the target may hold less than the source, but nothing in another place
-function copyInnerItemShapes(source: JsonValue, target: JsonValue, itemShapes: Map<number, Shape>): void {
+/**
+ * Give the settings of the items inside a value to the same items inside a copy of it.
+ *
+ * @param source - Value that was copied.
+ * @param target - Its copy. It may hold less, but nothing in another place.
+ * @param sourceShapes - Settings of the items of mixed lists in the source, by the id of the item.
+ * @param itemShapes - Receives the settings, by the id of the item in the copy.
+ */
+export function copyItemShapes(
+    source: JsonValue,
+    target: JsonValue,
+    sourceShapes: ReadonlyMap<number, Shape>,
+    itemShapes: Map<number, Shape>,
+): void {
     const isContainer = source.kind === "group" || source.kind === "list";
     if (!isContainer || (target.kind !== "group" && target.kind !== "list")) {
         return;
@@ -241,11 +253,11 @@ function copyInnerItemShapes(source: JsonValue, target: JsonValue, itemShapes: M
     const sourceEntries = getEntries(source);
     for (const [index, { value }] of getEntries(target).entries()) {
         const sourceValue = sourceEntries[index].value;
-        const shape = itemShapes.get(sourceValue.id);
+        const shape = sourceShapes.get(sourceValue.id);
         if (shape !== undefined) {
             itemShapes.set(value.id, shape);
         }
-        copyInnerItemShapes(sourceValue, value, itemShapes);
+        copyItemShapes(sourceValue, value, sourceShapes, itemShapes);
     }
 }
 

@@ -1,8 +1,8 @@
 import { version } from "../../../package.json";
 import type { BarMenu } from "../controls/MenuBar.svelte";
 import type { MenuGroups, MenuItem } from "../controls/MenuEntries.svelte";
+import { IS_MAC, SHORTCUT_KEY } from "../controls/shortcut-key";
 import type { RecentFile } from "../disk/recent-files";
-import { IS_MAC, SHORTCUT_KEY } from "./file-shortcuts";
 import type { FileCommand } from "./file-shortcuts";
 import type { OpenFile } from "./open-file.svelte";
 import { splitPath } from "./path-parts";

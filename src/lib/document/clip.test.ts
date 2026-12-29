@@ -1,0 +1,148 @@
+import { expect, test } from "vitest";
+import { applyClipSettings, buildClip, buildPlainClip, writeClip } from "./clip";
+import type { Clip } from "./clip";
+import { buildDocument } from "./document";
+import type { JastriDocument } from "./document";
+import { addField, addItem, changeSettings, resolveShape } from "./edits";
+import { readJson, writeJson } from "./json";
+import { makeMixedList } from "./shape-home";
+import { makeTemplate, renameTemplate } from "./template-edits";
+import { copyValue } from "./value";
+import type { JsonValue } from "./value";
+
+function readDocument(text: string): JastriDocument {
+    return buildDocument(readJson(text));
+}
+
+/** Value that some keys and item numbers lead to. */
+function findAt({ root }: JastriDocument, ...steps: (string | number)[]): JsonValue {
+    let value = root;
+    for (const step of steps) {
+        const entries = value.kind === "group" ? value.fields : value.kind === "list" ? value.items : [];
+        const entry = entries.find((other, index) => ("key" in other ? other.key === step : index === step));
+        if (entry === undefined) {
+            throw new Error(`The document must hold ${step}.`);
+        }
+        value = entry.value;
+    }
+    return value;
+}
+
+function clipAt(document: JastriDocument, ...steps: (string | number)[]): Clip {
+    const clip = buildClip(document, findAt(document, ...steps).id);
+    if (clip === undefined) {
+        throw new Error("The document must hold the value.");
+    }
+    return clip;
+}
+
+function pasteField(document: JastriDocument, groupId: number, key: string, clip: Clip): JastriDocument {
+    const value = copyValue(clip.value);
+    return applyClipSettings(addField(document, groupId, 0, key, value), value.id, clip);
+}
+
+function pasteItem(document: JastriDocument, listId: number, clip: Clip): JastriDocument {
+    const value = copyValue(clip.value);
+    return applyClipSettings(addItem(document, listId, 0, value), value.id, clip);
+}
+
+test("writes the value alone, without comments and the indentation of its place", () => {
+    const file = readDocument(
+        '{\n  "a": {\n    "server": {\n      "port": 1.0, // fixed\n      "on": true\n    }\n  }\n}',
+    );
+    const clip = clipAt(file, "a", "server");
+    expect(clip.key).toBe("server");
+    expect(writeClip(clip, "  ")).toBe('{\n  "port": 1.0,\n  "on": true\n}');
+});
+
+test("has no key for an item, and no clip for an unknown id", () => {
+    const file = readDocument('["x"]');
+    expect(clipAt(file, 0).key).toBeUndefined();
+    expect(buildClip(file, -1)).toBeUndefined();
+});
+
+test("takes the settings of a field and of the fields inside it along", () => {
+    const file = readDocument('{ "event": { "day": "2026-01-01" }, "other": {} }');
+    const dated = changeSettings(file, findAt(file, "event", "day").id, { textType: "dateTime" });
+    const pasted = pasteField(dated, findAt(dated, "other").id, "event", clipAt(dated, "event"));
+
+    expect(resolveShape(pasted, findAt(pasted, "other", "event", "day").id).textType).toBe("dateTime");
+    expect(resolveShape(pasted, findAt(pasted, "event", "day").id).textType).toBe("dateTime");
+});
+
+test("keeps the settings of a value that is gone from the document", () => {
+    const file = readDocument('{ "color": "#fff" }');
+    const clip = clipAt(changeSettings(file, findAt(file, "color").id, { textType: "color" }), "color");
+    const other = readDocument("{}");
+    const pasted = pasteField(other, other.root.id, "color", clip);
+    expect(resolveShape(pasted, findAt(pasted, "color").id).textType).toBe("color");
+});
+
+test("leaves the settings that a list shares alone", () => {
+    const file = readDocument('{ "color": "#fff", "names": ["a", "b"] }');
+    const colored = changeSettings(file, findAt(file, "color").id, { textType: "color" });
+    const pasted = pasteItem(colored, findAt(colored, "names").id, clipAt(colored, "color"));
+
+    expect(pasted.schema).toEqual(colored.schema);
+    expect(writeJson(pasted)).toBe('{ "color": "#fff", "names": ["#fff", "a", "b"] }');
+});
+
+test("gives an empty list the settings of its first item", () => {
+    const file = readDocument('{ "color": "#fff", "names": [] }');
+    const colored = changeSettings(file, findAt(file, "color").id, { textType: "color" });
+    const pasted = pasteItem(colored, findAt(colored, "names").id, clipAt(colored, "color"));
+    expect(resolveShape(pasted, findAt(pasted, "names", 0).id).textType).toBe("color");
+});
+
+test("keeps the template of an item that is pasted into a group", () => {
+    const file = readDocument('{ "dishes": [{ "name": "Pie" }], "best": {} }');
+    const menu = makeTemplate(file, findAt(file, "dishes", 0).id, "Dish");
+    const pasted = pasteField(menu, findAt(menu, "best").id, "pie", clipAt(menu, "dishes", 0));
+    expect(pasted.schema.rootShape.fields?.get("best")?.fields?.get("pie")).toEqual({ templateKey: "Dish" });
+});
+
+test("never changes a template by pasting an item into its list", () => {
+    const file = readDocument('{ "dishes": [{ "name": "Pie" }], "extra": { "name": "x" } }');
+    const menu = makeTemplate(file, findAt(file, "dishes", 0).id, "Dish");
+    const colored = changeSettings(menu, findAt(menu, "extra", "name").id, { textType: "color" });
+    const pasted = pasteItem(colored, findAt(colored, "dishes").id, clipAt(colored, "extra"));
+    expect(pasted.schema).toEqual(colored.schema);
+});
+
+test("keeps a template that was renamed after the copy", () => {
+    const file = readDocument('{ "dish": { "name": "Pie" } }');
+    const menu = makeTemplate(file, findAt(file, "dish").id, "Dish");
+    const renamed = renameTemplate(menu, "Dish", "Meal");
+    const pasted = pasteField(renamed, renamed.root.id, "second", clipAt(menu, "dish"));
+    expect(pasted.schema.rootShape.fields?.get("second")).toEqual({ templateKey: "Dish" });
+});
+
+test("drops the template of another file and keeps its settings, even when both have the same key", () => {
+    const file = readDocument('{ "dish": { "day": "2026-01-01" } }');
+    const dated = changeSettings(file, findAt(file, "dish", "day").id, { textType: "dateTime" });
+    const clip = clipAt(makeTemplate(dated, findAt(dated, "dish").id, "Dish"), "dish");
+    const otherFile = readDocument('{ "dish": { "day": "x" } }');
+    const other = makeTemplate(otherFile, findAt(otherFile, "dish").id, "Dish");
+    const pasted = pasteField(other, other.root.id, "second", clip);
+
+    expect(pasted.schema.templates).toEqual(other.schema.templates);
+    expect(pasted.schema.rootShape.fields?.get("second")?.templateKey).toBeUndefined();
+    expect(resolveShape(pasted, findAt(pasted, "second", "day").id).textType).toBe("dateTime");
+});
+
+test("gives each item of a pasted mixed list its own settings", () => {
+    const file = readDocument('{ "mix": ["#fff", 1], "other": {} }');
+    const mixed = makeMixedList(file, findAt(file, "mix").id);
+    const colored = changeSettings(mixed, findAt(mixed, "mix", 0).id, { textType: "color" });
+    const pasted = pasteField(colored, findAt(colored, "other").id, "mix", clipAt(colored, "mix"));
+
+    expect(resolveShape(pasted, findAt(pasted, "other", "mix", 0).id).textType).toBe("color");
+    expect(resolveShape(pasted, findAt(pasted, "mix", 0).id).textType).toBe("color");
+    expect(pasted.schema.itemShapes.size).toBe(2);
+});
+
+test("changes no settings for a value from outside", () => {
+    const file = readDocument('{ "a": 1 }');
+    const pasted = pasteField(file, file.root.id, "b", buildPlainClip(readJson('{ "c": [1, "x"] }').root));
+    expect(pasted.schema).toBe(file.schema);
+});

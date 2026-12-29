@@ -50,6 +50,8 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] Add another of the same type with Enter.
 - [x] Rename, retype, duplicate, move, and remove.
 - [x] Paste JSON as a field or item.
+- [x] Cut, copy, and paste any row, between open files too. It goes directly below the selected row.
+- [ ] Paste a piece of a JSON file, such as `"port": 80, "host": "x"`, as several fields.
 - [x] Undo and redo.
 - [x] Work with the keyboard alone.
 

@@ -1,10 +1,14 @@
 <script lang="ts">
     import type { SvelteSet } from "svelte/reactivity";
+    import { toast } from "svelte-sonner";
     import Menu from "../controls/Menu.svelte";
     import QuestionDialog from "../controls/QuestionDialog.svelte";
     import type { Question } from "../controls/QuestionDialog.svelte";
-    import { findItems, retypeValue } from "../document/edits";
+    import { buildPlainClip } from "../document/clip";
+    import type { Clip } from "../document/clip";
+    import { findItems, findParent, findValue, retypeValue } from "../document/edits";
     import type { Edit } from "../document/edits";
+    import { JsonError } from "../document/json";
     import type { Schema } from "../document/schema";
     import { makeMixedList } from "../document/shape-home";
     import type { Template } from "../document/template";
@@ -23,6 +27,11 @@
         setItemType,
     } from "./item-type";
     import type { ItemType } from "./item-type";
+    import { findPlaceAtEnd, findPlaceBelow } from "./paste-place";
+    import type { PastePlace } from "./paste-place";
+    import PasteDialog from "./PasteDialog.svelte";
+    import { buildClipboardText, readClipboardText } from "./row-clipboard";
+    import type { PasteRequest, RowClipboard } from "./row-clipboard";
     import { findRowCommand } from "./row-shortcuts";
     import SettingsForm from "./SettingsForm.svelte";
     import { buildTypeItems } from "./type-items";
@@ -34,6 +43,8 @@
         root: JsonValue;
         /** Templates and settings of the file. */
         schema: Schema;
+        /** Text of one level of the file. */
+        indentation: string;
         /** Template that the values belong to. Undefined for the data. */
         template?: Template;
         /** Ids of the open groups and lists. */
@@ -52,6 +63,8 @@
         onOpenTemplate: (key: string) => void;
         /** Receives the id of a value once its field got its name, or was removed. */
         onFieldSettled: (id: number) => void;
+        /** Gives the text on the clipboard, empty without any. */
+        onReadClipboard: () => Promise<string>;
     }
 
     /** A change that loses data, to confirm first. */
@@ -68,6 +81,7 @@
     let {
         root,
         schema,
+        indentation,
         template,
         openIds,
         selectedId,
@@ -77,6 +91,7 @@
         onEditCopies,
         onOpenTemplate,
         onFieldSettled,
+        onReadClipboard,
     }: Props = $props();
 
     const { rootShape, templates, itemShapes } = $derived(schema);
@@ -86,6 +101,15 @@
     // for a root that is a primitive value
     let typeMenuAnchor = $state.raw<HTMLElement | null>(null);
     let settingsAnchor = $state.raw<HTMLElement | null>(null);
+    let pasteRequest = $state.raw<PasteRequest | null>(null);
+
+    const clipboard: RowClipboard = {
+        openRows: new Map(),
+        onCut: (id) => void copyFromMenu(id, true),
+        onCopy: (id) => void copyFromMenu(id, false),
+        onPaste: (id) => void pasteFromMenu(id),
+        onAskForJson: (request) => (pasteRequest = request),
+    };
 
     // asks first when the change loses data, or could be meant for the whole list
     function convert(conversion: Conversion): void {
@@ -218,6 +242,106 @@
         typeMenuAnchor = typeMenuAnchor === null ? document.getElementById(`type-${root.id}`) : null;
     }
 
+    async function copyFromMenu(id: number, isCut: boolean): Promise<void> {
+        const text = buildClipboardText({ root, schema }, id, indentation) ?? "";
+        try {
+            await navigator.clipboard.writeText(text);
+        } catch {
+            toast("Could not copy to the clipboard."); // a cut row would be lost
+            return;
+        }
+        if (isCut) {
+            remove(id);
+            return;
+        }
+        await focusFirst(`row-${id}`);
+    }
+
+    async function pasteFromMenu(id: number): Promise<void> {
+        const text = await onReadClipboard();
+        paste(
+            text,
+            findPlaceBelow(root, id, (otherId) => clipboard.openRows.has(otherId)),
+            id,
+        );
+    }
+
+    function remove(id: number): void {
+        const parent = findParent(root, id);
+        if (parent !== undefined) {
+            clipboard.openRows.get(parent.id)?.remove(id);
+        }
+    }
+
+    // text that is not JSON can be corrected first
+    function paste(text: string, place: PastePlace | undefined, rowId: number | null): void {
+        const rows = place === undefined ? undefined : clipboard.openRows.get(place.containerId);
+        if (place === undefined || rows === undefined) {
+            return; // the root is a primitive value
+        }
+        if (text.trim() === "") {
+            toast("The clipboard holds no text.");
+            return;
+        }
+        let clip: Clip;
+        try {
+            clip = readClipboardText(text);
+        } catch (error) {
+            if (!(error instanceof JsonError)) {
+                throw error;
+            }
+            pasteRequest = {
+                text,
+                onPaste: (value) => rows.paste(place.index, buildPlainClip(value)),
+                onCancel: () => void focusFirst(`row-${rowId}`, `add-${place.containerId}`),
+            };
+            return;
+        }
+        rows.paste(place.index, clip);
+    }
+
+    // a box, a menu, and a dialog keep their own cut, copy, and paste
+    function isForRows({ defaultPrevented, target }: Event): boolean {
+        const taken = "input:not([type=checkbox]), textarea, [role=menu], [role=dialog], [role=alertdialog]";
+        return !defaultPrevented && target instanceof Element && target.closest(taken) === null;
+    }
+
+    function runCopy(event: ClipboardEvent): void {
+        const isTextSelected = window.getSelection()?.isCollapsed === false;
+        if (selectedId === null || isTextSelected || !isForRows(event)) {
+            return;
+        }
+        const text = buildClipboardText({ root, schema }, selectedId, indentation);
+        if (text === undefined) {
+            return; // a missing field
+        }
+        event.preventDefault();
+        event.clipboardData?.setData("text/plain", text);
+        if (event.type === "cut") {
+            remove(selectedId);
+        }
+    }
+
+    function runPaste(event: ClipboardEvent): void {
+        if (!isForRows(event)) {
+            return;
+        }
+        event.preventDefault();
+        paste(event.clipboardData?.getData("text/plain") ?? "", findPlace(event.target), selectedId);
+    }
+
+    // below the selected row. Without one, at the end of the group or list of an Add button, or of the root
+    function findPlace(target: EventTarget | null): PastePlace | undefined {
+        const button = target instanceof Element ? target.closest("[data-container]") : null;
+        const end = button ?? document.querySelector(`#row-${selectedId}[data-container]`);
+        if (selectedId !== null && end === null) {
+            return findPlaceBelow(root, selectedId, (id) => clipboard.openRows.has(id));
+        }
+        const containerId = Number(end?.getAttribute("data-container") ?? root.id);
+        const container = findValue(root, containerId);
+        return container?.kind === "group" || container?.kind === "list" ? findPlaceAtEnd(container) : undefined;
+    }
+
     // a stop is what the arrow keys move between: a row, or a button at the end of rows
     function clearSelection(event: FocusEvent): void {
         const isRow = event.target instanceof Element && event.target.closest("[id^=row-]") !== null;
@@ -276,7 +400,7 @@
     }
 </script>
 
-<svelte:window onkeydown={runKey} />
+<svelte:window onkeydown={runKey} oncopy={runCopy} oncut={runCopy} onpaste={runPaste} />
 
 <!-- a container at every level, so a long name can take the width of its row -->
 <div
@@ -297,6 +421,7 @@
                 {itemShapes}
                 {openIds}
                 {selectedId}
+                {clipboard}
                 {onSelect}
                 onConvert={convert}
                 {onEdit}
@@ -357,3 +482,4 @@
 </div>
 
 <QuestionDialog {question} />
+<PasteDialog request={pasteRequest} onClose={() => (pasteRequest = null)} />

@@ -91,6 +91,10 @@ _Avoid_: Preset, model
 A **Group** or **List** that follows a **Template**, such as an **Item** of a **List of** it.
 _Avoid_: Instance, follower
 
+**Clip**:
+A value that was cut or copied, with its **Key** and settings, ready to paste.
+_Avoid_: Copy, snippet
+
 **Missing field**:
 A **Field** of the **Template** that its **Item** does not have.
 _Avoid_: Absent field, unset field

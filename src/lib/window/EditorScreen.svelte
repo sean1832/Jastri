@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onMount, untrack } from "svelte";
     import Button from "../controls/Button.svelte";
+    import { readClipboard } from "../disk/clipboard";
     import DocumentForm from "../form/DocumentForm.svelte";
     import type { Edit } from "../document/edits";
     import type { OpenFile } from "./open-file.svelte";
@@ -116,6 +117,7 @@
             onSelect={(id) => (file.selectedId = id)}
             onEdit={runEdit}
             onShowTemplate={(key) => file.showTemplate(key)}
+            onReadClipboard={readClipboard}
         />
     </main>
 </div>

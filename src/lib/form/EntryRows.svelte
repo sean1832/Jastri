@@ -1,6 +1,8 @@
 <script lang="ts">
-    import { tick } from "svelte";
+    import { onMount, tick } from "svelte";
     import type { SvelteSet } from "svelte/reactivity";
+    import { applyClipSettings } from "../document/clip";
+    import type { Clip } from "../document/clip";
     import type { JastriDocument } from "../document/document";
     import { addField, addItem, copyShape, moveEntry, removeEntry } from "../document/edits";
     import type { Edit } from "../document/edits";
@@ -40,10 +42,12 @@
     import { buildGroupRows, isOffered } from "./missing-rows";
     import MissingRow from "./MissingRow.svelte";
     import NameBox from "./NameBox.svelte";
+    import type { RowClipboard } from "./row-clipboard";
     import { buildRowPopups } from "./row-popup.svelte";
     import { findRowCommand } from "./row-shortcuts";
     import RowButtons from "./RowButtons.svelte";
     import RowPopups from "./RowPopups.svelte";
+    import { ShownRows } from "./shown-rows.svelte";
     import { buildItemTypeItems } from "./type-items";
     import ValueRow from "./ValueRow.svelte";
     import { buildVisit } from "./visit";
@@ -71,6 +75,8 @@
         openIds: SvelteSet<number>;
         /** Id of the value in the selected row. Null when no row is selected. */
         selectedId: number | null;
+        /** Cut, copy, and paste for the rows. */
+        clipboard: RowClipboard;
         onSelect: (id: number) => void;
         onConvert: (conversion: Conversion) => void;
         /** Edits with the same visit are one undo step. */
@@ -93,8 +99,6 @@
         readonly documentBefore: JastriDocument;
     }
 
-    const ROWS_STEP = 200; // more at once makes the page slow
-
     let {
         container,
         shape,
@@ -107,6 +111,7 @@
         itemShapes,
         openIds,
         selectedId,
+        clipboard,
         onSelect,
         onConvert,
         onEdit,
@@ -116,12 +121,11 @@
         onFieldSettled,
     }: Props = $props();
 
-    let shownCount = $state(ROWS_STEP);
-    let addedCount = $state(0); // rows at the end that show even when rows before them do not
     let namingId = $state<number | null>(null); // group or list whose name is a box
     let newEntry = $state.raw<NewEntry | null>(null);
 
     const popups = buildRowPopups();
+    const shownRows = new ShownRows(() => entries.length);
 
     const isList = $derived(container.kind === "list");
     const itemTemplate = $derived(isList ? findItemTemplate(templates, shape) : undefined);
@@ -140,20 +144,28 @@
         itemShapes,
     });
     const entries: readonly Entry[] = $derived(container.kind === "group" ? container.fields : container.items);
-    const hiddenCount = $derived(Math.max(0, entries.length - shownCount - addedCount));
-    const shownEntries = $derived(
-        hiddenCount === 0 ? entries : [...entries.slice(0, shownCount), ...entries.slice(shownCount + hiddenCount)],
-    );
 
     const missingDrafts = new WeakMap<Field, Field>();
     // a very long group shows the fields it lacks together with its last rows
     const groupRows = $derived.by(() => {
-        if (container.kind !== "group" || templateGroup === undefined || hiddenCount > 0) {
+        if (container.kind !== "group" || templateGroup === undefined || shownRows.hiddenCount > 0) {
             return undefined;
         }
         return buildGroupRows(container, templateGroup, missingDrafts);
     });
-    const rows = $derived(groupRows?.entries ?? shownEntries);
+    const rows = $derived(groupRows?.entries ?? shownRows.findShown(entries));
+
+    onMount(() => {
+        if (isDefault && isList) {
+            return; // a list in a template starts empty
+        }
+        const { id } = container;
+        clipboard.openRows.set(id, {
+            paste: (index, clip) => void paste(index, clip),
+            remove: (valueId) => void remove(findIndex(valueId)),
+        });
+        return () => clipboard.openRows.delete(id);
+    });
 
     // the new entry was undone
     $effect.pre(() => {
@@ -215,11 +227,6 @@
     function isLeavingType(type: FieldType): boolean {
         const itemType = itemTemplate?.value.kind ?? listType;
         return isTypedList && type !== "null" && type !== itemType;
-    }
-
-    // place in the group or list, from the place on screen
-    function toIndex(place: number): number {
-        return place < shownCount ? place : place + hiddenCount;
     }
 
     function toggle(id: number): void {
@@ -288,7 +295,6 @@
     }
 
     function append(value: JsonValue, isFilled: boolean, setSettings?: Edit): void {
-        addedCount += 1;
         if (value.kind === "group" || value.kind === "list") {
             openIds.add(value.id);
         }
@@ -298,11 +304,6 @@
 
     function duplicate(index: number): void {
         const entry = entries[index];
-        if (index < shownCount) {
-            shownCount += 1;
-        } else {
-            addedCount += 1;
-        }
         const value = copyValue(entry.value);
         if (openIds.has(entry.value.id)) {
             openIds.add(value.id);
@@ -311,16 +312,39 @@
         insert(index + 1, value, newName, true, (document) => copyShape(document, entry.value.id, value.id));
     }
 
+    // selects the new row, so the next one goes below it. A closed one, so the next one does not go into it
+    async function paste(index: number, clip: Clip): Promise<void> {
+        const value = copyValue(clip.value);
+        const name = container.kind === "group" ? buildNewName(container, clip.key) : "";
+        const setSettings = (document: JastriDocument): JastriDocument => applyClipSettings(document, value.id, clip);
+        if (!isList && name !== clip.key) {
+            insert(index, value, name, true, setSettings);
+            return;
+        }
+        shownRows.makeRoom(index);
+        onEdit(buildAddition(index, value, name, setSettings), buildVisit());
+        await focusFirst(`row-${value.id}`);
+        if (!isList) {
+            onFieldSettled(value.id);
+        }
+    }
+
     // an item has no name
+    function buildAddition(index: number, value: JsonValue, name: string, setSettings?: Edit): Edit {
+        const { id } = container;
+        return (document) => {
+            const added = isList ? addItem(document, id, index, value) : addField(document, id, index, name, value);
+            return setSettings?.(added) ?? added;
+        };
+    }
+
     function insert(index: number, value: JsonValue, name: string, isFilled: boolean, setSettings?: Edit): void {
-        const { id: containerId } = container;
         const visit = buildVisit();
+        const addition = buildAddition(index, value, name, setSettings);
+        shownRows.makeRoom(index);
         onEdit((document) => {
             newEntry = { value, isFilled, visit, documentBefore: document };
-            const added = isList
-                ? addItem(document, containerId, index, value)
-                : addField(document, containerId, index, name, value);
-            return setSettings?.(added) ?? added;
+            return addition(document);
         }, visit);
         if (isList) {
             void startItem(value);
@@ -385,13 +409,7 @@
         if (target < 0 || target >= entries.length) {
             return;
         }
-        // the row stays on screen when its new place was hidden
-        if (index < shownCount && target >= shownCount) {
-            shownCount += 1;
-        }
-        if (index >= shownCount + hiddenCount && target < shownCount + hiddenCount) {
-            addedCount += 1;
-        }
+        shownRows.follow(index, target);
         const { id } = entries[index].value;
         const focused = document.activeElement;
         onEdit((document) => moveEntry(document, id, target));
@@ -644,9 +662,9 @@
         type="button"
         class="text-link hover:bg-accent -mx-3.5 h-8 cursor-pointer rounded-sm px-3.5"
         data-stop
-        onclick={() => (shownCount += ROWS_STEP)}
+        onclick={() => shownRows.showMore()}
     >
-        Show more ({hiddenCount} left)
+        Show more ({shownRows.hiddenCount} left)
     </button>
 {/snippet}
 
@@ -668,10 +686,10 @@
     {#snippet rowButtons()}
         <RowButtons
             valueId={entry.value.id}
-            rowLabel={getLabel(entry, toIndex(place))}
+            rowLabel={getLabel(entry, shownRows.toIndex(place))}
             type={findEntryType(entry)}
             typeName={findTypeName(holder, entry)}
-            problem={findTypeProblem(holder, entry, toIndex(place))}
+            problem={findTypeProblem(holder, entry, shownRows.toIndex(place))}
             updateLabel={findUpdateLabel(holder, entry)}
             isTypeMenuOpen={popups.typeMenu.isOpen(entry.value.id)}
             isMenuOpen={popups.menu.isOpen(entry.value.id)}
@@ -681,17 +699,21 @@
         />
     {/snippet}
 
-    {#if hiddenCount > 0 && place === shownCount}
+    {#if shownRows.hiddenCount > 0 && place === shownRows.startCount}
         {@render showMore()}
     {/if}
 
     {#if isMissing(entry) && isOffered(entry.value)}
-        <MissingRow name={getLabel(entry, toIndex(place))} onAdd={() => void addMissing(entry)} />
+        <MissingRow
+            name={getLabel(entry, shownRows.toIndex(place))}
+            groupId={container.id}
+            onAdd={() => void addMissing(entry)}
+        />
     {:else if entry.value.kind === "group" || entry.value.kind === "list"}
         <section>
             <HeadingRow
                 valueId={entry.value.id}
-                label={getLabel(entry, toIndex(place))}
+                label={getLabel(entry, shownRows.toIndex(place))}
                 summary={getSummary(entry, entry.value)}
                 templateName={findEntryTemplate(holder, entry)?.name}
                 onOpenTemplate={() => openLinkedTemplate(entry)}
@@ -719,6 +741,7 @@
                         {itemShapes}
                         {openIds}
                         {selectedId}
+                        {clipboard}
                         {onSelect}
                         {onConvert}
                         {onEdit}
@@ -738,12 +761,13 @@
             class="outline-none"
             tabindex="-1"
             data-stop
+            data-container={isMissing(entry) ? container.id : undefined}
             onfocusin={() => onSelect(entry.value.id)}
             onkeydown={(event) => (isMissing(entry) ? runMissingKey : runRowKey)(event, entry.value)}
             onfocusout={(event) => endNewItem(event, entry.value.id)}
         >
             <ValueRow
-                label={getLabel(entry, toIndex(place))}
+                label={getLabel(entry, shownRows.toIndex(place))}
                 isItem={isList}
                 value={entry.value}
                 isMissing={isMissing(entry)}
@@ -761,7 +785,7 @@
     {/if}
 {/each}
 
-{#if hiddenCount > 0 && addedCount === 0}
+{#if shownRows.hiddenCount > 0 && shownRows.endCount === 0}
     {@render showMore()}
 {/if}
 
@@ -780,6 +804,7 @@
         onOpenTemplate={isRoot && !isDefault ? onOpenTemplate : undefined}
         onAdd={add}
         onPaste={(value) => append(value, true)}
+        onAskForJson={clipboard.onAskForJson}
     />
 {/if}
 
@@ -807,6 +832,7 @@
     onOpenTemplate={openLinkedTemplate}
     onRename={(id) => void openName(id)}
     onConvert={convert}
+    {clipboard}
     onDuplicate={duplicate}
     onMove={(index, step) => void move(index, step)}
     onRemove={(index) => void remove(index)}

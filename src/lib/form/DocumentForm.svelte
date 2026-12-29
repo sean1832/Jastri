@@ -43,6 +43,8 @@
         onEdit: (edit: Edit, visit?: number) => void;
         /** Receives the key of the template to show. Null for the data. */
         onShowTemplate: (key: string | null) => void;
+        /** Gives the text on the clipboard, empty without any. */
+        onReadClipboard: () => Promise<string>;
     }
 
     /** A field to edit in every copy of its template. */
@@ -73,7 +75,17 @@
         readonly edit: Edit;
     }
 
-    let { fileName, document, templateKey, openIds, selectedId, onSelect, onEdit, onShowTemplate }: Props = $props();
+    let {
+        fileName,
+        document,
+        templateKey,
+        openIds,
+        selectedId,
+        onSelect,
+        onEdit,
+        onShowTemplate,
+        onReadClipboard,
+    }: Props = $props();
 
     let question = $state.raw<Question | null>(null);
     let copiesView = $state.raw<CopiesView | null>(null);
@@ -266,6 +278,7 @@
 <Form
     root={content.root}
     schema={content.schema}
+    indentation={document.indentation}
     {template}
     {openIds}
     {selectedId}
@@ -275,6 +288,7 @@
     onEditCopies={editCopies}
     onOpenTemplate={onShowTemplate}
     onFieldSettled={settleField}
+    {onReadClipboard}
 />
 
 <QuestionDialog {question} />

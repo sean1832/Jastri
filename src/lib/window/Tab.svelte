@@ -1,6 +1,6 @@
 <script lang="ts">
     import XIcon from "@lucide/svelte/icons/x";
-    import { SHORTCUT_KEY } from "./file-shortcuts";
+    import { SHORTCUT_KEY } from "../controls/shortcut-key";
     import type { OpenFile } from "./open-file.svelte";
 
     interface Props {

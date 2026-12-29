@@ -8,7 +8,7 @@
     import type { RecentFile } from "../disk/recent-files";
     import { openProjectPage } from "../disk/web-page";
     import { closeWindow, followMaximized, minimizeWindow, toggleMaximizedWindow } from "../disk/window-buttons";
-    import { IS_MAC } from "./file-shortcuts";
+    import { IS_MAC } from "../controls/shortcut-key";
     import type { FileCommand } from "./file-shortcuts";
     import type { OpenFile } from "./open-file.svelte";
     import { buildTitleBarMenus } from "./title-bar-menus";

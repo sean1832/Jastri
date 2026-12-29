@@ -4,11 +4,13 @@
     interface Props {
         /** Name of the field that the item lacks. */
         name: string;
+        /** Id of the group that lacks it. */
+        groupId: number;
         /** Add the field. */
         onAdd: () => void;
     }
 
-    let { name, onAdd }: Props = $props();
+    let { name, groupId, onAdd }: Props = $props();
 </script>
 
 <!-- lines up with the heading of a group or list -->
@@ -18,6 +20,7 @@
     title={`Add ${name}`}
     aria-label={`Add ${name}`}
     data-stop
+    data-container={groupId}
     onclick={onAdd}
 >
     <PlusIcon class="size-4 shrink-0" />

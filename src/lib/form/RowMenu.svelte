@@ -2,6 +2,7 @@
     import ArrowDownIcon from "@lucide/svelte/icons/arrow-down";
     import ArrowUpIcon from "@lucide/svelte/icons/arrow-up";
     import CopyIcon from "@lucide/svelte/icons/copy";
+    import LayoutTemplateIcon from "@lucide/svelte/icons/layout-template";
     import PencilIcon from "@lucide/svelte/icons/pencil";
     import ShapesIcon from "@lucide/svelte/icons/shapes";
     import SlidersHorizontalIcon from "@lucide/svelte/icons/sliders-horizontal";
@@ -23,6 +24,10 @@
         /** Settings of the value. Undefined inside a list. */
         shape: Shape | undefined;
         isItem: boolean;
+        /** Whether a list that holds the row can have settings. Lists inside a list cannot. */
+        canListFollow: boolean;
+        /** Whether the list that holds the row follows a template. */
+        isListFollowing: boolean;
         isFirst: boolean;
         isLast: boolean;
         onClose: () => void;
@@ -30,6 +35,7 @@
         /** Receives the picked type. */
         onConvert: (type: FieldType) => void;
         onOpenSettings: () => void;
+        onMakeTemplate: () => void;
         onDuplicate: () => void;
         /** Receives -1 for up, 1 for down. */
         onMove: (step: -1 | 1) => void;
@@ -53,9 +59,23 @@
             isDisabled: needsTemplate,
             onSelect: props.onOpenSettings,
         };
+        const makeTemplate: MenuItem = {
+            label: "Make template...",
+            icon: LayoutTemplateIcon,
+            hint: props.canListFollow ? undefined : "Outer list needs one first",
+            isDisabled: !props.canListFollow,
+            onSelect: props.onMakeTemplate,
+        };
+        const isContainer = props.value.kind === "group" || props.value.kind === "list";
+        const canMakeTemplate = props.isItem && isContainer && !props.isListFollowing;
         const hasSettings = getFieldTypeLook(props.type).settings !== undefined;
         return [
-            [...(props.isItem ? [] : [rename]), changeType, ...(hasSettings ? [settings] : [])],
+            [
+                ...(props.isItem ? [] : [rename]),
+                changeType,
+                ...(hasSettings ? [settings] : []),
+                ...(canMakeTemplate ? [makeTemplate] : []),
+            ],
             [
                 { label: "Duplicate", icon: CopyIcon, onSelect: props.onDuplicate },
                 {

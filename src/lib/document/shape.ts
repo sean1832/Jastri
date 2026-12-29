@@ -22,6 +22,8 @@ export interface Shape {
     readonly isSlider?: boolean;
     /** Distance between two places of the slider, as written in a schema file. Undefined for the default. */
     readonly step?: string;
+    /** Key of the template that every item of the list follows. Undefined for items of any type. */
+    readonly itemTemplateKey?: string;
     /** Shapes of the fields inside, by key. A field without settings has none. */
     readonly fields?: ReadonlyMap<string, Shape>;
     /** Keywords of the schema file that Jastri does not use. They are kept and written back. */

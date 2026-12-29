@@ -6,10 +6,20 @@
     import Button from "../controls/Button.svelte";
     import Menu from "../controls/Menu.svelte";
     import type { JastriDocument } from "../document/document";
-    import { addField, addItem, changeSettings, copyShape, moveEntry, removeEntry } from "../document/edits";
+    import {
+        addField,
+        addItem,
+        changeSettings,
+        copyShape,
+        makeItemTemplate,
+        moveEntry,
+        removeEntry,
+    } from "../document/edits";
     import type { Edit } from "../document/edits";
     import { EMPTY_SHAPE } from "../document/shape";
     import type { Shape } from "../document/shape";
+    import { findItemTemplate } from "../document/template";
+    import type { Template } from "../document/template";
     import { copyValue } from "../document/value";
     import type { Entry, GroupValue, JsonValue, ListValue } from "../document/value";
     import AddButton from "./AddButton.svelte";
@@ -22,6 +32,7 @@
     import { findRowCommand } from "./row-shortcuts";
     import RowMenu from "./RowMenu.svelte";
     import SettingsForm from "./SettingsForm.svelte";
+    import TemplateForm from "./TemplateForm.svelte";
     import { buildTypeItems } from "./type-items";
     import TypeButton from "./TypeButton.svelte";
     import ValueRow from "./ValueRow.svelte";
@@ -32,6 +43,8 @@
         container: GroupValue | ListValue;
         /** Settings of the group or list. Undefined inside a list. */
         shape: Shape | undefined;
+        /** Templates of the file. */
+        templates: readonly Template[];
         /** Ids of the open groups and lists. */
         openIds: SvelteSet<number>;
         /** Id of the value in the selected row. Null when no row is selected. */
@@ -54,7 +67,7 @@
     const ROWS_STEP = 200; // more at once makes the page slow
     const CHEVRON_CLASS = "text-muted-foreground size-4 shrink-0 data-[open=true]:rotate-90";
 
-    let { container, shape, openIds, selectedId, onSelect, onConvert, onEdit }: Props = $props();
+    let { container, shape, templates, openIds, selectedId, onSelect, onConvert, onEdit }: Props = $props();
 
     let shownCount = $state(ROWS_STEP);
     let addedCount = $state(0); // rows at the end that show even when rows before them do not
@@ -66,8 +79,11 @@
     let typeMenuAnchor = $state.raw<HTMLElement | null>(null);
     let settingsId = $state<number | null>(null); // row the settings form was last opened for
     let settingsAnchor = $state.raw<HTMLElement | null>(null);
+    let templateSourceId = $state<number | null>(null); // row the template form was last opened for
+    let templateAnchor = $state.raw<HTMLElement | null>(null);
 
     const isList = $derived(container.kind === "list");
+    const itemTemplate = $derived(isList ? findItemTemplate(templates, shape) : undefined);
     const entries: readonly Entry[] = $derived(container.kind === "group" ? container.fields : container.items);
     const hiddenCount = $derived(Math.max(0, entries.length - shownCount - addedCount));
     const shownEntries = $derived(
@@ -104,6 +120,14 @@
             return undefined;
         }
         return shape.fields?.get(entry.key) ?? EMPTY_SHAPE;
+    }
+
+    function getLabel(entry: Entry, index: number): string {
+        return buildLabel(entry, index, itemTemplate?.name);
+    }
+
+    function getSummary(entry: Entry, value: GroupValue | ListValue): string {
+        return buildSummary(value, isList, findItemTemplate(templates, findEntryShape(entry))?.name);
     }
 
     // a cleared number stays a number while its limits are typed
@@ -164,7 +188,11 @@
         }
     }
 
-    function add(type: FieldType): void {
+    function add(type: FieldType | Template): void {
+        if (typeof type !== "string") {
+            append(copyValue(type.value), false);
+            return;
+        }
         const value = buildFirstValue(type);
         append(value, false, (document) => changeSettings(document, value.id, buildTypeSettings(type, value)));
     }
@@ -280,6 +308,20 @@
         settingsId = id;
     }
 
+    function openTemplateForm(id: number): void {
+        templateAnchor = document.getElementById(`menu-${id}`);
+        templateSourceId = id;
+    }
+
+    function makeTemplate(name: string): void {
+        const itemId = templateSourceId;
+        if (itemId === null) {
+            return;
+        }
+        onEdit((document) => makeItemTemplate(document, itemId, name));
+        void focusFirst(`row-${itemId}`);
+    }
+
     function toggleTypeMenu(id: number): void {
         const isOpen = typeMenuAnchor !== null && typeMenuId === id;
         typeMenuAnchor = isOpen ? null : document.getElementById(`type-${id}`);
@@ -299,7 +341,8 @@
             await focusFirst(`add-${container.id}`);
             return;
         }
-        await focusValue(value.id);
+        const isFromTemplate = value.kind === "group" && newEntry?.value === value && !newEntry.isFilled;
+        await focusValue(isFromTemplate ? value.fields[0].value.id : value.id);
     }
 
     async function focusValue(id: number): Promise<void> {
@@ -500,7 +543,7 @@
             <TypeButton
                 id={`type-${entry.value.id}`}
                 type={findEntryType(entry)}
-                rowLabel={buildLabel(entry, toIndex(place))}
+                rowLabel={getLabel(entry, toIndex(place))}
                 isOpen={typeMenuAnchor !== null && typeMenuId === entry.value.id}
                 onclick={() => toggleTypeMenu(entry.value.id)}
             />
@@ -509,7 +552,7 @@
                 variant="ghost"
                 class="text-muted-foreground size-6.5 p-0"
                 title="More actions (Ctrl+.)"
-                aria-label={`Actions for ${buildLabel(entry, toIndex(place))}`}
+                aria-label={`Actions for ${getLabel(entry, toIndex(place))}`}
                 aria-haspopup="menu"
                 aria-expanded={menuAnchor !== null && menuId === entry.value.id}
                 tabindex={-1}
@@ -543,7 +586,7 @@
                     type="button"
                     id={`heading-${entry.value.id}`}
                     class="absolute inset-0 cursor-pointer"
-                    aria-label={`${buildLabel(entry, toIndex(place))}, ${buildSummary(entry.value, isList)}`}
+                    aria-label={`${getLabel(entry, toIndex(place))}, ${getSummary(entry, entry.value)}`}
                     aria-expanded={openIds.has(entry.value.id)}
                     onclick={() => toggle(entry.value.id)}
                 ></button>
@@ -553,7 +596,7 @@
                         <div class="pointer-events-auto -ml-2 min-w-60">{@render nameBox()}</div>
                     {:else if isList}
                         <span class="text-accent-foreground truncate font-semibold">
-                            {buildLabel(entry, toIndex(place))}
+                            {getLabel(entry, toIndex(place))}
                         </span>
                     {:else}
                         <!-- same size and place as the name box -->
@@ -564,11 +607,11 @@
                             tabindex={-1}
                             onclick={() => void openName(entry.value.id)}
                         >
-                            {buildLabel(entry, toIndex(place))}
+                            {getLabel(entry, toIndex(place))}
                         </button>
                     {/if}
                     <span class="text-muted-foreground min-w-0 flex-1 truncate">
-                        {buildSummary(entry.value, isList)}
+                        {getSummary(entry, entry.value)}
                     </span>
                 </div>
                 {@render rowButtons()}
@@ -579,6 +622,7 @@
                     <EntryRows
                         container={entry.value}
                         shape={findEntryShape(entry)}
+                        {templates}
                         {openIds}
                         {selectedId}
                         {onSelect}
@@ -600,7 +644,7 @@
             onfocusout={(event) => endNewItem(event, entry.value.id)}
         >
             <ValueRow
-                label={buildLabel(entry, toIndex(place))}
+                label={getLabel(entry, toIndex(place))}
                 isItem={isList}
                 value={entry.value}
                 type={findEntryType(entry)}
@@ -620,7 +664,7 @@
     {@render showMore()}
 {/if}
 
-<AddButton {container} {shape} onAdd={add} onPaste={(value) => append(value, true)} />
+<AddButton {container} {shape} {itemTemplate} onAdd={add} onPaste={(value) => append(value, true)} />
 
 {#if menuIndex !== -1}
     <RowMenu
@@ -629,12 +673,15 @@
         type={findEntryType(entries[menuIndex])}
         shape={findEntryShape(entries[menuIndex])}
         isItem={isList}
+        canListFollow={shape !== undefined}
+        isListFollowing={itemTemplate !== undefined}
         isFirst={menuIndex === 0}
         isLast={menuIndex === entries.length - 1}
         onClose={() => (menuAnchor = null)}
         onRename={() => void openName(entries[menuIndex].value.id)}
         onConvert={(type) => convert(entries[menuIndex], type)}
         onOpenSettings={() => openSettings(entries[menuIndex].value.id)}
+        onMakeTemplate={() => openTemplateForm(entries[menuIndex].value.id)}
         onDuplicate={() => duplicate(menuIndex)}
         onMove={(step) => moveFromMenu(menuIndex, step)}
         onRemove={() => void remove(menuIndex)}
@@ -649,11 +696,21 @@
     <SettingsForm
         anchor={settingsAnchor}
         valueId={entries[settingsIndex].value.id}
-        label={buildLabel(entries[settingsIndex], settingsIndex)}
+        label={getLabel(entries[settingsIndex], settingsIndex)}
         type={findEntryType(entries[settingsIndex])}
         shape={findEntryShape(entries[settingsIndex]) ?? EMPTY_SHAPE}
         {onEdit}
         onEscape={() => void focusFirst(`row-${settingsId}`)}
         onClose={() => (settingsAnchor = null)}
+    />
+{/if}
+
+{#if templateAnchor !== null}
+    <TemplateForm
+        anchor={templateAnchor}
+        {templates}
+        onMake={makeTemplate}
+        onEscape={() => void focusFirst(`row-${templateSourceId}`)}
+        onClose={() => (templateAnchor = null)}
     />
 {/if}

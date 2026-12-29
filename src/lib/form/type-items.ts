@@ -1,5 +1,7 @@
+import LayoutTemplateIcon from "@lucide/svelte/icons/layout-template";
 import type { MenuItem, Submenu } from "../controls/MenuEntries.svelte";
 import type { Shape } from "../document/shape";
+import type { Template } from "../document/template";
 import type { GroupValue, JsonValue, ListValue } from "../document/value";
 import { FIELD_TYPES, convertValue, getFieldType } from "./field-types";
 import type { FieldType, FieldTypeLook } from "./field-types";
@@ -32,21 +34,32 @@ export function buildTypeItems(
  *
  * @param container - Group or list to add to.
  * @param shape - Settings of the group or list, undefined inside a list. The text types are then off.
- * @param onAdd - Receives the picked type.
- * @returns Entries for every type, in groups. The type of the last item of a list comes first.
+ * @param itemTemplate - Template that the list follows. Undefined for none.
+ * @param onAdd - Receives the picked type or template.
+ * @returns Entries for every type, in groups. The template, or the type of the last item of a list, comes first.
  */
 export function buildAddItems(
     container: GroupValue | ListValue,
     shape: Shape | undefined,
-    onAdd: (type: FieldType) => void,
+    itemTemplate: Template | undefined,
+    onAdd: (type: FieldType | Template) => void,
 ): TypeEntry[][] {
     // most lists hold one type
-    const lastType = container.kind === "list" ? container.items.at(-1)?.value.kind : undefined;
+    const isAnyList = container.kind === "list" && itemTemplate === undefined;
+    const lastType = isAnyList ? container.items.at(-1)?.value.kind : undefined;
     const hasShape = container.kind === "group" && shape !== undefined;
     const entries = buildEntries(hasShape, undefined, ({ type, label, icon }) => {
         const hint = type === lastType ? "Same as last" : undefined;
         return { label, icon, hint, onSelect: () => onAdd(type) };
     });
+    if (itemTemplate !== undefined) {
+        const templateItem: MenuItem = {
+            label: itemTemplate.name,
+            icon: LayoutTemplateIcon,
+            onSelect: () => onAdd(itemTemplate),
+        };
+        return [[templateItem], entries];
+    }
     const likelyEntries = entries.filter(({ hint }) => hint !== undefined);
     const otherEntries = entries.filter(({ hint }) => hint === undefined);
     return [likelyEntries, otherEntries].filter((group) => group.length > 0);

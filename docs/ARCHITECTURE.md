@@ -69,9 +69,13 @@ A document is one immutable record. An edit returns a new document and shares ev
 ```ts
 interface JastriDocument {
   readonly root: JsonValue;        // and the text around it
+  readonly schema: Schema;         // what the sidecar holds
+}
+
+interface Schema {
   readonly rootShape: Shape;
   readonly templates: readonly Template[];
-  readonly isLocked: boolean;
+  readonly isLocked: boolean;      // not built yet
 }
 ```
 
@@ -166,6 +170,8 @@ Jastri draws its own title bar, as VS Code does.
 ## Templates
 
 - A user makes a template from any group or list. The data does not change.
+- "Make template..." in the menu of an item asks for a name. The list of the item then follows the template. A list inside a list has no settings, so the outer list needs a template first.
+- A template starts blank: texts and lists are empty, numbers are 0, and booleans are false.
 - A list whose item type is a template follows it. Labels, settings, and checks come from the template and reach every item.
 - A new item is a copy of the template, with its default values. A field with no default starts blank.
 - Changing a template never changes existing values.
@@ -225,10 +231,10 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 | --- | --- |
 | Template | `$defs` |
 | Template name | `title` |
+| New item of a template, with its default values | `default`, holding all fields |
 | Item type | `items`, with `$ref` for a template |
 | Label | `title` |
 | Description | `description` |
-| Default value | `default` |
 | Options of a Choice | `enum` |
 | Min, Max | `minimum`, `maximum` |
 | Integer only | `multipleOf: 1` |
@@ -240,6 +246,7 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 | One heading per item | `x-layout: items` |
 | Lock | `x-locked: true` |
 
+- The `default` of a template tells which fields an item has, their types, and their order. A definition without one is from another tool, and is kept and not used.
 - A template keeps its `$defs` key when renamed, so references from other files still work.
 - A list whose template is gone takes any type, and the form says so.
 - A schema file is written only when it changed.
@@ -351,7 +358,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - Every field and item shows the icon of its type. A click on it opens the list of types.
 - A null shows as plain text. Enter or the right arrow on its row opens the same list.
 - The rows of a group or list share one row menu and one menu of types, so a long list stays quick to draw.
-- A list puts its item type, or the type of its last item, first in its Add menu.
+- A list puts its template, or the type of its last item, first in its Add menu. The heading of the list names the template.
 - A list whose template holds only primitive values shows as a table.
 - A long list scrolls in its own area, with its Add button below.
 - Only the first part of a very long list is drawn, until the user asks for more.

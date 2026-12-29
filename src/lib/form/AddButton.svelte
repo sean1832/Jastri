@@ -4,6 +4,7 @@
     import Menu from "../controls/Menu.svelte";
     import type { MenuItem } from "../controls/MenuEntries.svelte";
     import type { Shape } from "../document/shape";
+    import type { Template } from "../document/template";
     import type { GroupValue, JsonValue, ListValue } from "../document/value";
     import type { FieldType } from "./field-types";
     import PasteDialog from "./PasteDialog.svelte";
@@ -14,12 +15,14 @@
         container: GroupValue | ListValue;
         /** Settings of the group or list. Undefined inside a list. */
         shape: Shape | undefined;
-        onAdd: (type: FieldType) => void;
+        /** Template that the list follows. Undefined for none. */
+        itemTemplate: Template | undefined;
+        onAdd: (type: FieldType | Template) => void;
         /** Receives a value that was pasted as JSON. */
         onPaste: (value: JsonValue) => void;
     }
 
-    let { container, shape, onAdd, onPaste }: Props = $props();
+    let { container, shape, itemTemplate, onAdd, onPaste }: Props = $props();
 
     let button: HTMLButtonElement;
     let anchor = $state.raw<HTMLElement | null>(null);
@@ -31,7 +34,7 @@
         onSelect: () => (isPasting = true),
     };
 
-    const groups = $derived([...buildAddItems(container, shape, onAdd), [pasteItem]]);
+    const groups = $derived([...buildAddItems(container, shape, itemTemplate, onAdd), [pasteItem]]);
 </script>
 
 <button

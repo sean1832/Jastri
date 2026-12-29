@@ -6,6 +6,7 @@ import {
     addItem,
     copyShape,
     findParent,
+    makeItemTemplate,
     moveEntry,
     removeEntry,
     renameField,
@@ -144,7 +145,7 @@ const DATE = { textType: "dateTime" };
 test("changes a text type and leaves the text", () => {
     const event = readDocument(EVENT);
     const edited = changeSettings(event, findValue(event.root, "day").id, { textType: "dateTime" });
-    expect(edited.rootShape).toEqual({ fields: new Map([["day", DATE]]) });
+    expect(edited.schema.rootShape).toEqual({ fields: new Map([["day", DATE]]) });
     expect(edited.root).toBe(event.root);
 });
 
@@ -152,20 +153,20 @@ test("holds no shape once a text is plain again", () => {
     const event = readDatedEvent();
     const venue = findValue(event.root, "venue");
     const edited = changeSettings(event, findValue(venue, "opened").id, { textType: undefined });
-    expect(edited.rootShape).toEqual({ fields: new Map([["day", DATE]]) });
+    expect(edited.schema.rootShape).toEqual({ fields: new Map([["day", DATE]]) });
 });
 
 test("sets a limit and keeps the other settings", () => {
     const shop = readDocument(SHOP);
     const { id } = findValue(shop.root, "price");
     const limited = changeSettings(changeSettings(shop, id, { minimum: "0" }), id, { maximum: "9.50" });
-    expect(limited.rootShape.fields?.get("price")).toEqual({ minimum: "0", maximum: "9.50" });
+    expect(limited.schema.rootShape.fields?.get("price")).toEqual({ minimum: "0", maximum: "9.50" });
     expect(changeSettings(limited, id, { minimum: "0" })).toBe(limited);
 
     const cleared = replaceValue(limited, id, { kind: "null", id });
-    expect(cleared.rootShape).toBe(limited.rootShape);
+    expect(cleared.schema.rootShape).toBe(limited.schema.rootShape);
     const unlimited = changeSettings(limited, id, { minimum: undefined, maximum: undefined });
-    expect(unlimited.rootShape).toEqual({ fields: new Map() });
+    expect(unlimited.schema.rootShape).toEqual({ fields: new Map() });
 });
 
 test("gives a text inside a list no text type", () => {
@@ -175,20 +176,20 @@ test("gives a text inside a list no text type", () => {
 
 test("gives a text that is the whole file a text type", () => {
     const text = readDocument('"2026-12-28"');
-    expect(changeSettings(text, text.root.id, { textType: "dateTime" }).rootShape).toEqual(DATE);
+    expect(changeSettings(text, text.root.id, { textType: "dateTime" }).schema.rootShape).toEqual(DATE);
 });
 
 test("keeps the settings while a value is typed or moved", () => {
     const event = readDatedEvent();
     const { id } = findValue(event.root, "day");
-    expect(replaceValue(event, id, { kind: "text", id, text: "" }).rootShape).toBe(event.rootShape);
-    expect(moveEntry(event, id, 2).rootShape).toBe(event.rootShape);
+    expect(replaceValue(event, id, { kind: "text", id, text: "" }).schema.rootShape).toBe(event.schema.rootShape);
+    expect(moveEntry(event, id, 2).schema.rootShape).toBe(event.schema.rootShape);
 });
 
 test("renames a group with the settings of its fields", () => {
     const event = readDatedEvent();
     const edited = renameField(event, findValue(event.root, "venue").id, "place");
-    expect(edited.rootShape).toEqual({
+    expect(edited.schema.rootShape).toEqual({
         fields: new Map<string, unknown>([
             ["day", DATE],
             ["place", { fields: new Map([["opened", DATE]]) }],
@@ -199,7 +200,7 @@ test("renames a group with the settings of its fields", () => {
 test("removes a field with its settings", () => {
     const event = readDatedEvent();
     const edited = removeEntry(event, findValue(event.root, "venue").id);
-    expect(edited.rootShape).toEqual({ fields: new Map([["day", DATE]]) });
+    expect(edited.schema.rootShape).toEqual({ fields: new Map([["day", DATE]]) });
 });
 
 test("keeps the settings of a repeated key until the last field with it is removed", () => {
@@ -207,15 +208,15 @@ test("keeps the settings of a repeated key until the last field with it is remov
     const [first, second] = repeated.root.kind === "group" ? repeated.root.fields : [];
     const dated = changeSettings(repeated, first.value.id, { textType: "dateTime" });
     const once = removeEntry(dated, first.value.id);
-    expect(once.rootShape).toEqual({ fields: new Map([["day", DATE]]) });
-    expect(removeEntry(once, second.value.id).rootShape).toEqual({ fields: new Map() });
+    expect(once.schema.rootShape).toEqual({ fields: new Map([["day", DATE]]) });
+    expect(removeEntry(once, second.value.id).schema.rootShape).toEqual({ fields: new Map() });
 });
 
 test("drops the settings when the type changes", () => {
     const event = readDatedEvent();
     const edited = retypeValue(event, findValue(event.root, "venue").id, buildNumber("0"));
     expect(findValue(edited.root, "venue").kind).toBe("number");
-    expect(edited.rootShape).toEqual({ fields: new Map([["day", DATE]]) });
+    expect(edited.schema.rootShape).toEqual({ fields: new Map([["day", DATE]]) });
 });
 
 test("copies the settings to a duplicate", () => {
@@ -223,20 +224,59 @@ test("copies the settings to a duplicate", () => {
     const venue = findValue(event.root, "venue");
     const copy = copyValue(venue);
     const edited = copyShape(addField(event, event.root.id, 3, "venue2", copy), venue.id, copy.id);
-    expect(edited.rootShape.fields?.get("venue2")).toEqual({ fields: new Map([["opened", DATE]]) });
+    expect(edited.schema.rootShape.fields?.get("venue2")).toEqual({ fields: new Map([["opened", DATE]]) });
+});
+
+test("moves keywords that Jastri does not use when a field is renamed, and removes them with it", () => {
+    const schema = readSchema('{ "properties": { "price": { "minimum": 0 } } }');
+    const shop = { ...readDocument(SHOP), schema };
+    const { id } = findValue(shop.root, "price");
+    expect(writeSchema(renameField(shop, id, "cost").schema)).toBe(
+        writeSchema(readSchema('{ "properties": { "cost": { "minimum": 0 } } }')),
+    );
+    expect(removeEntry(shop, id).schema.rootShape.fields).toEqual(new Map());
+});
+
+const DISHES = '{\n  "dishes": [\n    {"name": "Pie", "price": 9.5},\n    {"name": "Tea"},\n    7\n  ]\n}\n';
+
+test("makes a template from an item, has the list follow it, and leaves the data alone", () => {
+    const menu = readDocument(DISHES);
+    const dishes = findValue(menu.root, "dishes");
+    const edited = makeItemTemplate(menu, findItem(dishes, 0).id, "Dish");
+
+    expect(edited.root).toBe(menu.root);
+    expect(edited.schema.rootShape.fields?.get("dishes")).toMatchObject({ itemTemplateKey: "Dish" });
+    const [template] = edited.schema.templates;
+    expect(template).toMatchObject({ key: "Dish", name: "Dish" });
+    expect(writeJson(addItem(edited, dishes.id, 3, copyValue(template.value)))).toBe(
+        DISHES.replace("7", '7,\n    {"name": "", "price": 0}'),
+    );
+});
+
+test("makes a template from an item of a list that is the root", () => {
+    const list = readDocument('[{"name": "Pie"}]');
+    const edited = makeItemTemplate(list, findItem(list.root, 0).id, "Dish");
+    expect(edited.schema.rootShape).toMatchObject({ itemTemplateKey: "Dish" });
+});
+
+test("gives a template another key when the schema file has its name already", () => {
+    const list = readDocument('[{"name": "Pie"}]');
+    const { id } = findItem(list.root, 0);
+    const once = makeItemTemplate({ ...list, schema: readSchema('{ "$defs": { "Dish": {} } }') }, id, "Dish");
+    const twice = makeItemTemplate(once, id, "Dish");
+    expect(twice.schema.templates.map(({ key }) => key)).toEqual(["Dish_2", "Dish_3"]);
+});
+
+test("makes no template from a primitive value, a field, or an item of a list inside a list", () => {
+    const menu = readDocument('{"dishes": [7, [{"name": "Pie"}]], "seo": {}}');
+    const dishes = findValue(menu.root, "dishes");
+    const ids = [findItem(dishes, 0).id, findValue(menu.root, "seo").id, findItem(findItem(dishes, 1), 0).id];
+    for (const id of ids) {
+        expect(makeItemTemplate(menu, id, "Dish")).toBe(menu);
+    }
 });
 
 // day and venue.opened are dates
-test("moves keywords that Jastri does not use when a field is renamed, and removes them with it", () => {
-    const rootShape = readSchema('{ "properties": { "price": { "minimum": 0 } } }');
-    const shop = { ...readDocument(SHOP), rootShape };
-    const { id } = findValue(shop.root, "price");
-    expect(writeSchema(renameField(shop, id, "cost").rootShape)).toBe(
-        writeSchema(readSchema('{ "properties": { "cost": { "minimum": 0 } } }')),
-    );
-    expect(removeEntry(shop, id).rootShape.fields).toEqual(new Map());
-});
-
 function readDatedEvent(): JastriDocument {
     const event = readDocument(EVENT);
     const dated = changeSettings(event, findValue(event.root, "day").id, { textType: "dateTime" });

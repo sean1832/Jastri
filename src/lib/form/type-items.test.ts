@@ -3,6 +3,7 @@ import type { MenuItem, Submenu } from "../controls/MenuEntries.svelte";
 import { readJson } from "../document/json";
 import { EMPTY_SHAPE } from "../document/shape";
 import type { Shape } from "../document/shape";
+import type { Template } from "../document/template";
 import type { FieldType } from "./field-types";
 import { buildAddItems, buildTypeItems } from "./type-items";
 
@@ -51,7 +52,7 @@ test("turns the text types off inside a list", () => {
     const { root } = readJson('["red"]');
     const item = root.kind === "list" ? root.items[0].value : root;
     const changeItem = findTextTypes(buildTypeItems(item, undefined, () => {}))[0];
-    const [likelyEntries] = root.kind === "list" ? buildAddItems(root, EMPTY_SHAPE, () => {}) : [];
+    const [likelyEntries] = root.kind === "list" ? buildAddItems(root, EMPTY_SHAPE, undefined, () => {}) : [];
     const addItem = findTextTypes(likelyEntries)[0];
     for (const entry of [changeItem, addItem]) {
         expect(entry).toMatchObject({ isDisabled: true, hint: "Needs a template" });
@@ -60,11 +61,24 @@ test("turns the text types off inside a list", () => {
 
 test("puts the type of the last item first in the Add menu of a list", () => {
     const { root } = readJson('["red", 1]');
-    const groups = root.kind === "list" ? buildAddItems(root, EMPTY_SHAPE, () => {}) : [];
+    const groups = root.kind === "list" ? buildAddItems(root, EMPTY_SHAPE, undefined, () => {}) : [];
     expect(groups.map((entries) => entries.map(({ label }) => label))).toEqual([
         ["Number"],
         ["Text", "Boolean", "Group", "List", "Null"],
     ]);
+});
+
+test("puts the template that a list follows first in its Add menu", () => {
+    const dish: Template = { key: "Dish", name: "Dish", value: { kind: "group", id: 0, fields: [] }, shape: {} };
+    const added: (FieldType | Template)[] = [];
+    const { root } = readJson("[{}]");
+    const groups = root.kind === "list" ? buildAddItems(root, EMPTY_SHAPE, dish, (type) => added.push(type)) : [];
+    expect(groups.map((entries) => entries.map(({ label }) => label))).toEqual([
+        ["Dish"],
+        ["Text", "Number", "Boolean", "Group", "List", "Null"],
+    ]);
+    groups[0][0].onSelect?.();
+    expect(added).toEqual([dish]);
 });
 
 function findEntry(entries: readonly (MenuItem | Submenu)[], label: string): MenuItem | Submenu {

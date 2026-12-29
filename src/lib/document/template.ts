@@ -1,0 +1,59 @@
+import type { Shape } from "./shape";
+import { copyValue } from "./value";
+import type { GroupValue, JsonValue, ListValue } from "./value";
+
+/** A named group or list that new items are copied from. */
+export interface Template {
+    /** Name in references to the template. It stays when the user renames the template. */
+    readonly key: string;
+    /** Name on screen. */
+    readonly name: string;
+    /** A new item, with its default values. */
+    readonly value: GroupValue | ListValue;
+    /** Settings of every item that follows the template. */
+    readonly shape: Shape;
+}
+
+/**
+ * Template that a list follows.
+ *
+ * @param templates - Templates of the file.
+ * @param listShape - Settings of the list. Undefined inside a list.
+ * @returns Template, undefined for a list that takes any type and for one whose template is gone.
+ */
+export function findItemTemplate(templates: readonly Template[], listShape: Shape | undefined): Template | undefined {
+    if (listShape?.itemTemplateKey === undefined) {
+        return undefined;
+    }
+    return templates.find(({ key }) => key === listShape.itemTemplateKey);
+}
+
+/**
+ * Copy of a value with nothing filled in.
+ *
+ * @param value - Value to copy.
+ * @returns Same fields and types with new ids. Texts and lists are empty, numbers are 0, and booleans are false.
+ */
+export function copyBlank<V extends JsonValue>(value: V): V {
+    return clear(copyValue(value)) as V; // keeps the kind
+}
+
+function clear(value: JsonValue): JsonValue {
+    const { id } = value;
+    switch (value.kind) {
+        case "text":
+            return { kind: "text", id, text: "" };
+        case "number":
+            return { kind: "number", id, text: "0" };
+        case "boolean":
+            return { kind: "boolean", id, isTrue: false };
+        case "null":
+            return value;
+        case "group":
+            return { ...value, fields: value.fields.map((field) => ({ ...field, value: clear(field.value) })) };
+        case "list":
+            return { kind: "list", id, items: [] };
+        default:
+            return value satisfies never;
+    }
+}

@@ -7,9 +7,8 @@ import { buildHistory, recordEdit, redo, undo } from "../document/history";
 import type { History } from "../document/history";
 import { readJson, writeJson } from "../document/json";
 import type { JsonFile } from "../document/json";
-import { writeSchema } from "../document/schema";
-import { isEmptyShape } from "../document/shape";
-import type { Shape } from "../document/shape";
+import { isEmptySchema, writeSchema } from "../document/schema";
+import type { Schema } from "../document/schema";
 import type { JsonValue } from "../document/value";
 import { findOutsideChange } from "./outside-change";
 import type { OutsideChange } from "./outside-change";
@@ -34,7 +33,7 @@ export type SidecarChoice = "ask" | "save" | "skip";
 export class OpenFile {
     private history: History<JastriDocument>;
     private savedRoot: JsonValue; // in the data file
-    private savedRootShape: Shape; // in the sidecar, when there is one
+    private savedSchema: Schema; // in the sidecar, when there is one
     /** Null until the first save of a new file. */
     place: DiskPlace | null;
     /** What is beside the file since the last open, reload, or save. */
@@ -68,10 +67,10 @@ export class OpenFile {
         sidecar: Sidecar = { kind: "missing" },
         private readonly newName = "Untitled",
     ) {
-        const document = buildDocument(json, findRootShape(sidecar));
+        const document = buildDocument(json, findSchema(sidecar));
         this.history = $state.raw(buildHistory(document));
         this.savedRoot = $state.raw(document.root);
-        this.savedRootShape = $state.raw(document.rootShape);
+        this.savedSchema = $state.raw(document.schema);
         this.place = $state.raw(place);
         this.sidecar = $state.raw(sidecar);
         if (sidecar.kind === "read") {
@@ -108,11 +107,11 @@ export class OpenFile {
         if (this.sidecarChoice === "skip") {
             return false;
         }
-        const { rootShape } = this.document;
+        const { schema } = this.document;
         if (this.sidecar.kind === "read" && this.sidecarChange !== "missing") {
-            return rootShape !== this.savedRootShape;
+            return schema !== this.savedSchema;
         }
-        return !isEmptyShape(rootShape);
+        return !isEmptySchema(schema);
     }
 
     /** Whether there is an edit to undo. */
@@ -191,11 +190,11 @@ export class OpenFile {
         if (this.place === null || (!this.isSidecarUnsaved && !isOverwriting)) {
             return;
         }
-        const { rootShape } = this.document; // later edits stay unsaved
+        const { schema } = this.document; // later edits stay unsaved
         this.isSaving = true;
         try {
-            this.sidecar = await writeSidecar(this.place.path, rootShape, this.sidecar, isOverwriting);
-            this.savedRootShape = rootShape;
+            this.sidecar = await writeSidecar(this.place.path, schema, this.sidecar, isOverwriting);
+            this.savedSchema = schema;
             this.sidecarChange = null;
             this.sidecarChoice = "save";
         } finally {
@@ -216,7 +215,7 @@ export class OpenFile {
         }
         const { path } = this.place;
         const [{ text, encoding, stamp }, sidecar] = await Promise.all([readTextFile(path), readSidecar(path)]);
-        const document = buildDocument(readJson(text), findRootShape(sidecar) ?? this.document.rootShape);
+        const document = buildDocument(readJson(text), findSchema(sidecar) ?? this.document.schema);
         this.history = recordEdit(this.history, document);
         this.savedRoot = document.root;
         this.place = { path, encoding, stamp };
@@ -236,9 +235,9 @@ export class OpenFile {
         if (place !== this.place || this.isSaving) {
             return; // saved meanwhile
         }
-        const rootShape = findRootShape(sidecar);
-        if (rootShape !== undefined) {
-            this.history = recordEdit(this.history, { ...this.document, rootShape });
+        const schema = findSchema(sidecar);
+        if (schema !== undefined) {
+            this.history = recordEdit(this.history, { ...this.document, schema });
         }
         this.takeSidecar(sidecar);
     }
@@ -274,7 +273,7 @@ export class OpenFile {
         this.sidecarChange = null;
         switch (sidecar.kind) {
             case "read":
-                this.savedRootShape = sidecar.rootShape;
+                this.savedSchema = sidecar.schema;
                 this.sidecarChoice = "save";
                 break;
             case "missing":
@@ -290,10 +289,10 @@ export class OpenFile {
     }
 
     // Save As may replace a file that has a sidecar of its own
-    private meetSidecar(sidecar: Sidecar, rootShape: Shape): void {
-        const isSame = sidecar.kind === "read" && writeSchema(sidecar.rootShape) === writeSchema(rootShape);
+    private meetSidecar(sidecar: Sidecar, schema: Schema): void {
+        const isSame = sidecar.kind === "read" && writeSchema(sidecar.schema) === writeSchema(schema);
         if (isSame) {
-            this.takeSidecar({ ...sidecar, rootShape });
+            this.takeSidecar({ ...sidecar, schema });
             return;
         }
         this.takeSidecar({ kind: "missing" }); // the one of the old file stays with the old file
@@ -331,7 +330,7 @@ export class OpenFile {
             stopWritingFile?.();
 
             if (path !== this.place?.path) {
-                this.meetSidecar(await readSidecar(path), document.rootShape);
+                this.meetSidecar(await readSidecar(path), document.schema);
             }
             this.place = { path, encoding, stamp };
             this.savedRoot = document.root;
@@ -376,9 +375,9 @@ export async function readOpenFile(path: string): Promise<OpenFile> {
     return new OpenFile(json, { path, encoding, stamp }, sidecar);
 }
 
-function findRootShape(sidecar: Sidecar): Shape | undefined {
+function findSchema(sidecar: Sidecar): Schema | undefined {
     if (sidecar.kind !== "read") {
         return undefined;
     }
-    return sidecar.rootShape;
+    return sidecar.schema;
 }

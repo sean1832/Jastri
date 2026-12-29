@@ -1,6 +1,8 @@
 import type { JastriDocument } from "./document";
+import { buildTemplateKey } from "./schema";
 import { EMPTY_SHAPE, findShape, replaceShape } from "./shape";
 import type { Settings, Shape } from "./shape";
+import { copyBlank } from "./template";
 import type { Entry, GroupValue, JsonValue, ListValue } from "./value";
 
 // Every edit takes a document and returns a new one, which shares all unchanged parts.
@@ -50,7 +52,7 @@ export function changeSettings(document: JastriDocument, id: number, settings: S
     if (keys === undefined) {
         return document;
     }
-    const shape = findShape(document.rootShape, keys) ?? EMPTY_SHAPE;
+    const shape = findShape(document.schema.rootShape, keys) ?? EMPTY_SHAPE;
     const names = Object.keys(settings) as (keyof Settings)[]; // Object.keys gives plain strings
     if (names.every((name) => shape[name] === settings[name])) {
         return document;
@@ -68,11 +70,35 @@ export function changeSettings(document: JastriDocument, id: number, settings: S
  */
 export function copyShape(document: JastriDocument, sourceId: number, targetId: number): JastriDocument {
     const sourceKeys = findKeys(document.root, sourceId);
-    const shape = sourceKeys === undefined ? undefined : findShape(document.rootShape, sourceKeys);
+    const shape = sourceKeys === undefined ? undefined : findShape(document.schema.rootShape, sourceKeys);
     if (shape === undefined) {
         return document;
     }
     return placeShape(document, findKeys(document.root, targetId), shape);
+}
+
+/**
+ * Document with a new template made from one item, which the list of the item then follows. No value changes.
+ *
+ * @param document - Document to edit.
+ * @param itemId - Id of the value of the item.
+ * @param name - Name of the template.
+ * @returns New document, or the same document when the value is not a group or list in a list that can have settings.
+ */
+export function makeItemTemplate(document: JastriDocument, itemId: number, name: string): JastriDocument {
+    const list = findParent(document.root, itemId);
+    if (list?.kind !== "list" || findKeys(document.root, list.id) === undefined) {
+        return document;
+    }
+    const item = list.items.find(({ value }) => value.id === itemId)?.value;
+    if (item?.kind !== "group" && item?.kind !== "list") {
+        return document;
+    }
+    const key = buildTemplateKey(document.schema, name);
+    const template = { key, name, value: copyBlank(item), shape: EMPTY_SHAPE };
+    const templates = [...document.schema.templates, template];
+    const withTemplate = { ...document, schema: { ...document.schema, templates } };
+    return changeSettings(withTemplate, list.id, { itemTemplateKey: key });
 }
 
 /**
@@ -154,7 +180,7 @@ export function renameField(
     if (oldKeys === undefined) {
         return renamed;
     }
-    const shape = findShape(document.rootShape, oldKeys) ?? EMPTY_SHAPE;
+    const shape = findShape(document.schema.rootShape, oldKeys) ?? EMPTY_SHAPE;
     return placeShape(dropUnusedShape(renamed, oldKeys), findKeys(root, valueId), shape);
 }
 
@@ -304,10 +330,11 @@ function findKeys(value: JsonValue, id: number): readonly string[] | undefined {
 }
 
 function placeShape(document: JastriDocument, keys: readonly string[] | undefined, shape: Shape): JastriDocument {
-    if (keys === undefined || (findShape(document.rootShape, keys) ?? EMPTY_SHAPE) === shape) {
+    if (keys === undefined || (findShape(document.schema.rootShape, keys) ?? EMPTY_SHAPE) === shape) {
         return document;
     }
-    return { ...document, rootShape: replaceShape(document.rootShape, keys, shape) };
+    const rootShape = replaceShape(document.schema.rootShape, keys, shape);
+    return { ...document, schema: { ...document.schema, rootShape } };
 }
 
 // a file may repeat a key, the shape then stays for the other field

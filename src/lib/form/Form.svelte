@@ -6,6 +6,7 @@
     import type { Question } from "../controls/QuestionDialog.svelte";
     import { changeSettings, retypeValue } from "../document/edits";
     import type { Edit } from "../document/edits";
+    import type { Schema } from "../document/schema";
     import type { Shape } from "../document/shape";
     import type { JsonValue } from "../document/value";
     import { buildSummary } from "./entry-labels";
@@ -21,8 +22,8 @@
     interface Props {
         /** Root value of the file. */
         root: JsonValue;
-        /** Settings of the root and of everything in it. */
-        rootShape: Shape;
+        /** Templates and settings of the file. */
+        schema: Schema;
         /** Ids of the open groups and lists. */
         openIds: SvelteSet<number>;
         /** Id of the value in the selected row. Null when no row is selected. */
@@ -35,7 +36,9 @@
 
     const ROW_KEYS = ["Enter", " ", "ArrowLeft", "ArrowRight", "Delete"];
 
-    let { root, rootShape, openIds, selectedId, onSelect, onEdit }: Props = $props();
+    let { root, schema, openIds, selectedId, onSelect, onEdit }: Props = $props();
+
+    const { rootShape, templates } = $derived(schema);
 
     let form: HTMLElement;
     let question = $state.raw<Question | null>(null);
@@ -180,6 +183,7 @@
             <EntryRows
                 container={root}
                 shape={rootShape}
+                {templates}
                 {openIds}
                 {selectedId}
                 {onSelect}

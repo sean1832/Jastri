@@ -1,7 +1,7 @@
 import { FileError, readTextFile, writeTextFile } from "../disk/text-file";
 import type { Encoding, Stamp } from "../disk/text-file";
 import { readSchema, writeSchema } from "../document/schema";
-import type { Shape } from "../document/shape";
+import type { Schema } from "../document/schema";
 import { buildOpenErrorMessage } from "./file-errors";
 import { findOutsideChange } from "./outside-change";
 import type { OutsideChange } from "./outside-change";
@@ -9,10 +9,10 @@ import type { OutsideChange } from "./outside-change";
 /** What was found beside a data file. */
 export type Sidecar = ReadSidecar | MissingSidecar | UnreadableSidecar;
 
-/** A sidecar with settings to use. */
+/** A sidecar with templates and settings to use. */
 export interface ReadSidecar {
     readonly kind: "read";
-    readonly rootShape: Shape;
+    readonly schema: Schema;
     readonly encoding: Encoding;
     readonly stamp: Stamp;
 }
@@ -53,7 +53,7 @@ export async function readSidecar(dataPath: string): Promise<Sidecar> {
     try {
         const file = await readTextFile(path);
         stamp = file.stamp;
-        return { kind: "read", rootShape: readSchema(file.text), encoding: file.encoding, stamp };
+        return { kind: "read", schema: readSchema(file.text), encoding: file.encoding, stamp };
     } catch (error) {
         if (error instanceof FileError && error.kind === "notFound") {
             return { kind: "missing" };
@@ -63,10 +63,10 @@ export async function readSidecar(dataPath: string): Promise<Sidecar> {
 }
 
 /**
- * Save settings to the sidecar of a data file.
+ * Save templates and settings to the sidecar of a data file.
  *
  * @param dataPath - Path of the data file.
- * @param rootShape - Settings to save.
+ * @param schema - Templates and settings to save.
  * @param sidecar - What was last found beside the data file.
  * @param isOverwriting - Whether to replace a sidecar that another program wrote since then.
  * @returns Sidecar as it is on disk now.
@@ -74,12 +74,12 @@ export async function readSidecar(dataPath: string): Promise<Sidecar> {
  */
 export async function writeSidecar(
     dataPath: string,
-    rootShape: Shape,
+    schema: Schema,
     sidecar: Sidecar,
     isOverwriting: boolean,
 ): Promise<ReadSidecar> {
     const path = buildSidecarPath(dataPath);
-    const text = writeSchema(rootShape);
+    const text = writeSchema(schema);
     let encoding: Encoding = "utf8";
     if (sidecar.kind === "read") {
         encoding = sidecar.encoding;
@@ -94,13 +94,13 @@ export async function writeSidecar(
     }
     try {
         const stamp = await writeTextFile(path, text, encoding, expectedStamp);
-        return { kind: "read", rootShape, encoding, stamp };
+        return { kind: "read", schema, encoding, stamp };
     } catch (error) {
         if (!(error instanceof FileError) || error.kind !== "notFound") {
             throw error;
         }
         const stamp = await writeTextFile(path, text, encoding, null); // deleted by another program
-        return { kind: "read", rootShape, encoding, stamp };
+        return { kind: "read", schema, encoding, stamp };
     }
 }
 

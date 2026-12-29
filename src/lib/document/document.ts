@@ -1,19 +1,19 @@
 import type { JsonFile } from "./json";
-import { EMPTY_SHAPE } from "./shape";
-import type { Shape } from "./shape";
+import { EMPTY_SCHEMA } from "./schema";
+import type { Schema } from "./schema";
 
-/** The content of a file, with the settings of its fields. */
+/** The content of a file, with its templates and settings. */
 export interface JastriDocument extends JsonFile {
-    readonly rootShape: Shape;
+    readonly schema: Schema;
 }
 
 /**
- * Document made of a file and its settings.
+ * Document made of a file and its schema.
  *
  * @param json - Content of the file.
- * @param rootShape - Settings of the root and of everything in it. None by default.
+ * @param schema - Templates and settings of the file. None by default.
  * @returns New document.
  */
-export function buildDocument(json: JsonFile, rootShape: Shape = EMPTY_SHAPE): JastriDocument {
-    return { ...json, rootShape };
+export function buildDocument(json: JsonFile, schema: Schema = EMPTY_SCHEMA): JastriDocument {
+    return { ...json, schema };
 }

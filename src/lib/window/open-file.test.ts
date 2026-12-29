@@ -1,7 +1,7 @@
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, expect, test, vi } from "vitest";
 import type { FileErrorKind, Stamp, TextFile } from "../disk/text-file";
-import { replaceValue, changeSettings } from "../document/edits";
+import { changeSettings, makeItemTemplate, replaceValue } from "../document/edits";
 import { JsonError, readJson, writeJson } from "../document/json";
 import { readSchema, writeSchema } from "../document/schema";
 import { findShape } from "../document/shape";
@@ -78,11 +78,11 @@ test("undoes and redoes an edit", () => {
 test("is unsaved after a change of text type, until it is undone", () => {
     const file = new OpenFile(readJson('"2026-12-28"'), null);
     file.edit(changeSettings(file.document, file.document.root.id, { textType: "dateTime" }));
-    expect(file.document.rootShape.textType).toBe("dateTime");
+    expect(file.document.schema.rootShape.textType).toBe("dateTime");
     expect(file.isUnsaved).toBe(true);
 
     file.undo();
-    expect(file.document.rootShape.textType).toBeUndefined();
+    expect(file.document.schema.rootShape.textType).toBeUndefined();
     expect(file.isUnsaved).toBe(false);
 });
 
@@ -181,7 +181,7 @@ class PretendDisk {
 const DATE_SIDECAR = '{ "properties": { "opened": { "x-input": "date-time" } } }';
 
 function findOpenedType(file: OpenFile): TextType | undefined {
-    return findShape(file.document.rootShape, ["opened"])?.textType;
+    return findShape(file.document.schema.rootShape, ["opened"])?.textType;
 }
 
 test("opens a file with the field types of its sidecar", async () => {
@@ -275,6 +275,24 @@ test("writes a new sidecar and leaves unchanged data alone", async () => {
     expect(disk.sidecarText).toBe(DATE_SCHEMA);
     expect(file.isUnsaved).toBe(false);
     expect(findOpenedType(await readOpenFile(PATH))).toBe("dateTime");
+});
+
+test("keeps a template in the sidecar", async () => {
+    const disk = new PretendDisk('[{"name": "Pie"}]');
+    const file = await readOpenFile(PATH);
+    const { root } = file.document;
+    const itemId = root.kind === "list" ? root.items[0].value.id : root.id;
+    file.edit(makeItemTemplate(file.document, itemId, "Dish"));
+    expect(file.isUnsaved).toBe(true);
+
+    await file.save();
+    await file.saveSidecar();
+    expect(disk.writeCount).toBe(0);
+    expect(file.isUnsaved).toBe(false);
+
+    const { schema } = (await readOpenFile(PATH)).document;
+    expect(schema.templates).toMatchObject([{ key: "Dish", name: "Dish" }]);
+    expect(schema.rootShape.itemTemplateKey).toBe("Dish");
 });
 
 test("writes the sidecar again only after another change of settings", async () => {
@@ -573,7 +591,7 @@ test("keeps the settings when it reloads without a sidecar", async () => {
 
     await file.reload();
     expect(writeJson(file.document)).toBe('"2026-12-29"');
-    expect(file.document.rootShape.textType).toBe("dateTime");
+    expect(file.document.schema.rootShape.textType).toBe("dateTime");
 });
 
 test("keeps the open content when the changed file is not JSON", async () => {

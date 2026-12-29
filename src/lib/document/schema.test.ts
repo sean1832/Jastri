@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 import { JsonError } from "./json";
-import { SchemaError, readSchema, writeSchema } from "./schema";
+import { SchemaError, isEmptySchema, readSchema, writeSchema } from "./schema";
 import { EMPTY_SHAPE, TEXT_TYPES, findShape, replaceShape } from "./shape";
+import type { Shape } from "./shape";
 
 const VERSION_LINE = '  "$schema": "https://json-schema.org/draft/2020-12/schema"';
 
@@ -23,18 +24,18 @@ ${VERSION_LINE},
 `;
 
 test("reads the text type of a field at any depth", () => {
-    const shape = readSchema(MENU_SCHEMA);
+    const shape = readRootShape(MENU_SCHEMA);
     expect(findShape(shape, ["opened"])?.textType).toBe("dateTime");
     expect(findShape(shape, ["theme", "accent"])?.textType).toBe("color");
 });
 
 test("writes the text type of a field at any depth", () => {
     const opened = replaceShape(EMPTY_SHAPE, ["opened"], { textType: "dateTime" });
-    expect(writeSchema(replaceShape(opened, ["theme", "accent"], { textType: "color" }))).toBe(MENU_SCHEMA);
+    expect(writeRootShape(replaceShape(opened, ["theme", "accent"], { textType: "color" }))).toBe(MENU_SCHEMA);
 });
 
 test.each(TEXT_TYPES)("reads back a root that is %s", (textType) => {
-    expect(readSchema(writeSchema({ textType })).textType).toBe(textType);
+    expect(readRootShape(writeRootShape({ textType })).textType).toBe(textType);
 });
 
 test("reads back keys that need escapes or have a meaning in JavaScript", () => {
@@ -43,21 +44,23 @@ test("reads back keys that need escapes or have a meaning in JavaScript", () => 
     for (const key of keys) {
         shape = replaceShape(shape, [key], { textType: "color" });
     }
-    expect([...(readSchema(writeSchema(shape)).fields?.keys() ?? [])]).toEqual(keys);
+    expect([...(readRootShape(writeRootShape(shape)).fields?.keys() ?? [])]).toEqual(keys);
 });
 
 test("tells a field named like a keyword from the keyword", () => {
     const shape = replaceShape(EMPTY_SHAPE, ["properties", "x-input"], { textType: "multiline" });
-    expect(findShape(readSchema(writeSchema(shape)), ["properties", "x-input"])?.textType).toBe("multiline");
+    expect(findShape(readRootShape(writeRootShape(shape)), ["properties", "x-input"])?.textType).toBe("multiline");
 });
 
 test("writes only the version for a shape without settings", () => {
-    expect(writeSchema(EMPTY_SHAPE)).toBe(`{\n${VERSION_LINE}\n}\n`);
-    expect(writeSchema({ fields: new Map() })).toBe(`{\n${VERSION_LINE}\n}\n`);
+    expect(writeRootShape(EMPTY_SHAPE)).toBe(`{\n${VERSION_LINE}\n}\n`);
+    expect(writeRootShape({ fields: new Map() })).toBe(`{\n${VERSION_LINE}\n}\n`);
 });
 
 test("reads no shape for a field without settings", () => {
-    expect(readSchema('{ "properties": { "a": {}, "b": { "properties": { "c": {} } } } }').fields).toEqual(new Map());
+    expect(readRootShape('{ "properties": { "a": {}, "b": { "properties": { "c": {} } } } }').fields).toEqual(
+        new Map(),
+    );
 });
 
 test("keeps keywords it does not use, with their exact numbers", () => {
@@ -85,25 +88,27 @@ ${VERSION_LINE},
   }
 }
 `;
-    expect(writeSchema(readSchema(text))).toBe(text);
+    expect(writeRootShape(readRootShape(text))).toBe(text);
 });
 
 test("keeps another version of JSON Schema", () => {
     const text = '{\n  "$schema": "http://json-schema.org/draft-07/schema#"\n}\n';
-    expect(writeSchema(readSchema(text))).toBe(text);
+    expect(writeRootShape(readRootShape(text))).toBe(text);
 });
 
 test("writes the same layout whatever the layout was", () => {
     const text = '{"x-input": /* why */ "color",\r\n\t"title": "Accent"}';
-    expect(writeSchema(readSchema(text))).toBe(`{\n${VERSION_LINE},\n  "title": "Accent",\n  "x-input": "color"\n}\n`);
+    expect(writeRootShape(readRootShape(text))).toBe(
+        `{\n${VERSION_LINE},\n  "title": "Accent",\n  "x-input": "color"\n}\n`,
+    );
 });
 
 test("keeps a text type it does not know until another one is set", () => {
-    const shape = readSchema('{ "x-input": "rating" }');
+    const shape = readRootShape('{ "x-input": "rating" }');
     expect(shape.textType).toBeUndefined();
-    expect(writeSchema(shape)).toContain('"x-input": "rating"');
+    expect(writeRootShape(shape)).toContain('"x-input": "rating"');
 
-    const text = writeSchema({ ...shape, textType: "color" });
+    const text = writeRootShape({ ...shape, textType: "color" });
     expect(text).toContain('"x-input": "color"');
     expect(text).not.toContain("rating");
 });
@@ -119,9 +124,9 @@ ${VERSION_LINE},
   }
 }
 `;
-    const shape = readSchema(text);
+    const shape = readRootShape(text);
     expect(findShape(shape, ["price"])).toMatchObject({ minimum: "1.0", maximum: "2e3" });
-    expect(writeSchema(shape)).toBe(text);
+    expect(writeRootShape(shape)).toBe(text);
 });
 
 test("reads and writes the options of a choice", () => {
@@ -134,20 +139,20 @@ ${VERSION_LINE},
   "x-input": "choice"
 }
 `;
-    expect(readSchema(text)).toMatchObject({ textType: "choice", options: ["light", "dark"] });
-    expect(writeSchema(readSchema(text))).toBe(text);
+    expect(readRootShape(text)).toMatchObject({ textType: "choice", options: ["light", "dark"] });
+    expect(writeRootShape(readRootShape(text))).toBe(text);
 });
 
 test("takes options from another tool for a choice, unless something else is set", () => {
-    expect(readSchema('{ "enum": ["light"] }').textType).toBe("choice");
-    expect(readSchema('{ "enum": ["light"], "x-input": "color" }').textType).toBe("color");
-    expect(readSchema('{ "enum": ["light"], "x-input": "rating" }').textType).toBeUndefined();
+    expect(readRootShape('{ "enum": ["light"] }').textType).toBe("choice");
+    expect(readRootShape('{ "enum": ["light"], "x-input": "color" }').textType).toBe("color");
+    expect(readRootShape('{ "enum": ["light"], "x-input": "rating" }').textType).toBeUndefined();
 });
 
 test.each(['["light", 1]', "[]", '["two\\nlines"]', '"light"'])(
     "keeps options it cannot show, such as %s",
     (options) => {
-        const shape = readSchema(`{ "enum": ${options} }`);
+        const shape = readRootShape(`{ "enum": ${options} }`);
         expect(shape.options).toBeUndefined();
         expect(shape.otherKeywords).toHaveLength(1);
     },
@@ -155,9 +160,9 @@ test.each(['["light", 1]', "[]", '["two\\nlines"]', '"light"'])(
 
 test("reads and writes the limit to integers", () => {
     const text = `{\n${VERSION_LINE},\n  "multipleOf": 1\n}\n`;
-    expect(readSchema(text).isInteger).toBe(true);
-    expect(writeSchema(readSchema(text))).toBe(text);
-    expect(writeSchema({ isInteger: undefined })).not.toContain("multipleOf");
+    expect(readRootShape(text).isInteger).toBe(true);
+    expect(writeRootShape(readRootShape(text))).toBe(text);
+    expect(writeRootShape({ isInteger: undefined })).not.toContain("multipleOf");
 });
 
 test("reads and writes a slider with its step", () => {
@@ -173,21 +178,21 @@ ${VERSION_LINE},
   }
 }
 `;
-    const shape = readSchema(text);
+    const shape = readRootShape(text);
     expect(findShape(shape, ["volume"])).toMatchObject({ isSlider: true, step: "0.10", textType: undefined });
-    expect(writeSchema(shape)).toBe(text);
-    expect(writeSchema(replaceShape(shape, ["volume"], { isSlider: undefined }))).toBe(`{\n${VERSION_LINE}\n}\n`);
+    expect(writeRootShape(shape)).toBe(text);
+    expect(writeRootShape(replaceShape(shape, ["volume"], { isSlider: undefined }))).toBe(`{\n${VERSION_LINE}\n}\n`);
 });
 
 test("keeps a limit that is not a number until another one is set", () => {
-    const shape = readSchema('{ "minimum": "low" }');
+    const shape = readRootShape('{ "minimum": "low" }');
     expect(shape.minimum).toBeUndefined();
-    expect(writeSchema(shape)).toContain('"minimum": "low"');
-    expect(writeSchema({ ...shape, minimum: "0" })).toBe(`{\n${VERSION_LINE},\n  "minimum": 0\n}\n`);
+    expect(writeRootShape(shape)).toContain('"minimum": "low"');
+    expect(writeRootShape({ ...shape, minimum: "0" })).toBe(`{\n${VERSION_LINE},\n  "minimum": 0\n}\n`);
 });
 
 test("refuses text that is not JSON", () => {
-    expect(() => readSchema("{")).toThrow(JsonError);
+    expect(() => readRootShape("{")).toThrow(JsonError);
 });
 
 test.each([
@@ -195,5 +200,98 @@ test.each([
     ['{ "properties": [] }', '"properties" must be a group.'],
     ['{ "properties": { "a": false } }', 'Schema of "a" must be a group.'],
 ])("refuses %s, which is not a schema it can keep", (text, message) => {
-    expect(() => readSchema(text)).toThrow(new SchemaError(message));
+    expect(() => readRootShape(text)).toThrow(new SchemaError(message));
 });
+
+// ============ templates ============
+
+const MENU_TEMPLATES = `{
+${VERSION_LINE},
+  "$defs": {
+    "Main dish": {
+      "title": "Dish",
+      "default": {
+        "name": "",
+        "price": 0
+      },
+      "description": "Kept",
+      "properties": {
+        "price": {
+          "maximum": 50
+        }
+      }
+    }
+  },
+  "properties": {
+    "dishes": {
+      "items": {
+        "$ref": "#/$defs/Main%20dish"
+      }
+    }
+  }
+}
+`;
+
+test("reads and writes a template and the list that follows it", () => {
+    const { rootShape, templates } = readSchema(MENU_TEMPLATES);
+    expect(templates).toHaveLength(1);
+    expect(templates[0]).toMatchObject({ key: "Main dish", name: "Dish", value: { kind: "group" } });
+    expect(findShape(templates[0].shape, ["price"])?.maximum).toBe("50");
+    expect(findShape(rootShape, ["dishes"])?.itemTemplateKey).toBe("Main dish");
+    expect(writeSchema({ rootShape, templates })).toBe(MENU_TEMPLATES);
+});
+
+test.each(["Dish", "a/b~c", "50% off", "Caf\u00e9 #1", "~1", "$defs", ""])(
+    "reads back a reference to a template with the key %j",
+    (itemTemplateKey) => {
+        expect(readRootShape(writeRootShape({ itemTemplateKey })).itemTemplateKey).toBe(itemTemplateKey);
+    },
+);
+
+test("keeps the definitions of another tool beside its own templates", () => {
+    const text = `{
+${VERSION_LINE},
+  "$defs": {
+    "id": {
+      "type": "string"
+    },
+    "open": true,
+    "Dish": {
+      "title": "Dish",
+      "default": {}
+    }
+  },
+  "title": "Menu"
+}
+`;
+    const schema = readSchema(text);
+    expect(schema.templates.map(({ key }) => key)).toEqual(["Dish"]);
+    expect(writeSchema(schema)).toBe(text);
+    expect(writeSchema({ ...schema, templates: [] })).not.toContain("Dish");
+});
+
+test.each([
+    '{ "type": "string" }',
+    '{ "$ref": "#/$defs/Dish", "title": "Course" }',
+    '{ "$ref": "#/$defs/Dish/properties/size" }',
+    '{ "$ref": "other.json" }',
+    '{ "$ref": "#/$defs/50%" }',
+])("keeps an item type it does not know, such as %s", (items) => {
+    const shape = readRootShape(`{ "items": ${items} }`);
+    expect(shape.itemTemplateKey).toBeUndefined();
+    expect(shape.otherKeywords).toHaveLength(1);
+});
+
+test("is empty only without templates and settings", () => {
+    expect(isEmptySchema(readSchema("{}"))).toBe(true);
+    expect(isEmptySchema(readSchema('{ "$defs": { "Dish": { "default": [] } } }'))).toBe(false);
+    expect(isEmptySchema(readSchema('{ "maximum": 5 }'))).toBe(false);
+});
+
+function readRootShape(text: string): Shape {
+    return readSchema(text).rootShape;
+}
+
+function writeRootShape(rootShape: Shape): string {
+    return writeSchema({ rootShape, templates: [] });
+}

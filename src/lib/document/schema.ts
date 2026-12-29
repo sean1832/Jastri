@@ -1,11 +1,15 @@
 import { readJson, writeJson } from "./json";
-import { TEXT_TYPES, isEmptyShape } from "./shape";
+import { EMPTY_SHAPE, TEXT_TYPES, isEmptyShape } from "./shape";
 import type { Shape, TextType } from "./shape";
+import type { Template } from "./template";
 import { buildId, copyValue } from "./value";
 import type { Field, GroupValue, JsonValue, ListValue, NumberValue, TextValue } from "./value";
 
 // JSON Schema 2020-12, https://json-schema.org/draft/2020-12/json-schema-core
 const SCHEMA_VERSION = "https://json-schema.org/draft/2020-12/schema";
+
+const TEMPLATES_KEYWORD = "$defs";
+const REFERENCE_START = `#/${TEMPLATES_KEYWORD}/`;
 
 // other tools ignore a keyword they do not know
 const INPUT_KEYWORD = "x-input";
@@ -20,31 +24,99 @@ const TEXT_TYPE_NAMES: Readonly<Record<TextType, string>> = {
     choice: "choice",
 };
 
+/** The templates and settings of one data file. */
+export interface Schema {
+    /** Settings of the root and of everything in it. */
+    readonly rootShape: Shape;
+    readonly templates: readonly Template[];
+}
+
+/** Schema of a file without templates and settings. */
+export const EMPTY_SCHEMA: Schema = { rootShape: EMPTY_SHAPE, templates: [] };
+
 /** JSON that is not a schema file, with the part to fix in the message. */
 export class SchemaError extends Error {}
 
 /**
- * Settings held by a schema file.
+ * Whether a schema holds nothing to save.
  *
- * @param text - Whole text of the schema file, without a byte order mark.
- * @returns Shape of the root. It holds no empty shapes.
- * @throws JsonError for text that is not JSON.
- * @throws SchemaError for JSON that is not a schema.
+ * @param schema - Schema to look at.
+ * @returns True without templates and settings.
  */
-export function readSchema(text: string): Shape {
-    const shape = readShape(readJson(text).root, "Schema");
-    const otherKeywords = shape.otherKeywords?.filter((keyword) => !isSchemaVersion(keyword));
-    return { ...shape, otherKeywords };
+export function isEmptySchema({ rootShape, templates }: Schema): boolean {
+    return templates.length === 0 && isEmptyShape(rootShape);
 }
 
 /**
- * Text of a schema file. The same settings always give the same text.
+ * Key for a new template.
  *
- * @param rootShape - Shape of the root.
+ * @param schema - Schema that gets the template.
+ * @param name - Name of the template.
+ * @returns The name, with a number when the schema file has that key already.
+ */
+export function buildTemplateKey({ rootShape, templates }: Schema, name: string): string {
+    const otherDefinitions = findDefinitions(rootShape.otherKeywords);
+    const takenKeys = new Set([...templates, ...otherDefinitions].map(({ key }) => key));
+    let key = name;
+    for (let number = 2; takenKeys.has(key); number++) {
+        key = `${name}_${number}`;
+    }
+    return key;
+}
+
+/**
+ * Templates and settings held by a schema file.
+ *
+ * @param text - Whole text of the schema file, without a byte order mark.
+ * @returns Schema. Its shapes hold no empty shapes.
+ * @throws JsonError for text that is not JSON.
+ * @throws SchemaError for JSON that is not a schema.
+ */
+export function readSchema(text: string): Schema {
+    const shape = readShape(readJson(text).root, "Schema");
+    const templates: Template[] = [];
+    const otherDefinitions: Field[] = [];
+    for (const definition of findDefinitions(shape.otherKeywords)) {
+        const template = readTemplate(definition);
+        if (template === undefined) {
+            otherDefinitions.push(definition);
+            continue;
+        }
+        templates.push(template);
+    }
+
+    const otherKeywords: Field[] = [];
+    for (const keyword of shape.otherKeywords ?? []) {
+        if (isSchemaVersion(keyword)) {
+            continue;
+        }
+        if (keyword.key !== TEMPLATES_KEYWORD || templates.length === 0) {
+            otherKeywords.push(keyword);
+            continue;
+        }
+        if (otherDefinitions.length > 0) {
+            otherKeywords.push({ key: TEMPLATES_KEYWORD, value: buildGroup(otherDefinitions) });
+        }
+    }
+    return { rootShape: { ...shape, otherKeywords }, templates };
+}
+
+/**
+ * Text of a schema file. The same templates and settings always give the same text.
+ *
+ * @param schema - Schema to write.
  * @returns Whole text of the schema file, without a byte order mark.
  */
-export function writeSchema(rootShape: Shape): string {
-    const keywords = [...buildSchema(rootShape).fields];
+export function writeSchema({ rootShape, templates }: Schema): string {
+    let keywords = [...buildSchema(rootShape).fields];
+    if (templates.length > 0) {
+        const definitions = [
+            ...findDefinitions(rootShape.otherKeywords),
+            ...templates.map((template) => ({ key: template.key, value: buildTemplateSchema(template) })),
+        ];
+        keywords = keywords.filter(({ key }) => key !== TEMPLATES_KEYWORD);
+        keywords.unshift({ key: TEMPLATES_KEYWORD, value: buildGroup(definitions) });
+    }
     if (!keywords.some(({ key }) => key === "$schema")) {
         keywords.unshift({ key: "$schema", value: buildText(SCHEMA_VERSION) });
     }
@@ -63,6 +135,7 @@ function readShape(schema: JsonValue, subject: string): Shape {
     let isInteger: boolean | undefined;
     let step: string | undefined;
     let isSlider: boolean | undefined;
+    let itemTemplateKey: string | undefined;
     let fields: ReadonlyMap<string, Shape> | undefined;
     const otherKeywords: Field[] = [];
 
@@ -98,6 +171,10 @@ function readShape(schema: JsonValue, subject: string): Shape {
                 step = numberText;
                 isRead = step !== undefined;
                 break;
+            case "items":
+                itemTemplateKey = findTemplateKey(value);
+                isRead = itemTemplateKey !== undefined;
+                break;
             default:
                 isRead = false;
         }
@@ -110,7 +187,18 @@ function readShape(schema: JsonValue, subject: string): Shape {
     if (options !== undefined && textType === undefined && !hasInput) {
         textType = "choice";
     }
-    return { textType, options, minimum, maximum, isInteger, isSlider, step, fields, otherKeywords };
+    return {
+        textType,
+        options,
+        minimum,
+        maximum,
+        isInteger,
+        isSlider,
+        step,
+        itemTemplateKey,
+        fields,
+        otherKeywords,
+    };
 }
 
 function readFieldShapes(properties: JsonValue): ReadonlyMap<string, Shape> {
@@ -122,6 +210,53 @@ function readFieldShapes(properties: JsonValue): ReadonlyMap<string, Shape> {
         }
     }
     return shapes;
+}
+
+// undefined for a definition of another tool. Only the default value tells the fields and types of an item
+function readTemplate({ key, value: definition }: Field): Template | undefined {
+    if (definition.kind !== "group") {
+        return undefined;
+    }
+    const title = definition.fields.find((keyword) => keyword.key === "title")?.value;
+    const value = definition.fields.find((keyword) => keyword.key === "default")?.value;
+    if (value?.kind !== "group" && value?.kind !== "list") {
+        return undefined;
+    }
+    const shape = readShape(definition, `Schema of ${JSON.stringify(key)}`);
+    const otherKeywords = shape.otherKeywords?.filter((keyword) => !["title", "default"].includes(keyword.key));
+    return { key, name: title?.kind === "text" ? title.text : key, value, shape: { ...shape, otherKeywords } };
+}
+
+// none when another tool wrote something else there
+function findDefinitions(keywords: readonly Field[] = []): readonly Field[] {
+    const definitions = keywords.find(({ key }) => key === TEMPLATES_KEYWORD)?.value;
+    return definitions?.kind === "group" ? definitions.fields : [];
+}
+
+// undefined unless the schema of the items is a reference alone
+function findTemplateKey(itemSchema: JsonValue): string | undefined {
+    if (itemSchema.kind !== "group" || itemSchema.fields.length !== 1) {
+        return undefined;
+    }
+    const [{ key, value }] = itemSchema.fields;
+    if (key !== "$ref" || value.kind !== "text" || !value.text.startsWith(REFERENCE_START)) {
+        return undefined;
+    }
+    return readPointerPart(value.text.slice(REFERENCE_START.length));
+}
+
+// JSON Pointer in a URI fragment, https://datatracker.ietf.org/doc/html/rfc6901#section-6
+function readPointerPart(encoded: string): string | undefined {
+    let part: string;
+    try {
+        part = decodeURIComponent(encoded);
+    } catch {
+        return undefined; // a lone percent sign
+    }
+    if (part.includes("/")) {
+        return undefined; // deeper than a definition
+    }
+    return part.replaceAll("~1", "/").replaceAll("~0", "~");
 }
 
 function readFields(value: JsonValue, subject: string): readonly Field[] {
@@ -161,8 +296,16 @@ function isSchemaVersion({ key, value }: Field): boolean {
 // writer
 // ==========================
 
+function buildTemplateSchema({ name, value, shape }: Template): GroupValue {
+    const keywords = [
+        { key: "title", value: buildText(name) },
+        { key: "default", value },
+    ];
+    return buildGroup([...keywords, ...buildSchema(shape).fields]);
+}
+
 function buildSchema({ fields, otherKeywords = [], ...shape }: Shape): GroupValue {
-    const { textType, options, minimum, maximum, isInteger, isSlider, step } = shape;
+    const { textType, options, minimum, maximum, isInteger, isSlider, step, itemTemplateKey } = shape;
     const settings: Field[] = [];
     if (options !== undefined) {
         settings.push({ key: "enum", value: buildTextList(options) });
@@ -185,6 +328,9 @@ function buildSchema({ fields, otherKeywords = [], ...shape }: Shape): GroupValu
     if (step !== undefined) {
         settings.push({ key: STEP_KEYWORD, value: buildNumber(step) });
     }
+    if (itemTemplateKey !== undefined) {
+        settings.push({ key: "items", value: buildReference(itemTemplateKey) });
+    }
     // a setting replaces a keyword that Jastri could not read, such as one from a newer version
     const keptKeywords = otherKeywords.filter((keyword) => !settings.some(({ key }) => key === keyword.key));
     const keywords = [...keptKeywords, ...settings];
@@ -193,6 +339,11 @@ function buildSchema({ fields, otherKeywords = [], ...shape }: Shape): GroupValu
         keywords.push({ key: "properties", value: buildGroup(properties) });
     }
     return buildGroup(keywords);
+}
+
+function buildReference(templateKey: string): GroupValue {
+    const part = encodeURIComponent(templateKey.replaceAll("~", "~0").replaceAll("/", "~1"));
+    return buildGroup([{ key: "$ref", value: buildText(REFERENCE_START + part) }]);
 }
 
 function buildGroup(fields: readonly Field[]): GroupValue {

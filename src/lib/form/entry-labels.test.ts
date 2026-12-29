@@ -26,6 +26,15 @@ test("labels an item with its first filled text, or its number", () => {
     expect(readLabels(text)).toEqual(["Flat white", "Item 2", "Item 3", "4"]);
 });
 
+test("numbers an item by the name of its template", () => {
+    const list = readContainer('[{"price": 0}]');
+    expect(list.kind === "list" && buildLabel(list.items[0], 0, "Dish")).toBe("Dish 1");
+});
+
+test("names the template that a list follows", () => {
+    expect(buildSummary(readContainer("[1, 2]"), false, "Dish")).toBe("2 items, Dish");
+});
+
 test("counts the fields and items of a group or list", () => {
     expect(buildSummary(readContainer('{"a": 1}'), false)).toBe("1 field");
     expect(buildSummary(readContainer("[1, 2]"), false)).toBe("2 items");

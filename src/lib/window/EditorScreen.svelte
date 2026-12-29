@@ -87,7 +87,7 @@
     <main bind:this={page} class="flex-1 overflow-auto" onscroll={() => (file.scrollTop = page.scrollTop)}>
         <Form
             root={file.document.root}
-            rootShape={file.document.rootShape}
+            schema={file.document.schema}
             openIds={file.openIds}
             selectedId={file.selectedId}
             onSelect={(id) => (file.selectedId = id)}

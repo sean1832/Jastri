@@ -20,6 +20,8 @@
         label: string;
         type: FieldType;
         shape: Shape;
+        /** Whether the value is inside a list, whose items share their settings. */
+        isShared: boolean;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
         /** Runs on Escape, before `onClose`. */
@@ -36,7 +38,7 @@
         step: "Step",
     };
 
-    let { anchor, valueId, label, type, shape, onEdit, onEscape, onClose }: Props = $props();
+    let { anchor, valueId, label, type, shape, isShared, onEdit, onEscape, onClose }: Props = $props();
 
     let visit = 0;
 
@@ -130,6 +132,9 @@
                     {@render numberSetting(name, defaultStep ?? "", stepProblem)}
                 {/if}
             {/each}
+            {#if isShared}
+                <p class="text-muted-foreground col-span-2 text-xs">Applies to every item</p>
+            {/if}
         </div>
     </Popover>
 {/if}

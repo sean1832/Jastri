@@ -2,6 +2,7 @@
     import { onMount } from "svelte";
     import QuestionDialog from "./lib/controls/QuestionDialog.svelte";
     import type { Choice, Question } from "./lib/controls/QuestionDialog.svelte";
+    import Toaster from "./lib/controls/Toaster.svelte";
     import { chooseOpenPaths, chooseSavePath } from "./lib/disk/file-dialog";
     import { followFileDrop } from "./lib/disk/file-drop";
     import { addRecentFile, readRecentFiles, writeRecentFiles } from "./lib/disk/recent-files";
@@ -457,3 +458,4 @@
 </div>
 
 <QuestionDialog {question} />
+<Toaster />

@@ -5,6 +5,8 @@
     interface Props {
         id: string;
         text: string;
+        /** Text in an empty box. */
+        placeholder?: string;
         /** Whether a short text has a tall box too. A text with line breaks always has one. */
         isMultiline?: boolean;
         /** Id of the message that says what is wrong with the text. Undefined when nothing is. */
@@ -12,7 +14,7 @@
         onInput: (text: string) => void;
     }
 
-    let { id, text, isMultiline = false, messageId, onInput }: Props = $props();
+    let { id, text, placeholder = "Empty", isMultiline = false, messageId, onInput }: Props = $props();
 
     let hadLineBreak = $state(false);
 
@@ -33,7 +35,7 @@
     <Textarea
         {id}
         value={text.replaceAll("\r\n", "\n")}
-        placeholder="Empty"
+        {placeholder}
         aria-invalid={messageId !== undefined}
         aria-describedby={messageId}
         oninput={(event) => onInput(restoreLineEndings(event.currentTarget.value))}
@@ -42,7 +44,7 @@
     <Input
         {id}
         value={text}
-        placeholder="Empty"
+        {placeholder}
         aria-invalid={messageId !== undefined}
         aria-describedby={messageId}
         oninput={(event) => onInput(event.currentTarget.value)}

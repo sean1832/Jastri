@@ -28,6 +28,9 @@ export interface NullValue {
     readonly id: number;
 }
 
+/** A value with nothing inside. */
+export type PrimitiveValue = TextValue | NumberValue | BooleanValue | NullValue;
+
 /** A JSON object, with its fields in file order. */
 export interface GroupValue {
     readonly kind: "group";
@@ -80,6 +83,16 @@ export interface Field {
 }
 
 let lastId = 0;
+
+/**
+ * Whether a value has nothing inside.
+ *
+ * @param value - Value to look at.
+ * @returns True for a text, a number, a boolean, and a null.
+ */
+export function isPrimitive(value: JsonValue): value is PrimitiveValue {
+    return value.kind !== "group" && value.kind !== "list";
+}
 
 /**
  * Id for a new value.

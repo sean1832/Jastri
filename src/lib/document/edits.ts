@@ -1,6 +1,20 @@
 import type { JastriDocument } from "./document";
-import { EMPTY_SHAPE, findShape, replaceShape } from "./shape";
-import type { Settings, Shape } from "./shape";
+import { fitsItemKind, resolveItemKind } from "./item-kind";
+import { EMPTY_SHAPE, isEmptyShape } from "./shape";
+import type { ItemKind, Settings, Shape } from "./shape";
+import {
+    findHomeValues,
+    findOwnHome,
+    findShapeHome,
+    getItemsHome,
+    isSharedHome,
+    makeMixedList,
+    readHomeShape,
+    writeHomeShape,
+} from "./shape-home";
+import type { Content, ShapeHome } from "./shape-home";
+import { resolveItemShape } from "./template";
+import type { Template } from "./template";
 import type { Entry, GroupValue, JsonValue, ListValue } from "./value";
 
 // Every edit takes a document and returns a new one, which shares all unchanged parts.
@@ -25,7 +39,10 @@ export function replaceValue(document: JastriDocument, id: number, newValue: Jso
 }
 
 /**
- * Document with one value replaced by one of another type. The id, key, and place stay, the settings go.
+ * Document with one value replaced by one of another type. The id, key, and place stay.
+ * The settings and the link to a template go, unless other values share them. A list made of the value gives them to its
+ * items.
+ * A list of one type that gets an item of another kind becomes a mixed list.
  *
  * @param document - Document to edit.
  * @param id - Id of the value to replace.
@@ -33,46 +50,203 @@ export function replaceValue(document: JastriDocument, id: number, newValue: Jso
  * @returns New document, or the same document when no value has the id.
  */
 export function retypeValue(document: JastriDocument, id: number, newValue: JsonValue): JastriDocument {
-    const keys = findKeys(document.root, id);
-    return placeShape(replaceValue(document, id, newValue), keys, EMPTY_SHAPE);
+    const parent = findParent(document.root, id);
+    const admitted = parent?.kind === "list" ? admitItem(document, parent, newValue.kind) : document;
+    const oldHome = findOwnHome(admitted, id);
+    const oldShape = oldHome === undefined ? EMPTY_SHAPE : readHomeShape(admitted.schema, oldHome);
+    const replaced = dropUnusedItemShapes(replaceValue(admitted, id, newValue));
+    const home = findOwnHome(replaced, id);
+    if (home === undefined || isSharedHome(home)) {
+        return replaced;
+    }
+    const isWrapped = newValue.kind === "list" && newValue.items.length > 0 && !isEmptyShape(oldShape);
+    if (!isWrapped) {
+        return writeHomeShape(replaced, home, EMPTY_SHAPE);
+    }
+    const { templateKey } = oldShape;
+    return writeHomeShape(
+        replaced,
+        home,
+        templateKey === undefined ? { items: oldShape } : { itemTemplateKey: templateKey },
+    );
+}
+
+/**
+ * Settings of one value. All items of a list of one type share theirs.
+ *
+ * @param content - Values and settings.
+ * @param id - Id of the value.
+ * @returns Shape, empty without settings and for an unknown id.
+ */
+export function resolveShape(content: Content, id: number): Shape {
+    const home = findShapeHome(content, id);
+    return home === undefined ? EMPTY_SHAPE : readHomeShape(content.schema, home);
+}
+
+/**
+ * Values that share the settings of one value, such as every price in a list of dishes.
+ *
+ * @param content - Values and settings.
+ * @param id - Id of the value.
+ * @returns Values in file order, the one with the id included. None for an unknown id.
+ */
+export function findSharingValues(content: Content, id: number): readonly JsonValue[] {
+    const home = findShapeHome(content, id);
+    return home === undefined ? [] : findHomeValues(content, home);
 }
 
 /**
  * Document with some settings of one value changed. The value stays.
+ * Inside a list of one type, this reaches every item.
  *
  * @param document - Document to edit.
  * @param id - Id of the value.
  * @param settings - Settings to change. Undefined removes a setting, one left out stays.
- * @returns New document, or the same document when nothing changes or the value is inside a list.
+ * @returns New document, or the same document when nothing changes or no value has the id.
  */
 export function changeSettings(document: JastriDocument, id: number, settings: Settings): JastriDocument {
-    const keys = findKeys(document.root, id);
-    if (keys === undefined) {
+    const home = findShapeHome(document, id);
+    if (home === undefined) {
         return document;
     }
-    const shape = findShape(document.rootShape, keys) ?? EMPTY_SHAPE;
+    const shape = readHomeShape(document.schema, home);
     const names = Object.keys(settings) as (keyof Settings)[]; // Object.keys gives plain strings
     if (names.every((name) => shape[name] === settings[name])) {
         return document;
     }
-    return placeShape(document, keys, { ...shape, ...settings });
+    return writeHomeShape(document, home, { ...shape, ...settings });
 }
 
 /**
- * Document with the settings of one value copied to another, such as a duplicate.
+ * Items of a list, and of every list that shares its settings, such as the tags of every dish. Not of the other
+ * lists that follow the same template.
+ *
+ * @param content - Values and settings.
+ * @param listId - Id of the list.
+ * @returns Values in file order. None for an unknown id.
+ */
+export function findItems(content: Content, listId: number): readonly JsonValue[] {
+    const home = findShapeHome(content, listId);
+    return home === undefined ? [] : findHomeValues(content, getItemsHome(home));
+}
+
+/**
+ * Document with some settings that the items of a list share changed. The values stay. The list may be empty.
+ *
+ * @param document - Document to edit.
+ * @param listId - Id of the list, which is of one type.
+ * @param settings - Settings to change. Undefined removes a setting, one left out stays.
+ * @returns New document, or the same document when no value has the id.
+ */
+export function changeItemSettings(document: JastriDocument, listId: number, settings: Settings): JastriDocument {
+    const home = findShapeHome(document, listId);
+    if (home === undefined) {
+        return document;
+    }
+    const listShape = readHomeShape(document.schema, home);
+    const items = { ...listShape.items, ...settings };
+    return writeHomeShape(document, home, { ...listShape, items: isEmptyShape(items) ? undefined : items });
+}
+
+/**
+ * Document with every item of a list turned into one kind, and with it the lists that share its settings.
+ * Ids and places stay. The settings of the items go when they were of another kind or differed, and when the list
+ * follows a template from now on. One that stops following keeps a copy of them.
+ *
+ * @param document - Document to edit.
+ * @param listId - Id of the list.
+ * @param itemType - New kind of the items, or a template of the document to follow.
+ * @param convert - Gives the new value of an item. Not called for one that fits already.
+ * @returns New document, or the same document when no list has the id.
+ */
+export function retypeItems(
+    document: JastriDocument,
+    listId: number,
+    itemType: Exclude<ItemKind, "mixed"> | Template,
+    convert: (value: JsonValue) => JsonValue,
+): JastriDocument {
+    const home = findShapeHome(document, listId);
+    const list = findValue(document.root, listId);
+    if (home === undefined || list?.kind !== "list") {
+        return document;
+    }
+    const itemKind = typeof itemType === "string" ? itemType : itemType.value.kind;
+    const itemIds = new Set(findHomeValues(document, getItemsHome(home)).map(({ id }) => id));
+    const root = changeValues(document.root, itemIds, (value) => {
+        return fitsItemKind(value.kind, itemKind) ? value : { ...convert(value), id: value.id };
+    });
+    const itemShapes = new Map(document.schema.itemShapes);
+    for (const id of itemIds) {
+        itemShapes.delete(id); // shared from now on
+    }
+    const retyped = dropUnusedItemShapes({ ...document, root, schema: { ...document.schema, itemShapes } });
+
+    const { templates } = document.schema;
+    const shape = readHomeShape(document.schema, home);
+    if (typeof itemType !== "string") {
+        const itemTemplateKey = itemType.key;
+        return writeHomeShape(retyped, home, { ...shape, itemKind: undefined, itemTemplateKey, items: undefined });
+    }
+    const oldKind = resolveItemKind(list, shape, templates);
+    const oldItems = resolveItemShape(templates, shape);
+    let items: Shape | undefined = isEmptyShape(oldItems) ? undefined : oldItems;
+    if (oldKind !== "mixed" && itemKind !== oldKind) {
+        items = itemKind === "list" ? wrapItems(shape, items) : undefined;
+    }
+    return writeHomeShape(retyped, home, { ...shape, itemKind, itemTemplateKey: undefined, items });
+}
+
+// settings of the lists that the items became, one each
+function wrapItems({ itemTemplateKey }: Shape, items: Shape | undefined): Shape | undefined {
+    if (itemTemplateKey !== undefined) {
+        return { itemTemplateKey };
+    }
+    return items === undefined ? undefined : { items };
+}
+
+/**
+ * Document with the settings of one value copied to another, such as a duplicate. A copy follows the same template.
  *
  * @param document - Document to edit.
  * @param sourceId - Id of the value to copy from.
  * @param targetId - Id of the value to copy to.
- * @returns New document, or the same document when there are no settings to copy or a value is inside a list.
+ * @returns New document, or the same document when there are no settings to copy, as in a list of one type.
  */
 export function copyShape(document: JastriDocument, sourceId: number, targetId: number): JastriDocument {
-    const sourceKeys = findKeys(document.root, sourceId);
-    const shape = sourceKeys === undefined ? undefined : findShape(document.rootShape, sourceKeys);
-    if (shape === undefined) {
+    const sourceHome = findOwnHome(document, sourceId);
+    const targetHome = findOwnHome(document, targetId);
+    const source = findValue(document.root, sourceId);
+    const target = findValue(document.root, targetId);
+    if (sourceHome === undefined || targetHome === undefined || source === undefined || target === undefined) {
         return document;
     }
-    return placeShape(document, findKeys(document.root, targetId), shape);
+    const copied = writeHomeShape(document, targetHome, readHomeShape(document.schema, sourceHome));
+    if (copied.schema.itemShapes.size === 0) {
+        return copied;
+    }
+    const itemShapes = new Map(copied.schema.itemShapes);
+    copyInnerItemShapes(source, target, itemShapes);
+    if (itemShapes.size === copied.schema.itemShapes.size) {
+        return copied;
+    }
+    return { ...copied, schema: { ...copied.schema, itemShapes } };
+}
+
+// the target may hold less than the source, but nothing in another place
+function copyInnerItemShapes(source: JsonValue, target: JsonValue, itemShapes: Map<number, Shape>): void {
+    const isContainer = source.kind === "group" || source.kind === "list";
+    if (!isContainer || (target.kind !== "group" && target.kind !== "list")) {
+        return;
+    }
+    const sourceEntries = getEntries(source);
+    for (const [index, { value }] of getEntries(target).entries()) {
+        const sourceValue = sourceEntries[index].value;
+        const shape = itemShapes.get(sourceValue.id);
+        if (shape !== undefined) {
+            itemShapes.set(value.id, shape);
+        }
+        copyInnerItemShapes(sourceValue, value, itemShapes);
+    }
 }
 
 /**
@@ -103,7 +277,7 @@ export function addField(
 }
 
 /**
- * Document with an item added to a list.
+ * Document with an item added to a list. A list of one type that gets an item of another kind becomes a mixed list.
  *
  * @param document - Document to edit.
  * @param listId - Id of the list.
@@ -112,18 +286,21 @@ export function addField(
  * @returns New document, or the same document when no list has the id.
  */
 export function addItem(document: JastriDocument, listId: number, index: number, value: JsonValue): JastriDocument {
-    const root = changeValue(document.root, listId, (list) => {
-        if (list.kind !== "list") {
-            return list;
+    const list = findValue(document.root, listId);
+    const admitted = list?.kind === "list" ? admitItem(document, list, value.kind) : document;
+    const root = changeValue(admitted.root, listId, (container) => {
+        if (container.kind !== "list") {
+            return container;
         }
-        const items = insertAt(list.items, index, { value });
-        return { ...list, items: respace(list.items, items) };
+        const items = insertAt(container.items, index, { value });
+        return { ...container, items: respace(container.items, items) };
     });
-    return replaceRoot(document, root);
+    return replaceRoot(admitted, root);
 }
 
 /**
- * Document with one field renamed. Its settings go with it. A key that another field already has is not refused.
+ * Document with one field renamed. A key that another field already has is not refused.
+ * Its settings go with it, unless other fields with the old key share them or fields with the new key have their own.
  *
  * @param document - Document to edit.
  * @param valueId - Id of the value in the field.
@@ -150,26 +327,35 @@ export function renameField(
     const root = changeValue(document.root, group.id, () => ({ ...group, fields }));
     const renamed = replaceRoot(document, root);
 
-    const oldKeys = findKeys(document.root, valueId);
-    if (oldKeys === undefined) {
+    const oldHome = findOwnHome(document, valueId);
+    const newHome = findOwnHome(renamed, valueId);
+    if (oldHome === undefined || newHome === undefined || isHomeUsed(renamed, oldHome)) {
         return renamed;
     }
-    const shape = findShape(document.rootShape, oldKeys) ?? EMPTY_SHAPE;
-    return placeShape(dropUnusedShape(renamed, oldKeys), findKeys(root, valueId), shape);
+    const dropped = writeHomeShape(renamed, oldHome, EMPTY_SHAPE);
+    if (findHomeValues(renamed, newHome).length > 1) {
+        return dropped;
+    }
+    return writeHomeShape(dropped, newHome, readHomeShape(document.schema, oldHome));
 }
 
 /**
- * Document without one field or item. Its comments and settings go with it.
+ * Document without one field or item. Its comments go with it, and so do its settings when nothing else shares them.
  *
  * @param document - Document to edit.
  * @param valueId - Id of the value in the field or item.
  * @returns New document, or the same document when no field or item holds the value.
  */
 export function removeEntry(document: JastriDocument, valueId: number): JastriDocument {
-    const removed = changeSiblings(document, valueId, (entries) =>
-        entries.filter((entry) => entry.value.id !== valueId),
+    const removed = dropUnusedItemShapes(
+        changeSiblings(document, valueId, (entries) => entries.filter((entry) => entry.value.id !== valueId)),
     );
-    return dropUnusedShape(removed, findKeys(document.root, valueId));
+    const home = findOwnHome(document, valueId);
+    const isItem = findParent(document.root, valueId)?.kind === "list";
+    if (home === undefined || isItem || isHomeUsed(removed, home)) {
+        return removed; // a list keeps the settings that its items share, for the next one
+    }
+    return writeHomeShape(removed, home, EMPTY_SHAPE);
 }
 
 /**
@@ -189,6 +375,27 @@ export function moveEntry(document: JastriDocument, valueId: number, index: numb
         const others = entries.filter((sibling) => sibling !== entry);
         return insertAt(others, index, entry);
     });
+}
+
+/**
+ * Value with an id.
+ *
+ * @param value - Value to look in, such as the root.
+ * @param id - Id of the value.
+ * @returns Value, undefined for an unknown id.
+ */
+export function findValue(value: JsonValue, id: number): JsonValue | undefined {
+    if (value.id === id) {
+        return value;
+    }
+    const entries = value.kind === "group" || value.kind === "list" ? getEntries(value) : [];
+    for (const entry of entries) {
+        const found = findValue(entry.value, id);
+        if (found !== undefined) {
+            return found;
+        }
+    }
+    return undefined;
 }
 
 /**
@@ -212,6 +419,32 @@ export function findParent(root: JsonValue, valueId: number): GroupValue | ListV
         }
     }
     return undefined;
+}
+
+/**
+ * Value with several values in it changed in one pass, the ones inside another first.
+ *
+ * @param value - Value to look in, such as the root.
+ * @param ids - Ids of the values to change.
+ * @param change - Receives one of the values and returns the new one.
+ * @returns New value, or the same value when nothing changes.
+ */
+export function changeValues(
+    value: JsonValue,
+    ids: ReadonlySet<number>,
+    change: (value: JsonValue) => JsonValue,
+): JsonValue {
+    let changed = value;
+    if (value.kind === "group" || value.kind === "list") {
+        changed = changeEntries(value, (entries) => {
+            const newEntries = entries.map((entry) => {
+                const newValue = changeValues(entry.value, ids, change);
+                return newValue === entry.value ? entry : { ...entry, value: newValue };
+            });
+            return newEntries.every((entry, index) => entry === entries[index]) ? entries : newEntries;
+        });
+    }
+    return ids.has(value.id) ? change(changed) : changed;
 }
 
 function getEntries(container: GroupValue | ListValue): readonly Entry[] {
@@ -286,47 +519,51 @@ function insertAt<E>(entries: readonly E[], index: number, entry: E): readonly E
 // shapes
 // ==========================
 
-// keys from the root to a value, undefined for an unknown id and inside a list, where nothing has a shape
-function findKeys(value: JsonValue, id: number): readonly string[] | undefined {
-    if (value.id === id) {
-        return [];
+// the user may put anything into a list, one of a single type then becomes mixed
+function admitItem(document: JastriDocument, list: ListValue, kind: JsonValue["kind"]): JastriDocument {
+    const listShape = resolveShape(document, list.id);
+    const { itemKind, itemTemplateKey, items } = listShape;
+    const hasSettings = itemKind !== undefined || itemTemplateKey !== undefined || items !== undefined;
+    if (!hasSettings || fitsItemKind(kind, resolveItemKind(list, listShape, document.schema.templates))) {
+        return document; // without settings, the items tell what the list is
     }
-    if (value.kind !== "group") {
-        return undefined;
-    }
-    for (const field of value.fields) {
-        const innerKeys = findKeys(field.value, id);
-        if (innerKeys !== undefined) {
-            return [field.key, ...innerKeys];
-        }
-    }
-    return undefined;
+    return makeMixedList(document, list.id);
 }
 
-function placeShape(document: JastriDocument, keys: readonly string[] | undefined, shape: Shape): JastriDocument {
-    if (keys === undefined || (findShape(document.rootShape, keys) ?? EMPTY_SHAPE) === shape) {
-        return document;
-    }
-    return { ...document, rootShape: replaceShape(document.rootShape, keys, shape) };
-}
-
-// a file may repeat a key, the shape then stays for the other field
-function dropUnusedShape(document: JastriDocument, keys: readonly string[] | undefined): JastriDocument {
-    if (keys === undefined || hasField(document.root, keys)) {
-        return document;
-    }
-    return placeShape(document, keys, EMPTY_SHAPE);
-}
-
-function hasField(value: JsonValue, keys: readonly string[]): boolean {
-    if (keys.length === 0) {
+// whether the shape at a home has to stay. The one in a template always does, it is for new items too
+function isHomeUsed(document: JastriDocument, home: ShapeHome): boolean {
+    if (home.base === undefined) {
         return true;
     }
-    if (value.kind !== "group") {
-        return false;
+    const base = findValue(document.root, home.base.id); // an edit made a new record of it
+    return base !== undefined && findHomeValues(document, { ...home, base }).length > 0;
+}
+
+// the settings of items that are gone. Undo brings them back, since the history keeps the old schema
+function dropUnusedItemShapes(document: JastriDocument): JastriDocument {
+    const { itemShapes } = document.schema;
+    if (itemShapes.size === 0) {
+        return document;
     }
-    const [key, ...innerKeys] = keys;
-    return value.fields.some((field) => field.key === key && hasField(field.value, innerKeys));
+    const used = new Map<number, Shape>();
+    addUsedItemShapes(document.root, itemShapes, used);
+    if (used.size === itemShapes.size) {
+        return document;
+    }
+    return { ...document, schema: { ...document.schema, itemShapes: used } };
+}
+
+function addUsedItemShapes(value: JsonValue, itemShapes: ReadonlyMap<number, Shape>, used: Map<number, Shape>): void {
+    if (value.kind !== "group" && value.kind !== "list") {
+        return;
+    }
+    for (const entry of getEntries(value)) {
+        const shape = "key" in entry ? undefined : itemShapes.get(entry.value.id);
+        if (shape !== undefined) {
+            used.set(entry.value.id, shape);
+        }
+        addUsedItemShapes(entry.value, itemShapes, used);
+    }
 }
 
 // ==========================

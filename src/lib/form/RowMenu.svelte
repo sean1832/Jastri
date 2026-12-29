@@ -2,16 +2,23 @@
     import ArrowDownIcon from "@lucide/svelte/icons/arrow-down";
     import ArrowUpIcon from "@lucide/svelte/icons/arrow-up";
     import CopyIcon from "@lucide/svelte/icons/copy";
+    import CopyPlusIcon from "@lucide/svelte/icons/copy-plus";
+    import LayoutTemplateIcon from "@lucide/svelte/icons/layout-template";
+    import LinkIcon from "@lucide/svelte/icons/link";
     import PencilIcon from "@lucide/svelte/icons/pencil";
     import ShapesIcon from "@lucide/svelte/icons/shapes";
     import SlidersHorizontalIcon from "@lucide/svelte/icons/sliders-horizontal";
+    import TableRowsSplitIcon from "@lucide/svelte/icons/table-rows-split";
     import Trash2Icon from "@lucide/svelte/icons/trash-2";
+    import UnlinkIcon from "@lucide/svelte/icons/unlink";
     import Menu from "../controls/Menu.svelte";
     import type { MenuItem, Submenu } from "../controls/MenuEntries.svelte";
     import type { Shape } from "../document/shape";
+    import type { Template } from "../document/template";
     import type { JsonValue } from "../document/value";
     import { getFieldTypeLook } from "./field-types";
     import type { FieldType } from "./field-types";
+    import type { ItemType } from "./item-type";
     import { buildTypeItems } from "./type-items";
 
     interface Props {
@@ -20,16 +27,45 @@
         /** Value of the row. */
         value: JsonValue;
         type: FieldType;
-        /** Settings of the value. Undefined inside a list. */
-        shape: Shape | undefined;
+        /** Settings of the value. */
+        shape: Shape;
+        /** Templates of the file. */
+        templates: readonly Template[];
         isItem: boolean;
+        /** Whether other values share its settings, as in a list of one type. */
+        isShared: boolean;
+        /** Whether the user is asked how far a change of type goes, as for an item of a list of one type. */
+        isAsking: boolean;
+        /** Whether the value follows a template. */
+        isFollowing: boolean;
+        /** Templates that the value could follow, as it has their structure. */
+        matchingTemplates: readonly Template[];
+        /** Name of the template that the value or its items follow. Undefined for none. */
+        linkedTemplateName?: string;
+        /** Whether the template around the value does not have the field. */
+        isExtra: boolean;
+        /** Name of the entry that adds the extra fields of the value to its template. Undefined without any. */
+        updateLabel?: string;
+        /** Name of the entry that edits the field in every copy of its template. Undefined where that is not possible. */
+        copiesLabel?: string;
         isFirst: boolean;
         isLast: boolean;
         onClose: () => void;
         onRename: () => void;
-        /** Receives the picked type. */
-        onConvert: (type: FieldType) => void;
+        /** Receives the picked type, and the picked item type of a list. */
+        onConvert: (type: FieldType, itemType?: ItemType) => void;
         onOpenSettings: () => void;
+        onMakeTemplate: () => void;
+        onUpdateTemplate: () => void;
+        /** Add an extra field to the template around it. */
+        onAddToTemplate: () => void;
+        onDetach: () => void;
+        /** Receives the template to follow. */
+        onAttach: (template: Template) => void;
+        /** Show the template that the value or its items follow. */
+        onOpenTemplate: () => void;
+        /** Edit the field in every copy of its template. */
+        onEditCopies: () => void;
         onDuplicate: () => void;
         /** Receives -1 for up, 1 for down. */
         onMove: (step: -1 | 1) => void;
@@ -39,23 +75,74 @@
     let props: Props = $props();
 
     const groups = $derived.by((): (MenuItem | Submenu)[][] => {
+        const { value, shape, templates, isShared, isAsking, onConvert } = props;
         const rename: MenuItem = { label: "Rename", icon: PencilIcon, hint: "F2", onSelect: props.onRename };
         const changeType: Submenu = {
             label: "Change type",
             icon: ShapesIcon,
-            groups: [buildTypeItems(props.value, props.shape, props.onConvert)],
+            groups: [buildTypeItems(value, shape, templates, isShared, isAsking, onConvert)],
         };
-        const needsTemplate = props.shape === undefined;
         const settings: MenuItem = {
             label: "Settings",
             icon: SlidersHorizontalIcon,
-            hint: needsTemplate ? "Needs a template" : undefined,
-            isDisabled: needsTemplate,
             onSelect: props.onOpenSettings,
         };
+        const makeTemplate: MenuItem = {
+            label: "Make template...",
+            icon: LayoutTemplateIcon,
+            onSelect: props.onMakeTemplate,
+        };
+        const addToTemplate: MenuItem = {
+            label: "Add to template",
+            icon: CopyPlusIcon,
+            onSelect: props.onAddToTemplate,
+        };
+        const update: MenuItem = {
+            label: props.updateLabel ?? "",
+            icon: CopyPlusIcon,
+            onSelect: props.onUpdateTemplate,
+        };
+        const openTemplate: MenuItem = {
+            label: `Edit ${props.linkedTemplateName}`,
+            icon: LayoutTemplateIcon,
+            onSelect: props.onOpenTemplate,
+        };
+        const editCopies: MenuItem = {
+            label: props.copiesLabel ?? "",
+            icon: TableRowsSplitIcon,
+            onSelect: props.onEditCopies,
+        };
+        const detach: MenuItem = {
+            label: "Detach from template",
+            icon: UnlinkIcon,
+            hint: isAsking ? "Makes a mixed list" : undefined,
+            onSelect: props.onDetach,
+        };
+        const attachItems = props.matchingTemplates.map((template): MenuItem => ({
+            label: template.name,
+            icon: LayoutTemplateIcon,
+            onSelect: () => props.onAttach(template),
+        }));
+        const attach: MenuItem | Submenu =
+            attachItems.length === 1
+                ? { ...attachItems[0], label: `Attach to ${attachItems[0].label}`, icon: LinkIcon }
+                : { label: "Attach to template", icon: LinkIcon, groups: [attachItems] };
+        const isContainer = value.kind === "group" || value.kind === "list";
+        const canMakeTemplate = isContainer && !props.isFollowing;
         const hasSettings = getFieldTypeLook(props.type).settings !== undefined;
         return [
-            [...(props.isItem ? [] : [rename]), changeType, ...(hasSettings ? [settings] : [])],
+            [
+                ...(props.isItem ? [] : [rename]),
+                changeType,
+                ...(hasSettings ? [settings] : []),
+                ...(canMakeTemplate ? [makeTemplate] : []),
+                ...(attachItems.length === 0 ? [] : [attach]),
+                ...(props.updateLabel === undefined ? [] : [update]),
+                ...(props.isExtra ? [addToTemplate] : []),
+                ...(props.copiesLabel === undefined ? [] : [editCopies]),
+                ...(props.linkedTemplateName === undefined ? [] : [openTemplate]),
+                ...(props.isFollowing ? [detach] : []),
+            ],
             [
                 { label: "Duplicate", icon: CopyIcon, onSelect: props.onDuplicate },
                 {

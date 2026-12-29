@@ -1,4 +1,7 @@
-import type { Settings, Shape } from "./shape";
+import { fitsItemKind } from "./item-kind";
+import type { ItemKind, Settings, Shape } from "./shape";
+import { findItemTemplate } from "./template";
+import type { Template } from "./template";
 import type { JsonValue } from "./value";
 
 /** What is wrong with a value. */
@@ -16,12 +19,12 @@ export type Limits = Pick<Settings, "minimum" | "maximum">;
  * Problem of a number that does not fit its settings.
  *
  * @param value - Value to check.
- * @param shape - Settings of its place, undefined inside a list.
+ * @param shape - Settings of its place.
  * @param label - Name of the value, for the message.
  * @returns Problem, null for a number that fits and for any other value. Null too for a number with a max below the min.
  */
-export function checkNumber(value: JsonValue, shape: Shape | undefined, label: string): Problem | null {
-    if (value.kind !== "number" || shape === undefined) {
+export function checkNumber(value: JsonValue, shape: Shape, label: string): Problem | null {
+    if (value.kind !== "number") {
         return null;
     }
     const { minimum, maximum, isInteger } = shape;
@@ -52,18 +55,49 @@ export function checkNumber(value: JsonValue, shape: Shape | undefined, label: s
  * Problem of a choice whose text is none of its options.
  *
  * @param value - Value to check.
- * @param shape - Settings of its place, undefined inside a list.
+ * @param shape - Settings of its place.
  * @param label - Name of the value, for the message.
  * @returns Problem, null for an option, for a blank text, for a choice without options, and for any other value.
  */
-export function checkChoice(value: JsonValue, shape: Shape | undefined, label: string): Problem | null {
-    if (value.kind !== "text" || shape?.textType !== "choice" || shape.options === undefined) {
+export function checkChoice(value: JsonValue, shape: Shape, label: string): Problem | null {
+    if (value.kind !== "text" || shape.textType !== "choice" || shape.options === undefined) {
         return null;
     }
     if (value.text === "" || shape.options.includes(value.text)) {
         return null;
     }
     return { message: `${label} must be one of its options.` };
+}
+
+const ITEM_KIND_NAMES: Readonly<Record<ItemKind, string>> = {
+    mixed: "of any type",
+    text: "a text",
+    number: "a number",
+    boolean: "a boolean",
+    group: "a group",
+    list: "a list",
+};
+
+/**
+ * Problem of an item that is not what its list holds, such as after an edit by another program.
+ *
+ * @param value - Value of the item.
+ * @param listShape - Settings of the list.
+ * @param templates - Templates of the file.
+ * @param label - Name of the item, for the message.
+ * @returns Problem, null for an item that fits.
+ */
+export function checkItemKind(
+    value: JsonValue,
+    listShape: Shape,
+    templates: readonly Template[],
+    label: string,
+): Problem | null {
+    const itemKind = findItemTemplate(templates, listShape)?.value.kind ?? listShape.itemKind;
+    if (itemKind === undefined || fitsItemKind(value.kind, itemKind)) {
+        return null;
+    }
+    return { message: `${label} must be ${ITEM_KIND_NAMES[itemKind]}.` };
 }
 
 /**

@@ -1,11 +1,13 @@
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, expect, test, vi } from "vitest";
 import type { FileErrorKind, Stamp, TextFile } from "../disk/text-file";
-import { replaceValue, changeSettings } from "../document/edits";
+import { changeSettings, replaceValue } from "../document/edits";
 import { JsonError, readJson, writeJson } from "../document/json";
 import { readSchema, writeSchema } from "../document/schema";
 import { findShape } from "../document/shape";
 import type { TextType } from "../document/shape";
+import { deleteTemplate, makeTemplate } from "../document/template-edits";
+import type { JsonValue } from "../document/value";
 import { buildNewFile, readOpenFile, OpenFile } from "./open-file.svelte";
 
 vi.stubGlobal("window", globalThis); // Tauri keeps its calls on window, which Node lacks
@@ -78,11 +80,11 @@ test("undoes and redoes an edit", () => {
 test("is unsaved after a change of text type, until it is undone", () => {
     const file = new OpenFile(readJson('"2026-12-28"'), null);
     file.edit(changeSettings(file.document, file.document.root.id, { textType: "dateTime" }));
-    expect(file.document.rootShape.textType).toBe("dateTime");
+    expect(file.document.schema.rootShape.textType).toBe("dateTime");
     expect(file.isUnsaved).toBe(true);
 
     file.undo();
-    expect(file.document.rootShape.textType).toBeUndefined();
+    expect(file.document.schema.rootShape.textType).toBeUndefined();
     expect(file.isUnsaved).toBe(false);
 });
 
@@ -181,7 +183,7 @@ class PretendDisk {
 const DATE_SIDECAR = '{ "properties": { "opened": { "x-input": "date-time" } } }';
 
 function findOpenedType(file: OpenFile): TextType | undefined {
-    return findShape(file.document.rootShape, ["opened"])?.textType;
+    return findShape(file.document.schema.rootShape, ["opened"])?.textType;
 }
 
 test("opens a file with the field types of its sidecar", async () => {
@@ -277,6 +279,24 @@ test("writes a new sidecar and leaves unchanged data alone", async () => {
     expect(findOpenedType(await readOpenFile(PATH))).toBe("dateTime");
 });
 
+test("keeps a template in the sidecar", async () => {
+    const disk = new PretendDisk('[{"name": "Pie"}]');
+    const file = await readOpenFile(PATH);
+    const { root } = file.document;
+    const itemId = root.kind === "list" ? root.items[0].value.id : root.id;
+    file.edit(makeTemplate(file.document, itemId, "Dish"));
+    expect(file.isUnsaved).toBe(true);
+
+    await file.save();
+    await file.saveSidecar();
+    expect(disk.writeCount).toBe(0);
+    expect(file.isUnsaved).toBe(false);
+
+    const { schema } = (await readOpenFile(PATH)).document;
+    expect(schema.templates).toMatchObject([{ key: "Dish", name: "Dish" }]);
+    expect(schema.rootShape.itemTemplateKey).toBe("Dish");
+});
+
 test("writes the sidecar again only after another change of settings", async () => {
     const disk = new PretendDisk('{"opened": "2026-12-28"}');
     disk.sidecarText = DATE_SIDECAR;
@@ -302,6 +322,66 @@ test("creates no sidecar without settings", async () => {
     await file.saveSidecar();
     expect(disk.sidecarText).toBeNull();
 });
+
+test("asks for no sidecar for an item type alone, and saves it in one that is there", async () => {
+    const disk = new PretendDisk('{"tags": []}');
+    const file = await readOpenFile(PATH);
+    setTagKind(file);
+    expect(file.isUnsaved).toBe(false);
+
+    disk.sidecarText = "{}";
+    const withSidecar = await readOpenFile(PATH);
+    setTagKind(withSidecar);
+    expect(withSidecar.isUnsaved).toBe(true);
+    await withSidecar.saveSidecar();
+    expect(disk.sidecarText).toContain("string");
+});
+
+function setTagKind(file: OpenFile): void {
+    const { root } = file.document;
+    const tags = root.kind === "group" ? root.fields[0].value : root;
+    file.edit(changeSettings(file.document, tags.id, { itemKind: "text" }));
+}
+
+test("saves new hashes with every change of data, and keeps the settings of the items", async () => {
+    const disk = new PretendDisk('{"tags": ["#fff", 1]}');
+    const file = await readOpenFile(PATH);
+    const color = findTag(file, 0);
+    file.edit(changeSettings(file.document, color.id, { textType: "color" }));
+    await file.saveSidecar();
+    expect(file.isUnsaved).toBe(false);
+
+    file.edit(replaceValue(file.document, color.id, { kind: "text", id: color.id, text: "#000" }));
+    expect(file.isSidecarUnsaved).toBe(true);
+    await file.save();
+    await file.saveSidecar();
+    expect(file.isUnsaved).toBe(false);
+
+    const reopened = await readOpenFile(PATH);
+    expect(reopened.document.schema.itemShapes.get(findTag(reopened, 0).id)).toMatchObject({ textType: "color" });
+    expect(reopened.resetKeys).toEqual([]);
+
+    disk.text = '{"tags": ["#123", 1]}';
+    const changed = await readOpenFile(PATH);
+    expect(changed.document.schema.itemShapes.size).toBe(0);
+    expect(changed.resetKeys).toEqual(["tags"]);
+    expect(changed.isUnsaved).toBe(false);
+});
+
+test("matches the settings of items to the new content on reload, also without a sidecar", async () => {
+    const disk = new PretendDisk('{"tags": ["#fff", 1]}');
+    const file = await readOpenFile(PATH);
+    file.edit(changeSettings(file.document, findTag(file, 0).id, { textType: "color" }));
+    disk.text = '{"tags": [1, "#fff"]}';
+    await file.reload();
+    expect([...file.document.schema.itemShapes.keys()]).toEqual([findTag(file, 1).id]);
+});
+
+function findTag(file: OpenFile, index: number): JsonValue {
+    const { root } = file.document;
+    const tags = root.kind === "group" ? root.fields[0].value : root;
+    return tags.kind === "list" ? tags.items[index].value : tags;
+}
 
 test("has no settings to save once the user chose not to save them", async () => {
     const disk = new PretendDisk('{"opened": "2026-12-28"}');
@@ -573,7 +653,7 @@ test("keeps the settings when it reloads without a sidecar", async () => {
 
     await file.reload();
     expect(writeJson(file.document)).toBe('"2026-12-29"');
-    expect(file.document.rootShape.textType).toBe("dateTime");
+    expect(file.document.schema.rootShape.textType).toBe("dateTime");
 });
 
 test("keeps the open content when the changed file is not JSON", async () => {
@@ -613,4 +693,45 @@ test("gives a new file its place on the first save", async () => {
 
     expect(file.name).toBe("menu.json");
     expect(file.canSave).toBe(false);
+});
+
+/** File with a template made from its field "dish". */
+function buildFileWithTemplate(): OpenFile {
+    const file = new OpenFile(readJson('{ "dish": { "name": "Pie", "size": { "cm": 7 } } }'), null);
+    const { root } = file.document;
+    const dish = root.kind === "group" ? root.fields[0].value : root;
+    file.edit(makeTemplate(file.document, dish.id, "Dish"));
+    return file;
+}
+
+test("shows the data and a template, each as the user left it", () => {
+    const file = buildFileWithTemplate();
+    const [template] = file.document.schema.templates;
+    file.selectedId = 5;
+    file.scrollTop = 300;
+
+    file.showTemplate(template.key);
+    expect([file.templateKey, file.selectedId, file.scrollTop]).toEqual([template.key, null, 0]);
+    expect(template.value.kind === "group" && file.openIds.has(template.value.fields[1].value.id)).toBe(true);
+    file.selectedId = 8;
+
+    file.showTemplate(null);
+    expect([file.templateKey, file.selectedId, file.scrollTop]).toEqual([null, 5, 300]);
+    file.showTemplate(template.key);
+    expect(file.selectedId).toBe(8);
+});
+
+test("goes back to the data when the template on screen is gone", () => {
+    const file = buildFileWithTemplate();
+    const [{ key }] = file.document.schema.templates;
+
+    file.showTemplate(key);
+    file.edit(deleteTemplate(file.document, key));
+    expect(file.templateKey).toBeNull();
+
+    file.undo();
+    expect(file.templateKey).toBeNull(); // the template is back, the page stays
+    file.showTemplate(key);
+    file.undo();
+    expect([file.templateKey, file.document.schema.templates.length]).toEqual([null, 0]);
 });

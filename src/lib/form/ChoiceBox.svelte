@@ -10,20 +10,27 @@
         label: string;
         /** Text as in the file. It may be none of the options. */
         text: string;
+        /** Text in an empty box that has options. */
+        placeholder?: string;
         /** Undefined for none. */
         options: readonly string[] | undefined;
         /** What is wrong with the text. Null when nothing is. */
         problem: string | null;
         onInput: (text: string) => void;
-        /** Open the settings, where the options are. */
-        onOpenSettings: () => void;
+        /** Open the settings, where the options are. Undefined where they cannot be opened. */
+        onOpenSettings?: () => void;
     }
 
-    let { id, label, text, options, problem, onInput, onOpenSettings }: Props = $props();
+    let { id, label, text, placeholder = "Empty", options, problem, onInput, onOpenSettings }: Props = $props();
 
     let anchor = $state.raw<HTMLElement | null>(null);
 
-    const emptyText = $derived(options === undefined ? "Add options" : "Empty");
+    const emptyText = $derived.by(() => {
+        if (options !== undefined) {
+            return placeholder;
+        }
+        return onOpenSettings === undefined ? "No options" : "Add options";
+    });
 
     const groups = $derived.by((): MenuItem[][] => {
         const optionItems = (options ?? []).map((option) => ({
@@ -32,6 +39,9 @@
             onSelect: () => pick(option),
         }));
         const clearItem: MenuItem = { label: "Clear", isDisabled: text === "", onSelect: () => pick("") };
+        if (onOpenSettings === undefined) {
+            return [optionItems, [clearItem]];
+        }
         const editItem: MenuItem = { label: "Edit options...", onSelect: onOpenSettings };
         return [optionItems, [clearItem, editItem]];
     });
@@ -45,7 +55,7 @@
 
     function press(button: HTMLElement): void {
         if (options === undefined) {
-            onOpenSettings();
+            onOpenSettings?.();
             return;
         }
         anchor = anchor === null ? button : null;

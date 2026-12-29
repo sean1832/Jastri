@@ -7,9 +7,10 @@ const PREVIEW_FIELDS_MAX = 3;
  *
  * @param entry - Field or item.
  * @param index - Place in its group or list, from 0.
+ * @param itemName - What to call a numbered item, such as the name of the template of its list.
  * @returns Key of a field. Title or number of an item.
  */
-export function buildLabel(entry: Entry, index: number): string {
+export function buildLabel(entry: Entry, index: number, itemName = "Item"): string {
     if ("key" in entry) {
         return entry.key === "" ? '""' : entry.key; // JSON allows an empty key
     }
@@ -17,7 +18,7 @@ export function buildLabel(entry: Entry, index: number): string {
     if (value.kind !== "group" && value.kind !== "list") {
         return String(index + 1);
     }
-    return findTitle(value) ?? `Item ${index + 1}`;
+    return findTitle(value) ?? `${itemName} ${index + 1}`;
 }
 
 /**
@@ -25,11 +26,13 @@ export function buildLabel(entry: Entry, index: number): string {
  *
  * @param value - Group or list.
  * @param isItem - Whether it is an item. The first values then tell the items of a list apart.
+ * @param templateName - Name of the template that a list follows. Undefined for none.
  * @returns First values, or the number of fields or items.
  */
-export function buildSummary(value: GroupValue | ListValue, isItem: boolean): string {
+export function buildSummary(value: GroupValue | ListValue, isItem: boolean, templateName?: string): string {
     if (value.kind === "list") {
-        return buildCount(value.items.length, "item");
+        const count = buildCount(value.items.length, "item");
+        return templateName === undefined ? count : `${count}, ${templateName}`;
     }
     const preview = isItem ? buildPreview(value) : "";
     return preview || buildCount(value.fields.length, "field");

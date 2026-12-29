@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { onMount } from "svelte";
+    import { onMount, untrack } from "svelte";
     import Button from "../controls/Button.svelte";
-    import Form from "../form/Form.svelte";
+    import DocumentForm from "../form/DocumentForm.svelte";
     import type { Edit } from "../document/edits";
     import type { OpenFile } from "./open-file.svelte";
     import { startTimer } from "./profile";
@@ -20,11 +20,18 @@
 
     let page: HTMLElement;
 
-    // back in a tab, as the user left it
     onMount(() => {
-        document.getElementById(`row-${file.selectedId}`)?.focus({ preventScroll: true });
-        page.scrollTop = file.scrollTop;
         void file.checkDisk();
+    });
+
+    // back in a tab, or on another page of it, as the user left it
+    $effect(() => {
+        void file.templateKey;
+        untrack(() => {
+            const { scrollTop } = file;
+            document.getElementById(`row-${file.selectedId}`)?.focus({ preventScroll: true });
+            page.scrollTop = scrollTop;
+        });
     });
 
     function runEdit(edit: Edit, visit?: number): void {
@@ -63,6 +70,16 @@
         </p>
     {/if}
 
+    {#if file.resetKeys.length > 0}
+        <div role="status" class="bg-muted flex items-center gap-3 border-b px-4 py-1.5">
+            <p class="min-w-0 flex-1 wrap-anywhere">
+                Some settings in {file.resetKeys.map((key) => key || "the list").join(", ")} were reset because the file was
+                changed outside Jastri.
+            </p>
+            <Button onclick={() => (file.resetKeys = [])}>Dismiss</Button>
+        </div>
+    {/if}
+
     <!-- reloading a changed data file takes the sidecar too -->
     {#if file.sidecarChange === "changed" && file.outsideChange !== "changed"}
         <div role="status" class="bg-muted flex items-center gap-3 border-b px-4 py-1.5">
@@ -84,14 +101,21 @@
         </p>
     {/if}
 
-    <main bind:this={page} class="flex-1 overflow-auto" onscroll={() => (file.scrollTop = page.scrollTop)}>
-        <Form
-            root={file.document.root}
-            rootShape={file.document.rootShape}
+    <!-- a row that is scrolled to stays clear of the header of a template -->
+    <main
+        bind:this={page}
+        class={["flex-1 overflow-auto", file.templateKey !== null && "scroll-pt-14"]}
+        onscroll={() => (file.scrollTop = page.scrollTop)}
+    >
+        <DocumentForm
+            fileName={file.name}
+            document={file.document}
+            templateKey={file.templateKey}
             openIds={file.openIds}
             selectedId={file.selectedId}
             onSelect={(id) => (file.selectedId = id)}
             onEdit={runEdit}
+            onShowTemplate={(key) => file.showTemplate(key)}
         />
     </main>
 </div>

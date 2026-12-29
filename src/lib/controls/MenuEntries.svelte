@@ -39,7 +39,7 @@
 
     /** Look of the list that holds the entries. */
     export const MENU_LIST_CLASS =
-        "bg-popover text-popover-foreground z-30 max-h-[min(480px,var(--bits-menu-content-available-height))] overflow-auto rounded-lg border p-1 shadow-lg";
+        "bg-popover text-popover-foreground z-30 max-h-[min(480px,var(--bits-floating-available-height))] overflow-auto rounded-lg border p-1 shadow-lg";
 </script>
 
 <script lang="ts">
@@ -132,7 +132,7 @@
         <DropdownMenu.Portal>
             <DropdownMenu.SubContent
                 collisionPadding={8}
-                class={[MENU_LIST_CLASS, "w-max max-w-[min(560px,var(--bits-menu-content-available-width))] min-w-60"]}
+                class={[MENU_LIST_CLASS, "w-max max-w-[min(560px,var(--bits-floating-available-width))] min-w-60"]}
             >
                 {@render entryGroups(submenu.groups)}
             </DropdownMenu.SubContent>

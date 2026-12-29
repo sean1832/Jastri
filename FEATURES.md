@@ -69,7 +69,11 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] Boolean.
 - [x] Null.
 - [x] Group.
-- [ ] List, of any type, one type, or a template. Lists of lists included.
+- [x] List, lists of lists included:
+  - [x] List of one type, whose items share their settings.
+  - [x] Mixed list, with items of any type.
+  - [x] Own settings for each item of a mixed list, kept when another program moves the item.
+  - [x] List of a template.
 
 ### 4. Form
 
@@ -80,11 +84,16 @@ Before `1.0.0`, a minor version may also change the format of these files.
 
 ### 5. Templates
 
-- [ ] Make a template from a group or list.
-- [ ] Set a template as the item type of a list.
-- [ ] Add a template anywhere.
-- [ ] Edit, rename, and delete a template.
-- [ ] Offer fields that an item lacks, and mark extra ones.
+- [x] Make a template from a group or list.
+- [x] Set a template as the item type of a list.
+- [x] Add a template anywhere.
+- [x] Edit, rename, and delete a template.
+- [x] Offer fields that an item lacks, and mark extra ones.
+- [x] Add extra fields to the template from an item.
+- [x] Keep a copy linked to its template, or detach it.
+- [x] Attach a group or list to a template that it matches.
+- [x] Find everything in the file that matches a template, and attach it at once.
+- [x] Edit one field in every copy, and fill in the copies that lack it.
 
 ### 6. Settings and checks
 
@@ -146,6 +155,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - Reorder by dragging.
 - User themes.
 - Web previews, with web access off by default.
+- Faster "Find matches" for thousands of separate lists. 5,000 lists, each in an item of a mixed list, take about 9 s to attach. The window stays usable and shows progress. `attachMatches` in `template-search.ts` goes through the whole file once per list, and could do all lists in one pass.
 
 ## Not planned
 

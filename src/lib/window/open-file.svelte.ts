@@ -7,9 +7,8 @@ import { buildHistory, recordEdit, redo, undo } from "../document/history";
 import type { History } from "../document/history";
 import { readJson, writeJson } from "../document/json";
 import type { JsonFile } from "../document/json";
-import { writeSchema } from "../document/schema";
-import { isEmptyShape } from "../document/shape";
-import type { Shape } from "../document/shape";
+import { buildSavedSchema, resolveSavedSchema } from "../document/saved-schema";
+import { isEmptySchema, writeSchema } from "../document/schema";
 import type { JsonValue } from "../document/value";
 import { findOutsideChange } from "./outside-change";
 import type { OutsideChange } from "./outside-change";
@@ -30,11 +29,17 @@ export interface DiskPlace {
 /** Whether the settings go into a sidecar. Asked on the first save that has settings to keep. */
 export type SidecarChoice = "ask" | "save" | "skip";
 
+/** What the user left on a page of a file. */
+interface PageView {
+    readonly selectedId: number | null;
+    readonly scrollTop: number;
+}
+
 /** An open file, with its undo history and what its tab shows. */
 export class OpenFile {
     private history: History<JastriDocument>;
     private savedRoot: JsonValue; // in the data file
-    private savedRootShape: Shape; // in the sidecar, when there is one
+    private savedSettings: JastriDocument; // in the sidecar, when there is one. Its values are what the hashes stand for
     /** Null until the first save of a new file. */
     place: DiskPlace | null;
     /** What is beside the file since the last open, reload, or save. */
@@ -47,6 +52,8 @@ export class OpenFile {
     outsideChange: OutsideChange | null = $state(null);
     /** Why the last save or reload did not work. Empty when there is nothing to report. */
     errorMessage = $state("");
+    /** Keys of the lists whose items lost settings, as another program changed them. Empty for a list without a key. */
+    resetKeys: readonly string[] = $state.raw([]);
     /** Whether a save is running. */
     isSaving = $state(false);
     /** Ids of the groups and lists that are open on screen. */
@@ -55,6 +62,9 @@ export class OpenFile {
     selectedId: number | null = $state(null);
     /** Distance the page is scrolled down, in pixels. */
     scrollTop = 0;
+    /** Key of the template on screen. Null for the data. */
+    templateKey: string | null = $state(null);
+    private readonly pageViews = new Map<string | null, PageView>(); // by template key, null for the data
 
     /**
      * @param json - Content to start from.
@@ -68,16 +78,16 @@ export class OpenFile {
         sidecar: Sidecar = { kind: "missing" },
         private readonly newName = "Untitled",
     ) {
-        const document = buildDocument(json, findRootShape(sidecar));
+        const document = this.resolveDocument(json, sidecar);
         this.history = $state.raw(buildHistory(document));
         this.savedRoot = $state.raw(document.root);
-        this.savedRootShape = $state.raw(document.rootShape);
+        this.savedSettings = $state.raw(document);
         this.place = $state.raw(place);
         this.sidecar = $state.raw(sidecar);
         if (sidecar.kind === "read") {
             this.sidecarChoice = "save";
         }
-        this.openTopRows();
+        this.openTopRows(document.root);
     }
 
     /** Content with every edit so far. */
@@ -108,11 +118,12 @@ export class OpenFile {
         if (this.sidecarChoice === "skip") {
             return false;
         }
-        const { rootShape } = this.document;
+        const { root, schema } = this.document;
         if (this.sidecar.kind === "read" && this.sidecarChange !== "missing") {
-            return rootShape !== this.savedRootShape;
+            const isHashOld = schema.itemShapes.size > 0 && root !== this.savedSettings.root;
+            return schema !== this.savedSettings.schema || isHashOld;
         }
-        return !isEmptyShape(rootShape);
+        return !isEmptySchema(schema);
     }
 
     /** Whether there is an edit to undo. */
@@ -137,17 +148,37 @@ export class OpenFile {
      * @param visit - Id of the visit. Edits in a row with the same id are one undo step.
      */
     edit(document: JastriDocument, visit?: number): void {
-        this.history = recordEdit(this.history, document, visit);
+        this.setHistory(recordEdit(this.history, document, visit));
     }
 
     /** Take back the last edit. Does nothing when there is none. */
     undo(): void {
-        this.history = undo(this.history);
+        this.setHistory(undo(this.history));
     }
 
     /** Bring back the last undone edit. Does nothing when there is none. */
     redo(): void {
-        this.history = redo(this.history);
+        this.setHistory(redo(this.history));
+    }
+
+    /**
+     * Show a template or the data, as the user left it. Does nothing when it is on screen already.
+     *
+     * @param key - Key of the template. Null for the data.
+     */
+    showTemplate(key: string | null): void {
+        if (key === this.templateKey) {
+            return;
+        }
+        this.pageViews.set(this.templateKey, { selectedId: this.selectedId, scrollTop: this.scrollTop });
+        const view = this.pageViews.get(key);
+        const template = this.document.schema.templates.find((other) => other.key === key);
+        if (view === undefined && template !== undefined) {
+            this.openTopRows(template.value);
+        }
+        this.templateKey = key;
+        this.selectedId = view?.selectedId ?? null;
+        this.scrollTop = view?.scrollTop ?? 0;
     }
 
     /**
@@ -191,12 +222,16 @@ export class OpenFile {
         if (this.place === null || (!this.isSidecarUnsaved && !isOverwriting)) {
             return;
         }
-        const { rootShape } = this.document; // later edits stay unsaved
+        const document = this.document; // later edits stay unsaved
         this.isSaving = true;
         try {
-            this.sidecar = await writeSidecar(this.place.path, rootShape, this.sidecar, isOverwriting);
-            this.savedRootShape = rootShape;
+            const stop = import.meta.env.MODE !== "production" ? startTimer("hash items") : null;
+            const schema = buildSavedSchema(document);
+            stop?.();
+            this.sidecar = await writeSidecar(this.place.path, schema, this.sidecar, isOverwriting);
+            this.savedSettings = document;
             this.sidecarChange = null;
+            this.resetKeys = [];
             this.sidecarChoice = "save";
         } finally {
             this.isSaving = false;
@@ -216,14 +251,15 @@ export class OpenFile {
         }
         const { path } = this.place;
         const [{ text, encoding, stamp }, sidecar] = await Promise.all([readTextFile(path), readSidecar(path)]);
-        const document = buildDocument(readJson(text), findRootShape(sidecar) ?? this.document.rootShape);
-        this.history = recordEdit(this.history, document);
+        const document = this.resolveDocument(readJson(text), sidecar, this.document);
+        this.setHistory(recordEdit(this.history, document));
         this.savedRoot = document.root;
         this.place = { path, encoding, stamp };
         this.takeSidecar(sidecar);
         this.outsideChange = null;
         this.selectedId = null; // values read again have new ids
-        this.openTopRows();
+        this.pageViews.clear();
+        this.openTopRows(document.root);
     }
 
     /** Take the settings from the sidecar. The data stays, and so do the settings when it cannot be read. */
@@ -236,9 +272,8 @@ export class OpenFile {
         if (place !== this.place || this.isSaving) {
             return; // saved meanwhile
         }
-        const rootShape = findRootShape(sidecar);
-        if (rootShape !== undefined) {
-            this.history = recordEdit(this.history, { ...this.document, rootShape });
+        if (sidecar.kind === "read") {
+            this.setHistory(recordEdit(this.history, this.resolveDocument(this.document, sidecar)));
         }
         this.takeSidecar(sidecar);
     }
@@ -265,16 +300,33 @@ export class OpenFile {
         this.sidecarChange = sidecarChange;
     }
 
+    private setHistory(history: History<JastriDocument>): void {
+        this.history = history;
+        if (this.document.schema.templates.every(({ key }) => key !== this.templateKey)) {
+            this.showTemplate(null); // the template on screen is gone
+        }
+    }
+
     private get isDataUnsaved(): boolean {
         return this.document.root !== this.savedRoot;
     }
 
-    private takeSidecar(sidecar: Sidecar): void {
+    // document with the settings of the sidecar, or else with those of the old document
+    private resolveDocument(json: JsonFile, sidecar: Sidecar, oldDocument?: JastriDocument): JastriDocument {
+        const stop = import.meta.env.MODE !== "production" ? startTimer("match items") : null;
+        const schema = sidecar.kind === "read" ? sidecar.schema : oldDocument && buildSavedSchema(oldDocument);
+        const resolved = schema && resolveSavedSchema(json.root, schema);
+        stop?.();
+        this.resetKeys = resolved?.resetKeys ?? [];
+        return buildDocument(json, resolved?.schema);
+    }
+
+    private takeSidecar(sidecar: Sidecar, document = this.document): void {
         this.sidecar = sidecar;
         this.sidecarChange = null;
         switch (sidecar.kind) {
             case "read":
-                this.savedRootShape = sidecar.rootShape;
+                this.savedSettings = document;
                 this.sidecarChoice = "save";
                 break;
             case "missing":
@@ -290,10 +342,11 @@ export class OpenFile {
     }
 
     // Save As may replace a file that has a sidecar of its own
-    private meetSidecar(sidecar: Sidecar, rootShape: Shape): void {
-        const isSame = sidecar.kind === "read" && writeSchema(sidecar.rootShape) === writeSchema(rootShape);
+    private meetSidecar(sidecar: Sidecar, document: JastriDocument): void {
+        const isSame =
+            sidecar.kind === "read" && writeSchema(sidecar.schema) === writeSchema(buildSavedSchema(document));
         if (isSame) {
-            this.takeSidecar({ ...sidecar, rootShape });
+            this.takeSidecar(sidecar, document);
             return;
         }
         this.takeSidecar({ kind: "missing" }); // the one of the old file stays with the old file
@@ -303,8 +356,7 @@ export class OpenFile {
     }
 
     // the first look shows the values of a small file, without a wall of rows for a large one
-    private openTopRows(): void {
-        const { root } = this.document;
+    private openTopRows(root: JsonValue): void {
         if (root.kind !== "group") {
             return;
         }
@@ -331,7 +383,7 @@ export class OpenFile {
             stopWritingFile?.();
 
             if (path !== this.place?.path) {
-                this.meetSidecar(await readSidecar(path), document.rootShape);
+                this.meetSidecar(await readSidecar(path), document);
             }
             this.place = { path, encoding, stamp };
             this.savedRoot = document.root;
@@ -374,11 +426,4 @@ export async function readOpenFile(path: string): Promise<OpenFile> {
     stopReadingJson?.();
 
     return new OpenFile(json, { path, encoding, stamp }, sidecar);
-}
-
-function findRootShape(sidecar: Sidecar): Shape | undefined {
-    if (sidecar.kind !== "read") {
-        return undefined;
-    }
-    return sidecar.rootShape;
 }

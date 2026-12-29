@@ -22,6 +22,7 @@
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-opener": "^2",
     "bits-ui": "^2.24.3",
+    "svelte-sonner": "^1.2.3",
     "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {

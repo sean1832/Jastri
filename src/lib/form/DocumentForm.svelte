@@ -1,0 +1,296 @@
+<script lang="ts">
+    import { onDestroy } from "svelte";
+    import type { SvelteSet } from "svelte/reactivity";
+    import { toast } from "svelte-sonner";
+    import QuestionDialog from "../controls/QuestionDialog.svelte";
+    import type { Choice, Question } from "../controls/QuestionDialog.svelte";
+    import {
+        findCopiesWith,
+        findCopyFields,
+        findDefaultValue,
+        findFillableFields,
+        findRenamableCopies,
+        findTemplateField,
+        isSameField,
+        removeCopyFields,
+        renameCopyFields,
+    } from "../document/copy-fields";
+    import type { TemplateField } from "../document/copy-fields";
+    import type { JastriDocument } from "../document/document";
+    import type { Edit } from "../document/edits";
+    import { deleteTemplate, renameTemplate } from "../document/template-edits";
+    import { buildTemplatePage, editTemplatePage } from "../document/template-page";
+    import CopiesDialog from "./CopiesDialog.svelte";
+    import { focusFirst } from "./focus";
+    import Form from "./Form.svelte";
+    import MatchesDialog from "./MatchesDialog.svelte";
+    import TemplateHeader from "./TemplateHeader.svelte";
+    import { buildCopiesQuestion, buildUpdateMessage } from "./update-message";
+
+    interface Props {
+        /** Name of the file. */
+        fileName: string;
+        document: JastriDocument;
+        /** Key of the template on screen. Null for the data. */
+        templateKey: string | null;
+        /** Ids of the open groups and lists. */
+        openIds: SvelteSet<number>;
+        /** Id of the value in the selected row. Null when no row is selected. */
+        selectedId: number | null;
+        /** Receives null when the focus goes to an Add button, which is not a row. */
+        onSelect: (id: number | null) => void;
+        /** Edits with the same visit are one undo step. */
+        onEdit: (edit: Edit, visit?: number) => void;
+        /** Receives the key of the template to show. Null for the data. */
+        onShowTemplate: (key: string | null) => void;
+    }
+
+    /** A field to edit in every copy of its template. */
+    interface CopiesView {
+        readonly field: TemplateField;
+        /** Whether it opens with only the copies that lack the field. */
+        readonly isFiltered: boolean;
+    }
+
+    /** The message after a template got new fields. */
+    interface UpdateToast {
+        readonly id: string | number;
+        /** First of the new fields. */
+        readonly field: TemplateField;
+    }
+
+    /** Where a visit of a template page started. */
+    interface VisitStart {
+        readonly visit?: number;
+        readonly document: JastriDocument;
+    }
+
+    /** A change of a template that its copies could get too. */
+    interface CopiesChange {
+        readonly title: string;
+        readonly variant: Choice["variant"];
+        readonly start: VisitStart;
+        readonly edit: Edit;
+    }
+
+    let { fileName, document, templateKey, openIds, selectedId, onSelect, onEdit, onShowTemplate }: Props = $props();
+
+    let question = $state.raw<Question | null>(null);
+    let copiesView = $state.raw<CopiesView | null>(null);
+    let updateToast = $state.raw<UpdateToast | null>(null);
+    let isFindingMatches = $state(false);
+    let visitStart: VisitStart | null = null;
+    let editedDocument: JastriDocument | null = null; // after the last edit of a template page
+
+    const templates = $derived(document.schema.templates);
+    const template = $derived(templates.find(({ key }) => key === templateKey));
+    const content = $derived(template === undefined ? document : buildTemplatePage(document, template));
+    const copiesTemplate = $derived(templates.find(({ key }) => key === copiesView?.field.templateKey));
+    const copiesDefault = $derived(copiesView === null ? undefined : findDefaultValue(templates, copiesView.field));
+
+    // undo may take a new field out of its template again
+    $effect(() => {
+        if (copiesView !== null && copiesDefault === undefined) {
+            copiesView = null;
+        }
+        if (updateToast !== null && findDefaultValue(templates, updateToast.field) === undefined) {
+            dismissUpdateToast();
+        }
+    });
+
+    onDestroy(dismissUpdateToast); // its button needs this form
+
+    function editContent(edit: Edit, visit?: number): void {
+        if (template === undefined) {
+            onEdit(edit, visit);
+            return;
+        }
+        if (visitStart === null || visit === undefined || visitStart.visit !== visit) {
+            visitStart = { visit, document };
+        }
+        const { key } = template;
+        const start = visitStart.document;
+        onEdit((current) => editTemplatePage(current, key, edit, start), visit);
+        editedDocument = document;
+    }
+
+    function extendTemplate(edit: Edit, valueIds: readonly number[]): void {
+        const newFields = valueIds.flatMap((id) => findTemplateField(content, id, templateKey ?? undefined) ?? []);
+        editContent(edit);
+        announceFields(newFields);
+    }
+
+    // tells how many copies lack the new fields of a template, and offers to fill them in
+    function announceFields(newFields: readonly TemplateField[]): void {
+        const extended = templates.find(({ key }) => key === newFields.at(0)?.templateKey);
+        const lackingIds = new Set<number>();
+        for (const field of newFields) {
+            for (const { copyId, value } of findCopyFields(document, field)) {
+                if (value === undefined) {
+                    lackingIds.add(copyId);
+                }
+            }
+        }
+        if (extended === undefined || lackingIds.size === 0) {
+            return;
+        }
+        dismissUpdateToast();
+        const names = newFields.map(({ keys }) => keys.join(" > "));
+        // a new group is filled in through the fields inside it, a new list not at all
+        const fillable = findFillableFields(extended, templates).find((field) => {
+            return newFields.some(({ keys }) => keys.every((key, index) => key === field.keys[index]));
+        });
+        const id = toast(buildUpdateMessage(names, extended.name, lackingIds.size), {
+            action: fillable && {
+                label: "Fill in",
+                onClick: () => {
+                    copiesView = { field: fillable, isFiltered: true };
+                },
+            },
+        });
+        updateToast = { id, field: newFields[0] };
+    }
+
+    function dismissUpdateToast(): void {
+        if (updateToast !== null) {
+            toast.dismiss(updateToast.id);
+            updateToast = null;
+        }
+    }
+
+    // the copies keep their fields when the template changes, unless the user says otherwise
+    function settleField(valueId: number): void {
+        const start = visitStart;
+        // an undo is no edit to ask about, and a name box that goes away still sees the document from before
+        if (start === null || document !== editedDocument) {
+            return;
+        }
+        visitStart = null; // a name box can tell twice that it closed
+        const oldField = findPageField(start.document, valueId);
+        const newField = findPageField(document, valueId);
+        if (oldField === undefined) {
+            announceFields(newField === undefined ? [] : [newField]);
+            return;
+        }
+        const oldKey = oldField.keys[oldField.keys.length - 1];
+        if (newField === undefined) {
+            askAboutCopies(findCopiesWith(document, oldField).size, {
+                title: `Remove ${oldKey}`,
+                variant: "destructive",
+                start,
+                edit: (current) => removeCopyFields(current, oldField),
+            });
+            return;
+        }
+        if (isSameField(oldField, newField)) {
+            return;
+        }
+        const newKey = newField.keys[newField.keys.length - 1];
+        askAboutCopies(findRenamableCopies(document, oldField, newKey).size, {
+            title: `Rename ${oldKey} to ${newKey}`,
+            variant: "primary",
+            start,
+            edit: (current) => renameCopyFields(current, oldField, newKey),
+        });
+    }
+
+    // field of the template on screen, not one of a copy inside it
+    function findPageField(someDocument: JastriDocument, valueId: number): TemplateField | undefined {
+        const { templates: someTemplates } = someDocument.schema;
+        const shown = someTemplates.find(({ key }) => key === templateKey);
+        if (shown === undefined) {
+            return undefined;
+        }
+        const field = findTemplateField(buildTemplatePage(someDocument, shown), valueId, shown.key);
+        const isOwn = field !== undefined && findDefaultValue(someTemplates, field)?.id === valueId;
+        return isOwn ? field : undefined;
+    }
+
+    function askAboutCopies(copyCount: number, { title, variant, start, edit }: CopiesChange): void {
+        if (copyCount === 0) {
+            return;
+        }
+        const changed = document;
+        question = {
+            title: buildCopiesQuestion(title, copyCount),
+            choices: [
+                { label: "Only the template", answer: "template", variant: "secondary" },
+                { label: "Every copy", answer: "copies", variant },
+            ],
+            onAnswer: (answer) => {
+                question = null;
+                if (document === changed && answer !== "template") {
+                    // the same visit, so one undo takes back both
+                    onEdit(answer === "copies" ? edit : () => start.document, start.visit);
+                }
+                void focusFirst(`row-${selectedId}`, `add-${content.root.id}`);
+            },
+        };
+    }
+
+    function editCopies(valueId: number): void {
+        const field = findTemplateField(content, valueId, templateKey ?? undefined);
+        copiesView = field === undefined ? null : { field, isFiltered: false };
+    }
+
+    function closeMatches(): void {
+        isFindingMatches = false;
+        void focusFirst("template-matches");
+    }
+
+    function attachMatches(edit: Edit, count: number): void {
+        onEdit(edit);
+        closeMatches();
+        toast(`Attached ${count} to ${template?.name}.`); // nothing on the page shows it
+    }
+
+    function closeCopies(): void {
+        copiesView = null;
+        void focusFirst(`row-${selectedId}`);
+    }
+</script>
+
+{#if template !== undefined}
+    {#key template.key}
+        <TemplateHeader
+            {fileName}
+            {template}
+            otherTemplates={templates.filter((other) => other !== template)}
+            onBack={() => onShowTemplate(null)}
+            onRename={(name, visit) => editContent((page) => renameTemplate(page, template.key, name), visit)}
+            onFindMatches={() => (isFindingMatches = true)}
+            onDelete={() => onEdit((current) => deleteTemplate(current, template.key))}
+        />
+    {/key}
+{/if}
+<Form
+    root={content.root}
+    schema={content.schema}
+    {template}
+    {openIds}
+    {selectedId}
+    {onSelect}
+    onEdit={editContent}
+    onExtendTemplate={extendTemplate}
+    onEditCopies={editCopies}
+    onOpenTemplate={onShowTemplate}
+    onFieldSettled={settleField}
+/>
+
+<QuestionDialog {question} />
+{#if isFindingMatches && template !== undefined}
+    <MatchesDialog {fileName} {document} {template} onAttach={attachMatches} onClose={closeMatches} />
+{/if}
+{#if copiesView !== null && copiesTemplate !== undefined && copiesDefault !== undefined}
+    <CopiesDialog
+        root={document.root}
+        schema={document.schema}
+        template={copiesTemplate}
+        field={copiesView.field}
+        defaultValue={copiesDefault}
+        isFilteredFirst={copiesView.isFiltered}
+        onPickField={(field) => (copiesView = { field, isFiltered: false })}
+        {onEdit}
+        onClose={closeCopies}
+    />
+{/if}

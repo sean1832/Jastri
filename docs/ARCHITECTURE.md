@@ -69,9 +69,14 @@ A document is one immutable record. An edit returns a new document and shares ev
 ```ts
 interface JastriDocument {
   readonly root: JsonValue;        // and the text around it
+  readonly schema: Schema;         // what the sidecar holds
+}
+
+interface Schema {
   readonly rootShape: Shape;
   readonly templates: readonly Template[];
-  readonly isLocked: boolean;
+  readonly itemShapes: ReadonlyMap<number, Shape>;  // items of mixed lists, by id
+  readonly isLocked: boolean;      // not built yet
 }
 ```
 
@@ -81,7 +86,25 @@ interface JastriDocument {
 - A value, field, or item read from a file holds its original text and the text around it: spaces, line breaks, and comments.
 - An edit is a function in `document/`: document in, new document out.
 - A shape belongs to the keys that lead to its field. A rename moves it, a duplicate copies it, and it goes when the field is removed or changes to another type of JSON. Moving and typing leave it alone.
+- All items of a list of one type share one shape. A setting made in one item, or in a field inside it, reaches every item. No template is needed.
+- An item of a mixed list has a shape of its own, kept by the id of the item. Moving the item changes nothing.
+- A shared shape stays while another item uses it, so removing, renaming, or retyping in one item leaves it alone. The shape of the items themselves stays with the list, even when it is empty.
 - A component redraws only when the value it received is a different record.
+
+### Item types
+
+A list is a list of one type, a list of a template, or a mixed list. `["apple", { "name": "pear" }]` is mixed.
+
+- A list that never got an item type takes the one that all its items have. Items that differ make it mixed, and so does an empty list. `null` has no say, as it stands for a blank value.
+- Adding an item of another type to a list of one type makes it mixed. So does changing one item alone. Each item then gets its own copy of the settings that they shared.
+- A text type counts as a type here. A list with a Colour and a Choice is mixed.
+- Changing one item to another type asks whether to change this item or every item.
+- A new item type converts every item, and those of the lists that share its settings. An item that cannot be converted starts blank, after a question.
+- The settings of the items go with their old type, and so do the own settings of the items of a mixed list.
+- A list of a template works like a list of one type. An item of another kind, or a copy of another template, makes it mixed.
+- A list that stops following a template keeps a copy of its settings, as long as the kind of the items stays. In one that becomes mixed, each item follows the template on its own.
+- An item that does not fit is kept, such as after an edit by another program. Its type icon turns red and says what the item must be.
+- An item type alone never asks for a sidecar, as the items mostly tell it. It is saved once there is a sidecar.
 
 ### Blank values
 
@@ -166,14 +189,45 @@ Jastri draws its own title bar, as VS Code does.
 ## Templates
 
 - A user makes a template from any group or list. The data does not change.
-- A list whose item type is a template follows it. Labels, settings, and checks come from the template and reach every item.
+- "Make template..." in the menu of a group or list asks for a name. The group or list then follows the template. For an item of a list of groups or of lists, the whole list does.
+- A template starts blank: texts and lists are empty, numbers are 0, and booleans are false. It remembers the item type of each list in it, unless the items it was made from differ there.
+- Every menu of item types offers the templates, and every Add menu does too.
+- A list that takes a template as its item type keeps its data. An item of another kind that cannot be converted starts as a copy of the template, after a question.
+- A list whose item type is a template follows it, with all its items. A field and an item of a mixed list follow a template on their own. Labels, settings, and checks come from the template and reach everything that follows it.
 - A new item is a copy of the template, with its default values. A field with no default starts blank.
 - Changing a template never changes existing values.
-- A primitive value that an item lacks shows as an empty field. A structured value that it lacks is offered.
+- A primitive value that an item lacks shows as an empty field, "Not set". A structured value or a null that it lacks is offered with a button.
+- A missing field shows where it would be added: after the field before it in the template and any extra fields that follow that one, else before the next one that the item has. The file gets it on the first edit.
 - An item may hold extra fields. They are marked, not refused.
-- Dropping a template into a group copies it. The copy has no link back.
-- Settings belong to a shape. A field inside an item of any type has no shape, so its settings need a template first.
-- A text type is such a setting. Where there is no shape, the menu shows the text types turned off, with the note "Needs a template".
+- An item with extra fields has a button that adds them to the template, such as "Update Dish". The menu of an extra field adds that one alone. They go in blank, beside the same fields as in the item. No value changes, and the other items then lack them.
+- After that, a message says how many copies lack the new fields. "Fill in" opens the first of them in every copy. The message goes by itself, as a missing field is not a problem.
+- "Edit in every Dish..." in the menu of a field opens a dialog with that field of every copy, wherever the copy is. It offers each field that one box can hold: texts, numbers, and booleans, those in groups included.
+- "Only not set" lists the copies that lacked the field when it was turned on. A row then stays while the user fills it in.
+- "Set all" adds the field to every copy that lacks it, as one undo step. It never replaces a value.
+- A copy gets the groups around the field too. The other fields in them stay missing.
+- The template never loses a field this way. A renamed field is added under its new name, and the old one stays.
+- All of this holds for every group that follows a template, and for the groups inside it. A group inside may follow another template, which then counts for it.
+- A template added to a group or a mixed list is copied. The copy follows the template on its own.
+- The link belongs to the place, as settings do. A rename moves it, a duplicate copies it, and it goes when the field is removed or changes its type.
+- "Detach from template" removes the link. The group or list keeps a copy of the settings. Its list becomes mixed when it was one of the template.
+- "Attach to Dish" sets the link again. The menu offers it for a group or list that fits the template: its fields are all in the template, with the same kinds, in any order. It may lack some, but not all. An extra field or a value of another kind does not fit. With several such templates it lists them, those without a missing field first. The settings of the template replace the ones of the group or list, and no value changes.
+- An item attaches with its whole list when that makes all items follow the template, or when all items of a list of one type fit it. Otherwise it follows on its own, in a mixed list.
+- "Find matches" on the page of a template lists every group and list of the file that fits it and follows no template. The ones that lack fields start without a tick, as they may be something else. The ticked ones attach as one undo step. This runs in short slices, so the window never freezes. Past the first slice the dialog shows the progress, and Cancel leaves the file as it was.
+- Values that share their settings are one match there, such as all items of a list, or one field in every item. They are left out when one of them does not fit, except that the items of a list are then offered one by one. The values inside a match are not looked at.
+- A link has no effect while its template is gone, or while the place holds another kind of value.
+- The first template added to an empty list without an item type becomes the item type.
+- Several lists and fields may follow one template. A setting made in one of them, or in a field inside it, then reaches all of them.
+- The template takes over the settings that the items of the list shared. From then on they belong to the template and reach every list that follows it.
+
+A template opens on a page of its own, in the tab of its file.
+
+- A click on the tag of a template opens it. So do "Edit Dish" in the menu of a row that follows it, or whose items do, and "Edit template" in the last Add menu of the data.
+- The page is the same form with the default values of the template. `buildTemplatePage` shows a template as a document, and `editTemplatePage` writes an edit of it back. No edit needs to know about pages.
+- A list in a template starts empty in a new copy, so the page has no Add button for items.
+- `OpenFile` keeps the selected row and the scroll position of each page. An undo that removes the template on screen goes back to the data.
+- A rename or removal of a field asks whether the copies get it too, when some have the field. The answer and the change are one undo step. A copy that has the new name already is left alone.
+- A renamed template keeps its key, so nothing loses its link.
+- Deleting a template changes no value. Everything that followed it keeps a copy of the settings. There is no question, as undo brings the template back.
 
 ## Sidecar
 
@@ -200,6 +254,31 @@ data/
 - A data file moved or renamed outside Jastri needs its sidecar moved with it.
 - The sidecar is safe to commit. Personal data, such as recent files, stays in the settings folder of the app.
 
+### Items of a mixed list
+
+An item has no key, so its settings need another way back to it. The sidecar names each item that has settings by its path, and holds a hash of its content:
+
+```json
+"x-items": [
+  { "x-path": "/tags/2", "x-hash": "0c3a51f0b2d94e", "x-input": "color" }
+]
+```
+
+On open and on reload, Jastri looks for the item of each entry:
+
+1. The item at the path has the same hash. It gets the settings.
+2. It has another hash. Jastri looks for the hash in the same list, and in the lists like it, such as the tags of every dish. One match gets the settings, as another program moved it.
+3. No item matches, or several equal ones do. The settings are left out, and the item shows as its basic type. A notice names the list. Nothing is guessed, and the data does not change.
+
+- The path is a JSON Pointer (RFC 6901). It counts items from 0.
+- The hash leaves out all that a program may change when it writes the file again: spacing, comments, the order of keys, and number format such as `1.0`. The key of the list is not part of it.
+- The hash is cyrb53, which gives 53 bits. CRC-32 is too short: in a list of 20,000 items, two would share a hash about 1 time in 20. MD5 and SHA-256 cost more and add nothing, as this is not security.
+- Only items with settings are hashed on save and on open. The rest of a list is hashed only when an item is not where it was. Typing hashes nothing.
+- The sidecar is written with every save of changed data while an item has own settings, as the hashes change with the data.
+- Settings that were left out stay in the sidecar until the next time it is saved.
+- A list whose key another program renamed loses these settings, like any other field that it renames.
+- Lists of one type need none of this, since their items share one shape.
+
 ### Project folder, from 0.2
 
 Opening a folder makes it a project. Its settings go into `.jastri/` in that folder, and its files share templates. Jastri never creates `.jastri/` for a single file.
@@ -225,10 +304,15 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 | --- | --- |
 | Template | `$defs` |
 | Template name | `title` |
-| Item type | `items`, with `$ref` for a template |
+| New item of a template, with its default values | `default`, holding all fields |
+| Item type of a list | `items`, with `type`, such as `["string", "null"]` |
+| Mixed list | `items: true` |
+| Own settings of an item | entry in `x-items`, with `x-path` and `x-hash` |
+| Template as the item type | `items`, with `$ref` |
+| Field or own item that follows a template | `$ref` |
+| Settings shared by every item | `items`, holding the settings |
 | Label | `title` |
 | Description | `description` |
-| Default value | `default` |
 | Options of a Choice | `enum` |
 | Min, Max | `minimum`, `maximum` |
 | Integer only | `multipleOf: 1` |
@@ -240,13 +324,15 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 | One heading per item | `x-layout: items` |
 | Lock | `x-locked: true` |
 
+- The `default` of a template tells which fields an item has, their types, and their order. A definition without one is from another tool, and is kept and not used.
 - A template keeps its `$defs` key when renamed, so references from other files still work.
 - A list whose template is gone takes any type, and the form says so.
 - A schema file is written only when it changed.
 - The data file is written first. A problem with the sidecar then never stops the data from being saved.
 - `document/schema.ts` turns schema files into shapes and back. Nothing else knows JSON Schema.
 - Jastri writes every schema file in the same layout, without comments. A small change then gives a small difference in Git.
-- Jastri writes no `type`, because a field may hold any type of JSON.
+- Jastri writes a `type` only for the items of a list. A field may hold any type of JSON.
+- That `type` allows `null` too, as a cleared number is `null`.
 - Keywords outside the table are ignored and kept. The form names them in one notice.
 - A kept keyword belongs to its shape, so it follows a rename and goes when the field is removed.
 - An `x-input` that Jastri does not know, such as one from a newer version, is kept until the user picks a text type or a slider.
@@ -314,7 +400,7 @@ A Colour holds text in hex or RGB form:
 A Choice holds one of its options, each a text:
 
 - The settings form holds the options, one per line. It opens when a field becomes a Choice, and from the list itself.
-- A text becomes the first option when its field becomes a Choice. The options go when the field takes another type.
+- A text becomes the first option when its field becomes a Choice. Inside a list, the texts of every item become options. The options go when the field takes another type.
 - A text that is none of the options is kept as it is. A message says so. A blank text is no problem.
 - An `enum` of texts without an `x-input` is a Choice too, as another tool may have written it. One that holds anything else is kept and not used.
 
@@ -341,6 +427,8 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - A box with a problem has a red border. Its message shows while the box has the focus or the pointer is over it.
 - Every Add button opens a menu of field types. The chosen field appears in place, ready to name or fill.
 - Every menu of types lists the text types under Text. A click or Enter on Text picks Text. Hovering or the right arrow opens the text types.
+- List holds the item types in the same way. A click on it makes a mixed list.
+- The root has no row, so the Add menu of a root list also changes its item type.
 - A new number starts at 0. A null there would lose the type the user picked.
 - Adding a field and naming it is one undo step. Escape on the first name takes the field back.
 - Enter in the last item of a list adds another of its type. Enter in a new item with nothing typed takes it back and ends the run.
@@ -351,7 +439,8 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - Every field and item shows the icon of its type. A click on it opens the list of types.
 - A null shows as plain text. Enter or the right arrow on its row opens the same list.
 - The rows of a group or list share one row menu and one menu of types, so a long list stays quick to draw.
-- A list puts its item type, or the type of its last item, first in its Add menu.
+- A list puts its template or item type first in its Add menu, and the other types and templates under "Other type". A mixed list puts the type of its last item first.
+- The heading of a list names its template. Every group or list that follows one shows its name in a tag. The tooltip of its type icon names its item type.
 - A list whose template holds only primitive values shows as a table.
 - A long list scrolls in its own area, with its Add button below.
 - Only the first part of a very long list is drawn, until the user asks for more.
@@ -365,7 +454,8 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - A number with both limits can show a slider beside its box. Without both, the slider hides and its setting stays.
 - One drag of the slider is one undo step. The step only affects the slider, so any number can be typed.
 - A blank step is 1, or 0.01 when the range is 1 or less. For integers it is always 1.
-- Inside a list, the Settings entry is off, with the note "Needs a template".
+- Inside a list of one type, the settings form and the types that change a setting say "Applies to every item". An item of a mixed list has its own settings.
+- "Same as last" in a mixed list also copies the settings of the last item.
 - The side panel follows the selected field and never takes the focus. It shows the same settings form.
 
 ## Look

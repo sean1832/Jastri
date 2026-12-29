@@ -1,46 +1,88 @@
 <script lang="ts">
-    import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
-    import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
     import { tick } from "svelte";
     import type { SvelteSet } from "svelte/reactivity";
-    import Button from "../controls/Button.svelte";
-    import Menu from "../controls/Menu.svelte";
     import type { JastriDocument } from "../document/document";
-    import { addField, addItem, changeSettings, copyShape, moveEntry, removeEntry } from "../document/edits";
+    import { addField, addItem, copyShape, moveEntry, removeEntry } from "../document/edits";
     import type { Edit } from "../document/edits";
+    import { addFieldToTemplate, findExtraFields, updateTemplate } from "../document/extra-fields";
+    import { addMissingField } from "../document/missing-fields";
     import { EMPTY_SHAPE } from "../document/shape";
     import type { Shape } from "../document/shape";
+    import { makeMixedList } from "../document/shape-home";
+    import { findItemTemplate } from "../document/template";
+    import type { Template } from "../document/template";
+    import { linkCopy } from "../document/template-edits";
     import { copyValue } from "../document/value";
-    import type { Entry, GroupValue, JsonValue, ListValue } from "../document/value";
+    import type { Entry, Field, GroupValue, JsonValue, ListValue } from "../document/value";
     import AddButton from "./AddButton.svelte";
+    import type { Conversion } from "./conversion";
     import { buildLabel, buildSummary } from "./entry-labels";
+    import {
+        findCopiesLabel,
+        findEntryTemplate,
+        findEntryTemplateGroup,
+        findLinkedTemplate,
+        findTypeName,
+        findTypeProblem,
+        findUpdateLabel,
+        isExtraField,
+        resolveEntryShape,
+    } from "./entry-settings";
     import EntryRows from "./EntryRows.svelte"; // groups and lists nest
     import { buildNewName } from "./field-name";
-    import { buildFirstValue, buildTypeSettings, getFieldType } from "./field-types";
+    import { buildFirstValue, getFieldType, setFieldType } from "./field-types";
     import type { FieldType } from "./field-types";
+    import { getItemType, setItemType } from "./item-type";
+    import type { ItemType } from "./item-type";
+    import { focusFirst } from "./focus";
+    import HeadingRow from "./HeadingRow.svelte";
+    import ListDefaultNote from "./ListDefaultNote.svelte";
+    import { buildGroupRows, isOffered } from "./missing-rows";
+    import MissingRow from "./MissingRow.svelte";
     import NameBox from "./NameBox.svelte";
+    import { buildRowPopups } from "./row-popup.svelte";
     import { findRowCommand } from "./row-shortcuts";
-    import RowMenu from "./RowMenu.svelte";
-    import SettingsForm from "./SettingsForm.svelte";
-    import { buildTypeItems } from "./type-items";
-    import TypeButton from "./TypeButton.svelte";
+    import RowButtons from "./RowButtons.svelte";
+    import RowPopups from "./RowPopups.svelte";
+    import { buildItemTypeItems } from "./type-items";
     import ValueRow from "./ValueRow.svelte";
     import { buildVisit } from "./visit";
 
     interface Props {
         /** Group or list whose fields or items are shown. */
         container: GroupValue | ListValue;
-        /** Settings of the group or list. Undefined inside a list. */
-        shape: Shape | undefined;
+        /** Settings of the group or list. */
+        shape: Shape;
+        /** Whether other values share the settings of the group or list, as in a list of one type. */
+        isShared: boolean;
+        /** Group of a template that stands for the shown group. Undefined for one that follows none and for a list. */
+        templateGroup?: GroupValue;
+        /** Name of the template that holds that group. */
+        templateName?: string;
+        /** Whether the group or list is the root, which has no row of its own. */
+        isRoot?: boolean;
+        /** Whether the rows are the default values of a template. */
+        isDefault: boolean;
+        /** Templates of the file. */
+        templates: readonly Template[];
+        /** Settings of the items of mixed lists, by the id of the item. */
+        itemShapes: ReadonlyMap<number, Shape>;
         /** Ids of the open groups and lists. */
         openIds: SvelteSet<number>;
         /** Id of the value in the selected row. Null when no row is selected. */
         selectedId: number | null;
         onSelect: (id: number) => void;
-        /** Receives a value, its settings, the type picked for it, and a function that opens its settings form. */
-        onConvert: (value: JsonValue, shape: Shape | undefined, type: FieldType, onOpenSettings: () => void) => void;
+        onConvert: (conversion: Conversion) => void;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
+        /** Receives an edit that adds extra fields to their template, and the ids of the values in them. */
+        onExtendTemplate: (edit: Edit, valueIds: readonly number[]) => void;
+        /** Receives the id of a value, to edit its field in every copy of the template. */
+        onEditCopies: (id: number) => void;
+        /** Receives the key of the template to show. */
+        onOpenTemplate: (key: string) => void;
+        /** Receives the id of a value once its field got its name, or was removed. */
+        onFieldSettled: (id: number) => void;
     }
 
     /** A field without its own name yet, or an item the user has not left yet. */
@@ -52,27 +94,66 @@
     }
 
     const ROWS_STEP = 200; // more at once makes the page slow
-    const CHEVRON_CLASS = "text-muted-foreground size-4 shrink-0 data-[open=true]:rotate-90";
 
-    let { container, shape, openIds, selectedId, onSelect, onConvert, onEdit }: Props = $props();
+    let {
+        container,
+        shape,
+        isShared,
+        templateGroup,
+        templateName,
+        isRoot = false,
+        isDefault,
+        templates,
+        itemShapes,
+        openIds,
+        selectedId,
+        onSelect,
+        onConvert,
+        onEdit,
+        onExtendTemplate,
+        onEditCopies,
+        onOpenTemplate,
+        onFieldSettled,
+    }: Props = $props();
 
     let shownCount = $state(ROWS_STEP);
     let addedCount = $state(0); // rows at the end that show even when rows before them do not
     let namingId = $state<number | null>(null); // group or list whose name is a box
     let newEntry = $state.raw<NewEntry | null>(null);
-    let menuId = $state<number | null>(null); // row the menu was last opened for
-    let menuAnchor = $state.raw<HTMLElement | null>(null);
-    let typeMenuId = $state<number | null>(null); // row the menu of types was last opened for
-    let typeMenuAnchor = $state.raw<HTMLElement | null>(null);
-    let settingsId = $state<number | null>(null); // row the settings form was last opened for
-    let settingsAnchor = $state.raw<HTMLElement | null>(null);
+
+    const popups = buildRowPopups();
 
     const isList = $derived(container.kind === "list");
+    const itemTemplate = $derived(isList ? findItemTemplate(templates, shape) : undefined);
+    // undefined for a group
+    const listType = $derived(container.kind === "list" ? getItemType(container, shape, templates) : undefined);
+    const isTypedList = $derived(listType !== undefined && listType !== "mixed");
+    const isEntryShared = $derived(isList ? listType !== "mixed" : isShared);
+    const holder = $derived({
+        container,
+        shape,
+        listType,
+        itemTemplate,
+        templateGroup,
+        templateName,
+        templates,
+        itemShapes,
+    });
     const entries: readonly Entry[] = $derived(container.kind === "group" ? container.fields : container.items);
     const hiddenCount = $derived(Math.max(0, entries.length - shownCount - addedCount));
     const shownEntries = $derived(
         hiddenCount === 0 ? entries : [...entries.slice(0, shownCount), ...entries.slice(shownCount + hiddenCount)],
     );
+
+    const missingDrafts = new WeakMap<Field, Field>();
+    // a very long group shows the fields it lacks together with its last rows
+    const groupRows = $derived.by(() => {
+        if (container.kind !== "group" || templateGroup === undefined || hiddenCount > 0) {
+            return undefined;
+        }
+        return buildGroupRows(container, templateGroup, missingDrafts);
+    });
+    const rows = $derived(groupRows?.entries ?? shownEntries);
 
     // the new entry was undone
     $effect.pre(() => {
@@ -81,45 +162,59 @@
         }
     });
 
-    const menuIndex = $derived(menuId === null ? -1 : findIndex(menuId));
-    const typeMenuIndex = $derived(typeMenuId === null ? -1 : findIndex(typeMenuId));
-    const settingsIndex = $derived(settingsId === null ? -1 : findIndex(settingsId));
-
-    const typeItems = $derived.by(() => {
-        if (typeMenuIndex === -1) {
-            return [];
+    const rootItemTypes = $derived.by(() => {
+        if (!isRoot || listType === undefined) {
+            return undefined;
         }
-        const entry = entries[typeMenuIndex];
-        const entryShape = findEntryShape(entry);
-        return buildTypeItems(entry.value, entryShape, (type) => convert(entry, type));
+        return buildItemTypeItems(container, shape, templates, false, (itemType) => {
+            onConvert({ value: container, shape, type: "list", itemType, onOpenSettings: () => {} });
+        });
     });
 
     function findIndex(id: number): number {
         return entries.findIndex((entry) => entry.value.id === id);
     }
 
-    // items have no settings of their own
-    function findEntryShape(entry: Entry): Shape | undefined {
-        if (shape === undefined || !("key" in entry)) {
-            return undefined;
-        }
-        return shape.fields?.get(entry.key) ?? EMPTY_SHAPE;
+    function isMissing(entry: Entry): boolean {
+        return groupRows?.missingIds.has(entry.value.id) ?? false;
+    }
+
+    function getLabel(entry: Entry, index: number): string {
+        return buildLabel(entry, index, itemTemplate?.name);
+    }
+
+    function getSummary(entry: Entry, value: GroupValue | ListValue): string {
+        return buildSummary(value, isList, findItemTemplate(templates, resolveEntryShape(holder, entry))?.name);
     }
 
     // a cleared number stays a number while its limits are typed
     function findEntryType(entry: Entry): FieldType {
-        if (entry.value.kind === "null" && settingsAnchor !== null && settingsId === entry.value.id) {
+        if (entry.value.kind === "null" && popups.settings.isOpen(entry.value.id)) {
             return "number";
         }
-        return getFieldType(entry.value, findEntryShape(entry));
+        return getFieldType(entry.value, resolveEntryShape(holder, entry));
     }
 
     function isNullRow(value: JsonValue): boolean {
         return findEntryType(entries[findIndex(value.id)]) === "null";
     }
 
-    function convert(entry: Entry, type: FieldType): void {
-        onConvert(entry.value, findEntryShape(entry), type, () => openSettings(entry.value.id));
+    function convert(entry: Entry, type: FieldType, itemType?: ItemType): void {
+        const { value } = entry;
+        onConvert({
+            value,
+            shape: resolveEntryShape(holder, entry),
+            type,
+            itemType,
+            list: listType !== undefined && isLeavingType(type) ? { id: container.id, itemType: listType } : undefined,
+            onOpenSettings: () => popups.settings.open(value.id),
+        });
+    }
+
+    // whether an item of the type makes a list of one type mixed
+    function isLeavingType(type: FieldType): boolean {
+        const itemType = itemTemplate?.value.kind ?? listType;
+        return isTypedList && type !== "null" && type !== itemType;
     }
 
     // place in the group or list, from the place on screen
@@ -158,15 +253,38 @@
             return;
         }
         await focusNewValue(newValue);
+        openMissingOptions(id);
+    }
+
+    function openMissingOptions(id: number): void {
         const entry = entries[findIndex(id)];
-        if (findEntryType(entry) === "choice" && findEntryShape(entry)?.options === undefined) {
-            openSettings(id); // nothing to choose from yet
+        if (findEntryType(entry) === "choice" && resolveEntryShape(holder, entry).options === undefined) {
+            popups.settings.open(id); // nothing to choose from yet
         }
     }
 
-    function add(type: FieldType): void {
+    function add(type: FieldType | Template, itemType?: ItemType): void {
+        if (typeof type !== "string") {
+            const copy = copyValue(type.value);
+            append(copy, false, (document) => linkCopy(document, copy.id, type));
+            return;
+        }
         const value = buildFirstValue(type);
-        append(value, false, (document) => changeSettings(document, value.id, buildTypeSettings(type, value)));
+        const lastEntry = listType === "mixed" ? entries.at(-1) : undefined;
+        const isSameAsLast =
+            lastEntry !== undefined &&
+            findEntryType(lastEntry) === type &&
+            findEntryTemplate(holder, lastEntry) === undefined;
+        append(value, false, (document) => {
+            if (itemType !== undefined) {
+                return setItemType(document, value.id, itemType);
+            }
+            if (isSameAsLast) {
+                return copyShape(document, lastEntry.value.id, value.id);
+            }
+            const list = isLeavingType(type) ? makeMixedList(document, container.id) : document;
+            return setFieldType(list, value.id, type);
+        });
     }
 
     function append(value: JsonValue, isFilled: boolean, setSettings?: Edit): void {
@@ -193,23 +311,52 @@
         insert(index + 1, value, newName, true, (document) => copyShape(document, entry.value.id, value.id));
     }
 
-    // an item has no name and no settings
+    // an item has no name
     function insert(index: number, value: JsonValue, name: string, isFilled: boolean, setSettings?: Edit): void {
         const { id: containerId } = container;
         const visit = buildVisit();
         onEdit((document) => {
             newEntry = { value, isFilled, visit, documentBefore: document };
-            if (isList) {
-                return addItem(document, containerId, index, value);
-            }
-            const added = addField(document, containerId, index, name, value);
+            const added = isList
+                ? addItem(document, containerId, index, value)
+                : addField(document, containerId, index, name, value);
             return setSettings?.(added) ?? added;
         }, visit);
         if (isList) {
-            void focusNewValue(value);
+            void startItem(value);
             return;
         }
         void openName(value.id);
+    }
+
+    // an edit of a value that is not in the document yet adds it
+    function fillMissing(entry: Entry, edit: Edit, visit?: number): void {
+        const group = templateGroup;
+        if (group === undefined || !("key" in entry)) {
+            return;
+        }
+        onEdit((document) => edit(addMissingField(document, container.id, group, entry)), visit);
+    }
+
+    async function addMissing(entry: Entry): Promise<void> {
+        const { value } = entry;
+        openIds.add(value.id);
+        fillMissing(entry, (document) => document);
+        await focusNewValue(value);
+    }
+
+    // the options of a choice belong to a value of the document
+    async function openEntrySettings(entry: Entry): Promise<void> {
+        if (isMissing(entry)) {
+            fillMissing(entry, (document) => document);
+            await tick();
+        }
+        popups.settings.open(entry.value.id);
+    }
+
+    async function startItem(value: JsonValue): Promise<void> {
+        await focusNewValue(value);
+        openMissingOptions(value.id);
     }
 
     async function cancelName(id: number): Promise<void> {
@@ -254,36 +401,44 @@
         }
     }
 
-    function moveFromMenu(index: number, step: -1 | 1): void {
-        document.getElementById(`menu-${entries[index].value.id}`)?.focus(); // the closing menu still has it
-        void move(index, step);
-    }
-
     async function remove(index: number): Promise<void> {
         const { id } = entries[index].value;
         const neighbor = entries.at(index + 1) ?? entries[index - 1];
-        onEdit((document) => removeEntry(document, id));
+        onEdit((document) => removeEntry(document, id), buildVisit());
         if (neighbor === undefined) {
             await focusFirst(`add-${container.id}`);
+        } else {
+            await focusFirst(`row-${neighbor.value.id}`);
+        }
+        if (!isList) {
+            onFieldSettled(id);
+        }
+    }
+
+    function extendTemplate(entry: Entry): void {
+        const { value } = entry;
+        const template = findEntryTemplate(holder, entry);
+        if (value.kind !== "group" || template === undefined) {
             return;
         }
-        await focusFirst(`row-${neighbor.value.id}`);
+        const extraFields = findExtraFields(value, template, templates);
+        onExtendTemplate(
+            (document) => updateTemplate(document, value.id),
+            extraFields.map(({ field }) => field.value.id),
+        );
+        void focusFirst(`row-${value.id}`); // the button is gone
     }
 
-    function toggleMenu(id: number): void {
-        menuAnchor = menuAnchor !== null && menuId === id ? null : document.getElementById(`menu-${id}`);
-        menuId = id;
+    function openLinkedTemplate(entry: Entry): void {
+        const template = findLinkedTemplate(holder, entry);
+        if (template !== undefined) {
+            onOpenTemplate(template.key);
+        }
     }
 
-    function openSettings(id: number): void {
-        settingsAnchor = document.getElementById(`menu-${id}`);
-        settingsId = id;
-    }
-
-    function toggleTypeMenu(id: number): void {
-        const isOpen = typeMenuAnchor !== null && typeMenuId === id;
-        typeMenuAnchor = isOpen ? null : document.getElementById(`type-${id}`);
-        typeMenuId = id;
+    function addToTemplate({ value: { id } }: Entry): void {
+        onExtendTemplate((document) => addFieldToTemplate(document, id), [id]);
+        void focusFirst(`row-${id}`);
     }
 
     // the Add button is next after a null, and in a new group or list
@@ -299,37 +454,46 @@
             await focusFirst(`add-${container.id}`);
             return;
         }
-        await focusValue(value.id);
+        const isFromTemplate = value.kind === "group" && newEntry?.value === value && !newEntry.isFilled;
+        await focusValue(isFromTemplate ? value.fields[0].value.id : value.id);
     }
 
     async function focusValue(id: number): Promise<void> {
         await focusFirst(`value-${id}`, `heading-${id}`, `row-${id}`); // a null has no box
     }
 
-    // first element on screen among the ids, with its text selected as Tab does
-    async function focusFirst(...ids: string[]): Promise<void> {
-        await tick();
-        for (const id of ids) {
-            const element = document.getElementById(id);
-            if (element === null) {
-                continue;
-            }
-            element.focus();
-            if (element instanceof HTMLInputElement) {
-                element.select();
-            }
-            return;
-        }
-    }
-
-    function endNaming(): void {
+    function endNaming(id: number): void {
         namingId = null;
         newEntry = null;
+        onFieldSettled(id);
     }
 
     function endNewItem(event: FocusEvent, id: number): void {
         if (newEntry?.value.id === id && isList && document.activeElement !== event.target) {
             newEntry = null; // still active when only the window lost the focus
+        }
+    }
+
+    // a missing field has a box, and nothing to rename, move, or remove
+    function runMissingKey(event: KeyboardEvent, value: JsonValue): void {
+        const { key, target: box, currentTarget: row } = event;
+        if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+            return;
+        }
+        if (box === row && (key === "Enter" || key === " " || key === "ArrowRight")) {
+            event.preventDefault();
+            void focusValue(value.id);
+            return;
+        }
+        if (key === "Escape" && box !== row && row instanceof HTMLElement) {
+            event.preventDefault();
+            row.focus();
+            return;
+        }
+        const isLast = rows.at(-1)?.value.id === value.id;
+        if (key === "Enter" && isLast && box instanceof HTMLInputElement) {
+            event.preventDefault();
+            document.getElementById(`add-${container.id}`)?.focus();
         }
     }
 
@@ -349,7 +513,7 @@
                 void openName(value.id);
                 break;
             case "openMenu":
-                toggleMenu(value.id);
+                popups.menu.toggle(value.id);
                 break;
             case "moveUp":
                 void move(findIndex(value.id), -1);
@@ -401,7 +565,7 @@
             row.focus(); // out of the box, the arrow keys then move between rows
             return;
         }
-        const isLast = entries.at(-1)?.value.id === value.id;
+        const isLast = entries.at(-1)?.value.id === value.id && rows.at(-1)?.value.id === value.id;
         if (key !== "Enter" || !isLast || !(box instanceof HTMLInputElement)) {
             return;
         }
@@ -428,7 +592,7 @@
             return;
         }
         if (isNullRow(value)) {
-            toggleTypeMenu(value.id);
+            popups.typeMenu.toggle(value.id);
             return;
         }
         void focusValue(value.id);
@@ -444,7 +608,7 @@
             return;
         }
         if (isNullRow(value)) {
-            toggleTypeMenu(value.id);
+            popups.typeMenu.toggle(value.id);
             return;
         }
         void focusValue(value.id);
@@ -460,7 +624,8 @@
             void cancelNewEntry(); // ends the run, an unchecked box is an answer though
             return;
         }
-        add(value.kind === "null" ? "number" : value.kind); // only a cleared number is a null with a box
+        const type = findEntryType(entries[findIndex(value.id)]);
+        add(type === "null" ? "number" : type); // only a cleared number is a null with a box
     }
 
     // untouched, or typed in and cleared again
@@ -468,6 +633,11 @@
         return value === firstValue || value.kind === "null" || (value.kind === "text" && value.text === "");
     }
 </script>
+
+<!-- keeps the boxes as wide as those of the other rows -->
+{#snippet noButtons()}
+    <div class="w-13"></div>
+{/snippet}
 
 {#snippet showMore()}
     <button
@@ -480,7 +650,7 @@
     </button>
 {/snippet}
 
-{#each shownEntries as entry, place (entry.value.id)}
+{#each rows as entry, place (entry.value.id)}
     {#snippet nameBox()}
         {#if container.kind === "group" && "key" in entry}
             <NameBox
@@ -490,100 +660,73 @@
                 addVisit={newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
                 onDone={() => void leaveName(entry.value.id)}
                 onCancel={() => void cancelName(entry.value.id)}
-                onLeave={endNaming}
+                onLeave={() => endNaming(entry.value.id)}
             />
         {/if}
     {/snippet}
 
     {#snippet rowButtons()}
-        <div class="relative flex items-start">
-            <TypeButton
-                id={`type-${entry.value.id}`}
-                type={findEntryType(entry)}
-                rowLabel={buildLabel(entry, toIndex(place))}
-                isOpen={typeMenuAnchor !== null && typeMenuId === entry.value.id}
-                onclick={() => toggleTypeMenu(entry.value.id)}
-            />
-            <Button
-                id={`menu-${entry.value.id}`}
-                variant="ghost"
-                class="text-muted-foreground size-6.5 p-0"
-                title="More actions (Ctrl+.)"
-                aria-label={`Actions for ${buildLabel(entry, toIndex(place))}`}
-                aria-haspopup="menu"
-                aria-expanded={menuAnchor !== null && menuId === entry.value.id}
-                tabindex={-1}
-                onclick={() => toggleMenu(entry.value.id)}
-            >
-                <EllipsisIcon />
-            </Button>
-        </div>
+        <RowButtons
+            valueId={entry.value.id}
+            rowLabel={getLabel(entry, toIndex(place))}
+            type={findEntryType(entry)}
+            typeName={findTypeName(holder, entry)}
+            problem={findTypeProblem(holder, entry, toIndex(place))}
+            updateLabel={findUpdateLabel(holder, entry)}
+            isTypeMenuOpen={popups.typeMenu.isOpen(entry.value.id)}
+            isMenuOpen={popups.menu.isOpen(entry.value.id)}
+            onUpdateTemplate={() => extendTemplate(entry)}
+            onToggleTypeMenu={() => popups.typeMenu.toggle(entry.value.id)}
+            onToggleMenu={() => popups.menu.toggle(entry.value.id)}
+        />
     {/snippet}
 
     {#if hiddenCount > 0 && place === shownCount}
         {@render showMore()}
     {/if}
 
-    {#if entry.value.kind === "group" || entry.value.kind === "list"}
+    {#if isMissing(entry) && isOffered(entry.value)}
+        <MissingRow name={getLabel(entry, toIndex(place))} onAdd={() => void addMissing(entry)} />
+    {:else if entry.value.kind === "group" || entry.value.kind === "list"}
         <section>
-            <div
-                role="presentation"
-                id={`row-${entry.value.id}`}
-                class={[
-                    "hover:bg-accent relative -mx-3.5 flex h-9 items-center border-t pr-3.5 whitespace-nowrap outline-none",
-                    selectedId === entry.value.id && "bg-muted",
-                ]}
-                tabindex="-1"
-                data-stop
-                onfocusin={() => onSelect(entry.value.id)}
+            <HeadingRow
+                valueId={entry.value.id}
+                label={getLabel(entry, toIndex(place))}
+                summary={getSummary(entry, entry.value)}
+                templateName={findEntryTemplate(holder, entry)?.name}
+                onOpenTemplate={() => openLinkedTemplate(entry)}
+                isItem={isList}
+                isExtra={isExtraField(holder, entry)}
+                isOpen={openIds.has(entry.value.id)}
+                isSelected={selectedId === entry.value.id}
+                nameBox={namingId === entry.value.id ? nameBox : undefined}
+                actions={rowButtons}
+                onSelect={() => onSelect(entry.value.id)}
+                onToggle={() => toggle(entry.value.id)}
+                onRename={() => void openName(entry.value.id)}
                 onkeydown={(event) => runRowKey(event, entry.value)}
-            >
-                <!-- covers the heading, the name and the row buttons lie on top -->
-                <button
-                    type="button"
-                    id={`heading-${entry.value.id}`}
-                    class="absolute inset-0 cursor-pointer"
-                    aria-label={`${buildLabel(entry, toIndex(place))}, ${buildSummary(entry.value, isList)}`}
-                    aria-expanded={openIds.has(entry.value.id)}
-                    onclick={() => toggle(entry.value.id)}
-                ></button>
-                <div class="pointer-events-none relative flex min-w-0 flex-1 items-center gap-1.5 pl-1.5">
-                    <ChevronRightIcon class={CHEVRON_CLASS} data-open={openIds.has(entry.value.id)} />
-                    {#if namingId === entry.value.id}
-                        <div class="pointer-events-auto -ml-2 min-w-60">{@render nameBox()}</div>
-                    {:else if isList}
-                        <span class="text-accent-foreground truncate font-semibold">
-                            {buildLabel(entry, toIndex(place))}
-                        </span>
-                    {:else}
-                        <!-- same size and place as the name box -->
-                        <button
-                            type="button"
-                            class="text-accent-foreground hover:border-input pointer-events-auto -ml-2 h-7 cursor-text truncate rounded-sm border border-transparent px-1.75 font-semibold"
-                            title="Rename (F2)"
-                            tabindex={-1}
-                            onclick={() => void openName(entry.value.id)}
-                        >
-                            {buildLabel(entry, toIndex(place))}
-                        </button>
-                    {/if}
-                    <span class="text-muted-foreground min-w-0 flex-1 truncate">
-                        {buildSummary(entry.value, isList)}
-                    </span>
-                </div>
-                {@render rowButtons()}
-            </div>
+            />
             {#if openIds.has(entry.value.id)}
                 <!-- guide line under the chevron, 17px per level -->
                 <div class="@container mb-3 ml-0.5 border-l pl-3.5">
                     <EntryRows
                         container={entry.value}
-                        shape={findEntryShape(entry)}
+                        shape={resolveEntryShape(holder, entry)}
+                        isShared={isEntryShared || findEntryTemplate(holder, entry) !== undefined}
+                        templateGroup={findEntryTemplateGroup(holder, entry)}
+                        templateName={findEntryTemplate(holder, entry)?.name ?? templateName}
+                        {templates}
+                        {itemShapes}
                         {openIds}
                         {selectedId}
                         {onSelect}
                         {onConvert}
                         {onEdit}
+                        {onExtendTemplate}
+                        {onEditCopies}
+                        {onOpenTemplate}
+                        {onFieldSettled}
+                        {isDefault}
                     />
                 </div>
             {/if}
@@ -596,21 +739,23 @@
             tabindex="-1"
             data-stop
             onfocusin={() => onSelect(entry.value.id)}
-            onkeydown={(event) => runRowKey(event, entry.value)}
+            onkeydown={(event) => (isMissing(entry) ? runMissingKey : runRowKey)(event, entry.value)}
             onfocusout={(event) => endNewItem(event, entry.value.id)}
         >
             <ValueRow
-                label={buildLabel(entry, toIndex(place))}
+                label={getLabel(entry, toIndex(place))}
                 isItem={isList}
                 value={entry.value}
+                isMissing={isMissing(entry)}
+                isExtra={isExtraField(holder, entry)}
                 type={findEntryType(entry)}
-                shape={findEntryShape(entry)}
+                shape={resolveEntryShape(holder, entry)}
                 isSelected={selectedId === entry.value.id}
-                {onEdit}
-                onOpenSettings={() => openSettings(entry.value.id)}
+                onEdit={isMissing(entry) ? (edit, visit) => fillMissing(entry, edit, visit) : onEdit}
+                onOpenSettings={() => void openEntrySettings(entry)}
                 addVisit={isList && newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
-                nameBox={isList ? undefined : nameBox}
-                actions={rowButtons}
+                nameBox={isList || isMissing(entry) ? undefined : nameBox}
+                actions={isMissing(entry) ? noButtons : rowButtons}
             />
         </div>
     {/if}
@@ -620,40 +765,49 @@
     {@render showMore()}
 {/if}
 
-<AddButton {container} {shape} onAdd={add} onPaste={(value) => append(value, true)} />
-
-{#if menuIndex !== -1}
-    <RowMenu
-        anchor={menuAnchor}
-        value={entries[menuIndex].value}
-        type={findEntryType(entries[menuIndex])}
-        shape={findEntryShape(entries[menuIndex])}
-        isItem={isList}
-        isFirst={menuIndex === 0}
-        isLast={menuIndex === entries.length - 1}
-        onClose={() => (menuAnchor = null)}
-        onRename={() => void openName(entries[menuIndex].value.id)}
-        onConvert={(type) => convert(entries[menuIndex], type)}
-        onOpenSettings={() => openSettings(entries[menuIndex].value.id)}
-        onDuplicate={() => duplicate(menuIndex)}
-        onMove={(step) => moveFromMenu(menuIndex, step)}
-        onRemove={() => void remove(menuIndex)}
+{#if isDefault && isList}
+    {#if entries.length === 0}
+        <ListDefaultNote listId={container.id} itemTypes={rootItemTypes} />
+    {/if}
+{:else}
+    <AddButton
+        {container}
+        {shape}
+        {templates}
+        lastTemplate={entries.length === 0 ? undefined : findEntryTemplate(holder, entries[entries.length - 1])}
+        lastShape={entries.length === 0 ? EMPTY_SHAPE : resolveEntryShape(holder, entries[entries.length - 1])}
+        itemTypes={rootItemTypes}
+        onOpenTemplate={isRoot && !isDefault ? onOpenTemplate : undefined}
+        onAdd={add}
+        onPaste={(value) => append(value, true)}
     />
 {/if}
 
-{#if typeMenuIndex !== -1}
-    <Menu anchor={typeMenuAnchor} groups={[typeItems]} onClose={() => (typeMenuAnchor = null)} />
-{/if}
-
-{#if settingsIndex !== -1 && settingsAnchor !== null}
-    <SettingsForm
-        anchor={settingsAnchor}
-        valueId={entries[settingsIndex].value.id}
-        label={buildLabel(entries[settingsIndex], settingsIndex)}
-        type={findEntryType(entries[settingsIndex])}
-        shape={findEntryShape(entries[settingsIndex]) ?? EMPTY_SHAPE}
-        {onEdit}
-        onEscape={() => void focusFirst(`row-${settingsId}`)}
-        onClose={() => (settingsAnchor = null)}
-    />
-{/if}
+<RowPopups
+    {popups}
+    {entries}
+    {templates}
+    {isList}
+    isShared={isEntryShared}
+    isAsking={isTypedList}
+    getDetails={(index) => ({
+        label: getLabel(entries[index], index),
+        type: findEntryType(entries[index]),
+        shape: resolveEntryShape(holder, entries[index]),
+        isFollowing: findEntryTemplate(holder, entries[index]) !== undefined,
+        linkedTemplateName: findLinkedTemplate(holder, entries[index])?.name,
+        isExtra: isExtraField(holder, entries[index]),
+        updateLabel: findUpdateLabel(holder, entries[index]),
+        copiesLabel: findCopiesLabel(holder, entries[index]),
+    })}
+    {onEdit}
+    onUpdateTemplate={extendTemplate}
+    onAddToTemplate={addToTemplate}
+    {onEditCopies}
+    onOpenTemplate={openLinkedTemplate}
+    onRename={(id) => void openName(id)}
+    onConvert={convert}
+    onDuplicate={duplicate}
+    onMove={(index, step) => void move(index, step)}
+    onRemove={(index) => void remove(index)}
+/>

@@ -72,12 +72,28 @@ A **Field type** derived from Text: Multiline, Date and time, Colour, or Choice.
 _Avoid_: Advanced type, subtype, format
 
 **Item type**:
-What every **Item** of a **List** is: any type, one **Field type**, or one **Template**.
+What the **Items** of a **List** are: mixed, one **Field type**, or one **Template**.
 _Avoid_: Element type
+
+**List of** a type:
+A **List** whose **Items** all have one **Item type** and share their settings, such as a List of Text.
+_Avoid_: Homogeneous list, typed list, uniform list
+
+**Mixed list**:
+A **List** whose **Items** may each have another type, such as `["apple", { "name": "pear" }]`.
+_Avoid_: Heterogeneous list, any list
 
 **Template**:
 A named **Group** or **List**, copied to make new **Items**.
 _Avoid_: Preset, model
+
+**Copy**:
+A **Group** or **List** that follows a **Template**, such as an **Item** of a **List of** it.
+_Avoid_: Instance, follower
+
+**Missing field**:
+A **Field** of the **Template** that its **Item** does not have.
+_Avoid_: Absent field, unset field
 
 **Extra field**:
 A **Field** that the **Template** of its **Item** does not have.

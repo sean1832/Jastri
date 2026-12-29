@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
 import { buildDocument } from "../document/document";
-import { addField } from "../document/edits";
+import type { JastriDocument } from "../document/document";
+import { addField, changeSettings } from "../document/edits";
 import { readJson, writeJson } from "../document/json";
-import { FIELD_TYPES, buildFirstValue, buildTypeSettings, convertValue, getFieldType } from "./field-types";
+import { FIELD_TYPES, buildFirstValue, convertValue, getFieldType, setFieldType } from "./field-types";
 import type { FieldType } from "./field-types";
 
 test("starts every field type with a value of its kind", () => {
@@ -26,11 +27,32 @@ test("starts every field type with a value of its kind", () => {
     ]);
 });
 
-test("starts a choice with its text as the first option", () => {
-    const { root } = readJson('"light"');
-    expect(buildTypeSettings("choice", root)).toEqual({ textType: "choice", options: ["light"] });
-    expect(buildTypeSettings("choice", buildFirstValue("choice"))).toEqual({ textType: "choice" });
-    expect(buildTypeSettings("text", root)).toEqual({});
+test("starts a choice with its text as the first option, and drops the options with another type", () => {
+    const document = buildDocument(readJson('"light"'));
+    const choice = setFieldType(document, document.root.id, "choice");
+    expect(choice.schema.rootShape).toEqual({ textType: "choice", options: ["light"] });
+    expect(setFieldType(choice, document.root.id, "color").schema.rootShape).toEqual({ textType: "color" });
+    expect(setFieldType(document, document.root.id, "text")).toBe(document);
+});
+
+test("starts a choice in a list with the texts of every item", () => {
+    const { document, ids } = readList('["red", "", null, "blue", "red"]');
+    const choice = setFieldType(document, ids[3], "choice");
+    expect(choice.schema.rootShape.items).toEqual({ textType: "choice", options: ["red", "blue"] });
+});
+
+test("keeps the options and the type of a list when another item takes the same type or holds no text", () => {
+    const { document, ids } = readList('["red", "blue", null]');
+    const choice = changeSettings(document, ids[0], { textType: "choice", options: ["red"] });
+    expect(setFieldType(choice, ids[1], "choice")).toBe(choice);
+    expect(setFieldType(choice, ids[2], "null")).toBe(choice);
+});
+
+test("starts a choice in a mixed list with its own text alone", () => {
+    const { document, ids } = readList('["red", 5, "blue"]');
+    const choice = setFieldType(document, ids[2], "choice");
+    expect(choice.schema.itemShapes).toEqual(new Map([[ids[2], { textType: "choice", options: ["blue"] }]]));
+    expect(choice.schema.rootShape).toEqual({ itemKind: "mixed" });
 });
 
 test("takes a null with a limit for a cleared number", () => {
@@ -76,6 +98,12 @@ test("keeps a text exactly as it is between two types of text", () => {
     const { root } = readJson('"caf\\u00e9"');
     expect(convertValue(root, "multiline")).toBe(root);
 });
+
+function readList(text: string): { document: JastriDocument; ids: readonly number[] } {
+    const document = buildDocument(readJson(text));
+    const items = document.root.kind === "list" ? document.root.items : [];
+    return { document, ids: items.map(({ value }) => value.id) };
+}
 
 function convertText(text: string, type: FieldType): string | null {
     const file = readJson(text);

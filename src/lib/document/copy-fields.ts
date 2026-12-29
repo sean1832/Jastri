@@ -1,5 +1,5 @@
 import type { JastriDocument } from "./document";
-import { changeValues, findValue, replaceValue } from "./edits";
+import { changeValues, findValue, removeEntry, renameField, replaceValue } from "./edits";
 import { addMissingField } from "./missing-fields";
 import { EMPTY_SHAPE, findShape } from "./shape";
 import type { Shape } from "./shape";
@@ -30,16 +30,18 @@ export interface CopyField {
  *
  * @param content - Values and settings.
  * @param valueId - Id of the value.
+ * @param pageKey - Key of the template that the content is the page of. Undefined for the data.
  * @returns Field, whether the template has it or not. Undefined for a value outside a template, for a copy itself, and
  * inside a list of the template.
  */
-export function findTemplateField(content: Content, valueId: number): TemplateField | undefined {
+export function findTemplateField(content: Content, valueId: number, pageKey?: string): TemplateField | undefined {
     const home = findOwnHome(content, valueId);
+    const templateKey = home?.templateKey ?? (home?.mixedItem === undefined ? pageKey : undefined);
     const keys = (home?.place ?? []).filter((step) => typeof step === "string");
-    if (home?.templateKey === undefined || keys.length === 0 || keys.length < home.place.length) {
+    if (home === undefined || templateKey === undefined || keys.length === 0 || keys.length < home.place.length) {
         return undefined;
     }
-    return { templateKey: home.templateKey, keys };
+    return { templateKey, keys };
 }
 
 /**
@@ -184,6 +186,70 @@ export function fillCopyFields(document: JastriDocument, field: TemplateField, v
     // one pass, a list may hold thousands of copies
     const root = changeValues(document.root, copyIds, (copy) => {
         return setCopyField({ ...document, root: copy }, copy.id, field, copyValue(value)).root;
+    });
+    return root === document.root ? document : { ...document, root };
+}
+
+/**
+ * Ids of the copies in which a field can be renamed along with the one of the template.
+ *
+ * @param content - Values and settings.
+ * @param field - Field with its old key.
+ * @param newKey - New key of the field.
+ * @returns Ids of the copies that have the old key and not the new one.
+ */
+export function findRenamableCopies(content: Content, field: TemplateField, newKey: string): ReadonlySet<number> {
+    const newField = { ...field, keys: [...field.keys.slice(0, -1), newKey] };
+    const takenIds = findCopiesWith(content, newField);
+    return new Set([...findCopiesWith(content, field)].filter((id) => !takenIds.has(id)));
+}
+
+/**
+ * Ids of the copies that have a field.
+ *
+ * @param content - Values and settings.
+ * @param field - Field to look for.
+ * @returns Ids of the copies.
+ */
+export function findCopiesWith(content: Content, field: TemplateField): ReadonlySet<number> {
+    const presentFields = findCopyFields(content, field).filter(({ value }) => value !== undefined);
+    return new Set(presentFields.map(({ copyId }) => copyId));
+}
+
+/**
+ * Document with a field renamed in every copy of its template. A copy that has the new key already is left alone.
+ * No value and no setting changes.
+ *
+ * @param document - Document to edit.
+ * @param field - Field with its old key.
+ * @param newKey - New key of the field.
+ * @returns New document, or the same document when no copy has the field.
+ */
+export function renameCopyFields(document: JastriDocument, field: TemplateField, newKey: string): JastriDocument {
+    const copyIds = findRenamableCopies(document, field, newKey);
+    return changeCopyFields(document, copyIds, field, (page, valueId) => renameField(page, valueId, newKey));
+}
+
+/**
+ * Document without a field in every copy of its template. The settings stay.
+ *
+ * @param document - Document to edit.
+ * @param field - Field to remove.
+ * @returns New document, or the same document when no copy has the field.
+ */
+export function removeCopyFields(document: JastriDocument, field: TemplateField): JastriDocument {
+    return changeCopyFields(document, findCopiesWith(document, field), field, removeEntry);
+}
+
+function changeCopyFields(
+    document: JastriDocument,
+    copyIds: ReadonlySet<number>,
+    { keys }: TemplateField,
+    change: (holder: JastriDocument, valueId: number) => JastriDocument,
+): JastriDocument {
+    const root = changeValues(document.root, copyIds, (copy) => {
+        const value = findValueAt(copy, keys);
+        return value === undefined ? copy : change({ ...document, root: copy }, value.id).root;
     });
     return root === document.root ? document : { ...document, root };
 }

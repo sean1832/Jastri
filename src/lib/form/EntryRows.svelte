@@ -1,8 +1,6 @@
 <script lang="ts">
     import { tick } from "svelte";
     import type { SvelteSet } from "svelte/reactivity";
-    import { checkItemKind } from "../document/checks";
-    import { isFillable } from "../document/copy-fields";
     import type { JastriDocument } from "../document/document";
     import { addField, addItem, copyShape, moveEntry, removeEntry } from "../document/edits";
     import type { Edit } from "../document/edits";
@@ -11,7 +9,7 @@
     import { EMPTY_SHAPE } from "../document/shape";
     import type { Shape } from "../document/shape";
     import { makeMixedList } from "../document/shape-home";
-    import { findItemTemplate, findOwnTemplate, resolveItemShape } from "../document/template";
+    import { findItemTemplate } from "../document/template";
     import type { Template } from "../document/template";
     import { linkCopy } from "../document/template-edits";
     import { copyValue } from "../document/value";
@@ -19,14 +17,26 @@
     import AddButton from "./AddButton.svelte";
     import type { Conversion } from "./conversion";
     import { buildLabel, buildSummary } from "./entry-labels";
+    import {
+        findCopiesLabel,
+        findEntryTemplate,
+        findEntryTemplateGroup,
+        findLinkedTemplate,
+        findTypeName,
+        findTypeProblem,
+        findUpdateLabel,
+        isExtraField,
+        resolveEntryShape,
+    } from "./entry-settings";
     import EntryRows from "./EntryRows.svelte"; // groups and lists nest
     import { buildNewName } from "./field-name";
     import { buildFirstValue, getFieldType, setFieldType } from "./field-types";
     import type { FieldType } from "./field-types";
-    import { buildListName, getItemType, setItemType } from "./item-type";
+    import { getItemType, setItemType } from "./item-type";
     import type { ItemType } from "./item-type";
     import { focusFirst } from "./focus";
     import HeadingRow from "./HeadingRow.svelte";
+    import ListDefaultNote from "./ListDefaultNote.svelte";
     import { buildGroupRows, isOffered } from "./missing-rows";
     import MissingRow from "./MissingRow.svelte";
     import NameBox from "./NameBox.svelte";
@@ -51,6 +61,8 @@
         templateName?: string;
         /** Whether the group or list is the root, which has no row of its own. */
         isRoot?: boolean;
+        /** Whether the rows are the default values of a template. */
+        isDefault: boolean;
         /** Templates of the file. */
         templates: readonly Template[];
         /** Settings of the items of mixed lists, by the id of the item. */
@@ -67,6 +79,10 @@
         onExtendTemplate: (edit: Edit, valueIds: readonly number[]) => void;
         /** Receives the id of a value, to edit its field in every copy of the template. */
         onEditCopies: (id: number) => void;
+        /** Receives the key of the template to show. */
+        onOpenTemplate: (key: string) => void;
+        /** Receives the id of a value once its field got its name, or was removed. */
+        onFieldSettled: (id: number) => void;
     }
 
     /** A field without its own name yet, or an item the user has not left yet. */
@@ -86,6 +102,7 @@
         templateGroup,
         templateName,
         isRoot = false,
+        isDefault,
         templates,
         itemShapes,
         openIds,
@@ -95,6 +112,8 @@
         onEdit,
         onExtendTemplate,
         onEditCopies,
+        onOpenTemplate,
+        onFieldSettled,
     }: Props = $props();
 
     let shownCount = $state(ROWS_STEP);
@@ -105,12 +124,21 @@
     const popups = buildRowPopups();
 
     const isList = $derived(container.kind === "list");
-    const itemShape = $derived(resolveItemShape(templates, shape));
     const itemTemplate = $derived(isList ? findItemTemplate(templates, shape) : undefined);
     // undefined for a group
     const listType = $derived(container.kind === "list" ? getItemType(container, shape, templates) : undefined);
     const isTypedList = $derived(listType !== undefined && listType !== "mixed");
     const isEntryShared = $derived(isList ? listType !== "mixed" : isShared);
+    const holder = $derived({
+        container,
+        shape,
+        listType,
+        itemTemplate,
+        templateGroup,
+        templateName,
+        templates,
+        itemShapes,
+    });
     const entries: readonly Entry[] = $derived(container.kind === "group" ? container.fields : container.items);
     const hiddenCount = $derived(Math.max(0, entries.length - shownCount - addedCount));
     const shownEntries = $derived(
@@ -147,41 +175,8 @@
         return entries.findIndex((entry) => entry.value.id === id);
     }
 
-    // the settings of a value that follows a template are in the template
-    function resolveEntryShape(entry: Entry): Shape {
-        const ownShape = getOwnShape(entry);
-        return findOwnTemplate(templates, ownShape, entry.value)?.shape ?? ownShape;
-    }
-
-    function findTemplate(entry: Entry): Template | undefined {
-        if (itemTemplate !== undefined) {
-            return itemTemplate.value.kind === entry.value.kind ? itemTemplate : undefined;
-        }
-        return findOwnTemplate(templates, getOwnShape(entry), entry.value);
-    }
-
-    function getOwnShape(entry: Entry): Shape {
-        if (!("key" in entry)) {
-            const ownShape = listType === "mixed" ? itemShapes.get(entry.value.id) : undefined;
-            return ownShape ?? itemShape;
-        }
-        return shape.fields?.get(entry.key) ?? EMPTY_SHAPE;
-    }
-
     function isMissing(entry: Entry): boolean {
         return groupRows?.missingIds.has(entry.value.id) ?? false;
-    }
-
-    function isExtra(entry: Entry): boolean {
-        return "key" in entry && templateGroup?.fields.every((field) => field.key !== entry.key) === true;
-    }
-
-    // for the rows inside a group
-    function findTemplateGroup(entry: Entry): GroupValue | undefined {
-        const templateField =
-            "key" in entry ? templateGroup?.fields.find((field) => field.key === entry.key) : undefined;
-        const value = findTemplate(entry)?.value ?? templateField?.value;
-        return value?.kind === "group" ? value : undefined;
     }
 
     function getLabel(entry: Entry, index: number): string {
@@ -189,42 +184,7 @@
     }
 
     function getSummary(entry: Entry, value: GroupValue | ListValue): string {
-        return buildSummary(value, isList, findItemTemplate(templates, resolveEntryShape(entry))?.name);
-    }
-
-    // for a group that holds extra fields
-    function findUpdateLabel(entry: Entry): string | undefined {
-        const { value } = entry;
-        const template = findTemplate(entry);
-        if (value.kind !== "group" || template === undefined) {
-            return undefined;
-        }
-        return findExtraFields(value, template, templates).length === 0 ? undefined : `Update ${template.name}`;
-    }
-
-    // for a field that one box can hold, in every copy of the template
-    function findCopiesLabel(entry: Entry): string | undefined {
-        const templateField =
-            "key" in entry ? templateGroup?.fields.find((field) => field.key === entry.key) : undefined;
-        if (templateName === undefined || templateField === undefined || !isFillable(templateField.value)) {
-            return undefined;
-        }
-        return `Edit in every ${templateName}...`;
-    }
-
-    function findTypeName(entry: Entry): string | undefined {
-        const { value } = entry;
-        if (value.kind !== "list") {
-            return undefined;
-        }
-        return buildListName(getItemType(value, resolveEntryShape(entry), templates));
-    }
-
-    function findTypeProblem(entry: Entry, index: number): string | null {
-        if (!isList) {
-            return null;
-        }
-        return checkItemKind(entry.value, shape, templates, `Item ${index + 1}`)?.message ?? null;
+        return buildSummary(value, isList, findItemTemplate(templates, resolveEntryShape(holder, entry))?.name);
     }
 
     // a cleared number stays a number while its limits are typed
@@ -232,7 +192,7 @@
         if (entry.value.kind === "null" && popups.settings.isOpen(entry.value.id)) {
             return "number";
         }
-        return getFieldType(entry.value, resolveEntryShape(entry));
+        return getFieldType(entry.value, resolveEntryShape(holder, entry));
     }
 
     function isNullRow(value: JsonValue): boolean {
@@ -243,7 +203,7 @@
         const { value } = entry;
         onConvert({
             value,
-            shape: resolveEntryShape(entry),
+            shape: resolveEntryShape(holder, entry),
             type,
             itemType,
             list: listType !== undefined && isLeavingType(type) ? { id: container.id, itemType: listType } : undefined,
@@ -298,7 +258,7 @@
 
     function openMissingOptions(id: number): void {
         const entry = entries[findIndex(id)];
-        if (findEntryType(entry) === "choice" && resolveEntryShape(entry).options === undefined) {
+        if (findEntryType(entry) === "choice" && resolveEntryShape(holder, entry).options === undefined) {
             popups.settings.open(id); // nothing to choose from yet
         }
     }
@@ -312,7 +272,9 @@
         const value = buildFirstValue(type);
         const lastEntry = listType === "mixed" ? entries.at(-1) : undefined;
         const isSameAsLast =
-            lastEntry !== undefined && findEntryType(lastEntry) === type && findTemplate(lastEntry) === undefined;
+            lastEntry !== undefined &&
+            findEntryType(lastEntry) === type &&
+            findEntryTemplate(holder, lastEntry) === undefined;
         append(value, false, (document) => {
             if (itemType !== undefined) {
                 return setItemType(document, value.id, itemType);
@@ -442,17 +404,20 @@
     async function remove(index: number): Promise<void> {
         const { id } = entries[index].value;
         const neighbor = entries.at(index + 1) ?? entries[index - 1];
-        onEdit((document) => removeEntry(document, id));
+        onEdit((document) => removeEntry(document, id), buildVisit());
         if (neighbor === undefined) {
             await focusFirst(`add-${container.id}`);
-            return;
+        } else {
+            await focusFirst(`row-${neighbor.value.id}`);
         }
-        await focusFirst(`row-${neighbor.value.id}`);
+        if (!isList) {
+            onFieldSettled(id);
+        }
     }
 
     function extendTemplate(entry: Entry): void {
         const { value } = entry;
-        const template = findTemplate(entry);
+        const template = findEntryTemplate(holder, entry);
         if (value.kind !== "group" || template === undefined) {
             return;
         }
@@ -462,6 +427,13 @@
             extraFields.map(({ field }) => field.value.id),
         );
         void focusFirst(`row-${value.id}`); // the button is gone
+    }
+
+    function openLinkedTemplate(entry: Entry): void {
+        const template = findLinkedTemplate(holder, entry);
+        if (template !== undefined) {
+            onOpenTemplate(template.key);
+        }
     }
 
     function addToTemplate({ value: { id } }: Entry): void {
@@ -490,9 +462,10 @@
         await focusFirst(`value-${id}`, `heading-${id}`, `row-${id}`); // a null has no box
     }
 
-    function endNaming(): void {
+    function endNaming(id: number): void {
         namingId = null;
         newEntry = null;
+        onFieldSettled(id);
     }
 
     function endNewItem(event: FocusEvent, id: number): void {
@@ -687,7 +660,7 @@
                 addVisit={newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
                 onDone={() => void leaveName(entry.value.id)}
                 onCancel={() => void cancelName(entry.value.id)}
-                onLeave={endNaming}
+                onLeave={() => endNaming(entry.value.id)}
             />
         {/if}
     {/snippet}
@@ -697,9 +670,9 @@
             valueId={entry.value.id}
             rowLabel={getLabel(entry, toIndex(place))}
             type={findEntryType(entry)}
-            typeName={findTypeName(entry)}
-            problem={findTypeProblem(entry, toIndex(place))}
-            updateLabel={findUpdateLabel(entry)}
+            typeName={findTypeName(holder, entry)}
+            problem={findTypeProblem(holder, entry, toIndex(place))}
+            updateLabel={findUpdateLabel(holder, entry)}
             isTypeMenuOpen={popups.typeMenu.isOpen(entry.value.id)}
             isMenuOpen={popups.menu.isOpen(entry.value.id)}
             onUpdateTemplate={() => extendTemplate(entry)}
@@ -720,9 +693,10 @@
                 valueId={entry.value.id}
                 label={getLabel(entry, toIndex(place))}
                 summary={getSummary(entry, entry.value)}
-                templateName={findTemplate(entry)?.name}
+                templateName={findEntryTemplate(holder, entry)?.name}
+                onOpenTemplate={() => openLinkedTemplate(entry)}
                 isItem={isList}
-                isExtra={isExtra(entry)}
+                isExtra={isExtraField(holder, entry)}
                 isOpen={openIds.has(entry.value.id)}
                 isSelected={selectedId === entry.value.id}
                 nameBox={namingId === entry.value.id ? nameBox : undefined}
@@ -737,10 +711,10 @@
                 <div class="@container mb-3 ml-0.5 border-l pl-3.5">
                     <EntryRows
                         container={entry.value}
-                        shape={resolveEntryShape(entry)}
-                        isShared={isEntryShared || findTemplate(entry) !== undefined}
-                        templateGroup={findTemplateGroup(entry)}
-                        templateName={findTemplate(entry)?.name ?? templateName}
+                        shape={resolveEntryShape(holder, entry)}
+                        isShared={isEntryShared || findEntryTemplate(holder, entry) !== undefined}
+                        templateGroup={findEntryTemplateGroup(holder, entry)}
+                        templateName={findEntryTemplate(holder, entry)?.name ?? templateName}
                         {templates}
                         {itemShapes}
                         {openIds}
@@ -750,6 +724,9 @@
                         {onEdit}
                         {onExtendTemplate}
                         {onEditCopies}
+                        {onOpenTemplate}
+                        {onFieldSettled}
+                        {isDefault}
                     />
                 </div>
             {/if}
@@ -770,9 +747,9 @@
                 isItem={isList}
                 value={entry.value}
                 isMissing={isMissing(entry)}
-                isExtra={isExtra(entry)}
+                isExtra={isExtraField(holder, entry)}
                 type={findEntryType(entry)}
-                shape={resolveEntryShape(entry)}
+                shape={resolveEntryShape(holder, entry)}
                 isSelected={selectedId === entry.value.id}
                 onEdit={isMissing(entry) ? (edit, visit) => fillMissing(entry, edit, visit) : onEdit}
                 onOpenSettings={() => void openEntrySettings(entry)}
@@ -788,16 +765,23 @@
     {@render showMore()}
 {/if}
 
-<AddButton
-    {container}
-    {shape}
-    {templates}
-    lastTemplate={entries.length === 0 ? undefined : findTemplate(entries[entries.length - 1])}
-    lastShape={entries.length === 0 ? EMPTY_SHAPE : resolveEntryShape(entries[entries.length - 1])}
-    itemTypes={rootItemTypes}
-    onAdd={add}
-    onPaste={(value) => append(value, true)}
-/>
+{#if isDefault && isList}
+    {#if entries.length === 0}
+        <ListDefaultNote listId={container.id} itemTypes={rootItemTypes} />
+    {/if}
+{:else}
+    <AddButton
+        {container}
+        {shape}
+        {templates}
+        lastTemplate={entries.length === 0 ? undefined : findEntryTemplate(holder, entries[entries.length - 1])}
+        lastShape={entries.length === 0 ? EMPTY_SHAPE : resolveEntryShape(holder, entries[entries.length - 1])}
+        itemTypes={rootItemTypes}
+        onOpenTemplate={isRoot && !isDefault ? onOpenTemplate : undefined}
+        onAdd={add}
+        onPaste={(value) => append(value, true)}
+    />
+{/if}
 
 <RowPopups
     {popups}
@@ -809,16 +793,18 @@
     getDetails={(index) => ({
         label: getLabel(entries[index], index),
         type: findEntryType(entries[index]),
-        shape: resolveEntryShape(entries[index]),
-        isFollowing: findTemplate(entries[index]) !== undefined,
-        isExtra: isExtra(entries[index]),
-        updateLabel: findUpdateLabel(entries[index]),
-        copiesLabel: findCopiesLabel(entries[index]),
+        shape: resolveEntryShape(holder, entries[index]),
+        isFollowing: findEntryTemplate(holder, entries[index]) !== undefined,
+        linkedTemplateName: findLinkedTemplate(holder, entries[index])?.name,
+        isExtra: isExtraField(holder, entries[index]),
+        updateLabel: findUpdateLabel(holder, entries[index]),
+        copiesLabel: findCopiesLabel(holder, entries[index]),
     })}
     {onEdit}
     onUpdateTemplate={extendTemplate}
     onAddToTemplate={addToTemplate}
     {onEditCopies}
+    onOpenTemplate={openLinkedTemplate}
     onRename={(id) => void openName(id)}
     onConvert={convert}
     onDuplicate={duplicate}

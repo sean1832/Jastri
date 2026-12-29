@@ -19,7 +19,7 @@ import { readJson, writeJson } from "./json";
 import { readSchema } from "./schema";
 import { EVERY_ITEM, findShape } from "./shape";
 import { makeMixedList } from "./shape-home";
-import { detachFromTemplate, linkCopy, makeTemplate } from "./template-edits";
+import { deleteTemplate, detachFromTemplate, linkCopy, makeTemplate, renameTemplate } from "./template-edits";
 import type { Template } from "./template";
 import { buildId, copyValue } from "./value";
 import type { JsonValue } from "./value";
@@ -39,6 +39,61 @@ test("makes a template from an item, has the list follow it, and leaves the data
     expect(writeJson(addItem(edited, dishes.id, 2, copyValue(template.value)))).toBe(
         DISHES.replace('"Tea"}', '"Tea"},\n    {"name": "", "price": 0}'),
     );
+});
+
+test("renames a template and keeps its key, so the list still follows it", () => {
+    const menu = readDocument(DISHES);
+    const edited = makeTemplate(menu, findItem(findValue(menu.root, "dishes"), 0).id, "Dish");
+    const renamed = renameTemplate(edited, "Dish", "Meal");
+    expect(renamed.schema.templates[0]).toMatchObject({ key: "Dish", name: "Meal" });
+    expect(renamed.schema.rootShape).toBe(edited.schema.rootShape);
+    expect(renameTemplate(renamed, "Dish", "Meal")).toBe(renamed);
+    expect(renameTemplate(renamed, "Gone", "x")).toBe(renamed);
+});
+
+test("deletes a template and leaves its settings with all that followed it", () => {
+    const menu = readDocument('{ "dishes": [{ "price": 1 }], "special": { "price": 2 }, "mix": [{ "price": 3 }, 7] }');
+    const pie = findItem(findValue(menu.root, "dishes"), 0);
+    const limited = changeSettings(makeTemplate(menu, pie.id, "Dish"), findValue(pie, "price").id, { maximum: "50" });
+    const [template] = limited.schema.templates;
+    const special = findValue(menu.root, "special");
+    const mixed = findItem(findValue(menu.root, "mix"), 0);
+    const linked = linkCopy(linkCopy(limited, special.id, template), mixed.id, template);
+
+    const deleted = deleteTemplate(linked, "Dish");
+    expect(deleted.root).toBe(menu.root);
+    expect(deleted.schema.templates).toEqual([]);
+    for (const holder of [pie, special, mixed]) {
+        expect(resolveShape(deleted, findValue(holder, "price").id)).toEqual({ maximum: "50" });
+    }
+    expect(deleted.schema.rootShape.fields?.get("dishes")).toMatchObject({ itemKind: "group" });
+    expect(deleteTemplate(deleted, "Dish")).toBe(deleted);
+});
+
+test("deletes a template that other templates and it itself use", () => {
+    const { schema, ...json } = readDocument('{ "a": 1 }');
+    const link = { templateKey: "Dish" };
+    const dish: Template = {
+        key: "Dish",
+        name: "Dish",
+        value: { kind: "group", id: buildId(), fields: [] },
+        shape: {},
+    };
+    const templates = [
+        {
+            ...dish,
+            shape: {
+                fields: new Map<string, object>([
+                    ["side", link],
+                    ["cm", { minimum: "1" }],
+                ]),
+            },
+        },
+        { ...dish, key: "Menu", shape: { fields: new Map<string, object>([["all", { itemTemplateKey: "Dish" }]]) } },
+    ];
+    const deleted = deleteTemplate({ ...json, schema: { ...schema, templates } }, "Dish");
+    const kept = { fields: new Map([["cm", { minimum: "1" }]]) };
+    expect(deleted.schema.templates[0].shape.fields?.get("all")).toEqual({ itemKind: "group", items: kept });
 });
 
 test("makes a template from a field or an item of a mixed list, which alone follows it", () => {

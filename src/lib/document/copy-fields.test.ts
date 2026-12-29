@@ -3,14 +3,18 @@ import {
     fillCopyFields,
     findCopyFields,
     findFillableFields,
+    findRenamableCopies,
     findTemplateField,
     isSameField,
+    removeCopyFields,
+    renameCopyFields,
     setCopyField,
 } from "./copy-fields";
 import type { TemplateField } from "./copy-fields";
 import { buildDocument } from "./document";
 import type { JastriDocument } from "./document";
 import { readJson, writeJson } from "./json";
+import { buildTemplatePage } from "./template-page";
 import { linkCopy, makeTemplate } from "./template-edits";
 import { buildId } from "./value";
 import type { GroupValue, JsonValue } from "./value";
@@ -96,6 +100,40 @@ test("fills a copy that lies inside another copy", () => {
     const linked = linkCopy(menu, findField(pie, "side").id, menu.schema.templates[0]);
     const filled = fillCopyFields(linked, NOTE, buildText("x"));
     expect(writeDish(filled, 1)).toBe('{ "name": "Tea", "note": "x", "side": { "name": "Milk", "note": "x" } }');
+});
+
+test("finds the field of a template on its own page", () => {
+    const menu = readMenu();
+    const [template] = menu.schema.templates;
+    const page = buildTemplatePage(menu, template);
+    const note = findField(requireGroup(template.value), "note");
+    expect(findTemplateField(page, note.id, "Dish")).toEqual(NOTE);
+    expect(findTemplateField(page, note.id)).toBeUndefined();
+    expect(findTemplateField(page, template.value.id, "Dish")).toBeUndefined();
+});
+
+test("renames a field in every copy that has it, and leaves one that has the new key alone", () => {
+    const menu = readMenu('{ "name": "Tea", "title": "x" }');
+    expect(findRenamableCopies(menu, { ...NOTE, keys: ["name"] }, "title").size).toBe(2);
+    const edited = renameCopyFields(menu, { ...NOTE, keys: ["name"] }, "title");
+    expect([0, 1, 2].map((index) => writeDish(edited, index))).toEqual([
+        '{ "title": "Pie", "note": "hot", "size": { "cm": 1 }, "tags": [] }',
+        '{ "name": "Tea", "title": "x" }',
+        '{ "title": "Soup" }',
+    ]);
+    const nested = renameCopyFields(menu, WIDTH, "width");
+    expect(writeDish(nested, 0)).toBe('{ "name": "Pie", "note": "hot", "size": { "width": 1 }, "tags": [] }');
+    expect(nested.schema).toBe(menu.schema);
+});
+
+test("removes a field from every copy, and nothing outside them", () => {
+    const menu = readMenu();
+    const edited = removeCopyFields(menu, { ...NOTE, keys: ["name"] });
+    expect(writeDish(edited, 1)).toBe('{ "price": 2 }');
+    expect(writeDish(edited, 2)).toBe("{}");
+    expect(writeJson(edited)).toContain('"special": { "name": "Cake" }');
+    expect(edited.schema).toBe(menu.schema);
+    expect(removeCopyFields(edited, { ...NOTE, keys: ["name"] })).toBe(edited);
 });
 
 // a list whose first item made the template, and a group outside it

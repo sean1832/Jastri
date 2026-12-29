@@ -37,6 +37,8 @@
         isAsking: boolean;
         /** Whether the value follows a template. */
         isFollowing: boolean;
+        /** Name of the template that the value or its items follow. Undefined for none. */
+        linkedTemplateName?: string;
         /** Whether the template around the value does not have the field. */
         isExtra: boolean;
         /** Name of the entry that adds the extra fields of the value to its template. Undefined without any. */
@@ -55,6 +57,8 @@
         /** Add an extra field to the template around it. */
         onAddToTemplate: () => void;
         onDetach: () => void;
+        /** Show the template that the value or its items follow. */
+        onOpenTemplate: () => void;
         /** Edit the field in every copy of its template. */
         onEditCopies: () => void;
         onDuplicate: () => void;
@@ -93,6 +97,11 @@
             icon: CopyPlusIcon,
             onSelect: props.onUpdateTemplate,
         };
+        const openTemplate: MenuItem = {
+            label: `Edit ${props.linkedTemplateName}`,
+            icon: LayoutTemplateIcon,
+            onSelect: props.onOpenTemplate,
+        };
         const editCopies: MenuItem = {
             label: props.copiesLabel ?? "",
             icon: TableRowsSplitIcon,
@@ -116,6 +125,7 @@
                 ...(props.updateLabel === undefined ? [] : [update]),
                 ...(props.isExtra ? [addToTemplate] : []),
                 ...(props.copiesLabel === undefined ? [] : [editCopies]),
+                ...(props.linkedTemplateName === undefined ? [] : [openTemplate]),
                 ...(props.isFollowing ? [detach] : []),
             ],
             [

@@ -12,6 +12,8 @@
         summary: string;
         /** Name of the template that the group or list follows. Undefined for none. */
         templateName?: string;
+        /** Show the template that the group or list follows. */
+        onOpenTemplate: () => void;
         /** Whether the row is an item, which has no name to change. */
         isItem: boolean;
         /** Whether the template of the item does not have the field. */
@@ -33,6 +35,7 @@
         label,
         summary,
         templateName,
+        onOpenTemplate,
         isItem,
         isExtra,
         isOpen,
@@ -91,7 +94,7 @@
             {/if}
         {/if}
         {#if templateName !== undefined}
-            <TemplateTag name={templateName} />
+            <TemplateTag name={templateName} onclick={onOpenTemplate} />
         {/if}
         <span class="text-muted-foreground min-w-0 truncate">{summary}</span>
     </div>

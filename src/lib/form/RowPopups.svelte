@@ -22,6 +22,8 @@
         readonly shape: Shape;
         /** Whether the value follows a template. */
         readonly isFollowing: boolean;
+        /** Name of the template that the value or its items follow. Undefined for none. */
+        readonly linkedTemplateName?: string;
         /** Whether the template around the value does not have the field. */
         readonly isExtra: boolean;
         /** Name of the menu entry that adds the extra fields to the template. Undefined without any. */
@@ -53,6 +55,8 @@
         onAddToTemplate: (entry: Entry) => void;
         /** Edit a field in every copy of its template. */
         onEditCopies: (id: number) => void;
+        /** Show the template that a value or its items follow. */
+        onOpenTemplate: (entry: Entry) => void;
         onRename: (id: number) => void;
         /** Receives the picked type, and the picked item type of a list. */
         onConvert: (entry: Entry, type: FieldType, itemType?: ItemType) => void;
@@ -74,6 +78,7 @@
         onUpdateTemplate,
         onAddToTemplate,
         onEditCopies,
+        onOpenTemplate,
         onRename,
         onConvert,
         onDuplicate,
@@ -134,6 +139,7 @@
         {isShared}
         {isAsking}
         isFollowing={menuDetails.isFollowing}
+        linkedTemplateName={menuDetails.linkedTemplateName}
         isExtra={menuDetails.isExtra}
         updateLabel={menuDetails.updateLabel}
         isFirst={menuIndex === 0}
@@ -146,6 +152,7 @@
         onUpdateTemplate={() => onUpdateTemplate(entries[menuIndex])}
         onAddToTemplate={() => onAddToTemplate(entries[menuIndex])}
         onEditCopies={() => onEditCopies(entries[menuIndex].value.id)}
+        onOpenTemplate={() => onOpenTemplate(entries[menuIndex])}
         onDetach={detach}
         onMakeTemplate={() => popups.templateForm.open(entries[menuIndex].value.id)}
         onDuplicate={() => onDuplicate(menuIndex)}

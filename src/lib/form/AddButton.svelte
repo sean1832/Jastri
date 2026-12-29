@@ -1,5 +1,6 @@
 <script lang="ts">
     import ClipboardPasteIcon from "@lucide/svelte/icons/clipboard-paste";
+    import LayoutTemplateIcon from "@lucide/svelte/icons/layout-template";
     import PlusIcon from "@lucide/svelte/icons/plus";
     import ShapesIcon from "@lucide/svelte/icons/shapes";
     import Menu from "../controls/Menu.svelte";
@@ -25,13 +26,16 @@
         lastTemplate?: Template;
         /** Entries that change the item type of the list. For a list with no row of its own. */
         itemTypes?: MenuGroups;
+        /** Receives the key of the template to show. Undefined where the menu does not offer the templates of the file. */
+        onOpenTemplate?: (key: string) => void;
         /** Receives the picked type or template, and the item type of a new list. */
         onAdd: (type: FieldType | Template, itemType?: ItemType) => void;
         /** Receives a value that was pasted as JSON. */
         onPaste: (value: JsonValue) => void;
     }
 
-    let { container, shape, templates, lastShape, lastTemplate, itemTypes, onAdd, onPaste }: Props = $props();
+    let { container, shape, templates, lastShape, lastTemplate, itemTypes, onOpenTemplate, onAdd, onPaste }: Props =
+        $props();
 
     let button: HTMLButtonElement;
     let anchor = $state.raw<HTMLElement | null>(null);
@@ -45,11 +49,20 @@
 
     const groups = $derived.by((): MenuGroups => {
         const addItems = buildAddItems(container, shape, templates, lastShape, lastTemplate, onAdd);
-        if (itemTypes === undefined) {
-            return [...addItems, [pasteItem]];
+        const fileItems: Submenu[] = [];
+        if (itemTypes !== undefined) {
+            fileItems.push({ label: "Change item type", icon: ShapesIcon, groups: itemTypes });
         }
-        const changeItemType: Submenu = { label: "Change item type", icon: ShapesIcon, groups: itemTypes };
-        return [...addItems, [pasteItem], [changeItemType]];
+        if (onOpenTemplate !== undefined && templates.length > 0) {
+            // the only way to a template that nothing follows
+            const templateItems = templates.map(({ key, name }) => ({
+                label: name,
+                icon: LayoutTemplateIcon,
+                onSelect: () => onOpenTemplate(key),
+            }));
+            fileItems.push({ label: "Edit template", icon: LayoutTemplateIcon, groups: [templateItems] });
+        }
+        return fileItems.length === 0 ? [...addItems, [pasteItem]] : [...addItems, [pasteItem], fileItems];
     });
 </script>
 

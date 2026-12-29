@@ -6,7 +6,7 @@ import { JsonError, readJson, writeJson } from "../document/json";
 import { readSchema, writeSchema } from "../document/schema";
 import { findShape } from "../document/shape";
 import type { TextType } from "../document/shape";
-import { makeTemplate } from "../document/template-edits";
+import { deleteTemplate, makeTemplate } from "../document/template-edits";
 import type { JsonValue } from "../document/value";
 import { buildNewFile, readOpenFile, OpenFile } from "./open-file.svelte";
 
@@ -693,4 +693,45 @@ test("gives a new file its place on the first save", async () => {
 
     expect(file.name).toBe("menu.json");
     expect(file.canSave).toBe(false);
+});
+
+/** File with a template made from its field "dish". */
+function buildFileWithTemplate(): OpenFile {
+    const file = new OpenFile(readJson('{ "dish": { "name": "Pie", "size": { "cm": 7 } } }'), null);
+    const { root } = file.document;
+    const dish = root.kind === "group" ? root.fields[0].value : root;
+    file.edit(makeTemplate(file.document, dish.id, "Dish"));
+    return file;
+}
+
+test("shows the data and a template, each as the user left it", () => {
+    const file = buildFileWithTemplate();
+    const [template] = file.document.schema.templates;
+    file.selectedId = 5;
+    file.scrollTop = 300;
+
+    file.showTemplate(template.key);
+    expect([file.templateKey, file.selectedId, file.scrollTop]).toEqual([template.key, null, 0]);
+    expect(template.value.kind === "group" && file.openIds.has(template.value.fields[1].value.id)).toBe(true);
+    file.selectedId = 8;
+
+    file.showTemplate(null);
+    expect([file.templateKey, file.selectedId, file.scrollTop]).toEqual([null, 5, 300]);
+    file.showTemplate(template.key);
+    expect(file.selectedId).toBe(8);
+});
+
+test("goes back to the data when the template on screen is gone", () => {
+    const file = buildFileWithTemplate();
+    const [{ key }] = file.document.schema.templates;
+
+    file.showTemplate(key);
+    file.edit(deleteTemplate(file.document, key));
+    expect(file.templateKey).toBeNull();
+
+    file.undo();
+    expect(file.templateKey).toBeNull(); // the template is back, the page stays
+    file.showTemplate(key);
+    file.undo();
+    expect([file.templateKey, file.document.schema.templates.length]).toEqual([null, 0]);
 });

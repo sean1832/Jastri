@@ -29,6 +29,12 @@ export interface DiskPlace {
 /** Whether the settings go into a sidecar. Asked on the first save that has settings to keep. */
 export type SidecarChoice = "ask" | "save" | "skip";
 
+/** What the user left on a page of a file. */
+interface PageView {
+    readonly selectedId: number | null;
+    readonly scrollTop: number;
+}
+
 /** An open file, with its undo history and what its tab shows. */
 export class OpenFile {
     private history: History<JastriDocument>;
@@ -56,6 +62,9 @@ export class OpenFile {
     selectedId: number | null = $state(null);
     /** Distance the page is scrolled down, in pixels. */
     scrollTop = 0;
+    /** Key of the template on screen. Null for the data. */
+    templateKey: string | null = $state(null);
+    private readonly pageViews = new Map<string | null, PageView>(); // by template key, null for the data
 
     /**
      * @param json - Content to start from.
@@ -78,7 +87,7 @@ export class OpenFile {
         if (sidecar.kind === "read") {
             this.sidecarChoice = "save";
         }
-        this.openTopRows();
+        this.openTopRows(document.root);
     }
 
     /** Content with every edit so far. */
@@ -139,17 +148,37 @@ export class OpenFile {
      * @param visit - Id of the visit. Edits in a row with the same id are one undo step.
      */
     edit(document: JastriDocument, visit?: number): void {
-        this.history = recordEdit(this.history, document, visit);
+        this.setHistory(recordEdit(this.history, document, visit));
     }
 
     /** Take back the last edit. Does nothing when there is none. */
     undo(): void {
-        this.history = undo(this.history);
+        this.setHistory(undo(this.history));
     }
 
     /** Bring back the last undone edit. Does nothing when there is none. */
     redo(): void {
-        this.history = redo(this.history);
+        this.setHistory(redo(this.history));
+    }
+
+    /**
+     * Show a template or the data, as the user left it. Does nothing when it is on screen already.
+     *
+     * @param key - Key of the template. Null for the data.
+     */
+    showTemplate(key: string | null): void {
+        if (key === this.templateKey) {
+            return;
+        }
+        this.pageViews.set(this.templateKey, { selectedId: this.selectedId, scrollTop: this.scrollTop });
+        const view = this.pageViews.get(key);
+        const template = this.document.schema.templates.find((other) => other.key === key);
+        if (view === undefined && template !== undefined) {
+            this.openTopRows(template.value);
+        }
+        this.templateKey = key;
+        this.selectedId = view?.selectedId ?? null;
+        this.scrollTop = view?.scrollTop ?? 0;
     }
 
     /**
@@ -223,13 +252,14 @@ export class OpenFile {
         const { path } = this.place;
         const [{ text, encoding, stamp }, sidecar] = await Promise.all([readTextFile(path), readSidecar(path)]);
         const document = this.resolveDocument(readJson(text), sidecar, this.document);
-        this.history = recordEdit(this.history, document);
+        this.setHistory(recordEdit(this.history, document));
         this.savedRoot = document.root;
         this.place = { path, encoding, stamp };
         this.takeSidecar(sidecar);
         this.outsideChange = null;
         this.selectedId = null; // values read again have new ids
-        this.openTopRows();
+        this.pageViews.clear();
+        this.openTopRows(document.root);
     }
 
     /** Take the settings from the sidecar. The data stays, and so do the settings when it cannot be read. */
@@ -243,7 +273,7 @@ export class OpenFile {
             return; // saved meanwhile
         }
         if (sidecar.kind === "read") {
-            this.history = recordEdit(this.history, this.resolveDocument(this.document, sidecar));
+            this.setHistory(recordEdit(this.history, this.resolveDocument(this.document, sidecar)));
         }
         this.takeSidecar(sidecar);
     }
@@ -268,6 +298,13 @@ export class OpenFile {
             return;
         }
         this.sidecarChange = sidecarChange;
+    }
+
+    private setHistory(history: History<JastriDocument>): void {
+        this.history = history;
+        if (this.document.schema.templates.every(({ key }) => key !== this.templateKey)) {
+            this.showTemplate(null); // the template on screen is gone
+        }
     }
 
     private get isDataUnsaved(): boolean {
@@ -319,8 +356,7 @@ export class OpenFile {
     }
 
     // the first look shows the values of a small file, without a wall of rows for a large one
-    private openTopRows(): void {
-        const { root } = this.document;
+    private openTopRows(root: JsonValue): void {
         if (root.kind !== "group") {
             return;
         }

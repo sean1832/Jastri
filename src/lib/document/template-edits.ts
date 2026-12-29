@@ -99,6 +99,84 @@ export function detachFromTemplate(document: JastriDocument, valueId: number): J
     return template === undefined ? document : writeHomeShape(loose, home, template.shape);
 }
 
+/**
+ * Document with a template renamed. Its key stays, so everything that follows it still does.
+ *
+ * @param document - Document to edit.
+ * @param templateKey - Key of the template.
+ * @param name - New name.
+ * @returns New document, or the same document when the template has the name already or is gone.
+ */
+export function renameTemplate(document: JastriDocument, templateKey: string, name: string): JastriDocument {
+    const { schema } = document;
+    if (schema.templates.every((template) => template.key !== templateKey || template.name === name)) {
+        return document;
+    }
+    const templates = schema.templates.map((template) => {
+        return template.key === templateKey ? { ...template, name } : template;
+    });
+    return { ...document, schema: { ...schema, templates } };
+}
+
+/**
+ * Document without a template. No value changes. Everything that followed it keeps a copy of the settings.
+ *
+ * @param document - Document to edit.
+ * @param templateKey - Key of the template.
+ * @returns New document, or the same document when the template is gone already.
+ */
+export function deleteTemplate(document: JastriDocument, templateKey: string): JastriDocument {
+    const { rootShape, templates, itemShapes } = document.schema;
+    const template = templates.find(({ key }) => key === templateKey);
+    if (template === undefined) {
+        return document;
+    }
+    const ownShape = replaceLinks(template.shape, template, EMPTY_SHAPE); // a copy inside itself has nothing to keep
+    const newItemShapes = new Map<number, Shape>();
+    for (const [id, shape] of itemShapes) {
+        const newShape = replaceLinks(shape, template, ownShape);
+        if (!isEmptyShape(newShape)) {
+            newItemShapes.set(id, newShape);
+        }
+    }
+    const otherTemplates = templates.filter((other) => other !== template);
+    return {
+        ...document,
+        schema: {
+            rootShape: replaceLinks(rootShape, template, ownShape),
+            templates: otherTemplates.map((other) => ({
+                ...other,
+                shape: replaceLinks(other.shape, template, ownShape),
+            })),
+            itemShapes: newItemShapes,
+        },
+    };
+}
+
+// shape with the settings of a template in every place that follows it
+function replaceLinks(shape: Shape, template: Template, ownShape: Shape): Shape {
+    if (shape.templateKey === template.key) {
+        return ownShape;
+    }
+    const fields = new Map<string, Shape>();
+    for (const [key, fieldShape] of shape.fields ?? []) {
+        const newFieldShape = replaceLinks(fieldShape, template, ownShape);
+        if (!isEmptyShape(newFieldShape)) {
+            fields.set(key, newFieldShape);
+        }
+    }
+    const replaced = shape.fields === undefined ? shape : { ...shape, fields };
+    if (shape.itemTemplateKey === template.key) {
+        const items = isEmptyShape(ownShape) ? undefined : ownShape;
+        return { ...replaced, itemTemplateKey: undefined, itemKind: template.value.kind, items };
+    }
+    if (shape.items === undefined) {
+        return replaced;
+    }
+    const items = replaceLinks(shape.items, template, ownShape);
+    return { ...replaced, items: isEmptyShape(items) ? undefined : items };
+}
+
 function writeLink(document: JastriDocument, copyId: number, { key }: Template): JastriDocument {
     const home = findOwnHome(document, copyId);
     if (home === undefined || (isSharedHome(home) && !isEmptyShape(readHomeShape(document.schema, home)))) {

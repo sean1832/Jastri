@@ -215,6 +215,16 @@ Jastri draws its own title bar, as VS Code does.
 - Several lists and fields may follow one template. A setting made in one of them, or in a field inside it, then reaches all of them.
 - The template takes over the settings that the items of the list shared. From then on they belong to the template and reach every list that follows it.
 
+A template opens on a page of its own, in the tab of its file.
+
+- A click on the tag of a template opens it. So do "Edit Dish" in the menu of a row that follows it, or whose items do, and "Edit template" in the last Add menu of the data.
+- The page is the same form with the default values of the template. `buildTemplatePage` shows a template as a document, and `editTemplatePage` writes an edit of it back. No edit needs to know about pages.
+- A list in a template starts empty in a new copy, so the page has no Add button for items.
+- `OpenFile` keeps the selected row and the scroll position of each page. An undo that removes the template on screen goes back to the data.
+- A rename or removal of a field asks whether the copies get it too, when some have the field. The answer and the change are one undo step. A copy that has the new name already is left alone.
+- A renamed template keeps its key, so nothing loses its link.
+- Deleting a template changes no value. Everything that followed it keeps a copy of the settings. There is no question, as undo brings the template back.
+
 ## Sidecar
 
 Templates and settings of a file are saved in a sidecar, a second file beside it. The data file stays plain JSON.

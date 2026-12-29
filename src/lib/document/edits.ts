@@ -15,7 +15,7 @@ import {
 import type { Content, ShapeHome } from "./shape-home";
 import { resolveItemShape } from "./template";
 import type { Template } from "./template";
-import type { Entry, GroupValue, JsonValue, ListValue } from "./value";
+import type { Entry, Field, GroupValue, JsonValue, ListValue } from "./value";
 
 // Every edit takes a document and returns a new one, which shares all unchanged parts.
 // An edit with nothing to change returns the document it was given.
@@ -225,15 +225,27 @@ export function copyShape(document: JastriDocument, sourceId: number, targetId: 
         return copied;
     }
     const itemShapes = new Map(copied.schema.itemShapes);
-    copyInnerItemShapes(source, target, itemShapes);
+    copyItemShapes(source, target, copied.schema.itemShapes, itemShapes);
     if (itemShapes.size === copied.schema.itemShapes.size) {
         return copied;
     }
     return { ...copied, schema: { ...copied.schema, itemShapes } };
 }
 
-// the target may hold less than the source, but nothing in another place
-function copyInnerItemShapes(source: JsonValue, target: JsonValue, itemShapes: Map<number, Shape>): void {
+/**
+ * Give the settings of the items inside a value to the same items inside a copy of it.
+ *
+ * @param source - Value that was copied.
+ * @param target - Its copy. It may hold less, but nothing in another place.
+ * @param sourceShapes - Settings of the items of mixed lists in the source, by the id of the item.
+ * @param itemShapes - Receives the settings, by the id of the item in the copy.
+ */
+export function copyItemShapes(
+    source: JsonValue,
+    target: JsonValue,
+    sourceShapes: ReadonlyMap<number, Shape>,
+    itemShapes: Map<number, Shape>,
+): void {
     const isContainer = source.kind === "group" || source.kind === "list";
     if (!isContainer || (target.kind !== "group" && target.kind !== "list")) {
         return;
@@ -241,11 +253,11 @@ function copyInnerItemShapes(source: JsonValue, target: JsonValue, itemShapes: M
     const sourceEntries = getEntries(source);
     for (const [index, { value }] of getEntries(target).entries()) {
         const sourceValue = sourceEntries[index].value;
-        const shape = itemShapes.get(sourceValue.id);
+        const shape = sourceShapes.get(sourceValue.id);
         if (shape !== undefined) {
             itemShapes.set(value.id, shape);
         }
-        copyInnerItemShapes(sourceValue, value, itemShapes);
+        copyItemShapes(sourceValue, value, sourceShapes, itemShapes);
     }
 }
 
@@ -266,11 +278,29 @@ export function addField(
     key: string,
     value: JsonValue,
 ): JastriDocument {
+    return addFields(document, groupId, index, [{ key, value }]);
+}
+
+/**
+ * Document with several fields added to a group.
+ *
+ * @param document - Document to edit.
+ * @param groupId - Id of the group.
+ * @param index - Place of the first new field, in [0, number of fields].
+ * @param newFields - Fields to add, in order. Their values may not be in the document yet.
+ * @returns New document, or the same document when no group has the id.
+ */
+export function addFields(
+    document: JastriDocument,
+    groupId: number,
+    index: number,
+    newFields: readonly Field[],
+): JastriDocument {
     const root = changeValue(document.root, groupId, (group) => {
         if (group.kind !== "group") {
             return group;
         }
-        const fields = insertAt(group.fields, index, { key, value });
+        const fields = insertAt(group.fields, index, newFields);
         return { ...group, fields: respace(group.fields, fields) };
     });
     return replaceRoot(document, root);
@@ -286,15 +316,35 @@ export function addField(
  * @returns New document, or the same document when no list has the id.
  */
 export function addItem(document: JastriDocument, listId: number, index: number, value: JsonValue): JastriDocument {
+    return addItems(document, listId, index, [value]);
+}
+
+/**
+ * Document with several items added to a list. A list of one type that gets an item of another kind becomes a mixed list.
+ *
+ * @param document - Document to edit.
+ * @param listId - Id of the list.
+ * @param index - Place of the first new item, in [0, number of items].
+ * @param values - Values of the new items, in order. They may not be in the document yet.
+ * @returns New document, or the same document when no list has the id.
+ */
+export function addItems(
+    document: JastriDocument,
+    listId: number,
+    index: number,
+    values: readonly JsonValue[],
+): JastriDocument {
     const list = findValue(document.root, listId);
-    const admitted = list?.kind === "list" ? admitItem(document, list, value.kind) : document;
-    const root = changeValue(admitted.root, listId, (container) => {
-        if (container.kind !== "list") {
-            return container;
-        }
-        const items = insertAt(container.items, index, { value });
-        return { ...container, items: respace(container.items, items) };
-    });
+    if (list?.kind !== "list") {
+        return document;
+    }
+    let admitted = document;
+    for (const kind of new Set(values.map((value) => value.kind))) {
+        admitted = admitItem(admitted, list, kind);
+    }
+    const newItems = values.map((value) => ({ value }));
+    const items = insertAt(list.items, index, newItems);
+    const root = changeValue(admitted.root, listId, () => ({ ...list, items: respace(list.items, items) }));
     return replaceRoot(admitted, root);
 }
 
@@ -373,7 +423,7 @@ export function moveEntry(document: JastriDocument, valueId: number, index: numb
             return entries;
         }
         const others = entries.filter((sibling) => sibling !== entry);
-        return insertAt(others, index, entry);
+        return insertAt(others, index, [entry]);
     });
 }
 
@@ -511,8 +561,8 @@ function changeEntries(container: GroupValue | ListValue, change: ChangeEntries)
     return { ...container, items };
 }
 
-function insertAt<E>(entries: readonly E[], index: number, entry: E): readonly E[] {
-    return [...entries.slice(0, index), entry, ...entries.slice(index)];
+function insertAt<E>(entries: readonly E[], index: number, newEntries: readonly E[]): readonly E[] {
+    return [...entries.slice(0, index), ...newEntries, ...entries.slice(index)];
 }
 
 // ==========================

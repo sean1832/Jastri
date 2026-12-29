@@ -52,6 +52,7 @@ Rust reads and writes text. It never parses the JSON.
 - A write takes the stamp from the last read. When the file on disk differs, the write is refused and the user decides.
 - The window asks for the stamp when it regains focus. Version 0.1 has no file watcher.
 - Open and save dialogs come from the official Tauri dialog plugin.
+- The clipboard plugin reads text for "Paste" in the row menu, as a web page would ask the user first. Ctrl+C, Ctrl+X, and Ctrl+V use the events of the page.
 - The recent file list is a text file in the settings folder of the app. `disk/` reads and writes it with the same commands.
 
 ### Encoding
@@ -434,6 +435,15 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - Enter in the last item of a list adds another of its type. Enter in a new item with nothing typed takes it back and ends the run.
 - Adding an item and filling it in is one undo step.
 - Pasted JSON takes the indentation of the file. Its comments are left out.
+- Cut, copy, and paste act on the selected row. In a box they act on its text. Ctrl+Shift+C acts on the row there too.
+- A pasted row goes directly below the selected one, as in a text editor. Below an open group or list, that is its first entry. With no selected row, it goes to the end of the group or list of the focused Add button, else of the root.
+- The pasted row is selected and closed, so the next one goes below it.
+- The clipboard holds plain JSON for other programs. For a field that is its key and value, such as `"port": 80`, as in a text editor. An item has only its value. "Copy value" (Ctrl+Shift+C) leaves the key out, as `"port": 80` is not a JSON file by itself. Jastri remembers the clip, with its key and settings, and uses it while the clipboard still holds the same text.
+- A pasted field keeps its key. One that is taken gets a number, such as `port_2`, and one without a key is `new_field`. No name box opens, so Ctrl+V can be pressed again and again. F2 renames the row.
+- A clip gives its settings and template link to the new place, unless that place shares settings with other values. In another file the link goes, and the settings of the template are copied.
+- Fields without braces, such as `"port": 80, "host": "x"`, are pasted as several fields, and items without brackets as several items. It is one undo step, and the last new row is selected.
+- Fields that go into a list are pasted as one group, and items that go into a group as one list. Nothing is lost then.
+- Pasted text that is not JSON opens the Paste JSON dialog, with the problem. The dialog takes the same texts as Ctrl+V.
 - A primitive value or a group that becomes a list is kept as its first item.
 - A type change that loses data has a red note in the menu, and asks first. Undo brings the data back.
 - Every field and item shows the icon of its type. A click on it opens the list of types.

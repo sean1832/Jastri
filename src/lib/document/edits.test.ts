@@ -3,7 +3,9 @@ import { buildDocument } from "./document";
 import type { JastriDocument } from "./document";
 import {
     addField,
+    addFields,
     addItem,
+    addItems,
     changeItemSettings,
     copyShape,
     findParent,
@@ -75,6 +77,26 @@ test("moves a field with its comments", () => {
     expect(editFile(SHOP, (document) => moveEntry(document, findValue(document.root, "price").id, 1))).toBe(
         '{\n  "stock": 3,\n  // in dollars\n  "price": 1.0, // with tax\n  "tags": ["a", "b", "c"]\n}\n',
     );
+});
+
+test("adds several fields laid out like the others", () => {
+    const shop = readDocument(SHOP);
+    const newFields = [
+        { key: "color", value: buildNumber("1") },
+        { key: "size", value: buildNumber("2") },
+    ];
+    expect(writeJson(addFields(shop, shop.root.id, 1, newFields))).toBe(
+        SHOP.replace('  "stock"', '  "color": 1,\n  "size": 2,\n  "stock"'),
+    );
+    expect(addFields(shop, -1, 0, newFields)).toBe(shop);
+});
+
+test("adds several items at the start of a list on one line", () => {
+    const shop = readDocument(SHOP);
+    const tags = findValue(shop.root, "tags");
+    const edited = addItems(shop, tags.id, 0, [buildNumber("1"), buildNumber("2")]);
+    expect(writeJson(edited)).toBe(SHOP.replace('["a"', '[1, 2, "a"'));
+    expect(addItems(shop, shop.root.id, 0, [buildNumber("1")])).toBe(shop);
 });
 
 test("adds a field at an index", () => {

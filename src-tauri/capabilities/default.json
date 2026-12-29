@@ -4,6 +4,7 @@
     "description": "Capability for the main window",
     "windows": ["main"],
     "permissions": [
+        "clipboard-manager:allow-read-text",
         "core:event:allow-listen",
         "core:event:allow-unlisten",
         "core:path:allow-resolve-directory",

@@ -5,12 +5,13 @@
     import ShapesIcon from "@lucide/svelte/icons/shapes";
     import Menu from "../controls/Menu.svelte";
     import type { MenuGroups, MenuItem, Submenu } from "../controls/MenuEntries.svelte";
+    import type { Clip } from "../document/clip";
     import type { Shape } from "../document/shape";
     import type { Template } from "../document/template";
-    import type { GroupValue, JsonValue, ListValue } from "../document/value";
+    import type { GroupValue, ListValue } from "../document/value";
     import type { FieldType } from "./field-types";
     import type { ItemType } from "./item-type";
-    import PasteDialog from "./PasteDialog.svelte";
+    import type { PasteRequest } from "./row-clipboard";
     import { buildAddItems } from "./type-items";
 
     interface Props {
@@ -30,21 +31,32 @@
         onOpenTemplate?: (key: string) => void;
         /** Receives the picked type or template, and the item type of a new list. */
         onAdd: (type: FieldType | Template, itemType?: ItemType) => void;
-        /** Receives a value that was pasted as JSON. */
-        onPaste: (value: JsonValue) => void;
+        /** Receives what was pasted as JSON. */
+        onPaste: (clip: Clip) => void;
+        /** Show the box to paste JSON into. */
+        onAskForJson: (request: PasteRequest) => void;
     }
 
-    let { container, shape, templates, lastShape, lastTemplate, itemTypes, onOpenTemplate, onAdd, onPaste }: Props =
-        $props();
+    let {
+        container,
+        shape,
+        templates,
+        lastShape,
+        lastTemplate,
+        itemTypes,
+        onOpenTemplate,
+        onAdd,
+        onPaste,
+        onAskForJson,
+    }: Props = $props();
 
     let button: HTMLButtonElement;
     let anchor = $state.raw<HTMLElement | null>(null);
-    let isPasting = $state(false);
 
     const pasteItem: MenuItem = {
         label: "Paste JSON...",
         icon: ClipboardPasteIcon,
-        onSelect: () => (isPasting = true),
+        onSelect: () => onAskForJson({ text: "", onPaste, onCancel: () => button.focus() }),
     };
 
     const groups = $derived.by((): MenuGroups => {
@@ -72,6 +84,7 @@
     id={`add-${container.id}`}
     class="text-link hover:bg-accent focus:bg-muted aria-expanded:bg-accent -mx-3.5 flex h-8 cursor-pointer items-center gap-2 rounded-sm pr-3.5 pl-2"
     data-stop
+    data-container={container.id}
     aria-haspopup="menu"
     aria-expanded={anchor !== null}
     onclick={(event) => (anchor = anchor === null ? event.currentTarget : null)}
@@ -80,4 +93,3 @@
     {container.kind === "list" ? "Add item" : "Add field"}
 </button>
 <Menu {anchor} {groups} onClose={() => (anchor = null)} />
-<PasteDialog isOpen={isPasting} onClose={() => (isPasting = false)} {onPaste} onCancel={() => button.focus()} />

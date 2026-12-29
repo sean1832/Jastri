@@ -24,10 +24,24 @@ export function findNameProblem(name: string, field: Field, group: GroupValue): 
  * @returns Name that no field in the group has.
  */
 export function buildNewName(group: GroupValue, start = "new_field"): string {
+    return buildNewNames(group, [start])[0];
+}
+
+/**
+ * Names for several new fields.
+ *
+ * @param group - Group that gets the fields.
+ * @param starts - Names to use when they are free, and to number when they are taken.
+ * @returns Names in the same order, each different and none in the group.
+ */
+export function buildNewNames(group: GroupValue, starts: readonly string[]): readonly string[] {
     const takenNames = new Set(group.fields.map((field) => field.key));
-    let name = start;
-    for (let number = 2; takenNames.has(name); number++) {
-        name = `${start}_${number}`;
-    }
-    return name;
+    return starts.map((start) => {
+        let name = start;
+        for (let number = 2; takenNames.has(name); number++) {
+            name = `${start}_${number}`;
+        }
+        takenNames.add(name);
+        return name;
+    });
 }

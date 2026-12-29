@@ -9,6 +9,7 @@
     import type { FieldType } from "./field-types";
     import { focusFirst } from "./focus";
     import type { ItemType } from "./item-type";
+    import type { RowClipboard } from "./row-clipboard";
     import type { RowPopupSet } from "./row-popup.svelte";
     import RowMenu from "./RowMenu.svelte";
     import SettingsForm from "./SettingsForm.svelte";
@@ -61,6 +62,8 @@
         onRename: (id: number) => void;
         /** Receives the picked type, and the picked item type of a list. */
         onConvert: (entry: Entry, type: FieldType, itemType?: ItemType) => void;
+        /** Cut, copy, and paste for the rows. */
+        clipboard: RowClipboard;
         onDuplicate: (index: number) => void;
         /** Receives -1 for up, 1 for down. */
         onMove: (index: number, step: -1 | 1) => void;
@@ -82,6 +85,7 @@
         onOpenTemplate,
         onRename,
         onConvert,
+        clipboard,
         onDuplicate,
         onMove,
         onRemove,
@@ -118,6 +122,12 @@
     function moveFromMenu(step: -1 | 1): void {
         document.getElementById(`menu-${entries[menuIndex].value.id}`)?.focus(); // the closing menu still has it
         onMove(menuIndex, step);
+    }
+
+    function copy(onCopy: (id: number) => void): void {
+        const { id } = entries[menuIndex].value;
+        onCopy(id);
+        void focusFirst(`row-${id}`);
     }
 
     function detach(): void {
@@ -171,6 +181,10 @@
         onDetach={detach}
         onAttach={attach}
         onMakeTemplate={() => popups.templateForm.open(entries[menuIndex].value.id)}
+        onCut={() => clipboard.onCut(entries[menuIndex].value.id)}
+        onCopy={() => copy(clipboard.onCopy)}
+        onCopyValue={() => copy(clipboard.onCopyValue)}
+        onPaste={() => clipboard.onPaste(entries[menuIndex].value.id)}
         onDuplicate={() => onDuplicate(menuIndex)}
         onMove={moveFromMenu}
         onRemove={() => onRemove(menuIndex)}

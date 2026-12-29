@@ -1,14 +1,10 @@
+import { IS_MAC } from "../controls/shortcut-key";
+
 /** File command with a keyboard shortcut. */
 export type FileCommand = "new" | "open" | "save" | "saveAs" | "close" | "undo" | "redo" | TabMove;
 
 /** Way to another tab: by last use, or by place in the bar. */
 export type TabMove = "olderTab" | "newerTab" | "leftTab" | "rightTab";
-
-/** Whether the app runs on macOS. */
-export const IS_MAC = navigator.userAgent.includes("Mac");
-
-/** Key held for shortcuts, for showing on screen. */
-export const SHORTCUT_KEY = IS_MAC ? "Cmd" : "Ctrl";
 
 /** Part of a key press that decides the command. */
 export type KeyPress = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey">;

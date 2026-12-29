@@ -1,11 +1,15 @@
 <script lang="ts">
     import ArrowDownIcon from "@lucide/svelte/icons/arrow-down";
     import ArrowUpIcon from "@lucide/svelte/icons/arrow-up";
+    import BracesIcon from "@lucide/svelte/icons/braces";
+    import ClipboardPasteIcon from "@lucide/svelte/icons/clipboard-paste";
     import CopyIcon from "@lucide/svelte/icons/copy";
     import CopyPlusIcon from "@lucide/svelte/icons/copy-plus";
+    import FilesIcon from "@lucide/svelte/icons/files";
     import LayoutTemplateIcon from "@lucide/svelte/icons/layout-template";
     import LinkIcon from "@lucide/svelte/icons/link";
     import PencilIcon from "@lucide/svelte/icons/pencil";
+    import ScissorsIcon from "@lucide/svelte/icons/scissors";
     import ShapesIcon from "@lucide/svelte/icons/shapes";
     import SlidersHorizontalIcon from "@lucide/svelte/icons/sliders-horizontal";
     import TableRowsSplitIcon from "@lucide/svelte/icons/table-rows-split";
@@ -13,6 +17,7 @@
     import UnlinkIcon from "@lucide/svelte/icons/unlink";
     import Menu from "../controls/Menu.svelte";
     import type { MenuItem, Submenu } from "../controls/MenuEntries.svelte";
+    import { SHORTCUT_KEY } from "../controls/shortcut-key";
     import type { Shape } from "../document/shape";
     import type { Template } from "../document/template";
     import type { JsonValue } from "../document/value";
@@ -66,6 +71,12 @@
         onOpenTemplate: () => void;
         /** Edit the field in every copy of its template. */
         onEditCopies: () => void;
+        onCut: () => void;
+        onCopy: () => void;
+        /** Copy the value without its name. */
+        onCopyValue: () => void;
+        /** Paste below the row. */
+        onPaste: () => void;
         onDuplicate: () => void;
         /** Receives -1 for up, 1 for down. */
         onMove: (step: -1 | 1) => void;
@@ -81,6 +92,12 @@
             label: "Change type",
             icon: ShapesIcon,
             groups: [buildTypeItems(value, shape, templates, isShared, isAsking, onConvert)],
+        };
+        const copyValue: MenuItem = {
+            label: "Copy value",
+            icon: BracesIcon,
+            hint: `${SHORTCUT_KEY}+Shift+C`,
+            onSelect: props.onCopyValue,
         };
         const settings: MenuItem = {
             label: "Settings",
@@ -144,7 +161,13 @@
                 ...(props.isFollowing ? [detach] : []),
             ],
             [
-                { label: "Duplicate", icon: CopyIcon, onSelect: props.onDuplicate },
+                { label: "Cut", icon: ScissorsIcon, hint: `${SHORTCUT_KEY}+X`, onSelect: props.onCut },
+                { label: "Copy", icon: CopyIcon, hint: `${SHORTCUT_KEY}+C`, onSelect: props.onCopy },
+                ...(props.isItem ? [] : [copyValue]),
+                { label: "Paste", icon: ClipboardPasteIcon, hint: `${SHORTCUT_KEY}+V`, onSelect: props.onPaste },
+            ],
+            [
+                { label: "Duplicate", icon: FilesIcon, onSelect: props.onDuplicate },
                 {
                     label: "Move up",
                     icon: ArrowUpIcon,

@@ -2,24 +2,23 @@
     import { Dialog } from "bits-ui";
     import Button from "../controls/Button.svelte";
     import Textarea from "../controls/Textarea.svelte";
-    import { JsonError, readJson } from "../document/json";
-    import { copyValue } from "../document/value";
-    import type { JsonValue } from "../document/value";
+    import type { Clip } from "../document/clip";
+    import { JsonError } from "../document/json";
+    import { readClipboardText } from "./row-clipboard";
+    import type { PasteRequest } from "./row-clipboard";
 
     interface Props {
-        isOpen: boolean;
+        /** What to paste. The dialog is open while there is one. */
+        request: PasteRequest | null;
         onClose: () => void;
-        /** Runs once the dialog is closed, so it can move the focus. */
-        onPaste: (value: JsonValue) => void;
-        /** Runs once the dialog is closed without a value. */
-        onCancel: () => void;
     }
 
-    let { isOpen, onClose, onPaste, onCancel }: Props = $props();
+    let { request, onClose }: Props = $props();
 
     let text = $state("");
     let problem = $state("");
-    let pasted: JsonValue | null = null;
+    let pasted: Clip | null = null;
+    let openRequest: PasteRequest | null = null; // the closing dialog has none any more
 
     function update(typed: string): void {
         text = typed;
@@ -28,12 +27,18 @@
 
     function read(): void {
         try {
-            pasted = copyValue(readJson(text).root); // takes the layout of this file
+            pasted = readClipboardText(text);
         } catch (error) {
             if (!(error instanceof JsonError)) {
                 throw error;
             }
             problem = error.message; // names the line
+        }
+    }
+
+    function add(): void {
+        read();
+        if (pasted === null) {
             focusBox();
             return;
         }
@@ -47,20 +52,27 @@
     // ready for Ctrl+V, the dialog would take the focus itself
     function start(event: Event): void {
         event.preventDefault();
+        openRequest = request;
+        text = request?.text ?? "";
+        if (text !== "") {
+            read(); // shows the problem
+        }
         focusBox();
     }
 
     function finish(event: Event): void {
         event.preventDefault();
-        const value = pasted;
+        const clip = pasted;
+        const closedRequest = openRequest;
         pasted = null;
+        openRequest = null;
         text = "";
         problem = "";
-        if (value === null) {
-            onCancel();
+        if (clip === null) {
+            closedRequest?.onCancel();
             return;
         }
-        onPaste(value);
+        closedRequest?.onPaste(clip);
     }
 
     function keepForTitleBar(event: PointerEvent): void {
@@ -80,12 +92,12 @@
         }
         if (key === "enter") {
             event.preventDefault();
-            read();
+            add();
         }
     }
 </script>
 
-<Dialog.Root bind:open={() => isOpen, (isNowOpen) => !isNowOpen && onClose()}>
+<Dialog.Root bind:open={() => request !== null, (isNowOpen) => !isNowOpen && onClose()}>
     <Dialog.Portal>
         <Dialog.Overlay class="top-title-bar fixed inset-x-0 bottom-0 z-40 bg-black/30" />
         <Dialog.Content
@@ -119,7 +131,7 @@
             {/if}
             <div class="mt-2 flex justify-end gap-2">
                 <Button onclick={onClose}>Cancel</Button>
-                <Button variant="primary" title="Add (Ctrl+Enter)" onclick={read}>Add</Button>
+                <Button variant="primary" title="Add (Ctrl+Enter)" onclick={add}>Add</Button>
             </div>
         </Dialog.Content>
     </Dialog.Portal>

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { JsonError } from "./json";
 import { SchemaError, isEmptySchema, readSchema, writeSchema } from "./schema";
-import { EMPTY_SHAPE, TEXT_TYPES, findShape, replaceShape } from "./shape";
+import { EMPTY_SHAPE, EVERY_ITEM, TEXT_TYPES, findShape, replaceShape } from "./shape";
 import type { Shape } from "./shape";
 
 const VERSION_LINE = '  "$schema": "https://json-schema.org/draft/2020-12/schema"';
@@ -276,10 +276,38 @@ test.each([
     '{ "$ref": "#/$defs/Dish/properties/size" }',
     '{ "$ref": "other.json" }',
     '{ "$ref": "#/$defs/50%" }',
+    "true",
 ])("keeps an item type it does not know, such as %s", (items) => {
     const shape = readRootShape(`{ "items": ${items} }`);
     expect(shape.itemTemplateKey).toBeUndefined();
-    expect(shape.otherKeywords).toHaveLength(1);
+    expect(writeRootShape(shape).replace(/\s/g, "")).toContain(`"items":${items.replace(/\s/g, "")}`);
+});
+
+test("reads and writes the settings that the items of a list share, at any depth", () => {
+    const text = `{
+${VERSION_LINE},
+  "properties": {
+    "events": {
+      "items": {
+        "properties": {
+          "days": {
+            "items": {
+              "x-input": "date-time"
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`;
+    const shape = readRootShape(text);
+    expect(findShape(shape, ["events", EVERY_ITEM, "days", EVERY_ITEM])?.textType).toBe("dateTime");
+    expect(writeRootShape(shape)).toBe(text);
+});
+
+test("reads no shape for items without settings", () => {
+    expect(readRootShape('{ "properties": { "a": { "items": {} } } }').fields).toEqual(new Map());
 });
 
 test("is empty only without templates and settings", () => {

@@ -4,14 +4,14 @@
     import Menu from "../controls/Menu.svelte";
     import QuestionDialog from "../controls/QuestionDialog.svelte";
     import type { Question } from "../controls/QuestionDialog.svelte";
-    import { changeSettings, retypeValue } from "../document/edits";
+    import { retypeValue } from "../document/edits";
     import type { Edit } from "../document/edits";
     import type { Schema } from "../document/schema";
     import type { Shape } from "../document/shape";
     import type { JsonValue } from "../document/value";
     import { buildSummary } from "./entry-labels";
     import EntryRows from "./EntryRows.svelte";
-    import { buildFirstValue, buildTypeSettings, convertValue, getFieldType, getFieldTypeLook } from "./field-types";
+    import { buildFirstValue, convertValue, getFieldType, getFieldTypeLook, setFieldType } from "./field-types";
     import type { FieldType } from "./field-types";
     import { findRowCommand } from "./row-shortcuts";
     import SettingsForm from "./SettingsForm.svelte";
@@ -47,7 +47,7 @@
     let settingsAnchor = $state.raw<HTMLElement | null>(null);
 
     // asks first when the change loses data
-    function convert(value: JsonValue, shape: Shape | undefined, type: FieldType, onOpenSettings: () => void): void {
+    function convert(value: JsonValue, shape: Shape, type: FieldType, onOpenSettings: () => void): void {
         const newValue = convertValue(value, type);
         if (newValue !== null) {
             void replace(value, newValue, type, onOpenSettings);
@@ -82,7 +82,7 @@
         }
         onEdit((document) => {
             const retyped = newValue === value ? document : retypeValue(document, id, newValue);
-            return changeSettings(retyped, id, buildTypeSettings(type, newValue));
+            return setFieldType(retyped, id, type);
         });
         // a null has no box, a root has no heading and no row
         await focusFirst(`value-${id}`, `heading-${id}`, `row-${id}`, `add-${id}`, `type-${id}`);
@@ -183,6 +183,7 @@
             <EntryRows
                 container={root}
                 shape={rootShape}
+                isShared={false}
                 {templates}
                 {openIds}
                 {selectedId}
@@ -215,7 +216,9 @@
         />
         <Menu
             anchor={typeMenuAnchor}
-            groups={[buildTypeItems(root, rootShape, (type) => convert(root, rootShape, type, openRootSettings))]}
+            groups={[
+                buildTypeItems(root, rootShape, false, (type) => convert(root, rootShape, type, openRootSettings)),
+            ]}
             onClose={() => (typeMenuAnchor = null)}
         />
         {#if settingsAnchor !== null}
@@ -225,6 +228,7 @@
                 label="Value"
                 type={getFieldType(root, rootShape)}
                 shape={rootShape}
+                isShared={false}
                 {onEdit}
                 onEscape={() => void focusFirst(`value-${root.id}`)}
                 onClose={() => (settingsAnchor = null)}

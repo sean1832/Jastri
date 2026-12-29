@@ -13,8 +13,8 @@
     interface Props {
         /** Group or list to add to. */
         container: GroupValue | ListValue;
-        /** Settings of the group or list. Undefined inside a list. */
-        shape: Shape | undefined;
+        /** Settings that the items of the list share. Not used for a group. */
+        itemShape: Shape;
         /** Template that the list follows. Undefined for none. */
         itemTemplate: Template | undefined;
         onAdd: (type: FieldType | Template) => void;
@@ -22,7 +22,7 @@
         onPaste: (value: JsonValue) => void;
     }
 
-    let { container, shape, itemTemplate, onAdd, onPaste }: Props = $props();
+    let { container, itemShape, itemTemplate, onAdd, onPaste }: Props = $props();
 
     let button: HTMLButtonElement;
     let anchor = $state.raw<HTMLElement | null>(null);
@@ -34,7 +34,7 @@
         onSelect: () => (isPasting = true),
     };
 
-    const groups = $derived([...buildAddItems(container, shape, itemTemplate, onAdd), [pasteItem]]);
+    const groups = $derived([...buildAddItems(container, itemShape, itemTemplate, onAdd), [pasteItem]]);
 </script>
 
 <button

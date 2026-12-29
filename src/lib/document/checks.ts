@@ -16,12 +16,12 @@ export type Limits = Pick<Settings, "minimum" | "maximum">;
  * Problem of a number that does not fit its settings.
  *
  * @param value - Value to check.
- * @param shape - Settings of its place, undefined inside a list.
+ * @param shape - Settings of its place.
  * @param label - Name of the value, for the message.
  * @returns Problem, null for a number that fits and for any other value. Null too for a number with a max below the min.
  */
-export function checkNumber(value: JsonValue, shape: Shape | undefined, label: string): Problem | null {
-    if (value.kind !== "number" || shape === undefined) {
+export function checkNumber(value: JsonValue, shape: Shape, label: string): Problem | null {
+    if (value.kind !== "number") {
         return null;
     }
     const { minimum, maximum, isInteger } = shape;
@@ -52,12 +52,12 @@ export function checkNumber(value: JsonValue, shape: Shape | undefined, label: s
  * Problem of a choice whose text is none of its options.
  *
  * @param value - Value to check.
- * @param shape - Settings of its place, undefined inside a list.
+ * @param shape - Settings of its place.
  * @param label - Name of the value, for the message.
  * @returns Problem, null for an option, for a blank text, for a choice without options, and for any other value.
  */
-export function checkChoice(value: JsonValue, shape: Shape | undefined, label: string): Problem | null {
-    if (value.kind !== "text" || shape?.textType !== "choice" || shape.options === undefined) {
+export function checkChoice(value: JsonValue, shape: Shape, label: string): Problem | null {
+    if (value.kind !== "text" || shape.textType !== "choice" || shape.options === undefined) {
         return null;
     }
     if (value.text === "" || shape.options.includes(value.text)) {

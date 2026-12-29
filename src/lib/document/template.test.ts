@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { readJson, writeJson } from "./json";
-import { copyBlank, findItemTemplate } from "./template";
+import { copyBlank, findItemTemplate, resolveItemShape } from "./template";
 import type { Template } from "./template";
 import type { JsonValue } from "./value";
 
@@ -26,7 +26,13 @@ test("finds the template that a list follows by its key, not by its name", () =>
     expect(findItemTemplate([DISH], { itemTemplateKey: "Dish" })).toBe(DISH);
     expect(findItemTemplate([DISH], { itemTemplateKey: "Main dish" })).toBeUndefined();
     expect(findItemTemplate([DISH], {})).toBeUndefined();
-    expect(findItemTemplate([DISH], undefined)).toBeUndefined();
+});
+
+test("takes the shape of the items from the template, or from a list without one", () => {
+    const dish = { ...DISH, shape: { textType: "color" } } as const;
+    expect(resolveItemShape([dish], { itemTemplateKey: "Dish" })).toBe(dish.shape);
+    expect(resolveItemShape([dish], { items: { minimum: "1" } })).toEqual({ minimum: "1" });
+    expect(resolveItemShape([], { itemTemplateKey: "Dish" })).toEqual({});
 });
 
 function write(root: JsonValue): string {

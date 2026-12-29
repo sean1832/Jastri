@@ -21,11 +21,11 @@
         /** Value of the row. */
         value: JsonValue;
         type: FieldType;
-        /** Settings of the value. Undefined inside a list. */
-        shape: Shape | undefined;
+        /** Settings of the value. */
+        shape: Shape;
         isItem: boolean;
-        /** Whether a list that holds the row can have settings. Lists inside a list cannot. */
-        canListFollow: boolean;
+        /** Whether the value is inside a list, whose items share their settings. */
+        isShared: boolean;
         /** Whether the list that holds the row follows a template. */
         isListFollowing: boolean;
         isFirst: boolean;
@@ -49,21 +49,16 @@
         const changeType: Submenu = {
             label: "Change type",
             icon: ShapesIcon,
-            groups: [buildTypeItems(props.value, props.shape, props.onConvert)],
+            groups: [buildTypeItems(props.value, props.shape, props.isShared, props.onConvert)],
         };
-        const needsTemplate = props.shape === undefined;
         const settings: MenuItem = {
             label: "Settings",
             icon: SlidersHorizontalIcon,
-            hint: needsTemplate ? "Needs a template" : undefined,
-            isDisabled: needsTemplate,
             onSelect: props.onOpenSettings,
         };
         const makeTemplate: MenuItem = {
             label: "Make template...",
             icon: LayoutTemplateIcon,
-            hint: props.canListFollow ? undefined : "Outer list needs one first",
-            isDisabled: !props.canListFollow,
             onSelect: props.onMakeTemplate,
         };
         const isContainer = props.value.kind === "group" || props.value.kind === "list";

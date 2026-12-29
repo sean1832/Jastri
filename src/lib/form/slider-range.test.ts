@@ -19,8 +19,7 @@ test("starts and ends at integers when only those fit", () => {
     expect(range).toEqual({ minimum: "1", maximum: "9", step: "1" });
 });
 
-test.each<[string, Shape | undefined]>([
-    ["inside a list", undefined],
+test.each<[string, Shape]>([
     ["without a max", { minimum: "1" }],
     ["without a min", { maximum: "50" }],
     ["with equal limits", { minimum: "5", maximum: "5.0" }],

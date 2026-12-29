@@ -6,19 +6,11 @@
     import Button from "../controls/Button.svelte";
     import Menu from "../controls/Menu.svelte";
     import type { JastriDocument } from "../document/document";
-    import {
-        addField,
-        addItem,
-        changeSettings,
-        copyShape,
-        makeItemTemplate,
-        moveEntry,
-        removeEntry,
-    } from "../document/edits";
+    import { addField, addItem, copyShape, makeItemTemplate, moveEntry, removeEntry } from "../document/edits";
     import type { Edit } from "../document/edits";
     import { EMPTY_SHAPE } from "../document/shape";
     import type { Shape } from "../document/shape";
-    import { findItemTemplate } from "../document/template";
+    import { findItemTemplate, resolveItemShape } from "../document/template";
     import type { Template } from "../document/template";
     import { copyValue } from "../document/value";
     import type { Entry, GroupValue, JsonValue, ListValue } from "../document/value";
@@ -26,7 +18,7 @@
     import { buildLabel, buildSummary } from "./entry-labels";
     import EntryRows from "./EntryRows.svelte"; // groups and lists nest
     import { buildNewName } from "./field-name";
-    import { buildFirstValue, buildTypeSettings, getFieldType } from "./field-types";
+    import { buildFirstValue, getFieldType, setFieldType } from "./field-types";
     import type { FieldType } from "./field-types";
     import NameBox from "./NameBox.svelte";
     import { findRowCommand } from "./row-shortcuts";
@@ -41,8 +33,10 @@
     interface Props {
         /** Group or list whose fields or items are shown. */
         container: GroupValue | ListValue;
-        /** Settings of the group or list. Undefined inside a list. */
-        shape: Shape | undefined;
+        /** Settings of the group or list. */
+        shape: Shape;
+        /** Whether the group or list is inside a list, whose items share their settings. */
+        isShared: boolean;
         /** Templates of the file. */
         templates: readonly Template[];
         /** Ids of the open groups and lists. */
@@ -51,7 +45,7 @@
         selectedId: number | null;
         onSelect: (id: number) => void;
         /** Receives a value, its settings, the type picked for it, and a function that opens its settings form. */
-        onConvert: (value: JsonValue, shape: Shape | undefined, type: FieldType, onOpenSettings: () => void) => void;
+        onConvert: (value: JsonValue, shape: Shape, type: FieldType, onOpenSettings: () => void) => void;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
     }
@@ -67,7 +61,7 @@
     const ROWS_STEP = 200; // more at once makes the page slow
     const CHEVRON_CLASS = "text-muted-foreground size-4 shrink-0 data-[open=true]:rotate-90";
 
-    let { container, shape, templates, openIds, selectedId, onSelect, onConvert, onEdit }: Props = $props();
+    let { container, shape, isShared, templates, openIds, selectedId, onSelect, onConvert, onEdit }: Props = $props();
 
     let shownCount = $state(ROWS_STEP);
     let addedCount = $state(0); // rows at the end that show even when rows before them do not
@@ -83,6 +77,8 @@
     let templateAnchor = $state.raw<HTMLElement | null>(null);
 
     const isList = $derived(container.kind === "list");
+    const isEntryShared = $derived(isShared || isList);
+    const itemShape = $derived(resolveItemShape(templates, shape));
     const itemTemplate = $derived(isList ? findItemTemplate(templates, shape) : undefined);
     const entries: readonly Entry[] = $derived(container.kind === "group" ? container.fields : container.items);
     const hiddenCount = $derived(Math.max(0, entries.length - shownCount - addedCount));
@@ -106,18 +102,17 @@
             return [];
         }
         const entry = entries[typeMenuIndex];
-        const entryShape = findEntryShape(entry);
-        return buildTypeItems(entry.value, entryShape, (type) => convert(entry, type));
+        const entryShape = resolveEntryShape(entry);
+        return buildTypeItems(entry.value, entryShape, isEntryShared, (type) => convert(entry, type));
     });
 
     function findIndex(id: number): number {
         return entries.findIndex((entry) => entry.value.id === id);
     }
 
-    // items have no settings of their own
-    function findEntryShape(entry: Entry): Shape | undefined {
-        if (shape === undefined || !("key" in entry)) {
-            return undefined;
+    function resolveEntryShape(entry: Entry): Shape {
+        if (!("key" in entry)) {
+            return itemShape;
         }
         return shape.fields?.get(entry.key) ?? EMPTY_SHAPE;
     }
@@ -127,7 +122,7 @@
     }
 
     function getSummary(entry: Entry, value: GroupValue | ListValue): string {
-        return buildSummary(value, isList, findItemTemplate(templates, findEntryShape(entry))?.name);
+        return buildSummary(value, isList, findItemTemplate(templates, resolveEntryShape(entry))?.name);
     }
 
     // a cleared number stays a number while its limits are typed
@@ -135,7 +130,7 @@
         if (entry.value.kind === "null" && settingsAnchor !== null && settingsId === entry.value.id) {
             return "number";
         }
-        return getFieldType(entry.value, findEntryShape(entry));
+        return getFieldType(entry.value, resolveEntryShape(entry));
     }
 
     function isNullRow(value: JsonValue): boolean {
@@ -143,7 +138,7 @@
     }
 
     function convert(entry: Entry, type: FieldType): void {
-        onConvert(entry.value, findEntryShape(entry), type, () => openSettings(entry.value.id));
+        onConvert(entry.value, resolveEntryShape(entry), type, () => openSettings(entry.value.id));
     }
 
     // place in the group or list, from the place on screen
@@ -182,8 +177,12 @@
             return;
         }
         await focusNewValue(newValue);
+        openMissingOptions(id);
+    }
+
+    function openMissingOptions(id: number): void {
         const entry = entries[findIndex(id)];
-        if (findEntryType(entry) === "choice" && findEntryShape(entry)?.options === undefined) {
+        if (findEntryType(entry) === "choice" && resolveEntryShape(entry).options === undefined) {
             openSettings(id); // nothing to choose from yet
         }
     }
@@ -194,7 +193,7 @@
             return;
         }
         const value = buildFirstValue(type);
-        append(value, false, (document) => changeSettings(document, value.id, buildTypeSettings(type, value)));
+        append(value, false, (document) => setFieldType(document, value.id, type));
     }
 
     function append(value: JsonValue, isFilled: boolean, setSettings?: Edit): void {
@@ -221,23 +220,27 @@
         insert(index + 1, value, newName, true, (document) => copyShape(document, entry.value.id, value.id));
     }
 
-    // an item has no name and no settings
+    // an item has no name
     function insert(index: number, value: JsonValue, name: string, isFilled: boolean, setSettings?: Edit): void {
         const { id: containerId } = container;
         const visit = buildVisit();
         onEdit((document) => {
             newEntry = { value, isFilled, visit, documentBefore: document };
-            if (isList) {
-                return addItem(document, containerId, index, value);
-            }
-            const added = addField(document, containerId, index, name, value);
+            const added = isList
+                ? addItem(document, containerId, index, value)
+                : addField(document, containerId, index, name, value);
             return setSettings?.(added) ?? added;
         }, visit);
         if (isList) {
-            void focusNewValue(value);
+            void startItem(value);
             return;
         }
         void openName(value.id);
+    }
+
+    async function startItem(value: JsonValue): Promise<void> {
+        await focusNewValue(value);
+        openMissingOptions(value.id);
     }
 
     async function cancelName(id: number): Promise<void> {
@@ -503,7 +506,8 @@
             void cancelNewEntry(); // ends the run, an unchecked box is an answer though
             return;
         }
-        add(value.kind === "null" ? "number" : value.kind); // only a cleared number is a null with a box
+        const type = getFieldType(value, itemShape);
+        add(type === "null" ? "number" : type); // only a cleared number is a null with a box
     }
 
     // untouched, or typed in and cleared again
@@ -621,7 +625,8 @@
                 <div class="@container mb-3 ml-0.5 border-l pl-3.5">
                     <EntryRows
                         container={entry.value}
-                        shape={findEntryShape(entry)}
+                        shape={resolveEntryShape(entry)}
+                        isShared={isEntryShared}
                         {templates}
                         {openIds}
                         {selectedId}
@@ -648,7 +653,7 @@
                 isItem={isList}
                 value={entry.value}
                 type={findEntryType(entry)}
-                shape={findEntryShape(entry)}
+                shape={resolveEntryShape(entry)}
                 isSelected={selectedId === entry.value.id}
                 {onEdit}
                 onOpenSettings={() => openSettings(entry.value.id)}
@@ -664,16 +669,16 @@
     {@render showMore()}
 {/if}
 
-<AddButton {container} {shape} {itemTemplate} onAdd={add} onPaste={(value) => append(value, true)} />
+<AddButton {container} {itemShape} {itemTemplate} onAdd={add} onPaste={(value) => append(value, true)} />
 
 {#if menuIndex !== -1}
     <RowMenu
         anchor={menuAnchor}
         value={entries[menuIndex].value}
         type={findEntryType(entries[menuIndex])}
-        shape={findEntryShape(entries[menuIndex])}
+        shape={resolveEntryShape(entries[menuIndex])}
         isItem={isList}
-        canListFollow={shape !== undefined}
+        isShared={isEntryShared}
         isListFollowing={itemTemplate !== undefined}
         isFirst={menuIndex === 0}
         isLast={menuIndex === entries.length - 1}
@@ -698,7 +703,8 @@
         valueId={entries[settingsIndex].value.id}
         label={getLabel(entries[settingsIndex], settingsIndex)}
         type={findEntryType(entries[settingsIndex])}
-        shape={findEntryShape(entries[settingsIndex]) ?? EMPTY_SHAPE}
+        shape={resolveEntryShape(entries[settingsIndex])}
+        isShared={isEntryShared}
         {onEdit}
         onEscape={() => void focusFirst(`row-${settingsId}`)}
         onClose={() => (settingsAnchor = null)}

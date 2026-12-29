@@ -85,6 +85,8 @@ interface Schema {
 - A value, field, or item read from a file holds its original text and the text around it: spaces, line breaks, and comments.
 - An edit is a function in `document/`: document in, new document out.
 - A shape belongs to the keys that lead to its field. A rename moves it, a duplicate copies it, and it goes when the field is removed or changes to another type of JSON. Moving and typing leave it alone.
+- All items of a list share one shape, as the position of an item changes. A setting made in one item, or in a field inside it, reaches every item. No template is needed.
+- A shared shape stays while another item uses it, so removing, renaming, or retyping in one item leaves it alone. The shape of the items themselves stays with the list, even when it is empty.
 - A component redraws only when the value it received is a different record.
 
 ### Blank values
@@ -170,7 +172,7 @@ Jastri draws its own title bar, as VS Code does.
 ## Templates
 
 - A user makes a template from any group or list. The data does not change.
-- "Make template..." in the menu of an item asks for a name. The list of the item then follows the template. A list inside a list has no settings, so the outer list needs a template first.
+- "Make template..." in the menu of an item asks for a name. The list of the item then follows the template.
 - A template starts blank: texts and lists are empty, numbers are 0, and booleans are false.
 - A list whose item type is a template follows it. Labels, settings, and checks come from the template and reach every item.
 - A new item is a copy of the template, with its default values. A field with no default starts blank.
@@ -178,8 +180,7 @@ Jastri draws its own title bar, as VS Code does.
 - A primitive value that an item lacks shows as an empty field. A structured value that it lacks is offered.
 - An item may hold extra fields. They are marked, not refused.
 - Dropping a template into a group copies it. The copy has no link back.
-- Settings belong to a shape. A field inside an item of any type has no shape, so its settings need a template first.
-- A text type is such a setting. Where there is no shape, the menu shows the text types turned off, with the note "Needs a template".
+- The template takes over the settings that the items of the list shared. From then on they belong to the template and reach every list that follows it.
 
 ## Sidecar
 
@@ -233,6 +234,7 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 | Template name | `title` |
 | New item of a template, with its default values | `default`, holding all fields |
 | Item type | `items`, with `$ref` for a template |
+| Settings shared by every item | `items`, holding the settings |
 | Label | `title` |
 | Description | `description` |
 | Options of a Choice | `enum` |
@@ -321,7 +323,7 @@ A Colour holds text in hex or RGB form:
 A Choice holds one of its options, each a text:
 
 - The settings form holds the options, one per line. It opens when a field becomes a Choice, and from the list itself.
-- A text becomes the first option when its field becomes a Choice. The options go when the field takes another type.
+- A text becomes the first option when its field becomes a Choice. Inside a list, the texts of every item become options. The options go when the field takes another type.
 - A text that is none of the options is kept as it is. A message says so. A blank text is no problem.
 - An `enum` of texts without an `x-input` is a Choice too, as another tool may have written it. One that holds anything else is kept and not used.
 
@@ -372,7 +374,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - A number with both limits can show a slider beside its box. Without both, the slider hides and its setting stays.
 - One drag of the slider is one undo step. The step only affects the slider, so any number can be typed.
 - A blank step is 1, or 0.01 when the range is 1 or less. For integers it is always 1.
-- Inside a list, the Settings entry is off, with the note "Needs a template".
+- Inside a list, the settings form and the types that change a setting say "Applies to every item".
 - The side panel follows the selected field and never takes the focus. It shows the same settings form.
 
 ## Look

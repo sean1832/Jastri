@@ -1,3 +1,4 @@
+import { EMPTY_SHAPE } from "./shape";
 import type { Shape } from "./shape";
 import { copyValue } from "./value";
 import type { GroupValue, JsonValue, ListValue } from "./value";
@@ -18,14 +19,25 @@ export interface Template {
  * Template that a list follows.
  *
  * @param templates - Templates of the file.
- * @param listShape - Settings of the list. Undefined inside a list.
+ * @param listShape - Shape of the list.
  * @returns Template, undefined for a list that takes any type and for one whose template is gone.
  */
-export function findItemTemplate(templates: readonly Template[], listShape: Shape | undefined): Template | undefined {
-    if (listShape?.itemTemplateKey === undefined) {
+export function findItemTemplate(templates: readonly Template[], listShape: Shape): Template | undefined {
+    if (listShape.itemTemplateKey === undefined) {
         return undefined;
     }
     return templates.find(({ key }) => key === listShape.itemTemplateKey);
+}
+
+/**
+ * Shape that every item of a list shares.
+ *
+ * @param templates - Templates of the file.
+ * @param listShape - Shape of the list.
+ * @returns Shape of the template that the list follows, else the one of the list itself. Empty without settings.
+ */
+export function resolveItemShape(templates: readonly Template[], listShape: Shape): Shape {
+    return findItemTemplate(templates, listShape)?.shape ?? listShape.items ?? EMPTY_SHAPE;
 }
 
 /**

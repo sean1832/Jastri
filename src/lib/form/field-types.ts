@@ -9,6 +9,8 @@ import TextAlignStartIcon from "@lucide/svelte/icons/text-align-start";
 import ToggleLeftIcon from "@lucide/svelte/icons/toggle-left";
 import TypeIcon from "@lucide/svelte/icons/type";
 import type { Component } from "svelte";
+import type { JastriDocument } from "../document/document";
+import { changeSettings, findSharingValues, resolveShape } from "../document/edits";
 import { isNumberText } from "../document/json";
 import type { Settings, Shape, TextType } from "../document/shape";
 import { buildId, indentGroup } from "../document/value";
@@ -73,14 +75,14 @@ export function getFieldTypeLook(type: FieldType): FieldTypeLook {
  * Field type of a value.
  *
  * @param value - Value to look at.
- * @param shape - Settings of its place, undefined inside a list.
+ * @param shape - Settings of its place.
  * @returns Text type for a text that has one, number for a null with a limit, otherwise the kind of the value.
  */
-export function getFieldType(value: JsonValue, shape: Shape | undefined): FieldType {
-    if (value.kind === "text" && shape?.textType !== undefined) {
+export function getFieldType(value: JsonValue, shape: Shape): FieldType {
+    if (value.kind === "text" && shape.textType !== undefined) {
         return shape.textType;
     }
-    const isLimited = shape?.minimum !== undefined || shape?.maximum !== undefined || shape?.isInteger === true;
+    const isLimited = shape.minimum !== undefined || shape.maximum !== undefined || shape.isInteger === true;
     if (value.kind === "null" && isLimited) {
         return "number"; // cleared
     }
@@ -115,18 +117,36 @@ export function buildFirstValue(type: FieldType): JsonValue {
 }
 
 /**
- * Settings that make a value show as a field type.
+ * Whether a field type needs other settings than a place has.
  *
  * @param type - Field type to show.
- * @param value - Value of that type. Its text becomes the first option of a choice.
- * @returns Settings to change. A type that is not a choice has no options.
+ * @param shape - Settings of the place.
+ * @returns True for another type of text. The settings of a place only matter to the texts in it.
  */
-export function buildTypeSettings(type: FieldType, value: JsonValue): Settings {
-    const { textType } = getFieldTypeLook(type);
-    if (type !== "choice" || value.kind !== "text") {
-        return { textType, options: undefined };
+export function needsTypeSettings(type: FieldType, shape: Shape): boolean {
+    const { kind, textType } = getFieldTypeLook(type);
+    return kind === "text" && textType !== shape.textType;
+}
+
+/**
+ * Document with one value shown as a field type. Inside a list, this reaches the texts of every item.
+ *
+ * @param document - Document to edit.
+ * @param id - Id of the value. It already holds the kind of the type.
+ * @param type - Field type to show.
+ * @returns New document, or the same document when the settings fit already. The texts become the options of a choice.
+ */
+export function setFieldType(document: JastriDocument, id: number, type: FieldType): JastriDocument {
+    if (!needsTypeSettings(type, resolveShape(document, id))) {
+        return document;
     }
-    return { textType, options: readOptions(value.text) };
+    const { textType } = getFieldTypeLook(type);
+    if (textType !== "choice") {
+        return changeSettings(document, id, { textType, options: undefined });
+    }
+    const values = findSharingValues(document, id);
+    const texts = values.map((value) => (value.kind === "text" ? value.text : ""));
+    return changeSettings(document, id, { textType, options: readOptions(texts.join("\n")) });
 }
 
 /**

@@ -12,12 +12,12 @@ export interface SliderRange {
 /**
  * Range of a slider for a number.
  *
- * @param shape - Settings of the number, undefined inside a list.
+ * @param shape - Settings of the number.
  * @returns Range, null without both limits or without room between them. For integers, both limits and the step are integers. A step that is missing or does not fit is 1, or 0.01 for a range of 1 or less.
  */
-export function findSliderRange(shape: Shape | undefined): SliderRange | null {
-    const { step, isInteger = false } = shape ?? {};
-    const { minimum, maximum } = resolveLimits(shape ?? {});
+export function findSliderRange(shape: Shape): SliderRange | null {
+    const { step, isInteger = false } = shape;
+    const { minimum, maximum } = resolveLimits(shape);
     if (minimum === undefined || maximum === undefined) {
         return null;
     }

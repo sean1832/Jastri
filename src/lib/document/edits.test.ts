@@ -6,17 +6,20 @@ import {
     addItem,
     copyShape,
     findParent,
+    findSharingValues,
     makeItemTemplate,
     moveEntry,
     removeEntry,
     renameField,
     replaceValue,
+    resolveShape,
     retypeValue,
     changeSettings,
 } from "./edits";
 import type { Edit } from "./edits";
 import { readJson, writeJson } from "./json";
 import { readSchema, writeSchema } from "./schema";
+import { EVERY_ITEM, findShape } from "./shape";
 import { buildId, copyValue } from "./value";
 import type { JsonValue } from "./value";
 
@@ -169,11 +172,6 @@ test("sets a limit and keeps the other settings", () => {
     expect(unlimited.schema.rootShape).toEqual({ fields: new Map() });
 });
 
-test("gives a text inside a list no text type", () => {
-    const event = readDocument(EVENT);
-    expect(changeSettings(event, findItem(findValue(event.root, "dates"), 0).id, { textType: "dateTime" })).toBe(event);
-});
-
 test("gives a text that is the whole file a text type", () => {
     const text = readDocument('"2026-12-28"');
     expect(changeSettings(text, text.root.id, { textType: "dateTime" }).schema.rootShape).toEqual(DATE);
@@ -237,6 +235,101 @@ test("moves keywords that Jastri does not use when a field is renamed, and remov
     expect(removeEntry(shop, id).schema.rootShape.fields).toEqual(new Map());
 });
 
+// ============ settings of items ============
+
+const TRIPS = '[{ "day": "a", "stops": [{ "at": "x" }] }, { "day": "b", "stops": [{ "at": "y" }] }, {}]';
+const AT = ["stops", EVERY_ITEM, "at"] as const;
+
+test("shares the settings of an item with every item of its list", () => {
+    const trips = readTrips();
+    expect(findShape(trips.schema.rootShape, [EVERY_ITEM, "day"])).toEqual(DATE);
+    expect(resolveShape(trips, findValue(findItem(trips.root, 1), "day").id)).toEqual(DATE);
+    expect(findShape(trips.schema.rootShape, [EVERY_ITEM, ...AT])).toEqual({ maximum: "5" });
+});
+
+test("finds the values that share their settings", () => {
+    const trips = readTrips();
+    const days = findSharingValues(trips, findValue(findItem(trips.root, 0), "day").id);
+    expect(days).toEqual([findValue(findItem(trips.root, 0), "day"), findValue(findItem(trips.root, 1), "day")]);
+});
+
+test("keeps shared settings when one item changes its type, loses the field, or is removed", () => {
+    const trips = readTrips();
+    const item = findItem(trips.root, 0);
+    const day = findValue(item, "day");
+    const edits: Edit[] = [
+        (document) => retypeValue(document, day.id, buildNumber("1")),
+        (document) => removeEntry(document, day.id),
+        (document) => removeEntry(document, item.id),
+        (document) => renameField(document, day.id, "date"),
+    ];
+    for (const edit of edits) {
+        expect(edit(trips).schema).toBe(trips.schema);
+    }
+});
+
+test("keeps the settings of the items when the last item is removed", () => {
+    const dates = readDocument('["2026-12-28"]');
+    const { id } = findItem(dates.root, 0);
+    const dated = changeSettings(dates, id, { textType: "dateTime" });
+    expect(removeEntry(dated, id).schema.rootShape).toEqual({ items: DATE });
+});
+
+test("moves the settings with the last field that has them, but not over those of a field with the new key", () => {
+    const list = readDocument('[{ "day": "a" }, { "date": "b" }]');
+    const day = findValue(findItem(list.root, 0), "day");
+    const dated = changeSettings(list, day.id, { textType: "dateTime" });
+    expect(renameField(dated, day.id, "start").schema.rootShape.items?.fields).toEqual(new Map([["start", DATE]]));
+
+    const both = changeSettings(dated, findValue(findItem(list.root, 1), "date").id, { textType: "color" });
+    const renamed = renameField(both, day.id, "date");
+    expect(renamed.schema.rootShape.items?.fields).toEqual(new Map([["date", { textType: "color" }]]));
+});
+
+test("gives the settings of a value to the items of a list made of it", () => {
+    const event = readDatedEvent();
+    const { id } = findValue(event.root, "day");
+    const list: JsonValue = {
+        kind: "list",
+        id: buildId(),
+        items: [{ value: { kind: "text", id: buildId(), text: "a" } }],
+    };
+    expect(retypeValue(event, id, list).schema.rootShape.fields?.get("day")).toEqual({ items: DATE });
+});
+
+test("moves the settings of the items into their template, also in a list inside a list", () => {
+    const trips = readTrips();
+    const stop = findItem(findValue(findItem(trips.root, 0), "stops"), 0);
+    const inner = makeItemTemplate(trips, stop.id, "Stop");
+    expect(inner.schema.templates[0].shape.fields).toEqual(new Map([["at", { maximum: "5" }]]));
+    expect(findShape(inner.schema.rootShape, [EVERY_ITEM, "stops"])).toEqual({ itemTemplateKey: "Stop" });
+
+    const outer = makeItemTemplate(inner, findItem(trips.root, 0).id, "Trip");
+    expect(outer.schema.rootShape).toMatchObject({ itemTemplateKey: "Trip", items: undefined });
+    const otherStop = findValue(findItem(findValue(findItem(trips.root, 1), "stops"), 0), "at");
+    expect(resolveShape(outer, otherStop.id)).toEqual({ maximum: "5" });
+});
+
+test("changes the settings of a template from any item, and keeps them when the field is gone", () => {
+    const list = readDocument('[{ "price": 1 }]');
+    const price = findValue(findItem(list.root, 0), "price");
+    const menu = makeItemTemplate(list, findItem(list.root, 0).id, "Dish");
+    const limited = changeSettings(menu, price.id, { maximum: "50" });
+    expect(limited.schema.templates[0].shape.fields).toEqual(new Map([["price", { maximum: "50" }]]));
+    expect(limited.schema.rootShape).toBe(menu.schema.rootShape);
+    for (const edited of [removeEntry(limited, price.id), renameField(limited, price.id, "cost")]) {
+        expect(edited.schema).toBe(limited.schema);
+    }
+});
+
+// every day is a date, every at has a max
+function readTrips(): JastriDocument {
+    const trips = readDocument(TRIPS);
+    const item = findItem(trips.root, 0);
+    const dated = changeSettings(trips, findValue(item, "day").id, { textType: "dateTime" });
+    return changeSettings(dated, findValue(findItem(findValue(item, "stops"), 0), "at").id, { maximum: "5" });
+}
+
 const DISHES = '{\n  "dishes": [\n    {"name": "Pie", "price": 9.5},\n    {"name": "Tea"},\n    7\n  ]\n}\n';
 
 test("makes a template from an item, has the list follow it, and leaves the data alone", () => {
@@ -267,11 +360,9 @@ test("gives a template another key when the schema file has its name already", (
     expect(twice.schema.templates.map(({ key }) => key)).toEqual(["Dish_2", "Dish_3"]);
 });
 
-test("makes no template from a primitive value, a field, or an item of a list inside a list", () => {
-    const menu = readDocument('{"dishes": [7, [{"name": "Pie"}]], "seo": {}}');
-    const dishes = findValue(menu.root, "dishes");
-    const ids = [findItem(dishes, 0).id, findValue(menu.root, "seo").id, findItem(findItem(dishes, 1), 0).id];
-    for (const id of ids) {
+test("makes no template from a primitive value or a field", () => {
+    const menu = readDocument('{"dishes": [7], "seo": {}}');
+    for (const id of [findItem(findValue(menu.root, "dishes"), 0).id, findValue(menu.root, "seo").id]) {
         expect(makeItemTemplate(menu, id, "Dish")).toBe(menu);
     }
 });

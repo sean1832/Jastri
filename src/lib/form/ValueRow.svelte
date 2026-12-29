@@ -23,8 +23,8 @@
         value: TextValue | NumberValue | BooleanValue | NullValue;
         /** Number for a cleared number, which is a null. */
         type: FieldType;
-        /** Settings of the value. Undefined inside a list. */
-        shape: Shape | undefined;
+        /** Settings of the value. */
+        shape: Shape;
         isSelected: boolean;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
@@ -44,8 +44,9 @@
     let isNumberVisited = $state(false);
 
     const boxId = $derived(`value-${value.id}`);
-    const sliderRange = $derived(shape?.isSlider ? findSliderRange(shape) : null);
-    const problem = $derived(checkNumber(value, shape, label) ?? checkChoice(value, shape, label));
+    const sliderRange = $derived(shape.isSlider ? findSliderRange(shape) : null);
+    const subject = $derived(isItem ? `Item ${label}` : label);
+    const problem = $derived(checkNumber(value, shape, subject) ?? checkChoice(value, shape, subject));
     // a cleared number without limits is null, its box stays until the user leaves
     const isNumber = $derived(type === "number" || (type === "null" && isNumberVisited));
 
@@ -135,7 +136,7 @@
                 id={boxId}
                 {label}
                 text={value.text}
-                options={shape?.options}
+                options={shape.options}
                 problem={problem?.message ?? null}
                 onInput={replaceText}
                 {onOpenSettings}

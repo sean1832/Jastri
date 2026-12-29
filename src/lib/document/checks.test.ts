@@ -19,11 +19,10 @@ test.each<[string, Shape, string, string | undefined]>([
     expect(checkNumber(readJson(text).root, shape, "price")).toEqual({ message, nearestNumber });
 });
 
-test.each<[string, Shape | undefined]>([
+test.each<[string, Shape]>([
     ["1", RANGE],
     ["5e1", RANGE],
     ["99", {}],
-    ["99", undefined],
     ["null", { ...RANGE, isInteger: true }],
     ['"99"', RANGE],
     ["99", { minimum: "9", maximum: "3" }],

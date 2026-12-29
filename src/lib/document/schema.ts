@@ -136,6 +136,7 @@ function readShape(schema: JsonValue, subject: string): Shape {
     let step: string | undefined;
     let isSlider: boolean | undefined;
     let itemTemplateKey: string | undefined;
+    let items: Shape | undefined;
     let fields: ReadonlyMap<string, Shape> | undefined;
     const otherKeywords: Field[] = [];
 
@@ -173,7 +174,10 @@ function readShape(schema: JsonValue, subject: string): Shape {
                 break;
             case "items":
                 itemTemplateKey = findTemplateKey(value);
-                isRead = itemTemplateKey !== undefined;
+                if (itemTemplateKey === undefined && value.kind === "group") {
+                    items = readShape(value, "Schema of items");
+                }
+                isRead = itemTemplateKey !== undefined || items !== undefined;
                 break;
             default:
                 isRead = false;
@@ -196,6 +200,7 @@ function readShape(schema: JsonValue, subject: string): Shape {
         isSlider,
         step,
         itemTemplateKey,
+        items: items !== undefined && isEmptyShape(items) ? undefined : items,
         fields,
         otherKeywords,
     };
@@ -304,7 +309,7 @@ function buildTemplateSchema({ name, value, shape }: Template): GroupValue {
     return buildGroup([...keywords, ...buildSchema(shape).fields]);
 }
 
-function buildSchema({ fields, otherKeywords = [], ...shape }: Shape): GroupValue {
+function buildSchema({ items, fields, otherKeywords = [], ...shape }: Shape): GroupValue {
     const { textType, options, minimum, maximum, isInteger, isSlider, step, itemTemplateKey } = shape;
     const settings: Field[] = [];
     if (options !== undefined) {
@@ -330,6 +335,9 @@ function buildSchema({ fields, otherKeywords = [], ...shape }: Shape): GroupValu
     }
     if (itemTemplateKey !== undefined) {
         settings.push({ key: "items", value: buildReference(itemTemplateKey) });
+    }
+    if (itemTemplateKey === undefined && items !== undefined) {
+        settings.push({ key: "items", value: buildSchema(items) });
     }
     // a setting replaces a keyword that Jastri could not read, such as one from a newer version
     const keptKeywords = otherKeywords.filter((keyword) => !settings.some(({ key }) => key === keyword.key));

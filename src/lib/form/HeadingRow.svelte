@@ -24,7 +24,7 @@
         isExtra: boolean;
         /** Whether an earlier field of the group has the same name. */
         isRepeated: boolean;
-        /** Whether the structure is locked, so the name cannot change. */
+        /** Whether the structure is locked, so the name and the template cannot change. */
         isLocked: boolean;
         /** Whether a value inside has a problem. */
         hasInnerProblem: boolean;
@@ -129,7 +129,7 @@
             {/if}
         {/if}
         {#if templateName !== undefined}
-            <TemplateTag name={templateName} onclick={onOpenTemplate} />
+            <TemplateTag name={templateName} onclick={isLocked ? undefined : onOpenTemplate} />
         {/if}
         <span class="text-muted-foreground min-w-0 truncate">{summary}</span>
     </div>

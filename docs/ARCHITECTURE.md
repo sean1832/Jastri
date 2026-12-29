@@ -346,6 +346,8 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 - No new group is offered in a list of groups without a template, as it could not get any fields.
 - A locked list keeps its item type in its settings when an item is removed. Without items it would become a mixed list.
 - A locked number cannot be cleared to `null` where its settings do not say that it is a number. The old number comes back.
+- The side panel shows the name, type, and description of a field in a locked file, without boxes.
+- A template cannot be opened while the file is locked, as its page is only for changing it. A page on screen makes way for the data.
 - What the lock stops is hidden from the form. A shortcut that it stops shows a short message.
 - `document/lock.ts` holds the rules for lists.
 

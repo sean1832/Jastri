@@ -761,3 +761,20 @@ test("goes back to the data when the template on screen is gone", () => {
     file.undo();
     expect([file.templateKey, file.document.schema.templates.length]).toEqual([null, 0]);
 });
+
+test("leaves the page of a template when the file is locked, and opens none", () => {
+    const file = buildFileWithTemplate();
+    file.showTemplate("Dish");
+    expect(file.templateKey).toBe("Dish");
+
+    file.edit(toggleLock(file.document));
+    expect(file.templateKey).toBeNull();
+    file.showTemplate("Dish");
+    expect(file.templateKey).toBeNull();
+
+    file.undo();
+    file.showTemplate("Dish");
+    expect(file.templateKey).toBe("Dish");
+    file.redo();
+    expect(file.templateKey).toBeNull();
+});

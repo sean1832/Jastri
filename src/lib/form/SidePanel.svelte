@@ -105,19 +105,26 @@
         {:else}
             <h2 class="text-accent-foreground text-base font-semibold wrap-anywhere">{selected.name}</h2>
             <p class="text-muted-foreground wrap-anywhere">{typeName}</p>
-            {#key selected.value.id}
-                <div class="mt-4 grid gap-3">
-                    {#if selected.field !== undefined}
-                        <FieldSettingsForm valueId={selected.value.id} field={selected.field} {onEdit} />
-                    {/if}
-                    <SettingsForm valueId={selected.value.id} {type} shape={selected.shape} {onEdit} />
-                    {#if !hasSettings}
-                        <p class="text-muted-foreground">No settings for this type.</p>
-                    {:else if selected.reach !== undefined}
-                        <p class="text-muted-foreground text-xs wrap-anywhere">{selected.reach}</p>
-                    {/if}
-                </div>
-            {/key}
+            {#if content.schema.isLocked}
+                {#if selected.field?.description !== undefined}
+                    <p class="mt-4 wrap-anywhere whitespace-pre-line">{selected.field.description}</p>
+                {/if}
+                <p class="text-muted-foreground mt-4">The structure is locked.</p>
+            {:else}
+                {#key selected.value.id}
+                    <div class="mt-4 grid gap-3">
+                        {#if selected.field !== undefined}
+                            <FieldSettingsForm valueId={selected.value.id} field={selected.field} {onEdit} />
+                        {/if}
+                        <SettingsForm valueId={selected.value.id} {type} shape={selected.shape} {onEdit} />
+                        {#if !hasSettings}
+                            <p class="text-muted-foreground">No settings for this type.</p>
+                        {:else if selected.reach !== undefined}
+                            <p class="text-muted-foreground text-xs wrap-anywhere">{selected.reach}</p>
+                        {/if}
+                    </div>
+                {/key}
+            {/if}
         {/if}
     </div>
 </aside>

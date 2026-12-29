@@ -106,7 +106,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] Required field, with a message while it is blank.
 - [ ] Layout.
 - [x] Message beside the field, and a list of all problems.
-- [ ] Lock structure.
+- [x] Lock structure.
 - [ ] Leave out a blank value that a template remembers.
 
 ### 7. Sidecar

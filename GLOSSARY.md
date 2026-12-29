@@ -56,6 +56,11 @@ _Avoid_: Empty, unset
 Said of a **Field** that must not be **Blank**.
 _Avoid_: Mandatory
 
+**Problem**:
+What does not fit the settings of its place, such as a number above its max. It never blocks typing or saving.
+_Avoid_: Error, violation
+_Reference_: https://code.visualstudio.com/docs/editing/editingevolved#_errors-warnings
+
 ## Structure
 
 **Field type**:

@@ -1,7 +1,7 @@
 <script lang="ts">
     import PaletteIcon from "@lucide/svelte/icons/palette";
     import ValidationMessage from "../controls/ValidationMessage.svelte";
-    import { isColorStart, isColorText } from "./color-text";
+    import { isColorStart, isColorText } from "../document/color-text";
     import ColorPicker from "./ColorPicker.svelte";
     import PickerBox from "./PickerBox.svelte";
     import TextBox from "./TextBox.svelte";
@@ -12,7 +12,7 @@
         label: string;
         /** Text as in the file. It may hold something other than a color. */
         text: string;
-        /** What is wrong with a blank text. Null when nothing is. */
+        /** What is wrong with the text. Null when nothing is. */
         problem: string | null;
         onInput: (text: string) => void;
     }
@@ -26,8 +26,8 @@
     let isTextInUse = $state(false); // or the box would change while the last line break is deleted
 
     const isColor = $derived(isColorText(text));
-    const isWrong = $derived(text !== "" && !isColor && !(isInUse && isColorStart(text)));
-    const message = $derived(isWrong ? "Not a hex or RGB colour, such as #3994bc or rgb(57, 148, 188)." : problem);
+    const isUnfinished = $derived(isInUse && text !== "" && isColorStart(text));
+    const message = $derived(isUnfinished ? null : problem);
     const messageId = $derived(message === null ? undefined : `${id}-message`);
 
     function leaveText(event: FocusEvent): void {

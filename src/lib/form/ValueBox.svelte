@@ -2,7 +2,7 @@
     import Checkbox from "../controls/Checkbox.svelte";
     import Slider from "../controls/Slider.svelte";
     import ValidationMessage from "../controls/ValidationMessage.svelte";
-    import { checkChoice, checkNumber, checkRequired } from "../document/checks";
+    import { checkRequired, checkValue } from "../document/checks";
     import type { Shape } from "../document/shape";
     import type { JsonValue, PrimitiveValue } from "../document/value";
     import ChoiceBox from "./ChoiceBox.svelte";
@@ -52,13 +52,7 @@
     let isNumberVisited = $state(false);
 
     const sliderRange = $derived(shape.isSlider ? findSliderRange(shape) : null);
-    const problem = $derived.by(() => {
-        if (isMissing) {
-            return checkRequired(undefined, shape, subject);
-        }
-        const blankProblem = checkRequired(value, shape, subject);
-        return blankProblem ?? checkNumber(value, shape, subject) ?? checkChoice(value, shape, subject);
-    });
+    const problem = $derived(isMissing ? checkRequired(undefined, shape, subject) : checkValue(value, shape, subject));
     const message = $derived(problem?.message ?? null);
     const messageId = $derived(message === null ? undefined : `${boxId}-message`);
     const placeholder = $derived(isMissing ? "Not set" : "Empty");

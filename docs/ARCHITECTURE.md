@@ -345,7 +345,9 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 - Checks run on open and after every edit.
 - A problem never changes the value by itself. The message of a number that does not fit offers the closest one that does, such as "Set to 50".
 - A problem never blocks typing or saving. Saving says how many are left.
+- `checkValue` serves both the box and the list of problems, so the two never disagree.
 - A blank field is a problem only when it is required. `false`, 0, and an empty group or list are not blank.
+- The default values of a template are not in the data, so the list leaves them out. A required field may be blank there.
 - A problem names its field by key and shows the path to it. Choosing it opens the field.
 
 ## Growth points

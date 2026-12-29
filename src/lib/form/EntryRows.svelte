@@ -8,7 +8,7 @@
     import type { Edit } from "../document/edits";
     import { addFieldToTemplate, findExtraFields, updateTemplate } from "../document/extra-fields";
     import { addMissingField } from "../document/missing-fields";
-    import { EMPTY_SHAPE } from "../document/shape";
+    import { EMPTY_SHAPE, dropFieldSettings } from "../document/shape";
     import type { Shape } from "../document/shape";
     import { makeMixedList } from "../document/shape-home";
     import { findItemTemplate } from "../document/template";
@@ -201,6 +201,12 @@
 
     function getSummary(entry: Entry, value: GroupValue | ListValue): string {
         return buildSummary(value, isList, findItemTemplate(templates, resolveEntryShape(holder, entry))?.name);
+    }
+
+    // a blank in a template is for the user to fill in later, so it is no problem there
+    function findBoxShape(entry: Entry): Shape {
+        const entryShape = resolveEntryShape(holder, entry);
+        return isDefault ? dropFieldSettings(entryShape) : entryShape;
     }
 
     function findEntryType(entry: Entry): FieldType {
@@ -716,7 +722,7 @@
         <MissingRow
             name={getLabel(entry, shownRows.toIndex(place))}
             description={findFieldSettings(holder, entry).description}
-            isRequired={findFieldSettings(holder, entry).isRequired}
+            isRequired={!isDefault && findFieldSettings(holder, entry).isRequired}
             groupId={container.id}
             onAdd={() => void addMissing(entry)}
         />
@@ -787,7 +793,7 @@
                 isMissing={isMissing(entry)}
                 isExtra={isExtraField(holder, entry)}
                 type={findEntryType(entry)}
-                shape={resolveEntryShape(holder, entry)}
+                shape={findBoxShape(entry)}
                 isSelected={selectedId === entry.value.id}
                 onEdit={isMissing(entry) ? (edit, visit) => fillMissing(entry, edit, visit) : onEdit}
                 onOpenSettings={() => void openEntrySettings(entry)}

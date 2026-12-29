@@ -86,7 +86,7 @@
     }
 </script>
 
-<div class="grid min-h-7 content-center gap-1" onfocusin={startVisit} onfocusout={endVisit}>
+<div class="grid min-h-7 grid-cols-1 content-center gap-1" onfocusin={startVisit} onfocusout={endVisit}>
     {#if isNumber}
         <div class="flex items-center gap-3">
             <NumberBox

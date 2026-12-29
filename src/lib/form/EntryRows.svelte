@@ -85,6 +85,8 @@
         onExtendTemplate: (edit: Edit, valueIds: readonly number[]) => void;
         /** Receives the id of a value, to edit its field in every copy of the template. */
         onEditCopies: (id: number) => void;
+        /** Receives the id of the value whose settings to show. */
+        onOpenSettings: (id: number) => void;
         /** Receives the key of the template to show. */
         onOpenTemplate: (key: string) => void;
         /** Receives the id of a value once its field got its name, or was removed. Several for fields that were pasted at once. */
@@ -117,6 +119,7 @@
         onEdit,
         onExtendTemplate,
         onEditCopies,
+        onOpenSettings,
         onOpenTemplate,
         onFieldsSettled,
     }: Props = $props();
@@ -179,7 +182,7 @@
             return undefined;
         }
         return buildItemTypeItems(container, shape, templates, false, (itemType) => {
-            onConvert({ value: container, shape, type: "list", itemType, onOpenSettings: () => {} });
+            onConvert({ value: container, shape, type: "list", itemType });
         });
     });
 
@@ -199,11 +202,7 @@
         return buildSummary(value, isList, findItemTemplate(templates, resolveEntryShape(holder, entry))?.name);
     }
 
-    // a cleared number stays a number while its limits are typed
     function findEntryType(entry: Entry): FieldType {
-        if (entry.value.kind === "null" && popups.settings.isOpen(entry.value.id)) {
-            return "number";
-        }
         return getFieldType(entry.value, resolveEntryShape(holder, entry));
     }
 
@@ -219,7 +218,6 @@
             type,
             itemType,
             list: listType !== undefined && isLeavingType(type) ? { id: container.id, itemType: listType } : undefined,
-            onOpenSettings: () => popups.settings.open(value.id),
         });
     }
 
@@ -266,7 +264,7 @@
     function openMissingOptions(id: number): void {
         const entry = entries[findIndex(id)];
         if (findEntryType(entry) === "choice" && resolveEntryShape(holder, entry).options === undefined) {
-            popups.settings.open(id); // nothing to choose from yet
+            onOpenSettings(id); // nothing to choose from yet
         }
     }
 
@@ -382,7 +380,7 @@
             fillMissing(entry, (document) => document);
             await tick();
         }
-        popups.settings.open(entry.value.id);
+        onOpenSettings(entry.value.id);
     }
 
     async function startItem(value: JsonValue): Promise<void> {
@@ -757,6 +755,7 @@
                         {onEdit}
                         {onExtendTemplate}
                         {onEditCopies}
+                        {onOpenSettings}
                         {onOpenTemplate}
                         {onFieldsSettled}
                         {isDefault}
@@ -839,6 +838,7 @@
     onUpdateTemplate={extendTemplate}
     onAddToTemplate={addToTemplate}
     {onEditCopies}
+    {onOpenSettings}
     onOpenTemplate={openLinkedTemplate}
     onRename={(id) => void openName(id)}
     onConvert={convert}

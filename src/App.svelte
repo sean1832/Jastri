@@ -7,6 +7,8 @@
     import { followFileDrop } from "./lib/disk/file-drop";
     import { addRecentFile, readRecentFiles, writeRecentFiles } from "./lib/disk/recent-files";
     import type { RecentFile } from "./lib/disk/recent-files";
+    import { FIRST_SIDE_PANEL_VIEW, readSidePanelView, writeSidePanelView } from "./lib/disk/side-panel";
+    import type { SidePanelView } from "./lib/disk/side-panel";
     import { FileError } from "./lib/disk/text-file";
     import { guardWindowClose } from "./lib/disk/window-close";
     import EditorScreen from "./lib/window/EditorScreen.svelte";
@@ -30,9 +32,11 @@
     let isFileOver = $state(false);
     let openErrorMessage = $state(""); // of the last file that was not opened
     let question = $state.raw<Question | null>(null);
+    let sidePanel = $state.raw<SidePanelView>(FIRST_SIDE_PANEL_VIEW);
 
     onMount(() => {
         void loadRecentFiles();
+        void loadSidePanel();
         const stopFileDrop = followFileDrop({
             onHover: (isOver) => {
                 isFileOver = isOver;
@@ -379,6 +383,11 @@
             case "redo":
                 tabs.shownFile?.redo();
                 break;
+            case "toggleSidePanel":
+                if (tabs.shownFile !== null) {
+                    void changeSidePanel({ ...sidePanel, isOpen: !sidePanel.isOpen });
+                }
+                break;
             case "olderTab":
             case "newerTab":
             case "leftTab":
@@ -395,6 +404,21 @@
     function endTabMoves(event: KeyboardEvent): void {
         if (event.key === "Control") {
             tabs.show(tabs.shownFile);
+        }
+    }
+
+    // ============ side panel ============
+
+    async function loadSidePanel(): Promise<void> {
+        sidePanel = await readSidePanelView();
+    }
+
+    async function changeSidePanel(view: SidePanelView): Promise<void> {
+        sidePanel = view;
+        try {
+            await writeSidePanelView(view);
+        } catch {
+            // the next start shows an older view, not worth a message
         }
     }
 
@@ -426,6 +450,7 @@
     <TitleBar
         shownFile={tabs.shownFile}
         {recentFiles}
+        isSidePanelOpen={sidePanel.isOpen}
         onShowStart={() => showTab(null)}
         onRun={runCommand}
         onOpen={(path) => openPaths([path])}
@@ -451,6 +476,9 @@
                     errorMessage={openErrorMessage}
                     onReload={reloadFile}
                     onReloadSidecar={(file) => file.reloadSidecar()}
+                    panelWidth={sidePanel.isOpen ? sidePanel.width : null}
+                    onOpenPanel={() => void changeSidePanel({ ...sidePanel, isOpen: true })}
+                    onResizePanel={(width) => void changeSidePanel({ ...sidePanel, width })}
                 />
             {/key}
         {/if}

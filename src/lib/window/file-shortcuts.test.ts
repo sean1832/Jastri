@@ -13,6 +13,13 @@ test("finds the command of each shortcut", () => {
     expect(findFileCommand({ ...plainPress, key: "z", ctrlKey: true }, false)).toBe("undo");
 });
 
+test("opens and closes the side panel as VS Code does", () => {
+    const altPress = { ...plainPress, key: "b", altKey: true };
+    expect(findFileCommand({ ...altPress, ctrlKey: true }, false)).toBe("toggleSidePanel");
+    expect(findFileCommand({ ...altPress, key: "\u222b", metaKey: true }, true)).toBe("toggleSidePanel");
+    expect(findFileCommand({ ...altPress, key: "{", ctrlKey: true }, false)).toBeNull(); // typed with AltGr
+});
+
 test("redoes with both common shortcuts", () => {
     expect(findFileCommand({ ...plainPress, key: "y", ctrlKey: true }, false)).toBe("redo");
     expect(findFileCommand({ ...plainPress, key: "Z", ctrlKey: true, shiftKey: true }, false)).toBe("redo");

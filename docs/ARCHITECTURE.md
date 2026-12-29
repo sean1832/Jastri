@@ -53,7 +53,7 @@ Rust reads and writes text. It never parses the JSON.
 - The window asks for the stamp when it regains focus. Version 0.1 has no file watcher.
 - Open and save dialogs come from the official Tauri dialog plugin.
 - The clipboard plugin reads text for "Paste" in the row menu, as a web page would ask the user first. Ctrl+C, Ctrl+X, and Ctrl+V use the events of the page.
-- The recent file list is a text file in the settings folder of the app. `disk/` reads and writes it with the same commands.
+- The recent file list, and the width and open state of the side panel, are text files in the settings folder of the app. `disk/` reads and writes them with the same commands.
 
 ### Encoding
 
@@ -400,7 +400,7 @@ A Colour holds text in hex or RGB form:
 
 A Choice holds one of its options, each a text:
 
-- The settings form holds the options, one per line. It opens when a field becomes a Choice, and from the list itself.
+- The side panel holds the options, one per line. It opens when a field becomes a Choice, and from the list itself.
 - A text becomes the first option when its field becomes a Choice. Inside a list, the texts of every item become options. The options go when the field takes another type.
 - A text that is none of the options is kept as it is. A message says so. A blank text is no problem.
 - An `enum` of texts without an `x-input` is a Choice too, as another tool may have written it. One that holds anything else is kept and not used.
@@ -424,7 +424,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - A box changes the document on every key. A number, date, or time box keeps the last valid value until the typed text is one.
 - One guide line marks each open level. Width lost per level stays small, and no level draws a box.
 - An open heading stays at the top while its content scrolls. It shows its parents once they are out of view.
-- Nothing that opens under a box moves the rows below it. Pickers, settings, and messages float.
+- Nothing that opens under a box moves the rows below it. Pickers and messages float.
 - A box with a problem has a red border. Its message shows while the box has the focus or the pointer is over it.
 - Every Add button opens a menu of field types. The chosen field appears in place, ready to name or fill.
 - Every menu of types lists the text types under Text. A click or Enter on Text picks Text. Hovering or the right arrow opens the text types.
@@ -458,15 +458,17 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - The up and down arrows move the selection through the rows and Add buttons on screen. Enter or Space opens or closes a group or list, and goes into the box of a primitive value.
 - On a selected row, left goes to the name and right to the content. Escape leaves either box for the row.
 - Del removes the selected row and selects the next one. It does not ask, since undo brings the row back.
-- The settings of a field open from the row menu, as a small form that floats over the page. Escape or a click elsewhere closes it.
+- The side panel shows the settings of the selected field, at the right of the form. It follows the selection and does not take the focus.
+- "Settings" in the row menu, and a Choice without options, open the panel and go to its first box. Escape goes back to the row.
+- The title bar button and Ctrl+Alt+B open and close the panel, as in VS Code. It starts closed.
+- In a narrow window the panel gives way first, so the form stays usable.
 - A setting applies as it is typed. One visit to its box is one undo step.
 - A number can be limited to integers. `5.0` is one, as in JSON Schema, and stays as written.
 - A number with both limits can show a slider beside its box. Without both, the slider hides and its setting stays.
 - One drag of the slider is one undo step. The step only affects the slider, so any number can be typed.
 - A blank step is 1, or 0.01 when the range is 1 or less. For integers it is always 1.
-- Inside a list of one type, the settings form and the types that change a setting say "Applies to every item". An item of a mixed list has its own settings.
+- Inside a list of one type, the panel and the types that change a setting say "Applies to every item". For a template the panel names it, such as "Applies to every Dish". An item of a mixed list has its own settings.
 - "Same as last" in a mixed list also copies the settings of the last item.
-- The side panel follows the selected field and never takes the focus. It shows the same settings form.
 
 ## Look
 

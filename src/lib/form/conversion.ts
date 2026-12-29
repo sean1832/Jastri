@@ -19,6 +19,4 @@ export interface Conversion {
     readonly itemType?: ItemType;
     /** List of one type that holds the value, when the new type differs from it. */
     readonly list?: TypedList;
-    /** Opens the settings form of the value. */
-    readonly onOpenSettings: () => void;
 }

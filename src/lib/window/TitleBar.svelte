@@ -1,6 +1,7 @@
 <script lang="ts">
     import CopyIcon from "@lucide/svelte/icons/copy";
     import MinusIcon from "@lucide/svelte/icons/minus";
+    import PanelRightIcon from "@lucide/svelte/icons/panel-right";
     import SquareIcon from "@lucide/svelte/icons/square";
     import XIcon from "@lucide/svelte/icons/x";
     import { onMount } from "svelte";
@@ -8,7 +9,7 @@
     import type { RecentFile } from "../disk/recent-files";
     import { openProjectPage } from "../disk/web-page";
     import { closeWindow, followMaximized, minimizeWindow, toggleMaximizedWindow } from "../disk/window-buttons";
-    import { IS_MAC } from "../controls/shortcut-key";
+    import { IS_MAC, SHORTCUT_KEY } from "../controls/shortcut-key";
     import type { FileCommand } from "./file-shortcuts";
     import type { OpenFile } from "./open-file.svelte";
     import { buildTitleBarMenus } from "./title-bar-menus";
@@ -18,6 +19,7 @@
         shownFile: OpenFile | null;
         /** Newest first. */
         recentFiles: readonly RecentFile[];
+        isSidePanelOpen: boolean;
         /** Show the start screen. */
         onShowStart: () => void;
         /** Run a command picked in a menu. */
@@ -28,7 +30,7 @@
 
     const WINDOW_BUTTON_LOOK = "grid w-11.5 place-items-center hover:bg-accent [&_svg]:size-3.5 [&_svg]:stroke-[1.5]";
 
-    let { shownFile, recentFiles, onShowStart, onRun, onOpen }: Props = $props();
+    let { shownFile, recentFiles, isSidePanelOpen, onShowStart, onRun, onOpen }: Props = $props();
 
     let isMaximized = $state(false);
 
@@ -83,6 +85,23 @@
 
     <!-- an open dialog blocks the page, moving and closing the window still work -->
     <div class="pointer-events-auto flex-1" data-tauri-drag-region></div>
+
+    {#if shownFile !== null}
+        <button
+            type="button"
+            class={[
+                "hover:bg-accent mx-1 my-0.5 grid w-7 cursor-pointer place-items-center rounded-sm [&_svg]:size-4",
+                isSidePanelOpen ? "bg-accent text-accent-foreground" : "text-muted-foreground",
+            ]}
+            title={`Side panel (${SHORTCUT_KEY}+Alt+B)`}
+            aria-label="Side panel"
+            aria-pressed={isSidePanelOpen}
+            onmousedown={keepFocus}
+            onclick={() => onRun("toggleSidePanel")}
+        >
+            <PanelRightIcon />
+        </button>
+    {/if}
 
     {#if !IS_MAC}
         <div class="pointer-events-auto flex" role="group" aria-label="Window">

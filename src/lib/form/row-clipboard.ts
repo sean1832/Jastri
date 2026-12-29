@@ -8,6 +8,10 @@ export interface OpenRows {
     readonly paste: (index: number, clip: Clip) => void;
     /** Remove the row of a value. */
     readonly remove: (id: number) => void;
+    /** Bring the row of a value on screen that is hidden in a long group or list. */
+    readonly reveal: (id: number) => void;
+    /** Id of the value in the row of a field that the group lacks. Undefined when no row shows it. */
+    readonly findMissingId: (key: string) => number | undefined;
 }
 
 /** Text to correct before it can be pasted. */

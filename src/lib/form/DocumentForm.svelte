@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onDestroy } from "svelte";
+    import { onDestroy, tick } from "svelte";
     import type { SvelteSet } from "svelte/reactivity";
     import { toast } from "svelte-sonner";
     import QuestionDialog from "../controls/QuestionDialog.svelte";
@@ -18,12 +18,14 @@
     import type { TemplateField } from "../document/copy-fields";
     import type { JastriDocument } from "../document/document";
     import type { Edit } from "../document/edits";
+    import type { FoundProblem, ProblemList } from "../document/problems";
     import { deleteTemplate, renameTemplate } from "../document/template-edits";
     import { buildTemplatePage, editTemplatePage } from "../document/template-page";
     import CopiesDialog from "./CopiesDialog.svelte";
     import { focusFirst } from "./focus";
     import Form from "./Form.svelte";
     import MatchesDialog from "./MatchesDialog.svelte";
+    import ProblemsPanel from "./ProblemsPanel.svelte";
     import SidePanel from "./SidePanel.svelte";
     import TemplateHeader from "./TemplateHeader.svelte";
     import { buildCopiesQuestion, buildUpdateMessage } from "./update-message";
@@ -50,6 +52,9 @@
         page?: HTMLElement;
         /** Receives the distance the page is scrolled down, in pixels. */
         onScroll: (scrollTop: number) => void;
+        /** Problems of the data. */
+        problemList: ProblemList;
+        isProblemsPanelOpen: boolean;
         /** Width of the side panel, in pixels. Null while it is closed. */
         panelWidth: number | null;
         onOpenPanel: () => void;
@@ -97,11 +102,14 @@
         onReadClipboard,
         page = $bindable(),
         onScroll,
+        problemList,
+        isProblemsPanelOpen,
         panelWidth,
         onOpenPanel,
         onResizePanel,
     }: Props = $props();
 
+    let form = $state<Form>();
     let question = $state.raw<Question | null>(null);
     let copiesView = $state.raw<CopiesView | null>(null);
     let updateToast = $state.raw<UpdateToast | null>(null);
@@ -115,6 +123,8 @@
     const copiesTemplate = $derived(templates.find(({ key }) => key === copiesView?.field.templateKey));
     const copiesDefault = $derived(copiesView === null ? undefined : findDefaultValue(templates, copiesView.field));
 
+    const problemHolderIds = $derived(new Set(problemList.problems.flatMap(({ containerIds }) => containerIds)));
+
     // undo may take a new field out of its template again
     $effect(() => {
         if (copiesView !== null && copiesDefault === undefined) {
@@ -126,6 +136,14 @@
     });
 
     onDestroy(dismissUpdateToast); // its button needs this form
+
+    async function goToProblem(problem: FoundProblem): Promise<void> {
+        if (templateKey !== null) {
+            onShowTemplate(null); // the problems are in the data
+            await tick();
+        }
+        await form?.goToProblem(problem);
+    }
 
     function editContent(edit: Edit, visit?: number): void {
         if (template === undefined) {
@@ -288,42 +306,55 @@
 </script>
 
 <div class="flex min-h-0 flex-1">
-    <!-- a row that is scrolled to stays clear of the header of a template. The side panel gives way in a narrow window -->
-    <main
-        bind:this={page}
-        class={["min-w-105 flex-1 overflow-auto", template !== undefined && "scroll-pt-14"]}
-        onscroll={(event) => onScroll(event.currentTarget.scrollTop)}
-    >
-        {#if template !== undefined}
-            {#key template.key}
-                <TemplateHeader
-                    {fileName}
-                    {template}
-                    otherTemplates={templates.filter((other) => other !== template)}
-                    onBack={() => onShowTemplate(null)}
-                    onRename={(name, visit) => editContent((page) => renameTemplate(page, template.key, name), visit)}
-                    onFindMatches={() => (isFindingMatches = true)}
-                    onDelete={() => onEdit((current) => deleteTemplate(current, template.key))}
-                />
-            {/key}
+    <!-- the side panel gives way in a narrow window -->
+    <div class="flex min-w-105 flex-1 flex-col">
+        <!-- a row that is scrolled to stays clear of the header of a template -->
+        <main
+            bind:this={page}
+            class={["min-h-0 flex-1 overflow-auto", template !== undefined && "scroll-pt-14"]}
+            onscroll={(event) => onScroll(event.currentTarget.scrollTop)}
+        >
+            {#if template !== undefined}
+                {#key template.key}
+                    <TemplateHeader
+                        {fileName}
+                        {template}
+                        otherTemplates={templates.filter((other) => other !== template)}
+                        onBack={() => onShowTemplate(null)}
+                        onRename={(name, visit) =>
+                            editContent((page) => renameTemplate(page, template.key, name), visit)}
+                        onFindMatches={() => (isFindingMatches = true)}
+                        onDelete={() => onEdit((current) => deleteTemplate(current, template.key))}
+                    />
+                {/key}
+            {/if}
+            <Form
+                bind:this={form}
+                root={content.root}
+                schema={content.schema}
+                indentation={document.indentation}
+                {template}
+                {openIds}
+                {selectedId}
+                {problemHolderIds}
+                {onSelect}
+                onEdit={editContent}
+                onExtendTemplate={extendTemplate}
+                onEditCopies={editCopies}
+                onOpenSettings={(id) => void openSettings(id)}
+                onOpenTemplate={onShowTemplate}
+                onFieldsSettled={settleFields}
+                {onReadClipboard}
+            />
+        </main>
+        {#if isProblemsPanelOpen}
+            <ProblemsPanel
+                {problemList}
+                onChoose={(problem) => void goToProblem(problem)}
+                onLeave={() => void focusFirst(`row-${selectedId}`, `add-${content.root.id}`)}
+            />
         {/if}
-        <Form
-            root={content.root}
-            schema={content.schema}
-            indentation={document.indentation}
-            {template}
-            {openIds}
-            {selectedId}
-            {onSelect}
-            onEdit={editContent}
-            onExtendTemplate={extendTemplate}
-            onEditCopies={editCopies}
-            onOpenSettings={(id) => void openSettings(id)}
-            onOpenTemplate={onShowTemplate}
-            onFieldsSettled={settleFields}
-            {onReadClipboard}
-        />
-    </main>
+    </div>
     {#if panelWidth !== null}
         <SidePanel {content} {template} {selectedId} width={panelWidth} onEdit={editContent} onResize={onResizePanel} />
     {/if}

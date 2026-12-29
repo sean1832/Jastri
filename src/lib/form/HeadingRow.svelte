@@ -3,6 +3,7 @@
     import type { Snippet } from "svelte";
     import DescriptionMark from "./DescriptionMark.svelte";
     import ExtraMark from "./ExtraMark.svelte";
+    import { REPEATED_NAME_MESSAGE } from "./field-name";
     import TemplateTag from "./TemplateTag.svelte";
 
     interface Props {
@@ -21,6 +22,10 @@
         isItem: boolean;
         /** Whether the template of the item does not have the field. */
         isExtra: boolean;
+        /** Whether an earlier field of the group has the same name. */
+        isRepeated: boolean;
+        /** Whether a value inside has a problem. */
+        hasInnerProblem: boolean;
         isOpen: boolean;
         isSelected: boolean;
         /** Box for the name, in place of the label. Undefined while the name is not edited. */
@@ -42,6 +47,8 @@
         onOpenTemplate,
         isItem,
         isExtra,
+        isRepeated,
+        hasInnerProblem,
         isOpen,
         isSelected,
         nameBox,
@@ -52,7 +59,17 @@
         onkeydown,
     }: Props = $props();
 
-    const headingParts = $derived([label, summary, templateName, isExtra ? "extra" : undefined].filter(Boolean));
+    const hasDot = $derived(hasInnerProblem && !isOpen); // an open one shows the problem itself
+    const headingParts = $derived(
+        [
+            label,
+            summary,
+            templateName,
+            isExtra ? "extra" : undefined,
+            isRepeated ? "repeated name" : undefined,
+            hasDot ? "problem inside" : undefined,
+        ].filter(Boolean),
+    );
 </script>
 
 <div
@@ -86,8 +103,11 @@
             <!-- same size and place as the name box -->
             <button
                 type="button"
-                class="text-accent-foreground hover:border-input pointer-events-auto -ml-2 h-7 cursor-text truncate rounded-sm border border-transparent px-1.75 font-semibold"
-                data-tooltip="Rename"
+                class={[
+                    "text-accent-foreground pointer-events-auto -ml-2 h-7 cursor-text truncate rounded-sm border px-1.75 font-semibold",
+                    isRepeated ? "border-destructive" : "hover:border-input border-transparent",
+                ]}
+                data-tooltip={isRepeated ? `${REPEATED_NAME_MESSAGE} Click to rename` : "Rename"}
                 data-tooltip-keys="F2"
                 tabindex={-1}
                 onclick={onRename}
@@ -106,5 +126,16 @@
         {/if}
         <span class="text-muted-foreground min-w-0 truncate">{summary}</span>
     </div>
+    {#if hasDot}
+        <!-- lies on top of the heading, so it passes a click on -->
+        <span
+            role="presentation"
+            class="relative grid size-6.5 shrink-0 cursor-pointer place-items-center"
+            data-tooltip="There is a problem inside"
+            onclick={onToggle}
+        >
+            <span class="bg-destructive size-1.5 rounded-full"></span>
+        </span>
+    {/if}
     {@render actions()}
 </div>

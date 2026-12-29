@@ -46,3 +46,62 @@ test("shows only some of very many new rows", () => {
     start.makeRoom(5000, 4000);
     expect(start.endCount).toBe(200);
 });
+
+/** Rows 0 to 999 of a list that shows its first 200, and the 101 rows around row 600. */
+function buildRevealed(): { rows: number[]; shown: ShownRows } {
+    const rows = Array.from({ length: 1000 }, (_, index) => index);
+    const shown = new ShownRows(() => rows.length);
+    shown.reveal(600);
+    return { rows, shown };
+}
+
+test("shows the rows around a hidden one, with a gap on each side", () => {
+    const { rows, shown } = buildRevealed();
+    const shownRows = shown.findShown(rows);
+    expect([shownRows.length, shownRows[200], shownRows[300]]).toEqual([301, 550, 650]);
+    expect([shown.toIndex(199), shown.toIndex(200), shown.toIndex(300)]).toEqual([199, 550, 650]);
+    expect([shown.findGap(199), shown.findGap(200), shown.findGap(301)]).toEqual([
+        null,
+        { start: 200, end: 550 },
+        { start: 651, end: 1000 },
+    ]);
+});
+
+test("changes nothing for a row that shows, and joins rows that meet", () => {
+    const { rows, shown } = buildRevealed();
+    shown.reveal(640);
+    expect(shown.hiddenCount).toBe(699);
+    shown.reveal(230);
+    expect(shown.findShown(rows).length).toBe(281);
+    expect(shown.findGap(281)).toEqual({ start: 281, end: 1000 });
+    shown.showMore({ start: 281, end: 1000 });
+    expect(shown.findShown(rows).length).toBe(481);
+});
+
+test("shows more after the start, or after the rows around a hidden one", () => {
+    const after = buildRevealed();
+    after.shown.showMore({ start: 651, end: 1000 });
+    expect(after.shown.findShown(after.rows).at(-1)).toBe(850);
+    const before = buildRevealed();
+    before.shown.showMore({ start: 200, end: 550 });
+    expect(before.shown.findGap(400)).toEqual({ start: 400, end: 550 });
+    before.shown.showMore({ start: 400, end: 550 });
+    expect(before.shown.findGap(400)).toBeNull();
+    expect(before.shown.hiddenCount).toBe(349);
+});
+
+test("keeps the rows around a hidden one when rows are added or moved", () => {
+    const { rows, shown } = buildRevealed();
+    expect(insert(rows, shown, 0)[201]).toBe(550);
+    expect(insert(rows, shown, 652).slice(-2)).toEqual([650, -1]);
+    shown.follow(551, 550);
+    expect(shown.toIndex(201)).toBe(550);
+    shown.follow(600, 3);
+    expect(shown.toIndex(201)).toBe(550);
+});
+
+test("shows every row of a short list, and no gap", () => {
+    const shown = new ShownRows(() => 3);
+    expect([shown.hiddenCount, shown.findGap(0), shown.findGap(3)]).toEqual([0, null, null]);
+    expect(new ShownRows(() => 0).findGap(0)).toBeNull();
+});

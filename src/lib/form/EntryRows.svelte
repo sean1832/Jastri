@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onMount, tick } from "svelte";
     import type { SvelteSet } from "svelte/reactivity";
+    import { findRepeatedIds } from "../document/checks";
     import { applyClipSettings, splitClip } from "../document/clip";
     import type { Clip } from "../document/clip";
     import type { JastriDocument } from "../document/document";
@@ -8,7 +9,7 @@
     import type { Edit } from "../document/edits";
     import { addFieldToTemplate, findExtraFields, updateTemplate } from "../document/extra-fields";
     import { addMissingField } from "../document/missing-fields";
-    import { EMPTY_SHAPE } from "../document/shape";
+    import { EMPTY_SHAPE, dropFieldSettings } from "../document/shape";
     import type { Shape } from "../document/shape";
     import { makeMixedList } from "../document/shape-home";
     import { findItemTemplate } from "../document/template";
@@ -49,6 +50,7 @@
     import RowButtons from "./RowButtons.svelte";
     import RowPopups from "./RowPopups.svelte";
     import { ShownRows } from "./shown-rows.svelte";
+    import type { RowRange } from "./shown-rows.svelte";
     import { buildItemTypeItems } from "./type-items";
     import ValueRow from "./ValueRow.svelte";
     import { buildVisit } from "./visit";
@@ -76,6 +78,8 @@
         openIds: SvelteSet<number>;
         /** Id of the value in the selected row. Null when no row is selected. */
         selectedId: number | null;
+        /** Ids of the groups and lists with a problem inside. */
+        problemHolderIds: ReadonlySet<number>;
         /** Cut, copy, and paste for the rows. */
         clipboard: RowClipboard;
         onSelect: (id: number) => void;
@@ -114,6 +118,7 @@
         itemShapes,
         openIds,
         selectedId,
+        problemHolderIds,
         clipboard,
         onSelect,
         onConvert,
@@ -149,6 +154,8 @@
     });
     const entries: readonly Entry[] = $derived(container.kind === "group" ? container.fields : container.items);
 
+    const repeatedIds = $derived(findRepeatedIds(container));
+
     const missingDrafts = new WeakMap<Field, Field>();
     // a very long group shows the fields it lacks together with its last rows
     const groupRows = $derived.by(() => {
@@ -167,6 +174,11 @@
         clipboard.openRows.set(id, {
             paste: (index, clip) => void paste(index, clip),
             remove: (valueId) => void remove(findIndex(valueId)),
+            reveal: (valueId) => shownRows.reveal(findIndex(valueId)),
+            findMissingId: (key) => {
+                const row = groupRows?.entries.find((entry) => "key" in entry && entry.key === key && isMissing(entry));
+                return row?.value.id;
+            },
         });
         return () => clipboard.openRows.delete(id);
     });
@@ -201,6 +213,12 @@
 
     function getSummary(entry: Entry, value: GroupValue | ListValue): string {
         return buildSummary(value, isList, findItemTemplate(templates, resolveEntryShape(holder, entry))?.name);
+    }
+
+    // a blank in a template is for the user to fill in later, so it is no problem there
+    function findBoxShape(entry: Entry): Shape {
+        const entryShape = resolveEntryShape(holder, entry);
+        return isDefault ? dropFieldSettings(entryShape) : entryShape;
     }
 
     function findEntryType(entry: Entry): FieldType {
@@ -666,15 +684,17 @@
     <div class="w-13"></div>
 {/snippet}
 
-{#snippet showMore()}
-    <button
-        type="button"
-        class="text-link hover:bg-accent -mx-3.5 h-8 cursor-pointer rounded-sm px-3.5"
-        data-stop
-        onclick={() => shownRows.showMore()}
-    >
-        Show more ({shownRows.hiddenCount} left)
-    </button>
+{#snippet showMore(gap: RowRange | null)}
+    {#if gap !== null}
+        <button
+            type="button"
+            class="text-link hover:bg-accent -mx-3.5 h-8 cursor-pointer rounded-sm px-3.5"
+            data-stop
+            onclick={() => shownRows.showMore(gap)}
+        >
+            Show more ({gap.end - gap.start} left)
+        </button>
+    {/if}
 {/snippet}
 
 {#each rows as entry, place (entry.value.id)}
@@ -683,6 +703,7 @@
             <NameBox
                 field={entry}
                 group={container}
+                isRepeated={repeatedIds.has(entry.value.id)}
                 {onEdit}
                 addVisit={newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
                 onDone={() => void leaveName(entry.value.id)}
@@ -708,15 +729,14 @@
         />
     {/snippet}
 
-    {#if shownRows.hiddenCount > 0 && place === shownRows.startCount}
-        {@render showMore()}
-    {/if}
+    {@render showMore(shownRows.findGap(place))}
 
     {#if isMissing(entry) && isOffered(entry.value)}
         <MissingRow
+            valueId={entry.value.id}
             name={getLabel(entry, shownRows.toIndex(place))}
             description={findFieldSettings(holder, entry).description}
-            isRequired={findFieldSettings(holder, entry).isRequired}
+            isRequired={!isDefault && findFieldSettings(holder, entry).isRequired}
             groupId={container.id}
             onAdd={() => void addMissing(entry)}
         />
@@ -731,6 +751,8 @@
                 onOpenTemplate={() => openLinkedTemplate(entry)}
                 isItem={isList}
                 isExtra={isExtraField(holder, entry)}
+                isRepeated={repeatedIds.has(entry.value.id)}
+                hasInnerProblem={problemHolderIds.has(entry.value.id)}
                 isOpen={openIds.has(entry.value.id)}
                 isSelected={selectedId === entry.value.id}
                 nameBox={namingId === entry.value.id ? nameBox : undefined}
@@ -753,6 +775,7 @@
                         {itemShapes}
                         {openIds}
                         {selectedId}
+                        {problemHolderIds}
                         {clipboard}
                         {onSelect}
                         {onConvert}
@@ -787,7 +810,7 @@
                 isMissing={isMissing(entry)}
                 isExtra={isExtraField(holder, entry)}
                 type={findEntryType(entry)}
-                shape={resolveEntryShape(holder, entry)}
+                shape={findBoxShape(entry)}
                 isSelected={selectedId === entry.value.id}
                 onEdit={isMissing(entry) ? (edit, visit) => fillMissing(entry, edit, visit) : onEdit}
                 onOpenSettings={() => void openEntrySettings(entry)}
@@ -799,9 +822,7 @@
     {/if}
 {/each}
 
-{#if shownRows.hiddenCount > 0 && shownRows.endCount === 0}
-    {@render showMore()}
-{/if}
+{@render showMore(shownRows.findGap(rows.length))}
 
 {#if isDefault && isList}
     {#if entries.length === 0}

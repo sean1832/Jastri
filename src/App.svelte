@@ -12,6 +12,7 @@
     import type { SidePanelView } from "./lib/disk/side-panel";
     import { FileError } from "./lib/disk/text-file";
     import { guardWindowClose } from "./lib/disk/window-close";
+    import { focusFirst } from "./lib/form/focus";
     import EditorScreen from "./lib/window/EditorScreen.svelte";
     import { buildOpenErrorMessage, buildSaveErrorMessage, buildSidecarErrorMessage } from "./lib/window/file-errors";
     import { findFileCommand } from "./lib/window/file-shortcuts";
@@ -34,6 +35,7 @@
     let openErrorMessage = $state(""); // of the last file that was not opened
     let question = $state.raw<Question | null>(null);
     let sidePanel = $state.raw<SidePanelView>(FIRST_SIDE_PANEL_VIEW);
+    let isProblemsPanelOpen = $state(false);
 
     onMount(() => {
         void loadRecentFiles();
@@ -389,6 +391,11 @@
                     void changeSidePanel({ ...sidePanel, isOpen: !sidePanel.isOpen });
                 }
                 break;
+            case "toggleProblemsPanel":
+                if (tabs.shownFile !== null) {
+                    void toggleProblemsPanel(tabs.shownFile);
+                }
+                break;
             case "olderTab":
             case "newerTab":
             case "leftTab":
@@ -423,6 +430,21 @@
         }
     }
 
+    // ============ problems panel ============
+
+    // the first line takes the focus, as in VS Code
+    async function toggleProblemsPanel({ selectedId }: OpenFile): Promise<void> {
+        const isFocused = document.activeElement?.closest("#problems") != null;
+        isProblemsPanelOpen = !isProblemsPanelOpen;
+        if (isProblemsPanelOpen) {
+            await focusFirst("problem-0", "problems");
+            return;
+        }
+        if (isFocused) {
+            await focusFirst(`row-${selectedId}`);
+        }
+    }
+
     // ============ recent files ============
 
     async function rememberPath(path: string): Promise<void> {
@@ -452,6 +474,7 @@
         shownFile={tabs.shownFile}
         {recentFiles}
         isSidePanelOpen={sidePanel.isOpen}
+        {isProblemsPanelOpen}
         onShowStart={() => showTab(null)}
         onRun={runCommand}
         onOpen={(path) => openPaths([path])}
@@ -477,6 +500,7 @@
                     errorMessage={openErrorMessage}
                     onReload={reloadFile}
                     onReloadSidecar={(file) => file.reloadSidecar()}
+                    {isProblemsPanelOpen}
                     panelWidth={sidePanel.isOpen ? sidePanel.width : null}
                     onOpenPanel={() => void changeSidePanel({ ...sidePanel, isOpen: true })}
                     onResizePanel={(width) => void changeSidePanel({ ...sidePanel, width })}

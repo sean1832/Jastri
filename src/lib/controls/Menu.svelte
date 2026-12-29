@@ -2,10 +2,11 @@
     import { DropdownMenu } from "bits-ui";
     import MenuEntries, { MENU_LIST_CLASS } from "./MenuEntries.svelte";
     import type { MenuGroups } from "./MenuEntries.svelte";
+    import type { MenuPoint } from "./menu-point";
 
     interface Props {
-        /** Button the menu hangs from. The menu is open while there is one. */
-        anchor: HTMLElement | null;
+        /** Button the menu hangs from, or the place of a right-click. The menu is open while there is one. */
+        anchor: HTMLElement | MenuPoint | null;
         groups: MenuGroups;
         onClose: () => void;
     }
@@ -26,7 +27,7 @@
 
     // a press on the button closes the menu through its own click
     function keepForAnchor(event: PointerEvent): void {
-        if (event.target instanceof Node && anchor?.contains(event.target)) {
+        if (event.target instanceof Node && anchor instanceof Node && anchor.contains(event.target)) {
             event.preventDefault();
         }
     }

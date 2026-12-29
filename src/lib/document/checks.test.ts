@@ -1,5 +1,13 @@
 import { expect, test } from "vitest";
-import { checkChoice, checkItemKind, checkNumber, checkRequired } from "./checks";
+import {
+    checkChoice,
+    checkColor,
+    checkDateTime,
+    checkItemKind,
+    checkNumber,
+    checkRequired,
+    checkValue,
+} from "./checks";
 import { readJson } from "./json";
 import type { Shape } from "./shape";
 import type { Template } from "./template";
@@ -67,4 +75,35 @@ test.each(['""', "null", undefined])("finds that a required field is blank with 
 
 test.each(["0", "false", '" "', "{}", "[]"])("finds that a required field is filled in with %s", (text) => {
     expect(checkRequired(readJson(text).root, { isRequired: true }, "price")).toBeNull();
+});
+
+test("finds a text that is no date and no time", () => {
+    const when: Shape = { textType: "dateTime" };
+    const message = "when must be a date or time, such as 2026-12-28 or 14:30:00.";
+    expect(checkDateTime(readJson('"2026-02-30"').root, when, "when")).toEqual({ message });
+    expect(checkDateTime(readJson('"2026-02-30"').root, {}, "when")).toBeNull();
+});
+
+test.each(['"2026-12-28"', '"14:30:00"', '"2026-12-28T14:30:00Z"', '""', "null"])(
+    "takes %s as a date or time",
+    (text) => {
+        expect(checkDateTime(readJson(text).root, { textType: "dateTime" }, "when")).toBeNull();
+    },
+);
+
+test("finds a text that is no color", () => {
+    const message = "tint must be a hex or RGB colour, such as #3994bc or rgb(57, 148, 188).";
+    expect(checkColor(readJson('"red"').root, { textType: "color" }, "tint")).toEqual({ message });
+    expect(checkColor(readJson('"red"').root, {}, "tint")).toBeNull();
+});
+
+test.each(['"#39c"', '"rgb(57 148 188)"', '""', "null"])("takes %s as a color", (text) => {
+    expect(checkColor(readJson(text).root, { textType: "color" }, "tint")).toBeNull();
+});
+
+test("gives one problem for a value, the blank first", () => {
+    const tint: Shape = { textType: "color", isRequired: true };
+    expect(checkValue(readJson('""').root, tint, "tint")?.message).toBe("tint must be filled in.");
+    expect(checkValue(readJson('"red"').root, tint, "tint")?.message).toMatch("must be a hex");
+    expect(checkValue(readJson('"#fff"').root, tint, "tint")).toBeNull();
 });

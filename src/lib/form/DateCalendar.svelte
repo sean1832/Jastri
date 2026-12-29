@@ -7,7 +7,7 @@
     import Button from "../controls/Button.svelte";
     import Select from "../controls/Select.svelte";
     import type { SelectItem } from "../controls/Select.svelte";
-    import { isDateText } from "./date-time-text";
+    import { isDateText } from "../document/date-time-text";
 
     interface Props {
         /** Name of the calendar, for screen readers. */

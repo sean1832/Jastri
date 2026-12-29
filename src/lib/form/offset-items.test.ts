@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { findComputerOffset } from "./date-time-text";
+import { findComputerOffset } from "../document/date-time-text";
 import { buildOffsetItems, fromOffsetValue, toOffsetValue } from "./offset-items";
 
 const DATE = "2026-12-28";

@@ -5,7 +5,7 @@
     import { renameField } from "../document/edits";
     import type { Edit } from "../document/edits";
     import type { Field, GroupValue } from "../document/value";
-    import { findNameProblem } from "./field-name";
+    import { findNameProblem, REPEATED_NAME_MESSAGE } from "./field-name";
     import { buildVisit } from "./visit";
 
     interface Props {
@@ -13,6 +13,8 @@
         field: Field;
         /** Group that holds the field. */
         group: GroupValue;
+        /** Whether an earlier field of the group has the same name. */
+        isRepeated: boolean;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
         /** Visit that added the field. Naming it is then part of the same undo step. */
@@ -31,7 +33,7 @@
         readonly problem: string | null;
     }
 
-    let { field, group, onEdit, addVisit, onDone, onCancel, onLeave }: Props = $props();
+    let { field, group, isRepeated, onEdit, addVisit, onDone, onCancel, onLeave }: Props = $props();
 
     let visit = 0;
     let start: Field | null = null; // as it was when the visit started
@@ -40,7 +42,8 @@
     // an undo changes the key, the typed text is then out of date
     const currentDraft = $derived(draft !== null && draft.key === field.key ? draft : null);
     const shownName = $derived(currentDraft?.typed ?? field.key);
-    const problem = $derived(currentDraft?.problem ?? null);
+    const typedProblem = $derived(currentDraft?.problem ?? null); // not in the document
+    const problem = $derived(typedProblem ?? (isRepeated ? REPEATED_NAME_MESSAGE : null));
     const boxId = $derived(`name-${field.value.id}`);
 
     onDestroy(() => onLeave?.()); // an undo can remove the field while its name is open
@@ -57,7 +60,7 @@
         if (document.activeElement === event.currentTarget) {
             return; // only the window lost the focus
         }
-        if (problem !== null) {
+        if (typedProblem !== null) {
             restore(); // not the half of a name that was typed before the problem
         }
         draft = null;
@@ -92,8 +95,8 @@
 
     function runKey(event: KeyboardEvent): void {
         const isUndo = (event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "z";
-        if (isUndo && problem !== null) {
-            // the problem is not in the document, the undo of the app would change something else too
+        if (isUndo && typedProblem !== null) {
+            // the typed name is not in the document, the undo of the app would change something else too
             event.preventDefault();
             event.stopPropagation();
             restore();
@@ -108,7 +111,7 @@
             onCancel();
             return;
         }
-        if (problem === null) {
+        if (typedProblem === null) {
             onDone();
         }
     }

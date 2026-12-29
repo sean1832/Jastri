@@ -20,6 +20,13 @@ test("opens and closes the side panel as VS Code does", () => {
     expect(findFileCommand({ ...altPress, key: "{", ctrlKey: true }, false)).toBeNull(); // typed with AltGr
 });
 
+test("opens and closes the problems panel as VS Code does", () => {
+    const shiftPress = { ...plainPress, key: "M", shiftKey: true };
+    expect(findFileCommand({ ...shiftPress, ctrlKey: true }, false)).toBe("toggleProblemsPanel");
+    expect(findFileCommand({ ...shiftPress, metaKey: true }, true)).toBe("toggleProblemsPanel");
+    expect(findFileCommand({ ...plainPress, key: "m", ctrlKey: true }, false)).toBeNull();
+});
+
 test("redoes with both common shortcuts", () => {
     expect(findFileCommand({ ...plainPress, key: "y", ctrlKey: true }, false)).toBe("redo");
     expect(findFileCommand({ ...plainPress, key: "Z", ctrlKey: true, shiftKey: true }, false)).toBe("redo");

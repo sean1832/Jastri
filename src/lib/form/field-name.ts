@@ -1,5 +1,8 @@
 import type { Field, GroupValue } from "../document/value";
 
+/** Message for a name that another field of the group has. */
+export const REPEATED_NAME_MESSAGE = "Name must be unique in its group.";
+
 /**
  * Reason a field cannot have a name.
  *
@@ -13,7 +16,7 @@ export function findNameProblem(name: string, field: Field, group: GroupValue): 
         return "Name must have a value.";
     }
     const isTaken = group.fields.some((other) => other.key === name && other.value.id !== field.value.id);
-    return isTaken ? "Name must be unique in its group." : null;
+    return isTaken ? REPEATED_NAME_MESSAGE : null;
 }
 
 /**

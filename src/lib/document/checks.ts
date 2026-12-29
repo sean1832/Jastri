@@ -1,8 +1,10 @@
+import { isColorText } from "./color-text";
+import { splitDateTime } from "./date-time-text";
 import { fitsItemKind } from "./item-kind";
 import type { FieldSettings, ItemKind, Settings, Shape } from "./shape";
 import { findItemTemplate } from "./template";
 import type { Template } from "./template";
-import type { JsonValue } from "./value";
+import type { GroupValue, JsonValue, ListValue } from "./value";
 
 /** What is wrong with a value. */
 export interface Problem {
@@ -14,6 +16,24 @@ export interface Problem {
 
 /** Smallest and largest number that a place takes, as text. Undefined for no limit. */
 export type Limits = Pick<Settings, "minimum" | "maximum">;
+
+/**
+ * Problem of a value with the settings of its place.
+ *
+ * @param value - Value to check.
+ * @param shape - Settings of its place.
+ * @param label - Name of the value, for the message.
+ * @returns First problem, null without one.
+ */
+export function checkValue(value: JsonValue, shape: Shape, label: string): Problem | null {
+    return (
+        checkRequired(value, shape, label) ??
+        checkNumber(value, shape, label) ??
+        checkChoice(value, shape, label) ??
+        checkDateTime(value, shape, label) ??
+        checkColor(value, shape, label)
+    );
+}
 
 /**
  * Problem of a required field that is blank.
@@ -31,6 +51,24 @@ export function checkRequired(
 ): Problem | null {
     const isBlank = value === undefined || value.kind === "null" || (value.kind === "text" && value.text === "");
     return isRequired && isBlank ? { message: `${label} must be filled in.` } : null;
+}
+
+/**
+ * Fields whose key an earlier field of the group has. JSON allows them, but most programs read only one of the values.
+ *
+ * @param container - Group to check.
+ * @returns Ids of the values in those fields. Empty for a list.
+ */
+export function findRepeatedIds(container: GroupValue | ListValue): ReadonlySet<number> {
+    const repeatedIds = new Set<number>();
+    const keys = new Set<string>();
+    for (const { key, value } of container.kind === "group" ? container.fields : []) {
+        if (keys.has(key)) {
+            repeatedIds.add(value.id);
+        }
+        keys.add(key);
+    }
+    return repeatedIds;
 }
 
 /**
@@ -85,6 +123,36 @@ export function checkChoice(value: JsonValue, shape: Shape, label: string): Prob
         return null;
     }
     return { message: `${label} must be one of its options.` };
+}
+
+/**
+ * Problem of a date and time field whose text is something else.
+ *
+ * @param value - Value to check.
+ * @param shape - Settings of its place.
+ * @param label - Name of the value, for the message.
+ * @returns Problem, null for a date, a time, both, a blank text, and for any other value.
+ */
+export function checkDateTime(value: JsonValue, shape: Shape, label: string): Problem | null {
+    if (value.kind !== "text" || shape.textType !== "dateTime" || splitDateTime(value.text) !== null) {
+        return null;
+    }
+    return { message: `${label} must be a date or time, such as 2026-12-28 or 14:30:00.` };
+}
+
+/**
+ * Problem of a color field whose text is something else.
+ *
+ * @param value - Value to check.
+ * @param shape - Settings of its place.
+ * @param label - Name of the value, for the message.
+ * @returns Problem, null for a color, a blank text, and for any other value.
+ */
+export function checkColor(value: JsonValue, shape: Shape, label: string): Problem | null {
+    if (value.kind !== "text" || shape.textType !== "color" || value.text === "" || isColorText(value.text)) {
+        return null;
+    }
+    return { message: `${label} must be a hex or RGB colour, such as #3994bc or rgb(57, 148, 188).` };
 }
 
 const ITEM_KIND_NAMES: Readonly<Record<ItemKind, string>> = {

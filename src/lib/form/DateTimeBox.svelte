@@ -4,8 +4,8 @@
     import Button from "../controls/Button.svelte";
     import Select from "../controls/Select.svelte";
     import ValidationMessage from "../controls/ValidationMessage.svelte";
-    import { changeParts, completeDate, completeTime, joinDateTime, splitDateTime } from "./date-time-text";
-    import { isDateStart, isTimeStart } from "./date-time-text";
+    import { changeParts, completeDate, completeTime, joinDateTime, splitDateTime } from "../document/date-time-text";
+    import { isDateStart, isTimeStart } from "../document/date-time-text";
     import DateCalendar from "./DateCalendar.svelte";
     import DateTimePartBox from "./DateTimePartBox.svelte";
     import { buildOffsetItems, fromOffsetValue, toOffsetValue } from "./offset-items";
@@ -19,7 +19,7 @@
         label: string;
         /** Text as in the file. It may hold something other than a date and time. */
         text: string;
-        /** What is wrong with a blank text. Null when nothing is. */
+        /** What is wrong with the text. Null when nothing is. */
         problem: string | null;
         onInput: (text: string) => void;
     }
@@ -135,12 +135,9 @@
 {/snippet}
 
 {#if parts === null || isTextInUse}
-    <ValidationMessage
-        id={`${id}-message`}
-        text={parts === null ? "Not a date or time. A date looks like 2026-12-28, a time like 14:30:00." : null}
-    >
+    <ValidationMessage id={`${id}-message`} text={problem}>
         <div role="presentation" onfocusin={() => (isTextInUse = true)} onfocusout={leaveText}>
-            <TextBox {id} {text} messageId={parts === null ? `${id}-message` : undefined} {onInput} />
+            <TextBox {id} {text} messageId={problem === null ? undefined : `${id}-message`} {onInput} />
         </div>
     </ValidationMessage>
 {:else}

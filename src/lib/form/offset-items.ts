@@ -1,6 +1,6 @@
 import type { SelectItem } from "../controls/Select.svelte";
-import { findComputerOffset } from "./date-time-text";
-import type { DateTimeParts } from "./date-time-text";
+import { findComputerOffset } from "../document/date-time-text";
+import type { DateTimeParts } from "../document/date-time-text";
 
 const NO_OFFSET = "none"; // the list takes an empty value for nothing picked
 

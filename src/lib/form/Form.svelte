@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { tick } from "svelte";
     import type { SvelteSet } from "svelte/reactivity";
     import { toast } from "svelte-sonner";
     import Menu from "../controls/Menu.svelte";
@@ -8,6 +9,7 @@
     import { findItems, findParent, findValue, retypeValue } from "../document/edits";
     import type { Edit } from "../document/edits";
     import { JsonError } from "../document/json";
+    import type { FoundProblem } from "../document/problems";
     import type { Schema } from "../document/schema";
     import { makeMixedList } from "../document/shape-home";
     import type { Template } from "../document/template";
@@ -49,6 +51,8 @@
         openIds: SvelteSet<number>;
         /** Id of the value in the selected row. Null when no row is selected. */
         selectedId: number | null;
+        /** Ids of the groups and lists with a problem inside. */
+        problemHolderIds: ReadonlySet<number>;
         /** Receives null when the focus goes to an Add button, which is not a row. */
         onSelect: (id: number | null) => void;
         /** Edits with the same visit are one undo step. */
@@ -76,7 +80,7 @@
         readonly onChange: () => void;
     }
 
-    const OWN_KEYS = "[role=menu], [role=dialog], [role=alertdialog], aside"; // these keep their keys and clipboard
+    const OWN_KEYS = "[role=menu], [role=dialog], [role=alertdialog], aside, #problems"; // these keep their keys and clipboard
     const ROW_KEYS = ["Enter", " ", "ArrowLeft", "ArrowRight", "Delete"];
 
     let {
@@ -86,6 +90,7 @@
         template,
         openIds,
         selectedId,
+        problemHolderIds,
         onSelect,
         onEdit,
         onExtendTemplate,
@@ -111,6 +116,30 @@
         onPaste: (id) => void pasteFromMenu(id),
         onAskForJson: (request) => (pasteRequest = request),
     };
+
+    /**
+     * Open the groups and lists around a problem, and focus the box or row that has it.
+     *
+     * @param problem - Problem to go to. Without a row for a missing field, its group gets the focus.
+     */
+    export async function goToProblem(problem: FoundProblem): Promise<void> {
+        const { containerIds, valueId, isKeyProblem, missingKey } = problem;
+        for (const [index, containerId] of containerIds.entries()) {
+            if (containerId !== root.id) {
+                openIds.add(containerId); // the root is always open
+            }
+            await tick(); // its rows are on screen now
+            const innerId = containerIds.at(index + 1) ?? valueId;
+            if (innerId !== undefined) {
+                clipboard.openRows.get(containerId)?.reveal(innerId);
+            }
+        }
+        const groupId = containerIds.at(-1) ?? root.id;
+        const missingId = missingKey && clipboard.openRows.get(groupId)?.findMissingId(missingKey);
+        const id = valueId ?? missingId ?? groupId;
+        const nameIds = isKeyProblem ? [`name-${id}`] : [];
+        await focusFirst(...nameIds, `value-${id}`, `heading-${id}`, `row-${id}`, `add-${id}`);
+    }
 
     // asks first when the change loses data, or could be meant for the whole list
     function convert(conversion: Conversion): void {
@@ -416,6 +445,7 @@
                 {itemShapes}
                 {openIds}
                 {selectedId}
+                {problemHolderIds}
                 {clipboard}
                 {onSelect}
                 onConvert={convert}

@@ -1,0 +1,100 @@
+import { checkItemKind, checkRequired, checkValue, findRepeatedIds } from "./checks";
+import type { Problem } from "./checks";
+import { buildEntryHomes, findContentHome, readHomeShape } from "./shape-home";
+import type { Content, ShapeHome } from "./shape-home";
+import type { JsonValue } from "./value";
+
+/** A problem and where it is. */
+export interface FoundProblem {
+    /** One sentence for the user. */
+    readonly message: string;
+    /** Id of the value. Undefined for a field that its group lacks. */
+    readonly valueId?: number;
+    /** Whether the key of the field is wrong, not its value. */
+    readonly isKeyProblem?: boolean;
+    /** Key of the field that the group lacks. Undefined for a value in the file. */
+    readonly missingKey?: string;
+    /** Ids of the groups and lists around it, the root first. Empty for the root itself. */
+    readonly containerIds: readonly number[];
+}
+
+/** The problems of a document, with the document that they were found in. */
+export interface ProblemList {
+    readonly content: Content;
+    /** In file order. */
+    readonly problems: readonly FoundProblem[];
+}
+
+/**
+ * Every problem of a document.
+ *
+ * @param content - Values and settings.
+ * @returns Problems in file order. The fields that a group lacks come after those it has.
+ */
+export function findProblems(content: Content): FoundProblem[] {
+    const { root, schema } = content;
+    const problems: FoundProblem[] = [];
+    addFound(problems, checkValue(root, schema.rootShape, "Value"), { valueId: root.id, containerIds: [] });
+    addProblems(content, root, { place: [], base: root }, [], problems);
+    return problems;
+}
+
+function addProblems(
+    content: Content,
+    container: JsonValue,
+    home: ShapeHome,
+    outerIds: readonly number[],
+    problems: FoundProblem[],
+): void {
+    if (container.kind !== "group" && container.kind !== "list") {
+        return;
+    }
+    const { schema } = content;
+    const contentHome = findContentHome(schema, home, container);
+    const containerShape = readHomeShape(schema, contentHome);
+    const findHome = buildEntryHomes(schema, contentHome, container);
+    const containerIds = [...outerIds, container.id];
+
+    if (container.kind === "list") {
+        for (const item of container.items) {
+            const { value } = item;
+            const label = "Item"; // its path has the number
+            const itemHome = findHome(item);
+            const problem =
+                checkItemKind(value, containerShape, schema.templates, label) ??
+                checkValue(value, readHomeShape(schema, itemHome), label);
+            addFound(problems, problem, { valueId: value.id, containerIds });
+            addProblems(content, value, itemHome, containerIds, problems);
+        }
+        return;
+    }
+
+    const repeatedIds = findRepeatedIds(container);
+    const keys = new Set<string>();
+    for (const field of container.fields) {
+        const { key, value } = field;
+        const label = buildKeyLabel(key);
+        const repeat = repeatedIds.has(value.id) ? { message: `${label} must be unique in its group.` } : null;
+        addFound(problems, repeat, { valueId: value.id, isKeyProblem: true, containerIds });
+        keys.add(key);
+        const fieldHome = findHome(field);
+        const problem = checkValue(value, readHomeShape(schema, fieldHome), label);
+        addFound(problems, problem, { valueId: value.id, containerIds });
+        addProblems(content, value, fieldHome, containerIds, problems);
+    }
+    for (const [key, shape] of containerShape.fields ?? []) {
+        const problem = keys.has(key) ? null : checkRequired(undefined, shape, buildKeyLabel(key));
+        addFound(problems, problem, { missingKey: key, containerIds });
+    }
+}
+
+function addFound(problems: FoundProblem[], problem: Problem | null, place: Omit<FoundProblem, "message">): void {
+    if (problem !== null) {
+        problems.push({ message: problem.message, ...place });
+    }
+}
+
+// JSON allows an empty key
+function buildKeyLabel(key: string): string {
+    return key === "" ? '""' : key;
+}

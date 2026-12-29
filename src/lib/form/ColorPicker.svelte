@@ -7,8 +7,8 @@
 <script lang="ts">
     import { untrack } from "svelte";
     import Select from "../controls/Select.svelte";
-    import { findColorNotation, fromChannels, readColor, toChannels, writeColor } from "./color-text";
-    import type { Channels, Color } from "./color-text";
+    import { findColorNotation, fromChannels, readColor, toChannels, writeColor } from "../document/color-text";
+    import type { Channels, Color } from "../document/color-text";
     import ColorNumberBox from "./ColorNumberBox.svelte";
 
     interface Props {

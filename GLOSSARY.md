@@ -56,6 +56,11 @@ _Avoid_: Empty, unset
 Said of a **Field** that must not be **Blank**.
 _Avoid_: Mandatory
 
+**Problem**:
+What does not fit the settings of its place, such as a number above its max. It never blocks typing or saving.
+_Avoid_: Error, violation
+_Reference_: https://code.visualstudio.com/docs/editing/editingevolved#_errors-warnings
+
 ## Structure
 
 **Field type**:
@@ -127,6 +132,11 @@ _Reference_: https://www.w3.org/WAI/ARIA/apg/patterns/menubar/
 The top row of the window. It moves the window and holds the **Menu bar** and the buttons that minimise, maximise, and close it.
 _Avoid_: Header, caption
 _Reference_: https://learn.microsoft.com/en-us/windows/apps/design/basics/titlebar-design
+
+**Problems panel**:
+Every **Problem** of the file, below the form.
+_Avoid_: Error list, status bar
+_Reference_: https://code.visualstudio.com/docs/editing/editingevolved#_errors-warnings
 
 **Side panel**:
 The settings of the selected **Field** or **Item**, at the right of the window. It follows the selection.

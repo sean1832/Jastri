@@ -455,7 +455,8 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - The heading of a list names its template. Every group or list that follows one shows its name in a tag. The tooltip of its type icon names its item type.
 - A list whose template holds only primitive values shows as a table.
 - A long list scrolls in its own area, with its Add button below.
-- Only the first part of a very long list is drawn, until the user asks for more.
+- Only the first part of a very long list is drawn, until the user asks for more. Going to a hidden row draws about 100 rows around it, with a "Show more" button in each gap.
+- Going to a problem opens the groups and lists around it. Its box gets the focus, or else its row. A missing field without a row leads to its group.
 - A click anywhere in a row selects it. The row stays selected and takes the row shortcuts until another row or an Add button is.
 - The up and down arrows move the selection through the rows and Add buttons on screen. Enter or Space opens or closes a group or list, and goes into the box of a primitive value.
 - On a selected row, left goes to the name and right to the content. Escape leaves either box for the row.

@@ -3,6 +3,8 @@
     import DescriptionMark from "./DescriptionMark.svelte";
 
     interface Props {
+        /** Id of the value that the field would get. */
+        valueId: number;
         /** Name of the field that the item lacks. */
         name: string;
         /** Help text of the field. Undefined for none. */
@@ -15,7 +17,7 @@
         onAdd: () => void;
     }
 
-    let { name, description, isRequired = false, groupId, onAdd }: Props = $props();
+    let { valueId, name, description, isRequired = false, groupId, onAdd }: Props = $props();
 </script>
 
 <!-- lines up with the heading of a group or list -->
@@ -23,6 +25,7 @@
     <!-- covers the row, the question mark lies on top -->
     <button
         type="button"
+        id={`value-${valueId}`}
         class="hover:bg-accent focus:bg-muted absolute inset-0 cursor-pointer"
         data-tooltip={`Add ${name}`}
         aria-label={isRequired ? `Add ${name}, required` : `Add ${name}`}

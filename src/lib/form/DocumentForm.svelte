@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onDestroy } from "svelte";
+    import { onDestroy, tick } from "svelte";
     import type { SvelteSet } from "svelte/reactivity";
     import { toast } from "svelte-sonner";
     import QuestionDialog from "../controls/QuestionDialog.svelte";
@@ -18,6 +18,7 @@
     import type { TemplateField } from "../document/copy-fields";
     import type { JastriDocument } from "../document/document";
     import type { Edit } from "../document/edits";
+    import type { FoundProblem } from "../document/problems";
     import { deleteTemplate, renameTemplate } from "../document/template-edits";
     import { buildTemplatePage, editTemplatePage } from "../document/template-page";
     import CopiesDialog from "./CopiesDialog.svelte";
@@ -102,6 +103,7 @@
         onResizePanel,
     }: Props = $props();
 
+    let form = $state<Form>();
     let question = $state.raw<Question | null>(null);
     let copiesView = $state.raw<CopiesView | null>(null);
     let updateToast = $state.raw<UpdateToast | null>(null);
@@ -126,6 +128,19 @@
     });
 
     onDestroy(dismissUpdateToast); // its button needs this form
+
+    /**
+     * Go to the box or row that has a problem. A template on screen makes way for the data.
+     *
+     * @param problem - Problem of the data.
+     */
+    export async function goToProblem(problem: FoundProblem): Promise<void> {
+        if (templateKey !== null) {
+            onShowTemplate(null);
+            await tick();
+        }
+        await form?.goToProblem(problem);
+    }
 
     function editContent(edit: Edit, visit?: number): void {
         if (template === undefined) {
@@ -308,6 +323,7 @@
             {/key}
         {/if}
         <Form
+            bind:this={form}
             root={content.root}
             schema={content.schema}
             indentation={document.indentation}

@@ -1,13 +1,26 @@
 const ROWS_STEP = 200; // more at once makes the page slow
+const ROWS_AROUND = 50; // on each side of a row that the user goes to
 
-/** Which rows of a long group or list are on screen: some at the start, and the new ones at the end. */
+/** Neighboring rows, by index. */
+export interface RowRange {
+    readonly start: number;
+    /** Index after the last row. */
+    readonly end: number;
+}
+
+/** Which rows of a long group or list are on screen: some at the start, some around a row, and the new ones at the end. */
 export class ShownRows {
     /** Number of rows at the start. */
     startCount = $state(ROWS_STEP);
     /** Number of rows at the end that show even when rows before them do not. */
     endCount = $state(0);
-    /** Number of rows between them. */
-    readonly hiddenCount: number = $derived.by(() => Math.max(0, this.getRowCount() - this.startCount - this.endCount));
+    private middle = $state.raw<RowRange | null>(null); // around the row that the user went to
+    private readonly ranges: readonly RowRange[] = $derived.by(() => this.buildRanges());
+    /** Number of rows that are not on screen. */
+    readonly hiddenCount: number = $derived.by(() => {
+        const shownCount = this.ranges.reduce((sum, { start, end }) => sum + end - start, 0);
+        return this.getRowCount() - shownCount;
+    });
 
     /**
      * @param getRowCount - Gives the number of all rows. It is read again when it changes.
@@ -24,7 +37,7 @@ export class ShownRows {
         if (this.hiddenCount === 0) {
             return rows;
         }
-        return [...rows.slice(0, this.startCount), ...rows.slice(this.startCount + this.hiddenCount)];
+        return this.ranges.flatMap(({ start, end }) => rows.slice(start, end));
     }
 
     /**
@@ -34,12 +47,60 @@ export class ShownRows {
      * @returns Index in the group or list.
      */
     toIndex(place: number): number {
-        return place < this.startCount ? place : place + this.hiddenCount;
+        let shownCount = 0;
+        for (const { start, end } of this.ranges) {
+            const index = start + place - shownCount;
+            if (index < end) {
+                return index;
+            }
+            shownCount += end - start;
+        }
+        return place + this.hiddenCount;
     }
 
-    /** Show more rows at the start. */
-    showMore(): void {
-        this.startCount += ROWS_STEP;
+    /**
+     * Hidden rows directly before a place.
+     *
+     * @param place - Place on screen, from 0. The number of rows on screen for the end.
+     * @returns Hidden rows, null for none.
+     */
+    findGap(place: number): RowRange | null {
+        let shownCount = 0;
+        let shownEnd = 0;
+        for (const { start, end } of [...this.ranges, { start: this.getRowCount(), end: this.getRowCount() }]) {
+            if (place === shownCount && start > shownEnd) {
+                return { start: shownEnd, end: start };
+            }
+            shownCount += end - start;
+            shownEnd = end;
+        }
+        return null;
+    }
+
+    /**
+     * Show more rows after those before a gap.
+     *
+     * @param gap - Gap from `findGap`.
+     */
+    showMore(gap: RowRange): void {
+        const newEnd = gap.start + ROWS_STEP;
+        if (this.middle === null || gap.start !== this.middle.end) {
+            this.startCount = newEnd;
+            return;
+        }
+        this.middle = { ...this.middle, end: newEnd };
+    }
+
+    /**
+     * Bring a hidden row on screen, with some rows around it. The ones around the last such row go.
+     *
+     * @param index - Index of the row.
+     */
+    reveal(index: number): void {
+        if (this.ranges.some(({ start, end }) => index >= start && index < end)) {
+            return;
+        }
+        this.middle = { start: Math.max(0, index - ROWS_AROUND), end: index + ROWS_AROUND + 1 };
     }
 
     /**
@@ -51,8 +112,14 @@ export class ShownRows {
      */
     makeRoom(index: number, count = 1): void {
         const shownCount = Math.min(count, ROWS_STEP);
+        const { middle } = this;
         if (index <= this.startCount) {
             this.startCount += shownCount;
+            this.middle = middle && { start: middle.start + count, end: middle.end + count };
+            return;
+        }
+        if (middle !== null && index >= middle.start && index <= middle.end) {
+            this.middle = { ...middle, end: middle.end + shownCount };
             return;
         }
         this.endCount += shownCount;
@@ -65,12 +132,48 @@ export class ShownRows {
      * @param target - Index that it gets.
      */
     follow(index: number, target: number): void {
-        const endIndex = this.startCount + this.hiddenCount;
+        const { middle } = this;
+        const endIndex = this.getRowCount() - this.endCount;
         if (index < this.startCount && target >= this.startCount) {
             this.startCount += 1;
         }
         if (index >= endIndex && target < endIndex) {
             this.endCount += 1;
         }
+        if (middle === null || index < middle.start || index >= middle.end) {
+            return;
+        }
+        if (target === middle.start - 1) {
+            this.middle = { ...middle, start: target };
+        }
+        if (target === middle.end) {
+            this.middle = { ...middle, end: target + 1 };
+        }
+    }
+
+    // in order, without empty ones, and joined where they meet
+    private buildRanges(): RowRange[] {
+        const rowCount = this.getRowCount();
+        const parts: RowRange[] = [{ start: 0, end: this.startCount }];
+        if (this.middle !== null) {
+            parts.push(this.middle);
+        }
+        parts.push({ start: rowCount - this.endCount, end: rowCount });
+
+        const ranges: RowRange[] = [];
+        for (const part of parts.toSorted((range, other) => range.start - other.start)) {
+            const start = Math.max(0, part.start);
+            const end = Math.min(rowCount, part.end);
+            const last = ranges.at(-1);
+            if (start >= end) {
+                continue;
+            }
+            if (last !== undefined && start <= last.end) {
+                ranges[ranges.length - 1] = { start: last.start, end: Math.max(last.end, end) };
+                continue;
+            }
+            ranges.push({ start, end });
+        }
+        return ranges;
     }
 }

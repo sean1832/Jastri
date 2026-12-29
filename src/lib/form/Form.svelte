@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { tick } from "svelte";
     import type { SvelteSet } from "svelte/reactivity";
     import { toast } from "svelte-sonner";
     import Menu from "../controls/Menu.svelte";
@@ -8,6 +9,7 @@
     import { findItems, findParent, findValue, retypeValue } from "../document/edits";
     import type { Edit } from "../document/edits";
     import { JsonError } from "../document/json";
+    import type { FoundProblem } from "../document/problems";
     import type { Schema } from "../document/schema";
     import { makeMixedList } from "../document/shape-home";
     import type { Template } from "../document/template";
@@ -111,6 +113,28 @@
         onPaste: (id) => void pasteFromMenu(id),
         onAskForJson: (request) => (pasteRequest = request),
     };
+
+    /**
+     * Open the groups and lists around a problem, and focus the box or row that has it.
+     *
+     * @param problem - Problem to go to. Without a row for a missing field, its group gets the focus.
+     */
+    export async function goToProblem({ containerIds, valueId, missingKey }: FoundProblem): Promise<void> {
+        for (const [index, containerId] of containerIds.entries()) {
+            if (containerId !== root.id) {
+                openIds.add(containerId); // the root is always open
+            }
+            await tick(); // its rows are on screen now
+            const innerId = containerIds.at(index + 1) ?? valueId;
+            if (innerId !== undefined) {
+                clipboard.openRows.get(containerId)?.reveal(innerId);
+            }
+        }
+        const groupId = containerIds.at(-1) ?? root.id;
+        const missingId = missingKey && clipboard.openRows.get(groupId)?.findMissingId(missingKey);
+        const id = valueId ?? missingId ?? groupId;
+        await focusFirst(`value-${id}`, `heading-${id}`, `row-${id}`, `add-${id}`);
+    }
 
     // asks first when the change loses data, or could be meant for the whole list
     function convert(conversion: Conversion): void {

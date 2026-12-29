@@ -49,6 +49,7 @@
     import RowButtons from "./RowButtons.svelte";
     import RowPopups from "./RowPopups.svelte";
     import { ShownRows } from "./shown-rows.svelte";
+    import type { RowRange } from "./shown-rows.svelte";
     import { buildItemTypeItems } from "./type-items";
     import ValueRow from "./ValueRow.svelte";
     import { buildVisit } from "./visit";
@@ -167,6 +168,11 @@
         clipboard.openRows.set(id, {
             paste: (index, clip) => void paste(index, clip),
             remove: (valueId) => void remove(findIndex(valueId)),
+            reveal: (valueId) => shownRows.reveal(findIndex(valueId)),
+            findMissingId: (key) => {
+                const row = groupRows?.entries.find((entry) => "key" in entry && entry.key === key && isMissing(entry));
+                return row?.value.id;
+            },
         });
         return () => clipboard.openRows.delete(id);
     });
@@ -672,15 +678,17 @@
     <div class="w-13"></div>
 {/snippet}
 
-{#snippet showMore()}
-    <button
-        type="button"
-        class="text-link hover:bg-accent -mx-3.5 h-8 cursor-pointer rounded-sm px-3.5"
-        data-stop
-        onclick={() => shownRows.showMore()}
-    >
-        Show more ({shownRows.hiddenCount} left)
-    </button>
+{#snippet showMore(gap: RowRange | null)}
+    {#if gap !== null}
+        <button
+            type="button"
+            class="text-link hover:bg-accent -mx-3.5 h-8 cursor-pointer rounded-sm px-3.5"
+            data-stop
+            onclick={() => shownRows.showMore(gap)}
+        >
+            Show more ({gap.end - gap.start} left)
+        </button>
+    {/if}
 {/snippet}
 
 {#each rows as entry, place (entry.value.id)}
@@ -714,12 +722,11 @@
         />
     {/snippet}
 
-    {#if shownRows.hiddenCount > 0 && place === shownRows.startCount}
-        {@render showMore()}
-    {/if}
+    {@render showMore(shownRows.findGap(place))}
 
     {#if isMissing(entry) && isOffered(entry.value)}
         <MissingRow
+            valueId={entry.value.id}
             name={getLabel(entry, shownRows.toIndex(place))}
             description={findFieldSettings(holder, entry).description}
             isRequired={!isDefault && findFieldSettings(holder, entry).isRequired}
@@ -805,9 +812,7 @@
     {/if}
 {/each}
 
-{#if shownRows.hiddenCount > 0 && shownRows.endCount === 0}
-    {@render showMore()}
-{/if}
+{@render showMore(shownRows.findGap(rows.length))}
 
 {#if isDefault && isList}
     {#if entries.length === 0}

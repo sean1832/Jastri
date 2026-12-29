@@ -421,6 +421,32 @@ export function findParent(root: JsonValue, valueId: number): GroupValue | ListV
     return undefined;
 }
 
+/**
+ * Value with several values in it changed in one pass, the ones inside another first.
+ *
+ * @param value - Value to look in, such as the root.
+ * @param ids - Ids of the values to change.
+ * @param change - Receives one of the values and returns the new one.
+ * @returns New value, or the same value when nothing changes.
+ */
+export function changeValues(
+    value: JsonValue,
+    ids: ReadonlySet<number>,
+    change: (value: JsonValue) => JsonValue,
+): JsonValue {
+    let changed = value;
+    if (value.kind === "group" || value.kind === "list") {
+        changed = changeEntries(value, (entries) => {
+            const newEntries = entries.map((entry) => {
+                const newValue = changeValues(entry.value, ids, change);
+                return newValue === entry.value ? entry : { ...entry, value: newValue };
+            });
+            return newEntries.every((entry, index) => entry === entries[index]) ? entries : newEntries;
+        });
+    }
+    return ids.has(value.id) ? change(changed) : changed;
+}
+
 function getEntries(container: GroupValue | ListValue): readonly Entry[] {
     if (container.kind === "group") {
         return container.fields;
@@ -492,21 +518,6 @@ function insertAt<E>(entries: readonly E[], index: number, entry: E): readonly E
 // ==========================
 // shapes
 // ==========================
-
-// changes several values in one pass, the ones inside another first
-function changeValues(value: JsonValue, ids: ReadonlySet<number>, change: (value: JsonValue) => JsonValue): JsonValue {
-    let changed = value;
-    if (value.kind === "group" || value.kind === "list") {
-        changed = changeEntries(value, (entries) => {
-            const newEntries = entries.map((entry) => {
-                const newValue = changeValues(entry.value, ids, change);
-                return newValue === entry.value ? entry : { ...entry, value: newValue };
-            });
-            return newEntries.every((entry, index) => entry === entries[index]) ? entries : newEntries;
-        });
-    }
-    return ids.has(value.id) ? change(changed) : changed;
-}
 
 // the user may put anything into a list, one of a single type then becomes mixed
 function admitItem(document: JastriDocument, list: ListValue, kind: JsonValue["kind"]): JastriDocument {

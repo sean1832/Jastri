@@ -2,10 +2,11 @@
     import { tick } from "svelte";
     import type { SvelteSet } from "svelte/reactivity";
     import { checkItemKind } from "../document/checks";
+    import { isFillable } from "../document/copy-fields";
     import type { JastriDocument } from "../document/document";
     import { addField, addItem, copyShape, moveEntry, removeEntry } from "../document/edits";
     import type { Edit } from "../document/edits";
-    import { findExtraFields, updateTemplate } from "../document/extra-fields";
+    import { addFieldToTemplate, findExtraFields, updateTemplate } from "../document/extra-fields";
     import { addMissingField } from "../document/missing-fields";
     import { EMPTY_SHAPE } from "../document/shape";
     import type { Shape } from "../document/shape";
@@ -46,6 +47,8 @@
         isShared: boolean;
         /** Group of a template that stands for the shown group. Undefined for one that follows none and for a list. */
         templateGroup?: GroupValue;
+        /** Name of the template that holds that group. */
+        templateName?: string;
         /** Whether the group or list is the root, which has no row of its own. */
         isRoot?: boolean;
         /** Templates of the file. */
@@ -60,6 +63,10 @@
         onConvert: (conversion: Conversion) => void;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
+        /** Receives an edit that adds extra fields to their template, and the ids of the values in them. */
+        onExtendTemplate: (edit: Edit, valueIds: readonly number[]) => void;
+        /** Receives the id of a value, to edit its field in every copy of the template. */
+        onEditCopies: (id: number) => void;
     }
 
     /** A field without its own name yet, or an item the user has not left yet. */
@@ -77,6 +84,7 @@
         shape,
         isShared,
         templateGroup,
+        templateName,
         isRoot = false,
         templates,
         itemShapes,
@@ -85,6 +93,8 @@
         onSelect,
         onConvert,
         onEdit,
+        onExtendTemplate,
+        onEditCopies,
     }: Props = $props();
 
     let shownCount = $state(ROWS_STEP);
@@ -190,6 +200,16 @@
             return undefined;
         }
         return findExtraFields(value, template, templates).length === 0 ? undefined : `Update ${template.name}`;
+    }
+
+    // for a field that one box can hold, in every copy of the template
+    function findCopiesLabel(entry: Entry): string | undefined {
+        const templateField =
+            "key" in entry ? templateGroup?.fields.find((field) => field.key === entry.key) : undefined;
+        if (templateName === undefined || templateField === undefined || !isFillable(templateField.value)) {
+            return undefined;
+        }
+        return `Edit in every ${templateName}...`;
     }
 
     function findTypeName(entry: Entry): string | undefined {
@@ -430,9 +450,23 @@
         await focusFirst(`row-${neighbor.value.id}`);
     }
 
-    function editLink(id: number, edit: Edit): void {
-        onEdit(edit);
-        void focusFirst(`row-${id}`); // the button may be gone
+    function extendTemplate(entry: Entry): void {
+        const { value } = entry;
+        const template = findTemplate(entry);
+        if (value.kind !== "group" || template === undefined) {
+            return;
+        }
+        const extraFields = findExtraFields(value, template, templates);
+        onExtendTemplate(
+            (document) => updateTemplate(document, value.id),
+            extraFields.map(({ field }) => field.value.id),
+        );
+        void focusFirst(`row-${value.id}`); // the button is gone
+    }
+
+    function addToTemplate({ value: { id } }: Entry): void {
+        onExtendTemplate((document) => addFieldToTemplate(document, id), [id]);
+        void focusFirst(`row-${id}`);
     }
 
     // the Add button is next after a null, and in a new group or list
@@ -668,7 +702,7 @@
             updateLabel={findUpdateLabel(entry)}
             isTypeMenuOpen={popups.typeMenu.isOpen(entry.value.id)}
             isMenuOpen={popups.menu.isOpen(entry.value.id)}
-            onUpdateTemplate={() => editLink(entry.value.id, (document) => updateTemplate(document, entry.value.id))}
+            onUpdateTemplate={() => extendTemplate(entry)}
             onToggleTypeMenu={() => popups.typeMenu.toggle(entry.value.id)}
             onToggleMenu={() => popups.menu.toggle(entry.value.id)}
         />
@@ -706,6 +740,7 @@
                         shape={resolveEntryShape(entry)}
                         isShared={isEntryShared || findTemplate(entry) !== undefined}
                         templateGroup={findTemplateGroup(entry)}
+                        templateName={findTemplate(entry)?.name ?? templateName}
                         {templates}
                         {itemShapes}
                         {openIds}
@@ -713,6 +748,8 @@
                         {onSelect}
                         {onConvert}
                         {onEdit}
+                        {onExtendTemplate}
+                        {onEditCopies}
                     />
                 </div>
             {/if}
@@ -776,9 +813,12 @@
         isFollowing: findTemplate(entries[index]) !== undefined,
         isExtra: isExtra(entries[index]),
         updateLabel: findUpdateLabel(entries[index]),
+        copiesLabel: findCopiesLabel(entries[index]),
     })}
     {onEdit}
-    onEditLink={editLink}
+    onUpdateTemplate={extendTemplate}
+    onAddToTemplate={addToTemplate}
+    {onEditCopies}
     onRename={(id) => void openName(id)}
     onConvert={convert}
     onDuplicate={duplicate}

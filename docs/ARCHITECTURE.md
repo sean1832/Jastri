@@ -200,6 +200,11 @@ Jastri draws its own title bar, as VS Code does.
 - A missing field shows where it would be added: after the field before it in the template and any extra fields that follow that one, else before the next one that the item has. The file gets it on the first edit.
 - An item may hold extra fields. They are marked, not refused.
 - An item with extra fields has a button that adds them to the template, such as "Update Dish". The menu of an extra field adds that one alone. They go in blank, beside the same fields as in the item. No value changes, and the other items then lack them.
+- After that, a message says how many copies lack the new fields. "Fill in" opens the first of them in every copy. The message goes by itself, as a missing field is not a problem.
+- "Edit in every Dish..." in the menu of a field opens a dialog with that field of every copy, wherever the copy is. It offers each field that one box can hold: texts, numbers, and booleans, those in groups included.
+- "Only not set" lists the copies that lacked the field when it was turned on. A row then stays while the user fills it in.
+- "Set all" adds the field to every copy that lacks it, as one undo step. It never replaces a value.
+- A copy gets the groups around the field too. The other fields in them stay missing.
 - The template never loses a field this way. A renamed field is added under its new name, and the old one stays.
 - All of this holds for every group that follows a template, and for the groups inside it. A group inside may follow another template, which then counts for it.
 - A template added to a group or a mixed list is copied. The copy follows the template on its own.

@@ -7,6 +7,7 @@
     import PencilIcon from "@lucide/svelte/icons/pencil";
     import ShapesIcon from "@lucide/svelte/icons/shapes";
     import SlidersHorizontalIcon from "@lucide/svelte/icons/sliders-horizontal";
+    import TableRowsSplitIcon from "@lucide/svelte/icons/table-rows-split";
     import Trash2Icon from "@lucide/svelte/icons/trash-2";
     import UnlinkIcon from "@lucide/svelte/icons/unlink";
     import Menu from "../controls/Menu.svelte";
@@ -40,6 +41,8 @@
         isExtra: boolean;
         /** Name of the entry that adds the extra fields of the value to its template. Undefined without any. */
         updateLabel?: string;
+        /** Name of the entry that edits the field in every copy of its template. Undefined where that is not possible. */
+        copiesLabel?: string;
         isFirst: boolean;
         isLast: boolean;
         onClose: () => void;
@@ -52,6 +55,8 @@
         /** Add an extra field to the template around it. */
         onAddToTemplate: () => void;
         onDetach: () => void;
+        /** Edit the field in every copy of its template. */
+        onEditCopies: () => void;
         onDuplicate: () => void;
         /** Receives -1 for up, 1 for down. */
         onMove: (step: -1 | 1) => void;
@@ -88,6 +93,11 @@
             icon: CopyPlusIcon,
             onSelect: props.onUpdateTemplate,
         };
+        const editCopies: MenuItem = {
+            label: props.copiesLabel ?? "",
+            icon: TableRowsSplitIcon,
+            onSelect: props.onEditCopies,
+        };
         const detach: MenuItem = {
             label: "Detach from template",
             icon: UnlinkIcon,
@@ -105,6 +115,7 @@
                 ...(canMakeTemplate ? [makeTemplate] : []),
                 ...(props.updateLabel === undefined ? [] : [update]),
                 ...(props.isExtra ? [addToTemplate] : []),
+                ...(props.copiesLabel === undefined ? [] : [editCopies]),
                 ...(props.isFollowing ? [detach] : []),
             ],
             [

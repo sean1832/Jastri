@@ -87,6 +87,10 @@ _Avoid_: Heterogeneous list, any list
 A named **Group** or **List**, copied to make new **Items**.
 _Avoid_: Preset, model
 
+**Copy**:
+A **Group** or **List** that follows a **Template**, such as an **Item** of a **List of** it.
+_Avoid_: Instance, follower
+
 **Missing field**:
 A **Field** of the **Template** that its **Item** does not have.
 _Avoid_: Absent field, unset field

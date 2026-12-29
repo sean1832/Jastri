@@ -69,6 +69,7 @@ One verb has one meaning:
 - An error reads `<subject> must <constraint>`: "Name must be unique in its group."
 - A range reads as an interval: "Posts per page must be in [1, 50]."
 - Text for the user sits beside the behaviour it describes.
+- News that the user may miss is a toast, which goes by itself: "note was added to Dish." What the user has to handle is a bar at the top or a dialog, which stays.
 
 ## TypeScript
 

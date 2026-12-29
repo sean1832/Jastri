@@ -1,14 +1,19 @@
 <script lang="ts">
+    import { onDestroy } from "svelte";
     import type { SvelteSet } from "svelte/reactivity";
+    import { toast } from "svelte-sonner";
     import Menu from "../controls/Menu.svelte";
     import QuestionDialog from "../controls/QuestionDialog.svelte";
     import type { Question } from "../controls/QuestionDialog.svelte";
+    import { findCopyFields, findDefaultValue, findFillableFields, findTemplateField } from "../document/copy-fields";
+    import type { TemplateField } from "../document/copy-fields";
     import { findItems, retypeValue } from "../document/edits";
     import type { Edit } from "../document/edits";
     import type { Schema } from "../document/schema";
     import { makeMixedList } from "../document/shape-home";
     import type { JsonValue } from "../document/value";
     import type { Conversion, TypedList } from "./conversion";
+    import CopiesDialog from "./CopiesDialog.svelte";
     import { buildSummary } from "./entry-labels";
     import EntryRows from "./EntryRows.svelte";
     import { buildFirstValue, convertValue, getFieldType, getFieldTypeLook, setFieldType } from "./field-types";
@@ -26,6 +31,7 @@
     import SettingsForm from "./SettingsForm.svelte";
     import { buildTypeItems } from "./type-items";
     import TypeButton from "./TypeButton.svelte";
+    import { buildUpdateMessage } from "./update-message";
     import ValueRow from "./ValueRow.svelte";
 
     interface Props {
@@ -52,6 +58,20 @@
         readonly onChange: () => void;
     }
 
+    /** A field to edit in every copy of its template. */
+    interface CopiesView {
+        readonly field: TemplateField;
+        /** Whether it opens with only the copies that lack the field. */
+        readonly isFiltered: boolean;
+    }
+
+    /** The message after a template got new fields. */
+    interface UpdateToast {
+        readonly id: string | number;
+        /** First of the new fields. */
+        readonly field: TemplateField;
+    }
+
     const ROW_KEYS = ["Enter", " ", "ArrowLeft", "ArrowRight", "Delete"];
 
     let { root, schema, openIds, selectedId, onSelect, onEdit }: Props = $props();
@@ -63,6 +83,23 @@
     // for a root that is a primitive value
     let typeMenuAnchor = $state.raw<HTMLElement | null>(null);
     let settingsAnchor = $state.raw<HTMLElement | null>(null);
+    let copiesView = $state.raw<CopiesView | null>(null);
+    let updateToast = $state.raw<UpdateToast | null>(null);
+
+    const copiesTemplate = $derived(templates.find(({ key }) => key === copiesView?.field.templateKey));
+    const copiesDefault = $derived(copiesView === null ? undefined : findDefaultValue(templates, copiesView.field));
+
+    // undo may take a new field out of its template again
+    $effect(() => {
+        if (copiesView !== null && copiesDefault === undefined) {
+            copiesView = null;
+        }
+        if (updateToast !== null && findDefaultValue(templates, updateToast.field) === undefined) {
+            dismissUpdateToast();
+        }
+    });
+
+    onDestroy(dismissUpdateToast); // its button needs this form
 
     // asks first when the change loses data, or could be meant for the whole list
     function convert(conversion: Conversion): void {
@@ -187,6 +224,56 @@
         void focusFirst(`row-${id}`, `value-${id}`, `add-${id}`);
     }
 
+    // tells how many copies now lack the new fields, and offers to fill them in
+    function extendTemplate(edit: Edit, valueIds: readonly number[]): void {
+        const newFields = valueIds.flatMap((id) => findTemplateField({ root, schema }, id) ?? []);
+        onEdit(edit);
+        const template = templates.find(({ key }) => key === newFields.at(0)?.templateKey);
+        const lackingIds = new Set<number>();
+        for (const field of newFields) {
+            for (const { copyId, value } of findCopyFields({ root, schema }, field)) {
+                if (value === undefined) {
+                    lackingIds.add(copyId);
+                }
+            }
+        }
+        if (template === undefined || lackingIds.size === 0) {
+            return;
+        }
+        dismissUpdateToast();
+        const names = newFields.map(({ keys }) => keys.join(" > "));
+        // a new group is filled in through the fields inside it, a new list not at all
+        const fillable = findFillableFields(template, templates).find((field) => {
+            return newFields.some(({ keys }) => keys.every((key, index) => key === field.keys[index]));
+        });
+        const id = toast(buildUpdateMessage(names, template.name, lackingIds.size), {
+            action: fillable && {
+                label: "Fill in",
+                onClick: () => {
+                    copiesView = { field: fillable, isFiltered: true };
+                },
+            },
+        });
+        updateToast = { id, field: newFields[0] };
+    }
+
+    function dismissUpdateToast(): void {
+        if (updateToast !== null) {
+            toast.dismiss(updateToast.id);
+            updateToast = null;
+        }
+    }
+
+    function editCopies(valueId: number): void {
+        const field = findTemplateField({ root, schema }, valueId);
+        copiesView = field === undefined ? null : { field, isFiltered: false };
+    }
+
+    function closeCopies(): void {
+        copiesView = null;
+        void focusFirst(`row-${selectedId}`);
+    }
+
     function openRootSettings(): void {
         settingsAnchor = document.getElementById(`type-${root.id}`);
     }
@@ -277,6 +364,8 @@
                 {onSelect}
                 onConvert={convert}
                 {onEdit}
+                onExtendTemplate={extendTemplate}
+                onEditCopies={editCopies}
             />
         {/key}
     {:else}
@@ -327,3 +416,16 @@
 </div>
 
 <QuestionDialog {question} />
+{#if copiesView !== null && copiesTemplate !== undefined && copiesDefault !== undefined}
+    <CopiesDialog
+        {root}
+        {schema}
+        template={copiesTemplate}
+        field={copiesView.field}
+        defaultValue={copiesDefault}
+        isFilteredFirst={copiesView.isFiltered}
+        onPickField={(field) => (copiesView = { field, isFiltered: false })}
+        {onEdit}
+        onClose={closeCopies}
+    />
+{/if}

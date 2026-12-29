@@ -1,7 +1,6 @@
 <script lang="ts">
     import Menu from "../controls/Menu.svelte";
     import type { Edit } from "../document/edits";
-    import { addFieldToTemplate, updateTemplate } from "../document/extra-fields";
     import type { Shape } from "../document/shape";
     import type { Template } from "../document/template";
     import { detachFromTemplate, makeTemplate } from "../document/template-edits";
@@ -27,6 +26,8 @@
         readonly isExtra: boolean;
         /** Name of the menu entry that adds the extra fields to the template. Undefined without any. */
         readonly updateLabel?: string;
+        /** Name of the menu entry that edits the field in every copy of its template. Undefined where that is not possible. */
+        readonly copiesLabel?: string;
     }
 
     interface Props {
@@ -46,8 +47,12 @@
         getDetails: (index: number) => RowDetails;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
-        /** Receives an edit of the link to a template, and the id of the value. */
-        onEditLink: (id: number, edit: Edit) => void;
+        /** Add the extra fields inside a value to its template. */
+        onUpdateTemplate: (entry: Entry) => void;
+        /** Add an extra field to the template around it. */
+        onAddToTemplate: (entry: Entry) => void;
+        /** Edit a field in every copy of its template. */
+        onEditCopies: (id: number) => void;
         onRename: (id: number) => void;
         /** Receives the picked type, and the picked item type of a list. */
         onConvert: (entry: Entry, type: FieldType, itemType?: ItemType) => void;
@@ -66,7 +71,9 @@
         isAsking,
         getDetails,
         onEdit,
-        onEditLink,
+        onUpdateTemplate,
+        onAddToTemplate,
+        onEditCopies,
         onRename,
         onConvert,
         onDuplicate,
@@ -100,6 +107,12 @@
         onMove(menuIndex, step);
     }
 
+    function detach(): void {
+        const { id } = entries[menuIndex].value;
+        onEdit((document) => detachFromTemplate(document, id));
+        void focusFirst(`row-${id}`);
+    }
+
     function addTemplate(name: string): void {
         const sourceId = popups.templateForm.valueId;
         if (sourceId === null) {
@@ -129,18 +142,11 @@
         onRename={() => onRename(entries[menuIndex].value.id)}
         onConvert={(type, itemType) => onConvert(entries[menuIndex], type, itemType)}
         onOpenSettings={() => popups.settings.open(entries[menuIndex].value.id)}
-        onUpdateTemplate={() => {
-            const { id } = entries[menuIndex].value;
-            onEditLink(id, (document) => updateTemplate(document, id));
-        }}
-        onAddToTemplate={() => {
-            const { id } = entries[menuIndex].value;
-            onEditLink(id, (document) => addFieldToTemplate(document, id));
-        }}
-        onDetach={() => {
-            const { id } = entries[menuIndex].value;
-            onEditLink(id, (document) => detachFromTemplate(document, id));
-        }}
+        copiesLabel={menuDetails.copiesLabel}
+        onUpdateTemplate={() => onUpdateTemplate(entries[menuIndex])}
+        onAddToTemplate={() => onAddToTemplate(entries[menuIndex])}
+        onEditCopies={() => onEditCopies(entries[menuIndex].value.id)}
+        onDetach={detach}
         onMakeTemplate={() => popups.templateForm.open(entries[menuIndex].value.id)}
         onDuplicate={() => onDuplicate(menuIndex)}
         onMove={moveFromMenu}

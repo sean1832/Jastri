@@ -1,7 +1,7 @@
 import { IS_MAC } from "../controls/shortcut-key";
 
 /** File command with a keyboard shortcut. */
-export type FileCommand = "new" | "open" | "save" | "saveAs" | "close" | "undo" | "redo" | TabMove;
+export type FileCommand = "new" | "open" | "save" | "saveAs" | "close" | "undo" | "redo" | "toggleSidePanel" | TabMove;
 
 /** Way to another tab: by last use, or by place in the bar. */
 export type TabMove = "olderTab" | "newerTab" | "leftTab" | "rightTab";
@@ -22,10 +22,15 @@ export function findFileCommand(press: KeyPress, isMac: boolean = IS_MAC): FileC
         return tabMove;
     }
     const isHeld = isMac ? press.metaKey && !press.ctrlKey : press.ctrlKey && !press.metaKey;
-    if (!isHeld || press.altKey) {
-        return null; // AltGr counts as Ctrl and Alt
+    if (!isHeld) {
+        return null;
     }
     const key = press.key.toLowerCase(); // uppercase with Shift or Caps Lock
+    if (press.altKey) {
+        // AltGr counts as Ctrl and Alt, but types another character. Option+B types an integral sign
+        const isPanelKey = key === "b" || (isMac && key === "\u222b");
+        return isPanelKey && !press.shiftKey ? "toggleSidePanel" : null;
+    }
     if (press.shiftKey) {
         return findShiftCommand(key);
     }

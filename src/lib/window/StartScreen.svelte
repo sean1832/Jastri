@@ -75,7 +75,7 @@
                     <button
                         type="button"
                         class="grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-px rounded-md px-2.5 py-1.75 text-left"
-                        title={row.path}
+                        data-tooltip={row.path}
                         onclick={() => onOpen(row.path)}
                     >
                         <span class="text-link truncate">{row.name}</span>
@@ -94,7 +94,7 @@
                     <Button
                         variant="ghost"
                         class="absolute inset-y-0 right-2 my-auto w-6.5 p-0 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
-                        title="Remove from Recent. The file stays on disk."
+                        data-tooltip="Remove from Recent. The file stays on disk."
                         aria-label={`Remove ${row.name} from Recent`}
                         onclick={(event) => forgetRow(event.currentTarget, row.path)}
                     >

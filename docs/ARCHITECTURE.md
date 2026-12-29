@@ -53,7 +53,7 @@ Rust reads and writes text. It never parses the JSON.
 - The window asks for the stamp when it regains focus. Version 0.1 has no file watcher.
 - Open and save dialogs come from the official Tauri dialog plugin.
 - The clipboard plugin reads text for "Paste" in the row menu, as a web page would ask the user first. Ctrl+C, Ctrl+X, and Ctrl+V use the events of the page.
-- The recent file list is a text file in the settings folder of the app. `disk/` reads and writes it with the same commands.
+- The recent file list, and the width and open state of the side panel, are text files in the settings folder of the app. `disk/` reads and writes them with the same commands.
 
 ### Encoding
 
@@ -194,7 +194,7 @@ Jastri draws its own title bar, as VS Code does.
 - A template starts blank: texts and lists are empty, numbers are 0, and booleans are false. It remembers the item type of each list in it, unless the items it was made from differ there.
 - Every menu of item types offers the templates, and every Add menu does too.
 - A list that takes a template as its item type keeps its data. An item of another kind that cannot be converted starts as a copy of the template, after a question.
-- A list whose item type is a template follows it, with all its items. A field and an item of a mixed list follow a template on their own. Labels, settings, and checks come from the template and reach everything that follows it.
+- A list whose item type is a template follows it, with all its items. A field and an item of a mixed list follow a template on their own. Settings and checks come from the template and reach everything that follows it.
 - A new item is a copy of the template, with its default values. A field with no default starts blank.
 - Changing a template never changes existing values.
 - A primitive value that an item lacks shows as an empty field, "Not set". A structured value or a null that it lacks is offered with a button.
@@ -312,14 +312,13 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 | Template as the item type | `items`, with `$ref` |
 | Field or own item that follows a template | `$ref` |
 | Settings shared by every item | `items`, holding the settings |
-| Label | `title` |
 | Description | `description` |
 | Options of a Choice | `enum` |
 | Min, Max | `minimum`, `maximum` |
 | Integer only | `multipleOf: 1` |
 | Slider | `x-input: slider` |
 | Step | `x-step` |
-| Required | key in `required`, and `minLength: 1` for text |
+| Required | key in `required` of the group |
 | Multiline, Date and time, Colour, Choice | `x-input: multiline`, `x-input: date-time`, `x-input: color`, `x-input: choice` |
 | Item title | `x-title: true` |
 | One heading per item | `x-layout: items` |
@@ -334,6 +333,7 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 - Jastri writes every schema file in the same layout, without comments. A small change then gives a small difference in Git.
 - Jastri writes a `type` only for the items of a list. A field may hold any type of JSON.
 - That `type` allows `null` too, as a cleared number is `null`.
+- A required field gets no `minLength`, as Jastri does not write which fields are texts. Other tools then only check that its key is there.
 - Keywords outside the table are ignored and kept. The form names them in one notice.
 - A kept keyword belongs to its shape, so it follows a rename and goes when the field is removed.
 - An `x-input` that Jastri does not know, such as one from a newer version, is kept until the user picks a text type or a slider.
@@ -345,8 +345,8 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 - Checks run on open and after every edit.
 - A problem never changes the value by itself. The message of a number that does not fit offers the closest one that does, such as "Set to 50".
 - A problem never blocks typing or saving. Saving says how many are left.
-- A blank field is a problem only when it is required.
-- A problem names its field by label and shows the path to it. Choosing it opens the field.
+- A blank field is a problem only when it is required. `false`, 0, and an empty group or list are not blank.
+- A problem names its field by key and shows the path to it. Choosing it opens the field.
 
 ## Growth points
 
@@ -400,7 +400,7 @@ A Colour holds text in hex or RGB form:
 
 A Choice holds one of its options, each a text:
 
-- The settings form holds the options, one per line. It opens when a field becomes a Choice, and from the list itself.
+- The side panel holds the options, one per line. It opens when a field becomes a Choice, and from the list itself.
 - A text becomes the first option when its field becomes a Choice. Inside a list, the texts of every item become options. The options go when the field takes another type.
 - A text that is none of the options is kept as it is. A message says so. A blank text is no problem.
 - An `enum` of texts without an `x-input` is a Choice too, as another tool may have written it. One that holds anything else is kept and not used.
@@ -424,7 +424,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - A box changes the document on every key. A number, date, or time box keeps the last valid value until the typed text is one.
 - One guide line marks each open level. Width lost per level stays small, and no level draws a box.
 - An open heading stays at the top while its content scrolls. It shows its parents once they are out of view.
-- Nothing that opens under a box moves the rows below it. Pickers, settings, and messages float.
+- Nothing that opens under a box moves the rows below it. Pickers and messages float.
 - A box with a problem has a red border. Its message shows while the box has the focus or the pointer is over it.
 - Every Add button opens a menu of field types. The chosen field appears in place, ready to name or fill.
 - Every menu of types lists the text types under Text. A click or Enter on Text picks Text. Hovering or the right arrow opens the text types.
@@ -458,18 +458,25 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - The up and down arrows move the selection through the rows and Add buttons on screen. Enter or Space opens or closes a group or list, and goes into the box of a primitive value.
 - On a selected row, left goes to the name and right to the content. Escape leaves either box for the row.
 - Del removes the selected row and selects the next one. It does not ask, since undo brings the row back.
-- The settings of a field open from the row menu, as a small form that floats over the page. Escape or a click elsewhere closes it.
+- The side panel shows the settings of the selected field, at the right of the form. It follows the selection and does not take the focus.
+- "Settings" in the row menu, and a Choice without options, open the panel and go to one of its boxes: the options, the min, or else the description. Escape goes back to the row.
+- The title bar button and Ctrl+Alt+B open and close the panel, as in VS Code. It starts closed.
+- In a narrow window the panel gives way first, so the form stays usable.
+- A field always shows its real key. It has no other name for the screen, as the key is what the file holds and what other programs read. A `title` that another tool gave a field stays in the sidecar and does not show.
+- A field with a description has a question mark beside its name. Pointing at it or reaching it with Tab shows the text in a tooltip. A click keeps the text open until a click elsewhere or Escape. Text in the row would show again in every copy of a template.
+- A description, and whether a field is required, belong to the field, not to its value. They stay when the field gets another type or key, or follows a template. A duplicate gets them too, and so does a pasted field.
 - A setting applies as it is typed. One visit to its box is one undo step.
 - A number can be limited to integers. `5.0` is one, as in JSON Schema, and stays as written.
 - A number with both limits can show a slider beside its box. Without both, the slider hides and its setting stays.
 - One drag of the slider is one undo step. The step only affects the slider, so any number can be typed.
 - A blank step is 1, or 0.01 when the range is 1 or less. For integers it is always 1.
-- Inside a list of one type, the settings form and the types that change a setting say "Applies to every item". An item of a mixed list has its own settings.
+- Inside a list of one type, the panel and the types that change a setting say "Applies to every item". For a template the panel names it, such as "Applies to every Dish". An item of a mixed list has its own settings.
 - "Same as last" in a mixed list also copies the settings of the last item.
-- The side panel follows the selected field and never takes the focus. It shows the same settings form.
 
 ## Look
 
+- One tooltip serves the whole app and follows the pointer and the Tab key. In a test, a tooltip around each of 600 buttons took 90 ms to draw, a plain attribute on each took 8 ms.
+- A tooltip stays away when its element shows the same text in full.
 - Bits UI supplies the behaviour of menus, dialogs, tooltips, drop-down lists, and the calendar: keyboard, focus, and position.
 - Tailwind supplies the style. `src/app.css` holds the theme: colours, sizes, and fonts.
 - Theme colours are named by role, with the names shadcn uses: `background`, `foreground`, `muted`, `border`, `primary`, `destructive`, `sidebar`.

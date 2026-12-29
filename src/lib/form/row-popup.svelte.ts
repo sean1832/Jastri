@@ -55,8 +55,6 @@ export interface RowPopupSet {
     readonly menu: RowPopup;
     /** Menu of types. */
     readonly typeMenu: RowPopup;
-    /** Settings of the value. */
-    readonly settings: RowPopup;
     /** Form that makes a template from the value. */
     readonly templateForm: RowPopup;
 }
@@ -70,7 +68,6 @@ export function buildRowPopups(): RowPopupSet {
     return {
         menu: new RowPopup("menu"),
         typeMenu: new RowPopup("type"),
-        settings: new RowPopup("menu"),
         templateForm: new RowPopup("menu"),
     };
 }

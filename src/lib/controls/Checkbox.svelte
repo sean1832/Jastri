@@ -12,7 +12,7 @@
 <span class="grid size-4.5 place-items-center *:col-start-1 *:row-start-1">
     <input
         type="checkbox"
-        class="peer border-checkbox-border bg-checkbox size-4.5 cursor-pointer appearance-none rounded-[3px] border"
+        class="peer border-checkbox-border bg-checkbox aria-invalid:border-destructive size-4.5 cursor-pointer appearance-none rounded-[3px] border"
         {...attributes}
     />
     <CheckIcon class="pointer-events-none size-3.5 opacity-0 peer-checked:opacity-100" />

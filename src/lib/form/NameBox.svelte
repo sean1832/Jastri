@@ -120,7 +120,7 @@
     class="grid grid-cols-[minmax(0,1fr)]"
     messageClass="max-w-60"
 >
-    <!-- gives the box the width of its text, not every web view has field-sizing -->
+    <!-- gives the box the width of its text, not every web view has field-sizing. Size 1 drops the default width -->
     <span
         class="invisible col-start-1 row-start-1 h-7 overflow-hidden border pr-3 pl-1.75 font-semibold whitespace-pre"
         aria-hidden="true"
@@ -129,10 +129,11 @@
     </span>
     <Input
         id={boxId}
+        size={1}
         class="text-accent-foreground hover:border-input focus:bg-box aria-invalid:border-destructive col-start-1 row-start-1 border-transparent bg-transparent font-semibold text-ellipsis"
         value={shownName}
         placeholder={'""'}
-        title={field.key}
+        data-tooltip={field.key}
         aria-label={`Name of ${field.key}`}
         aria-invalid={problem !== null}
         aria-describedby={problem === null ? undefined : `${boxId}-message`}

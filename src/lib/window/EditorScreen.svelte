@@ -15,11 +15,16 @@
         onReload: (file: OpenFile) => void;
         /** Take the settings from the sidecar. */
         onReloadSidecar: (file: OpenFile) => void;
+        /** Width of the side panel, in pixels. Null while it is closed. */
+        panelWidth: number | null;
+        onOpenPanel: () => void;
+        /** Receives the new width of the side panel, in pixels. */
+        onResizePanel: (width: number) => void;
     }
 
-    let { file, errorMessage, onReload, onReloadSidecar }: Props = $props();
+    let { file, errorMessage, onReload, onReloadSidecar, panelWidth, onOpenPanel, onResizePanel }: Props = $props();
 
-    let page: HTMLElement;
+    let page = $state.raw<HTMLElement>();
 
     onMount(() => {
         void file.checkDisk();
@@ -31,7 +36,7 @@
         untrack(() => {
             const { scrollTop } = file;
             document.getElementById(`row-${file.selectedId}`)?.focus({ preventScroll: true });
-            page.scrollTop = scrollTop;
+            page?.scrollTo({ top: scrollTop });
         });
     });
 
@@ -102,22 +107,20 @@
         </p>
     {/if}
 
-    <!-- a row that is scrolled to stays clear of the header of a template -->
-    <main
-        bind:this={page}
-        class={["flex-1 overflow-auto", file.templateKey !== null && "scroll-pt-14"]}
-        onscroll={() => (file.scrollTop = page.scrollTop)}
-    >
-        <DocumentForm
-            fileName={file.name}
-            document={file.document}
-            templateKey={file.templateKey}
-            openIds={file.openIds}
-            selectedId={file.selectedId}
-            onSelect={(id) => (file.selectedId = id)}
-            onEdit={runEdit}
-            onShowTemplate={(key) => file.showTemplate(key)}
-            onReadClipboard={readClipboard}
-        />
-    </main>
+    <DocumentForm
+        bind:page
+        fileName={file.name}
+        document={file.document}
+        templateKey={file.templateKey}
+        openIds={file.openIds}
+        selectedId={file.selectedId}
+        {panelWidth}
+        onSelect={(id) => (file.selectedId = id)}
+        onScroll={(scrollTop) => (file.scrollTop = scrollTop)}
+        onEdit={runEdit}
+        onShowTemplate={(key) => file.showTemplate(key)}
+        onReadClipboard={readClipboard}
+        {onOpenPanel}
+        {onResizePanel}
+    />
 </div>

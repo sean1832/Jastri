@@ -30,7 +30,7 @@
 <Select.Root type="single" {value} items={groups.flat()} scrollAlignment="center" onValueChange={onSelect}>
     <Select.Trigger
         aria-label={`${label}, ${text}`}
-        title={label}
+        data-tooltip={label}
         class={twMerge(
             "hover:bg-accent data-[state=open]:bg-accent flex h-6.5 cursor-pointer items-center gap-1 rounded-sm px-1.5",
             className,

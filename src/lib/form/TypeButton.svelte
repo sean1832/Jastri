@@ -30,7 +30,7 @@
     {id}
     variant="ghost"
     class={problem === null ? "text-muted-foreground size-6.5 p-0" : "text-destructive size-6.5 p-0"}
-    title={`${problem ?? `${name}.`} Click to change the type`}
+    data-tooltip={`${problem ?? `${name}.`} Click to change the type`}
     aria-label={`Type of ${rowLabel}, ${name}${problem === null ? "" : `. ${problem}`}`}
     aria-haspopup="menu"
     aria-expanded={isOpen}

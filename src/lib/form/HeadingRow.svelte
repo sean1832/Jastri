@@ -1,6 +1,7 @@
 <script lang="ts">
     import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
     import type { Snippet } from "svelte";
+    import DescriptionMark from "./DescriptionMark.svelte";
     import ExtraMark from "./ExtraMark.svelte";
     import TemplateTag from "./TemplateTag.svelte";
 
@@ -8,6 +9,8 @@
         /** Id of the group or list. */
         valueId: number;
         label: string;
+        /** Help text of the field. Undefined for none. */
+        description?: string;
         /** Short text on the content, beside the label. */
         summary: string;
         /** Name of the template that the group or list follows. Undefined for none. */
@@ -33,6 +36,7 @@
     let {
         valueId,
         label,
+        description,
         summary,
         templateName,
         onOpenTemplate,
@@ -48,7 +52,7 @@
         onkeydown,
     }: Props = $props();
 
-    const description = $derived([label, summary, templateName, isExtra ? "extra" : undefined].filter(Boolean));
+    const headingParts = $derived([label, summary, templateName, isExtra ? "extra" : undefined].filter(Boolean));
 </script>
 
 <div
@@ -68,7 +72,7 @@
         type="button"
         id={`heading-${valueId}`}
         class="absolute inset-0 cursor-pointer"
-        aria-label={description.join(", ")}
+        aria-label={headingParts.join(", ")}
         aria-expanded={isOpen}
         onclick={onToggle}
     ></button>
@@ -83,12 +87,16 @@
             <button
                 type="button"
                 class="text-accent-foreground hover:border-input pointer-events-auto -ml-2 h-7 cursor-text truncate rounded-sm border border-transparent px-1.75 font-semibold"
-                title="Rename (F2)"
+                data-tooltip="Rename"
+                data-tooltip-keys="F2"
                 tabindex={-1}
                 onclick={onRename}
             >
                 {label}
             </button>
+            {#if description !== undefined}
+                <DescriptionMark {label} text={description} />
+            {/if}
             {#if isExtra}
                 <ExtraMark />
             {/if}

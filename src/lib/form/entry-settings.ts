@@ -1,8 +1,8 @@
 import { checkItemKind } from "../document/checks";
 import { isFillable } from "../document/copy-fields";
 import { findExtraFields } from "../document/extra-fields";
-import { EMPTY_SHAPE } from "../document/shape";
-import type { Shape } from "../document/shape";
+import { EMPTY_SHAPE, pickFieldSettings } from "../document/shape";
+import type { FieldSettings, Shape } from "../document/shape";
 import { findItemTemplate, findOwnTemplate, resolveItemShape } from "../document/template";
 import type { Template } from "../document/template";
 import type { Entry, GroupValue, ListValue } from "../document/value";
@@ -38,6 +38,17 @@ export interface EntryHolder {
 export function resolveEntryShape(holder: EntryHolder, entry: Entry): Shape {
     const ownShape = getOwnShape(holder, entry);
     return findOwnTemplate(holder.templates, ownShape, entry.value)?.shape ?? ownShape;
+}
+
+/**
+ * Settings of a field itself, such as its description. They belong to the field, also when its value follows a template.
+ *
+ * @param holder - Group or list that holds the entry.
+ * @param entry - Entry to look at.
+ * @returns Settings of the field, none for an item.
+ */
+export function findFieldSettings(holder: EntryHolder, entry: Entry): FieldSettings {
+    return "key" in entry ? pickFieldSettings(getOwnShape(holder, entry)) : EMPTY_SHAPE;
 }
 
 /**

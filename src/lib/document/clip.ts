@@ -1,9 +1,9 @@
 import type { JastriDocument } from "./document";
-import { copyItemShapes, findParent, findValue } from "./edits";
+import { changeFieldSettings, copyItemShapes, findParent, findValue } from "./edits";
 import { JsonError, readJson, writeJson } from "./json";
 import { EMPTY_SCHEMA } from "./schema";
 import type { Schema } from "./schema";
-import { isEmptyShape } from "./shape";
+import { dropFieldSettings, isEmptyShape, pickFieldSettings } from "./shape";
 import type { Shape } from "./shape";
 import { findHomeValues, findOwnHome, readHomeShape, writeHomeShape } from "./shape-home";
 import type { Content, ShapeHome } from "./shape-home";
@@ -40,11 +40,9 @@ export function buildClip(content: Content, id: number): Clip | undefined {
     if (value === undefined || home === undefined) {
         return undefined;
     }
-    const parent = findParent(root, id);
-    const field = parent?.kind === "group" ? parent.fields.find((other) => other.value.id === id) : undefined;
     // an item follows the template of its list
     const rootShape = isTemplateItem(home) ? { templateKey: home.templateKey } : readHomeShape(schema, home);
-    return { value, key: field?.key, schema: { ...schema, rootShape } };
+    return { value, key: findKey(root, id), schema: { ...schema, rootShape } };
 }
 
 /**
@@ -118,6 +116,7 @@ export function writeClip({ value, key }: Clip, indentation: string): string {
 /**
  * Document with the settings of a clip given to its pasted value. No value changes.
  * Settings that the place shares with other values stay. A template of another file is left out, its settings are not.
+ * An item gets no settings of a field.
  *
  * @param document - Document to edit. It holds the pasted value already.
  * @param valueId - Id of the pasted value.
@@ -130,7 +129,8 @@ export function applyClipSettings(document: JastriDocument, valueId: number, cli
         return document;
     }
     const { rootShape, itemShapes } = dropForeignTemplates(document, clip);
-    const pasted = giveShape(document, valueId, rootShape);
+    const isField = findKey(document.root, valueId) !== undefined;
+    const pasted = giveShape(document, valueId, isField ? rootShape : dropFieldSettings(rootShape));
     if (itemShapes.size === 0) {
         return pasted;
     }
@@ -144,6 +144,12 @@ export function applyClipSettings(document: JastriDocument, valueId: number, cli
         }
     }
     return { ...pasted, schema: { ...pasted.schema, itemShapes: newItemShapes } };
+}
+
+// undefined for an item and for the root
+function findKey(root: JsonValue, valueId: number): string | undefined {
+    const parent = findParent(root, valueId);
+    return parent?.kind === "group" ? parent.fields.find(({ value }) => value.id === valueId)?.key : undefined;
 }
 
 function dropForeignTemplates(document: JastriDocument, { value, schema }: Clip): Schema {
@@ -164,7 +170,8 @@ function isSameTemplate(template: Template, other: Template): boolean {
 function giveShape(document: JastriDocument, valueId: number, shape: Shape): JastriDocument {
     const template = document.schema.templates.find(({ key }) => key === shape.templateKey);
     if (template !== undefined) {
-        return linkCopy(document, valueId, template);
+        const linked = linkCopy(document, valueId, template);
+        return linked === document ? document : changeFieldSettings(linked, valueId, pickFieldSettings(shape));
     }
     const home = findOwnHome(document, valueId);
     if (home === undefined || isEmptyShape(shape) || isTemplateItem(home)) {

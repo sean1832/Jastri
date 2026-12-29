@@ -6,6 +6,7 @@ import {
     addFields,
     addItem,
     addItems,
+    changeFieldSettings,
     changeItemSettings,
     copyShape,
     findParent,
@@ -439,3 +440,52 @@ function findItem(list: JsonValue, index: number): JsonValue {
 function buildNumber(text: string): JsonValue {
     return { kind: "number", id: buildId(), text };
 }
+
+test("describes a field, and nothing else", () => {
+    const shop = readDocument(SHOP);
+    const price = findValue(shop.root, "price");
+    const described = changeFieldSettings(shop, price.id, { description: "With tax" });
+
+    expect(resolveShape(described, price.id).description).toBe("With tax");
+    expect(described.root).toBe(shop.root);
+    expect(changeFieldSettings(described, price.id, { description: "With tax" })).toBe(described);
+    expect(changeFieldSettings(shop, shop.root.id, { description: "Shop" })).toBe(shop);
+    const tag = findItem(findValue(shop.root, "tags"), 0);
+    expect(changeFieldSettings(shop, tag.id, { description: "Tag" })).toBe(shop);
+});
+
+test("keeps the description of a field through another type and another key", () => {
+    const shop = readDocument(SHOP);
+    const { id } = findValue(shop.root, "price");
+    const limited = changeSettings(changeFieldSettings(shop, id, { description: "With tax" }), id, { minimum: "1" });
+
+    const retyped = retypeValue(limited, id, { kind: "text", id: buildId(), text: "free" });
+    expect(retyped.schema.rootShape.fields?.get("price")).toEqual({ description: "With tax" });
+
+    const list: JsonValue = { kind: "list", id: buildId(), items: [{ value: buildNumber("1.0") }] };
+    const wrapped = retypeValue(limited, id, list);
+    expect(wrapped.schema.rootShape.fields?.get("price")).toEqual({ description: "With tax", items: { minimum: "1" } });
+
+    const renamed = renameField(limited, id, "cost");
+    expect(renamed.schema.rootShape.fields?.get("cost")).toEqual({ description: "With tax", minimum: "1" });
+});
+
+test("copies the settings of a field with its description", () => {
+    const shop = readDocument(SHOP);
+    const { id } = findValue(shop.root, "price");
+    const limited = changeSettings(changeFieldSettings(shop, id, { description: "With tax" }), id, { minimum: "1" });
+    const copied = copyShape(limited, id, findValue(shop.root, "stock").id);
+    expect(copied.schema.rootShape.fields?.get("stock")).toEqual({ description: "With tax", minimum: "1" });
+});
+
+test("keeps a field required through another type, and in a duplicate", () => {
+    const shop = readDocument(SHOP);
+    const { id } = findValue(shop.root, "price");
+    const required = changeFieldSettings(shop, id, { isRequired: true });
+
+    const retyped = retypeValue(required, id, { kind: "text", id: buildId(), text: "free" });
+    expect(retyped.schema.rootShape.fields?.get("price")).toEqual({ isRequired: true });
+    const copied = copyShape(required, id, findValue(shop.root, "stock").id);
+    expect(copied.schema.rootShape.fields?.get("stock")).toEqual({ isRequired: true });
+    expect(changeFieldSettings(required, id, { isRequired: undefined }).schema.rootShape.fields?.size).toBe(0);
+});

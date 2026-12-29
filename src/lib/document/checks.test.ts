@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { checkChoice, checkItemKind, checkNumber } from "./checks";
+import { checkChoice, checkItemKind, checkNumber, checkRequired } from "./checks";
 import { readJson } from "./json";
 import type { Shape } from "./shape";
 import type { Template } from "./template";
@@ -57,4 +57,14 @@ test("finds a choice that is none of its options", () => {
 test.each(['"dark"', '""', "null", "5"])("finds nothing wrong with %s for a choice", (text) => {
     const theme: Shape = { textType: "choice", options: ["light", "dark"] };
     expect(checkChoice(readJson(text).root, theme, "theme")).toBeNull();
+});
+
+test.each(['""', "null", undefined])("finds that a required field is blank with %s", (text) => {
+    const value = text === undefined ? undefined : readJson(text).root;
+    expect(checkRequired(value, { isRequired: true }, "price")).toEqual({ message: "price must be filled in." });
+    expect(checkRequired(value, {}, "price")).toBeNull();
+});
+
+test.each(["0", "false", '" "', "{}", "[]"])("finds that a required field is filled in with %s", (text) => {
+    expect(checkRequired(readJson(text).root, { isRequired: true }, "price")).toBeNull();
 });

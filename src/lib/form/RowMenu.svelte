@@ -146,7 +146,7 @@
                 : { label: "Attach to template", icon: LinkIcon, groups: [attachItems] };
         const isContainer = value.kind === "group" || value.kind === "list";
         const canMakeTemplate = isContainer && !props.isFollowing;
-        const hasSettings = getFieldTypeLook(props.type).settings !== undefined;
+        const hasSettings = !props.isItem || getFieldTypeLook(props.type).settings !== undefined;
         return [
             [
                 ...(props.isItem ? [] : [rename]),

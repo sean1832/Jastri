@@ -367,3 +367,65 @@ function writeRootShape(rootShape: Shape): string {
 function isEmptyText(text: string): boolean {
     return isEmptySchema({ ...readSchema(text), itemShapes: new Map() });
 }
+
+test("keeps the title that another tool gave a field, also beside its link to a template", () => {
+    const text = `{
+  "$defs": {
+    "Dish": {
+      "title": "Dish",
+      "default": {
+        "name": ""
+      }
+    }
+  },
+${VERSION_LINE},
+  "properties": {
+    "special": {
+      "$ref": "#/$defs/Dish",
+      "title": "Special of the day"
+    }
+  }
+}
+`;
+    const schema = readSchema(text);
+    expect(schema.rootShape.fields?.get("special")?.templateKey).toBe("Dish");
+    expect(schema.templates[0].name).toBe("Dish");
+    expect(writeSchema(readSchema(writeSchema(schema)))).toBe(writeSchema(schema));
+    expect(writeSchema(schema)).toContain('"$ref": "#/$defs/Dish",\n      "title": "Special of the day"');
+});
+
+test("reads and writes the description of a field", () => {
+    const shape = readRootShape('{ "properties": { "a": { "description": "With tax" } } }');
+    expect(shape.fields?.get("a")?.description).toBe("With tax");
+    expect(writeRootShape(shape)).toContain('"description": "With tax"');
+});
+
+test.each(['""', '" "', "5"])("keeps a description it cannot show: %s", (description) => {
+    const shape = readRootShape(`{ "properties": { "a": { "description": ${description} } } }`);
+    expect(shape.fields?.get("a")?.description).toBeUndefined();
+    expect(writeRootShape(shape)).toContain(`"description": ${description}`);
+});
+
+test("keeps the description of a template that another tool wrote", () => {
+    const text =
+        '{ "$defs": { "Dish": { "title": "Dish", "description": "On the menu", "default": { "name": "" } } } }';
+    expect(writeSchema(readSchema(text))).toContain('"description": "On the menu"');
+});
+
+test("reads required fields, also those without a schema of their own", () => {
+    const shape = readRootShape('{ "required": ["name", "price"], "properties": { "price": { "minimum": 1 } } }');
+    expect(shape.fields?.get("name")).toEqual({ isRequired: true });
+    expect(shape.fields?.get("price")).toMatchObject({ isRequired: true, minimum: "1" });
+    expect(shape.otherKeywords).toEqual([]);
+});
+
+test("writes required fields as a list of their group", () => {
+    const shape: Shape = { fields: new Map([["name", { isRequired: true }]]) };
+    expect(writeRootShape(shape)).toBe(`{\n${VERSION_LINE},\n  "required": [\n    "name"\n  ]\n}\n`);
+});
+
+test.each(['["name", 5]', "[]", "true"])("keeps a required keyword it cannot read: %s", (value) => {
+    const shape = readRootShape(`{ "required": ${value} }`);
+    expect(shape.fields).toBeUndefined();
+    expect(shape.otherKeywords?.map(({ key }) => key)).toEqual(["required"]);
+});

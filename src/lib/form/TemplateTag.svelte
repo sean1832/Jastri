@@ -14,7 +14,8 @@
 <button
     type="button"
     class="bg-link/15 text-link hover:bg-link/30 pointer-events-auto inline-flex h-5 max-w-50 min-w-0 cursor-pointer items-center gap-1 rounded-full pr-2 pl-1.5 text-xs"
-    title={`Edit ${name}`}
+    data-tooltip={`Edit ${name}`}
+    aria-label={`Edit ${name}`}
     tabindex={-1}
     {onclick}
 >

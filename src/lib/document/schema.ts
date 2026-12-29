@@ -181,6 +181,7 @@ export function writeSchema({ rootShape, templates, items }: SavedSchema): strin
 // ==========================
 
 function readShape(schema: JsonValue, subject: string): Shape {
+    let description: string | undefined;
     let textType: TextType | undefined;
     let options: readonly string[] | undefined;
     let minimum: string | undefined;
@@ -193,6 +194,7 @@ function readShape(schema: JsonValue, subject: string): Shape {
     let itemTemplateKey: string | undefined;
     let items: Shape | undefined;
     let fields: ReadonlyMap<string, Shape> | undefined;
+    let requiredKeys: readonly string[] | undefined;
     const otherKeywords: Field[] = [];
 
     for (const { key, value } of readFields(schema, subject)) {
@@ -201,6 +203,14 @@ function readShape(schema: JsonValue, subject: string): Shape {
         switch (key) {
             case "properties":
                 fields = readFieldShapes(value);
+                break;
+            case "required":
+                requiredKeys = findRequiredKeys(value);
+                isRead = requiredKeys !== undefined;
+                break;
+            case "description":
+                description = findFilledText(value);
+                isRead = description !== undefined;
                 break;
             case INPUT_KEYWORD:
                 textType = findTextType(value);
@@ -254,6 +264,7 @@ function readShape(schema: JsonValue, subject: string): Shape {
         textType = "choice";
     }
     return {
+        description,
         textType,
         options,
         minimum,
@@ -265,7 +276,7 @@ function readShape(schema: JsonValue, subject: string): Shape {
         itemKind,
         itemTemplateKey,
         items: items !== undefined && isEmptyShape(items) ? undefined : items,
-        fields,
+        fields: requiredKeys === undefined ? fields : addRequired(fields, requiredKeys),
         otherKeywords,
     };
 }
@@ -295,6 +306,15 @@ function readFieldShapes(properties: JsonValue): ReadonlyMap<string, Shape> {
         if (!isEmptyShape(shape)) {
             shapes.set(key, shape);
         }
+    }
+    return shapes;
+}
+
+// a field that is only required has no schema of its own
+function addRequired(fields: ReadonlyMap<string, Shape> | undefined, keys: readonly string[]): Map<string, Shape> {
+    const shapes = new Map(fields);
+    for (const key of keys) {
+        shapes.set(key, { ...shapes.get(key), isRequired: true });
     }
     return shapes;
 }
@@ -399,6 +419,25 @@ function findItemKind(itemSchema: JsonValue): ItemKind | undefined {
     return kinds.find((kind) => ITEM_KIND_TYPES[kind] === name.text);
 }
 
+function findFilledText(value: JsonValue): string | undefined {
+    return value.kind === "text" && value.text.trim() !== "" ? value.text : undefined;
+}
+
+// undefined for a list that names no field
+function findRequiredKeys(value: JsonValue): readonly string[] | undefined {
+    if (value.kind !== "list" || value.items.length === 0) {
+        return undefined;
+    }
+    const keys: string[] = [];
+    for (const { value: key } of value.items) {
+        if (key.kind !== "text") {
+            return undefined;
+        }
+        keys.push(key.text);
+    }
+    return keys;
+}
+
 function findTextType(value: JsonValue): TextType | undefined {
     if (value.kind !== "text") {
         return undefined;
@@ -446,12 +485,15 @@ function buildSavedItemSchema({ path, hash, shape }: SavedItem): GroupValue {
 }
 
 function buildSchema({ items, fields, otherKeywords = [], ...shape }: Shape): GroupValue {
-    const { textType, options, minimum, maximum, isInteger, isSlider, step, templateKey, itemKind, itemTemplateKey } =
-        shape;
-    const links: Field[] = [];
+    const { textType, options, minimum, maximum, isInteger, isSlider, step, itemKind, itemTemplateKey } = shape;
+    const { description, templateKey } = shape;
+    const leadingKeywords: Field[] = [];
     const settings: Field[] = [];
     if (templateKey !== undefined) {
-        links.push({ key: REFERENCE_KEYWORD, value: buildReferenceText(templateKey) });
+        leadingKeywords.push({ key: REFERENCE_KEYWORD, value: buildReferenceText(templateKey) });
+    }
+    if (description !== undefined) {
+        leadingKeywords.push({ key: "description", value: buildText(description) });
     }
     if (options !== undefined) {
         settings.push({ key: "enum", value: buildTextList(options) });
@@ -481,15 +523,28 @@ function buildSchema({ items, fields, otherKeywords = [], ...shape }: Shape): Gr
     if (itemTemplateKey === undefined && (itemKind !== undefined || items !== undefined)) {
         settings.push({ key: "items", value: buildItemSchema(itemKind, items) });
     }
-    // a setting replaces a keyword that Jastri could not read, such as one from a newer version
-    const written = [...links, ...settings];
-    const keptKeywords = otherKeywords.filter((keyword) => !written.some(({ key }) => key === keyword.key));
-    const keywords = [...links, ...keptKeywords, ...settings];
-    if (fields !== undefined && fields.size > 0) {
-        const properties = Array.from(fields, ([key, shape]) => ({ key, value: buildSchema(shape) }));
-        keywords.push({ key: "properties", value: buildGroup(properties) });
+    const properties: Field[] = [];
+    const requiredKeys: string[] = [];
+    for (const [key, fieldShape] of fields ?? []) {
+        const fieldSchema = buildSchema(fieldShape);
+        if (fieldSchema.fields.length > 0) {
+            properties.push({ key, value: fieldSchema });
+        }
+        if (fieldShape.isRequired) {
+            requiredKeys.push(key);
+        }
     }
-    return buildGroup(keywords);
+    const fieldKeywords: Field[] = [];
+    if (properties.length > 0) {
+        fieldKeywords.push({ key: "properties", value: buildGroup(properties) });
+    }
+    if (requiredKeys.length > 0) {
+        fieldKeywords.push({ key: "required", value: buildTextList(requiredKeys) });
+    }
+    // a setting replaces a keyword that Jastri could not read, such as one from a newer version
+    const written = [...leadingKeywords, ...settings, ...fieldKeywords];
+    const keptKeywords = otherKeywords.filter((keyword) => !written.some(({ key }) => key === keyword.key));
+    return buildGroup([...leadingKeywords, ...keptKeywords, ...settings, ...fieldKeywords]);
 }
 
 function buildItemSchema(itemKind: ItemKind | undefined, items: Shape | undefined): JsonValue {

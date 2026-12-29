@@ -24,6 +24,7 @@
     import { focusFirst } from "./focus";
     import Form from "./Form.svelte";
     import MatchesDialog from "./MatchesDialog.svelte";
+    import SidePanel from "./SidePanel.svelte";
     import TemplateHeader from "./TemplateHeader.svelte";
     import { buildCopiesQuestion, buildUpdateMessage } from "./update-message";
 
@@ -45,6 +46,15 @@
         onShowTemplate: (key: string | null) => void;
         /** Gives the text on the clipboard, empty without any. */
         onReadClipboard: () => Promise<string>;
+        /** Area that scrolls. */
+        page?: HTMLElement;
+        /** Receives the distance the page is scrolled down, in pixels. */
+        onScroll: (scrollTop: number) => void;
+        /** Width of the side panel, in pixels. Null while it is closed. */
+        panelWidth: number | null;
+        onOpenPanel: () => void;
+        /** Receives the new width of the side panel, in pixels. */
+        onResizePanel: (width: number) => void;
     }
 
     /** A field to edit in every copy of its template. */
@@ -85,6 +95,11 @@
         onEdit,
         onShowTemplate,
         onReadClipboard,
+        page = $bindable(),
+        onScroll,
+        panelWidth,
+        onOpenPanel,
+        onResizePanel,
     }: Props = $props();
 
     let question = $state.raw<Question | null>(null);
@@ -124,6 +139,15 @@
         const start = visitStart.document;
         onEdit((current) => editTemplatePage(current, key, edit, start), visit);
         editedDocument = document;
+    }
+
+    // the user asked for the settings, so their first box takes the focus
+    async function openSettings(id: number): Promise<void> {
+        if (id !== content.root.id) {
+            onSelect(id); // a root has no row
+        }
+        onOpenPanel();
+        await focusFirst(`settings-${id}-options`, `settings-${id}-minimum`, `description-${id}`);
     }
 
     function extendTemplate(edit: Edit, valueIds: readonly number[]): void {
@@ -263,34 +287,47 @@
     }
 </script>
 
-{#if template !== undefined}
-    {#key template.key}
-        <TemplateHeader
-            {fileName}
+<div class="flex min-h-0 flex-1">
+    <!-- a row that is scrolled to stays clear of the header of a template. The side panel gives way in a narrow window -->
+    <main
+        bind:this={page}
+        class={["min-w-105 flex-1 overflow-auto", template !== undefined && "scroll-pt-14"]}
+        onscroll={(event) => onScroll(event.currentTarget.scrollTop)}
+    >
+        {#if template !== undefined}
+            {#key template.key}
+                <TemplateHeader
+                    {fileName}
+                    {template}
+                    otherTemplates={templates.filter((other) => other !== template)}
+                    onBack={() => onShowTemplate(null)}
+                    onRename={(name, visit) => editContent((page) => renameTemplate(page, template.key, name), visit)}
+                    onFindMatches={() => (isFindingMatches = true)}
+                    onDelete={() => onEdit((current) => deleteTemplate(current, template.key))}
+                />
+            {/key}
+        {/if}
+        <Form
+            root={content.root}
+            schema={content.schema}
+            indentation={document.indentation}
             {template}
-            otherTemplates={templates.filter((other) => other !== template)}
-            onBack={() => onShowTemplate(null)}
-            onRename={(name, visit) => editContent((page) => renameTemplate(page, template.key, name), visit)}
-            onFindMatches={() => (isFindingMatches = true)}
-            onDelete={() => onEdit((current) => deleteTemplate(current, template.key))}
+            {openIds}
+            {selectedId}
+            {onSelect}
+            onEdit={editContent}
+            onExtendTemplate={extendTemplate}
+            onEditCopies={editCopies}
+            onOpenSettings={(id) => void openSettings(id)}
+            onOpenTemplate={onShowTemplate}
+            onFieldsSettled={settleFields}
+            {onReadClipboard}
         />
-    {/key}
-{/if}
-<Form
-    root={content.root}
-    schema={content.schema}
-    indentation={document.indentation}
-    {template}
-    {openIds}
-    {selectedId}
-    {onSelect}
-    onEdit={editContent}
-    onExtendTemplate={extendTemplate}
-    onEditCopies={editCopies}
-    onOpenTemplate={onShowTemplate}
-    onFieldsSettled={settleFields}
-    {onReadClipboard}
-/>
+    </main>
+    {#if panelWidth !== null}
+        <SidePanel {content} {template} {selectedId} width={panelWidth} onEdit={editContent} onResize={onResizePanel} />
+    {/if}
+</div>
 
 <QuestionDialog {question} />
 {#if isFindingMatches && template !== undefined}

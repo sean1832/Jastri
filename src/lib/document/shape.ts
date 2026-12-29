@@ -17,6 +17,10 @@ export type Place = readonly (string | typeof EVERY_ITEM)[];
 
 /** The settings of one place in the data. */
 export interface Shape {
+    /** Help text of the field, never blank. Undefined for none. Has no effect on an item. */
+    readonly description?: string;
+    /** Whether the field must not be blank. Undefined for no. Has no effect on an item. */
+    readonly isRequired?: boolean;
     /** Undefined for plain text. Has no effect while the place holds something other than a text. */
     readonly textType?: TextType;
     /** Texts that a choice offers, at least one. Undefined for none. */
@@ -45,11 +49,38 @@ export interface Shape {
     readonly otherKeywords?: readonly Field[];
 }
 
-/** The settings of one place alone, without those of the fields and items inside. */
-export type Settings = Omit<Shape, "items" | "fields" | "otherKeywords">;
+/** Settings of a field that stay when its value gets another type or follows a template. */
+export type FieldSettings = Pick<Shape, "description" | "isRequired">;
+
+/** Settings of the value at one place alone, without those of the fields and items inside. */
+export type Settings = Omit<Shape, keyof FieldSettings | "items" | "fields" | "otherKeywords">;
 
 /** Shape of a place without settings. */
 export const EMPTY_SHAPE: Shape = {};
+
+/**
+ * Settings of a field alone.
+ *
+ * @param shape - Shape of the field.
+ * @returns Shape without the settings of the value. `EMPTY_SHAPE` when none are left.
+ */
+export function pickFieldSettings({ description, isRequired }: Shape): Shape {
+    const settings = { description, isRequired };
+    return isEmptyShape(settings) ? EMPTY_SHAPE : settings;
+}
+
+/**
+ * Settings of a value without those of its field.
+ *
+ * @param shape - Shape of the field.
+ * @returns Shape for another place, such as an item or a template. The same shape when there are none to drop.
+ */
+export function dropFieldSettings(shape: Shape): Shape {
+    if (pickFieldSettings(shape) === EMPTY_SHAPE) {
+        return shape;
+    }
+    return { ...shape, description: undefined, isRequired: undefined };
+}
 
 /**
  * Shape of one place.

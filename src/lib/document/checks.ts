@@ -1,5 +1,5 @@
 import { fitsItemKind } from "./item-kind";
-import type { ItemKind, Settings, Shape } from "./shape";
+import type { FieldSettings, ItemKind, Settings, Shape } from "./shape";
 import { findItemTemplate } from "./template";
 import type { Template } from "./template";
 import type { JsonValue } from "./value";
@@ -14,6 +14,24 @@ export interface Problem {
 
 /** Smallest and largest number that a place takes, as text. Undefined for no limit. */
 export type Limits = Pick<Settings, "minimum" | "maximum">;
+
+/**
+ * Problem of a required field that is blank.
+ *
+ * @param value - Value of the field. Undefined when the group lacks it.
+ * @param settings - Settings of the field.
+ * @param label - Name of the field, for the message.
+ * @returns Problem, null for a field that is filled in or not required. False, 0, and an empty group or list are not
+ * blank.
+ */
+export function checkRequired(
+    value: JsonValue | undefined,
+    { isRequired }: FieldSettings,
+    label: string,
+): Problem | null {
+    const isBlank = value === undefined || value.kind === "null" || (value.kind === "text" && value.text === "");
+    return isRequired && isBlank ? { message: `${label} must be filled in.` } : null;
+}
 
 /**
  * Problem of a number that does not fit its settings.

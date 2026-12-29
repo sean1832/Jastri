@@ -173,7 +173,7 @@
                 <Button
                     variant="ghost"
                     class="text-muted-foreground size-6 p-0"
-                    title={`Pick a ${noun}`}
+                    data-tooltip={`Pick a ${noun}`}
                     aria-label={`Pick a ${noun} for ${label}`}
                     aria-haspopup="dialog"
                     aria-expanded={isOpen}

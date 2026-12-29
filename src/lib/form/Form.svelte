@@ -32,7 +32,6 @@
     import { buildClipboardText, readClipboardText } from "./row-clipboard";
     import type { PasteRequest, RowClipboard } from "./row-clipboard";
     import { findRowCommand } from "./row-shortcuts";
-    import SettingsForm from "./SettingsForm.svelte";
     import { buildTypeItems } from "./type-items";
     import TypeButton from "./TypeButton.svelte";
     import ValueRow from "./ValueRow.svelte";
@@ -58,6 +57,8 @@
         onExtendTemplate: (edit: Edit, valueIds: readonly number[]) => void;
         /** Receives the id of a value whose field is to be edited in every copy of its template. */
         onEditCopies: (id: number) => void;
+        /** Receives the id of the value whose settings to show. */
+        onOpenSettings: (id: number) => void;
         /** Receives the key of the template to show. */
         onOpenTemplate: (key: string) => void;
         /** Receives the id of a value once its field got its name, or was removed. Several for fields that were pasted at once. */
@@ -75,6 +76,7 @@
         readonly onChange: () => void;
     }
 
+    const OWN_KEYS = "[role=menu], [role=dialog], [role=alertdialog], aside"; // these keep their keys and clipboard
     const ROW_KEYS = ["Enter", " ", "ArrowLeft", "ArrowRight", "Delete"];
 
     let {
@@ -88,6 +90,7 @@
         onEdit,
         onExtendTemplate,
         onEditCopies,
+        onOpenSettings,
         onOpenTemplate,
         onFieldsSettled,
         onReadClipboard,
@@ -97,9 +100,7 @@
 
     let form: HTMLElement;
     let question = $state.raw<Question | null>(null);
-    // for a root that is a primitive value
-    let typeMenuAnchor = $state.raw<HTMLElement | null>(null);
-    let settingsAnchor = $state.raw<HTMLElement | null>(null);
+    let typeMenuAnchor = $state.raw<HTMLElement | null>(null); // for a root that is a primitive value
     let pasteRequest = $state.raw<PasteRequest | null>(null);
 
     const clipboard: RowClipboard = {
@@ -221,21 +222,17 @@
         void finish(conversion);
     }
 
-    async function finish({ value, type, onOpenSettings }: Conversion): Promise<void> {
+    async function finish({ value, type }: Conversion): Promise<void> {
         const { id } = value;
         // a null has no box, a root has no heading and no row
         await focusFirst(`value-${id}`, `heading-${id}`, `row-${id}`, `add-${id}`, `type-${id}`);
         if (type === "choice") {
-            onOpenSettings(); // for its options
+            onOpenSettings(id); // for its options
         }
     }
 
     function focusValue(id: number): void {
         void focusFirst(`row-${id}`, `value-${id}`, `add-${id}`);
-    }
-
-    function openRootSettings(): void {
-        settingsAnchor = document.getElementById(`type-${root.id}`);
     }
 
     function toggleTypeMenu(): void {
@@ -298,9 +295,9 @@
         rows.paste(place.index, clip);
     }
 
-    // a box, a menu, and a dialog keep their own cut, copy, and paste
+    // a box keeps its own cut, copy, and paste
     function isForRows({ defaultPrevented, target }: Event): boolean {
-        const taken = "input:not([type=checkbox]), textarea, [role=menu], [role=dialog], [role=alertdialog]";
+        const taken = `input:not([type=checkbox]), textarea, ${OWN_KEYS}`;
         return !defaultPrevented && target instanceof Element && target.closest(taken) === null;
     }
 
@@ -353,7 +350,7 @@
         if (event.defaultPrevented || event.isComposing || !(target instanceof Element)) {
             return;
         }
-        if (target.closest("[role=menu], [role=dialog], [role=alertdialog]") !== null) {
+        if (target.closest(OWN_KEYS) !== null) {
             return;
         }
         const isPlain = !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
@@ -425,6 +422,7 @@
                 {onEdit}
                 {onExtendTemplate}
                 {onEditCopies}
+                {onOpenSettings}
                 {onOpenTemplate}
                 {onFieldsSettled}
                 isDefault={template !== undefined}
@@ -451,31 +449,18 @@
             shape={rootShape}
             isSelected={false}
             {onEdit}
-            onOpenSettings={openRootSettings}
+            onOpenSettings={() => onOpenSettings(root.id)}
             actions={typeButton}
         />
         <Menu
             anchor={typeMenuAnchor}
             groups={[
                 buildTypeItems(root, rootShape, templates, false, false, (type, itemType) => {
-                    convert({ value: root, shape: rootShape, type, itemType, onOpenSettings: openRootSettings });
+                    convert({ value: root, shape: rootShape, type, itemType });
                 }),
             ]}
             onClose={() => (typeMenuAnchor = null)}
         />
-        {#if settingsAnchor !== null}
-            <SettingsForm
-                anchor={settingsAnchor}
-                valueId={root.id}
-                label="Value"
-                type={getFieldType(root, rootShape)}
-                shape={rootShape}
-                isShared={false}
-                {onEdit}
-                onEscape={() => void focusFirst(`value-${root.id}`)}
-                onClose={() => (settingsAnchor = null)}
-            />
-        {/if}
     {/if}
 </div>
 

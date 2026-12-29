@@ -1,6 +1,5 @@
 <script lang="ts">
     import Checkbox from "../controls/Checkbox.svelte";
-    import Popover from "../controls/Popover.svelte";
     import { changeSettings } from "../document/edits";
     import type { Edit } from "../document/edits";
     import type { Settings, Shape } from "../document/shape";
@@ -12,21 +11,12 @@
     import { buildVisit } from "./visit";
 
     interface Props {
-        /** Button the form hangs from. */
-        anchor: HTMLElement;
         /** Id of the value that the settings are for. */
         valueId: number;
-        /** Name of the value. */
-        label: string;
         type: FieldType;
         shape: Shape;
-        /** Whether the value is inside a list, whose items share their settings. */
-        isShared: boolean;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
-        /** Runs on Escape, before `onClose`. */
-        onEscape: () => void;
-        onClose: () => void;
     }
 
     const LABELS: Readonly<Record<SettingName, string>> = {
@@ -38,7 +28,7 @@
         step: "Step",
     };
 
-    let { anchor, valueId, label, type, shape, isShared, onEdit, onEscape, onClose }: Props = $props();
+    let { valueId, type, shape, onEdit }: Props = $props();
 
     let visit = 0;
 
@@ -75,11 +65,10 @@
 </script>
 
 {#snippet numberSetting(name: "minimum" | "maximum" | "step", placeholder: string, problem: string | null)}
-    <div class="flex items-center justify-between gap-2">
+    <div class="grid content-start gap-1">
         <label for={`settings-${valueId}-${name}`}>{LABELS[name]}</label>
         <NumberBox
             id={`settings-${valueId}-${name}`}
-            class="w-32"
             label={LABELS[name]}
             text={shape[name] ?? ""}
             {placeholder}
@@ -89,8 +78,8 @@
     </div>
 {/snippet}
 
-{#snippet checkboxSetting(name: "isInteger" | "isSlider", isDisabled: boolean, className: string)}
-    <label class={["flex h-7 items-center gap-2", isDisabled && "text-muted-foreground", className]}>
+{#snippet checkboxSetting(name: "isInteger" | "isSlider", isDisabled: boolean)}
+    <label class={["col-span-2 flex items-center gap-2", isDisabled && "text-muted-foreground"]}>
         <Checkbox
             id={`settings-${valueId}-${name}`}
             checked={shape[name] === true}
@@ -102,39 +91,30 @@
 {/snippet}
 
 {#if settings.length > 0}
-    <Popover {anchor} align="end" label={`Settings of ${label}`} class="p-2.5" {onEscape} {onClose}>
-        <div
-            role="presentation"
-            class="grid grid-cols-[auto_auto] gap-x-4 gap-y-2"
-            onfocusin={() => (visit = buildVisit())}
-        >
-            {#each settings as name (name)}
-                {#if name === "options"}
-                    <div class="col-span-2 grid w-64 gap-1">
-                        <label for={`settings-${valueId}-${name}`}>{LABELS[name]}</label>
-                        <OptionsBox
-                            id={`settings-${valueId}-${name}`}
-                            options={shape.options}
-                            onInput={(options) => change({ options }, visit)}
-                        />
-                    </div>
-                {:else if name === "minimum"}
-                    {@render numberSetting(name, "None", isCrossed ? "Min must not be more than Max." : null)}
-                {:else if name === "maximum"}
-                    {@render numberSetting(name, "None", isCrossed ? "Max must not be less than Min." : null)}
-                {:else if name === "isInteger"}
-                    {@render checkboxSetting(name, false, "col-span-2")}
-                {:else if name === "isSlider"}
-                    {@render checkboxSetting(name, sliderRange === null, "")}
-                {:else if name === "step" && sliderRange === null}
-                    <span class="text-muted-foreground flex items-center justify-end">{sliderNeed}</span>
-                {:else if name === "step" && shape.isSlider}
-                    {@render numberSetting(name, defaultStep ?? "", stepProblem)}
-                {/if}
-            {/each}
-            {#if isShared}
-                <p class="text-muted-foreground col-span-2 text-xs">Applies to every item</p>
+    <div role="presentation" class="grid grid-cols-2 gap-3" onfocusin={() => (visit = buildVisit())}>
+        {#each settings as name (name)}
+            {#if name === "options"}
+                <div class="col-span-2 grid gap-1">
+                    <label for={`settings-${valueId}-${name}`}>{LABELS[name]}</label>
+                    <OptionsBox
+                        id={`settings-${valueId}-${name}`}
+                        options={shape.options}
+                        onInput={(options) => change({ options }, visit)}
+                    />
+                </div>
+            {:else if name === "minimum"}
+                {@render numberSetting(name, "None", isCrossed ? "Min must not be more than Max." : null)}
+            {:else if name === "maximum"}
+                {@render numberSetting(name, "None", isCrossed ? "Max must not be less than Min." : null)}
+            {:else if name === "isInteger"}
+                {@render checkboxSetting(name, false)}
+            {:else if name === "isSlider"}
+                {@render checkboxSetting(name, sliderRange === null)}
+            {:else if name === "step" && sliderRange === null}
+                <p class="text-muted-foreground col-span-2 -mt-2 ml-6 text-xs">{sliderNeed}</p>
+            {:else if name === "step" && shape.isSlider}
+                {@render numberSetting(name, defaultStep ?? "", stepProblem)}
             {/if}
-        </div>
-    </Popover>
+        {/each}
+    </div>
 {/if}

@@ -50,7 +50,7 @@
     <button
         type="button"
         class="flex min-w-0 cursor-pointer items-center gap-1.5 pr-8 pl-3.5 focus-visible:-outline-offset-1"
-        title={file.place?.path}
+        data-tooltip={file.place?.path}
         aria-current={isShown ? "page" : undefined}
         onclick={onShow}
     >
@@ -66,7 +66,8 @@
     <button
         type="button"
         class="group/close hover:bg-accent absolute inset-y-0 right-1.5 my-auto grid size-5 cursor-pointer place-items-center rounded-sm opacity-0 group-hover:opacity-100 group-data-[shown=true]:opacity-100 focus-visible:opacity-100 data-[unsaved=true]:opacity-100 pointer-coarse:opacity-100"
-        title={`Close (${SHORTCUT_KEY}+W)`}
+        data-tooltip="Close"
+        data-tooltip-keys={`${SHORTCUT_KEY}+W`}
         aria-label={`Close ${file.name}`}
         data-unsaved={file.isUnsaved}
         onclick={onClose}

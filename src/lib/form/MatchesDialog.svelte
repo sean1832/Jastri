@@ -135,11 +135,14 @@
                                 </span>
                                 <span
                                     class="text-muted-foreground min-w-6 flex-1 truncate"
-                                    title={names.get(match.id)?.location}
+                                    data-tooltip={names.get(match.id)?.location}
                                 >
                                     {names.get(match.id)?.location}
                                 </span>
-                                <span class="text-muted-foreground max-w-60 truncate" title={buildMatchNote(match)}>
+                                <span
+                                    class="text-muted-foreground max-w-60 truncate"
+                                    data-tooltip={buildMatchNote(match)}
+                                >
                                     {buildMatchNote(match)}
                                 </span>
                             </label>

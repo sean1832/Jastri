@@ -52,11 +52,11 @@ _Avoid_: Trivia, whitespace
 Said of a **Field** with nothing filled in.
 _Avoid_: Empty, unset
 
-## Structure
+**Required**:
+Said of a **Field** that must not be **Blank**.
+_Avoid_: Mandatory
 
-**Label**:
-The name of a **Field** on screen, when it differs from the **Key**.
-_Avoid_: Caption, display name
+## Structure
 
 **Field type**:
 What the user picks when adding a **Value**, such as Colour. Several field types can store the same kind of JSON.
@@ -104,7 +104,7 @@ A **Field** that the **Template** of its **Item** does not have.
 _Avoid_: Unknown field
 
 **Shape**:
-The settings of one place in the data, such as its **Label** and **Item type**.
+The settings of one place in the data, such as its **Field type** and **Item type**.
 _Avoid_: Schema, definition
 
 **Lock**:
@@ -127,6 +127,11 @@ _Reference_: https://www.w3.org/WAI/ARIA/apg/patterns/menubar/
 The top row of the window. It moves the window and holds the **Menu bar** and the buttons that minimise, maximise, and close it.
 _Avoid_: Header, caption
 _Reference_: https://learn.microsoft.com/en-us/windows/apps/design/basics/titlebar-design
+
+**Side panel**:
+The settings of the selected **Field** or **Item**, at the right of the window. It follows the selection.
+_Avoid_: Inspector, drawer, sidebar
+_Reference_: https://code.visualstudio.com/docs/getstarted/userinterface
 
 **Visit**:
 One stay in a box, from entering it to leaving it. All typing in one visit is one undo step.

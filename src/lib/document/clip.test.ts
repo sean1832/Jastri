@@ -3,7 +3,7 @@ import { applyClipSettings, buildClip, readClip, splitClip, writeClip } from "./
 import type { Clip } from "./clip";
 import { buildDocument } from "./document";
 import type { JastriDocument } from "./document";
-import { addField, addItem, changeSettings, resolveShape } from "./edits";
+import { addField, addItem, changeFieldSettings, changeSettings, resolveShape } from "./edits";
 import { readJson, writeJson } from "./json";
 import { makeMixedList } from "./shape-home";
 import { makeTemplate, renameTemplate } from "./template-edits";
@@ -192,4 +192,26 @@ test("tells what is wrong with the text as it was typed", () => {
     expect(() => readClip("// nothing")).toThrow("Line 1 must have a value");
     expect(() => readClip('"port": 80,\n"host" "x"')).toThrow("Line 2");
     expect(() => readClip('"server": {')).toThrow("Line 1");
+});
+
+test("takes the description along with the link to a template", () => {
+    const file = readDocument('{ "special": { "name": "Pie" }, "menu": {} }');
+    const { id } = findAt(file, "special");
+    const linked = makeTemplate(changeFieldSettings(file, id, { description: "Changes daily" }), id, "Dish");
+    const pasted = pasteField(linked, findAt(file, "menu").id, "special", clipAt(linked, "special"));
+    const menuShape = pasted.schema.rootShape.fields?.get("menu");
+    expect(menuShape?.fields?.get("special")).toEqual({ description: "Changes daily", templateKey: "Dish" });
+});
+
+test("takes the description of a field along to another key, but not to an item", () => {
+    const file = readDocument('{ "port": 80, "ports": [] }');
+    const port = findAt(file, "port").id;
+    const limited = changeSettings(file, port, { minimum: "1" });
+    const described = changeFieldSettings(limited, port, { description: "Above 1023" });
+    const clip = clipAt(described, "port");
+
+    const field = pasteField(described, file.root.id, "port_2", clip);
+    expect(resolveShape(field, findAt(field, "port_2").id)).toEqual({ description: "Above 1023", minimum: "1" });
+    const item = pasteItem(described, findAt(file, "ports").id, clip);
+    expect(resolveShape(item, findAt(item, "ports", 0).id)).toEqual({ minimum: "1" });
 });

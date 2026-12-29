@@ -128,7 +128,7 @@
             <Button
                 variant="ghost"
                 class="text-muted-foreground size-6 p-0"
-                title={`Remove the ${part}`}
+                data-tooltip={`Remove the ${part}`}
                 aria-label={`Remove the ${part}`}
                 tabindex={-1}
                 onclick={onRemove}

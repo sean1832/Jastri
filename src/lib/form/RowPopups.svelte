@@ -12,7 +12,6 @@
     import type { RowClipboard } from "./row-clipboard";
     import type { RowPopupSet } from "./row-popup.svelte";
     import RowMenu from "./RowMenu.svelte";
-    import SettingsForm from "./SettingsForm.svelte";
     import TemplateForm from "./TemplateForm.svelte";
     import { buildTypeItems } from "./type-items";
 
@@ -57,6 +56,8 @@
         onAddToTemplate: (entry: Entry) => void;
         /** Edit a field in every copy of its template. */
         onEditCopies: (id: number) => void;
+        /** Receives the id of the value whose settings to show. */
+        onOpenSettings: (id: number) => void;
         /** Show the template that a value or its items follow. */
         onOpenTemplate: (entry: Entry) => void;
         onRename: (id: number) => void;
@@ -82,6 +83,7 @@
         onUpdateTemplate,
         onAddToTemplate,
         onEditCopies,
+        onOpenSettings,
         onOpenTemplate,
         onRename,
         onConvert,
@@ -93,9 +95,7 @@
 
     const menuIndex = $derived(findIndex(popups.menu.valueId));
     const typeMenuIndex = $derived(findIndex(popups.typeMenu.valueId));
-    const settingsIndex = $derived(findIndex(popups.settings.valueId));
     const menuDetails = $derived(menuIndex === -1 ? null : getDetails(menuIndex));
-    const settingsDetails = $derived(settingsIndex === -1 ? null : getDetails(settingsIndex));
 
     const matchingTemplates = $derived.by(() => {
         if (menuDetails === null || menuDetails.isFollowing) {
@@ -171,7 +171,7 @@
         onClose={() => popups.menu.close()}
         onRename={() => onRename(entries[menuIndex].value.id)}
         onConvert={(type, itemType) => onConvert(entries[menuIndex], type, itemType)}
-        onOpenSettings={() => popups.settings.open(entries[menuIndex].value.id)}
+        onOpenSettings={() => onOpenSettings(entries[menuIndex].value.id)}
         copiesLabel={menuDetails.copiesLabel}
         onUpdateTemplate={() => onUpdateTemplate(entries[menuIndex])}
         onAddToTemplate={() => onAddToTemplate(entries[menuIndex])}
@@ -193,20 +193,6 @@
 
 {#if typeMenuIndex !== -1}
     <Menu anchor={popups.typeMenu.anchor} groups={[typeItems]} onClose={() => popups.typeMenu.close()} />
-{/if}
-
-{#if settingsDetails !== null && popups.settings.anchor !== null}
-    <SettingsForm
-        anchor={popups.settings.anchor}
-        valueId={entries[settingsIndex].value.id}
-        label={settingsDetails.label}
-        type={settingsDetails.type}
-        shape={settingsDetails.shape}
-        {isShared}
-        {onEdit}
-        onEscape={() => void focusFirst(`row-${popups.settings.valueId}`)}
-        onClose={() => popups.settings.close()}
-    />
 {/if}
 
 {#if popups.templateForm.anchor !== null}

@@ -100,7 +100,8 @@
             id="template-back"
             type="button"
             class="text-link max-w-60 cursor-pointer truncate rounded-sm hover:underline"
-            title={`Back to ${fileName}`}
+            data-tooltip={`Back to ${fileName}`}
+            aria-label={`Back to ${fileName}`}
             onclick={onBack}
         >
             {fileName}

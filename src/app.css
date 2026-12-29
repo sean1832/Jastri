@@ -42,6 +42,11 @@
     --color-checkbox-border: light-dark(#868686, #707070);
     --color-ring: light-dark(#0069cc, #3994bcb3); /* focus outline */
 
+    /* scroll bars. Lighter than in the theme at rest, as VS Code hides them then */
+    --color-scrollbar: light-dark(#64646466, #a8a9aa4d);
+    --color-scrollbar-hover: light-dark(#646464c0, #a8a9aa85);
+    --color-scrollbar-active: light-dark(#646464e0, #a8a9aa9c);
+
     /* logo */
     --color-logo: #f0641e; /* bar of the J, same in both themes */
 
@@ -84,5 +89,33 @@
     :focus-visible {
         outline: 1px solid var(--color-ring);
         outline-offset: -1px;
+    }
+
+    /* one scroll bar look for everything. scrollbar-color or a thin scrollbar-width would turn it off */
+    /* https://developer.mozilla.org/en-US/docs/Web/CSS/::-webkit-scrollbar */
+    ::-webkit-scrollbar {
+        width: 10px;
+        height: 10px;
+    }
+
+    ::-webkit-scrollbar-thumb {
+        min-width: 32px;
+        min-height: 32px;
+        border: 2px solid transparent; /* space around the thumb that still takes the pointer */
+        border-radius: 5px;
+        background-color: var(--color-scrollbar);
+        background-clip: padding-box;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+        background-color: var(--color-scrollbar-hover);
+    }
+
+    ::-webkit-scrollbar-thumb:active {
+        background-color: var(--color-scrollbar-active);
+    }
+
+    ::-webkit-scrollbar-corner {
+        background-color: transparent;
     }
 }

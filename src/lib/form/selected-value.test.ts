@@ -36,7 +36,7 @@ test("gives the name and settings of a field", () => {
 
     expect(selected).toMatchObject({
         name: "port",
-        field: { key: "port" },
+        field: {},
         value: { kind: "number", text: "80" },
         shape: { minimum: "1" },
     });
@@ -80,16 +80,20 @@ test("finds nothing for a value that is not in the file", () => {
     expect(findSelectedValue(openJson("{}"), -1)).toBeUndefined();
 });
 
-test("gives the label of a field, and tells the template that the label reaches", () => {
+test("gives the description of a field, and tells what it reaches", () => {
     const document = openJson('{ "special": { "name": "Pie" } }');
     const special = findAt(document.root, "special").id;
     const name = findAt(document.root, "special", "name").id;
-    const made = makeTemplate(changeFieldSettings(document, special, { label: "Special" }), special, "Dish");
+    const made = makeTemplate(
+        changeFieldSettings(document, special, { description: "Changes daily" }),
+        special,
+        "Dish",
+    );
 
     expect(findSelectedValue(made, special)).toMatchObject({
-        name: "Special",
-        field: { key: "special", label: "Special" },
+        name: "special",
+        field: { description: "Changes daily" },
     });
-    expect(findSelectedValue(made, special)?.reach).toBeUndefined(); // the label is not in the template
+    expect(findSelectedValue(made, special)?.reach).toBeUndefined(); // the description is not in the template
     expect(findSelectedValue(made, name)?.reach).toBe("Applies to every Dish");
 });

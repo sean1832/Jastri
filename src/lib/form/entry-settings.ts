@@ -41,7 +41,7 @@ export function resolveEntryShape(holder: EntryHolder, entry: Entry): Shape {
 }
 
 /**
- * Settings of a field itself, such as its label. They belong to the field, also when its value follows a template.
+ * Settings of a field itself, such as its description. They belong to the field, also when its value follows a template.
  *
  * @param holder - Group or list that holds the entry.
  * @param entry - Entry to look at.

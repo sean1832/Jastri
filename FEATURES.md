@@ -11,7 +11,7 @@ Terms are defined in [GLOSSARY.md](GLOSSARY.md).
 | Piece | File | Role |
 | --- | --- | --- |
 | Data | `content.json` | Plain JSON. The app adds no keys of its own. |
-| Sidecar | `content.json.jastri` | Templates, labels, rules, and item types of one data file. Optional. |
+| Sidecar | `content.json.jastri` | Templates, descriptions, rules, and item types of one data file. Optional. |
 
 From 0.2, a folder opened as a project keeps these in `.jastri/` instead.
 
@@ -102,7 +102,6 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] Settings form of a field, opened from the row menu.
 - [x] Side panel that follows the selected field.
 - [x] Options, min, and max.
-- [x] Label of a field, shown in place of its key.
 - [x] Description of a field, shown by a question mark beside its name.
 - [x] Required field, with a message while it is blank.
 - [ ] Layout.

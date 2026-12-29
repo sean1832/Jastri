@@ -407,29 +407,37 @@ function findItem(list: JsonValue, index: number): JsonValue {
     return list.items[index].value;
 }
 
-test("keeps the label of a field while it follows a template, and after", () => {
+test("keeps the description of a field while it follows a template, and after", () => {
     const menu = readDocument('{ "special": { "name": "Pie" } }');
     const { id } = findValue(menu.root, "special");
-    const labelled = changeFieldSettings(menu, id, { label: "Special" });
+    const described = changeFieldSettings(menu, id, { description: "Changes daily" });
 
-    const linked = makeTemplate(labelled, id, "Dish");
-    expect(linked.schema.rootShape.fields?.get("special")).toEqual({ label: "Special", templateKey: "Dish" });
-    expect(linked.schema.templates[0].shape.label).toBeUndefined();
+    const linked = makeTemplate(described, id, "Dish");
+    expect(linked.schema.rootShape.fields?.get("special")).toEqual({
+        description: "Changes daily",
+        templateKey: "Dish",
+    });
+    expect(linked.schema.templates[0].shape.description).toBeUndefined();
 
     const detached = detachFromTemplate(linked, id);
-    expect(detached.schema.rootShape.fields?.get("special")).toEqual({ label: "Special" });
+    expect(detached.schema.rootShape.fields?.get("special")).toEqual({ description: "Changes daily" });
     const attached = attachToTemplate(detached, id, detached.schema.templates[0]);
-    expect(attached.schema.rootShape.fields?.get("special")).toEqual({ label: "Special", templateKey: "Dish" });
-    expect(deleteTemplate(attached, "Dish").schema.rootShape.fields?.get("special")).toEqual({ label: "Special" });
+    expect(attached.schema.rootShape.fields?.get("special")).toEqual({
+        description: "Changes daily",
+        templateKey: "Dish",
+    });
+    expect(deleteTemplate(attached, "Dish").schema.rootShape.fields?.get("special")).toEqual({
+        description: "Changes daily",
+    });
 });
 
-test("labels the same field in every copy of a template", () => {
+test("describes the same field in every copy of a template", () => {
     const menu = readDocument(DISHES);
     const dishes = findValue(menu.root, "dishes");
     const made = makeTemplate(menu, findItem(dishes, 0).id, "Dish");
     const name = findValue(findItem(dishes, 1), "name");
-    const labelled = changeFieldSettings(made, name.id, { label: "Dish name" });
-    expect(labelled.schema.templates[0].shape.fields?.get("name")).toEqual({ label: "Dish name" });
+    const described = changeFieldSettings(made, name.id, { description: "On the menu" });
+    expect(described.schema.templates[0].shape.fields?.get("name")).toEqual({ description: "On the menu" });
 });
 
 test("gives a detached field no description of the template", () => {

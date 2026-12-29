@@ -194,7 +194,7 @@ Jastri draws its own title bar, as VS Code does.
 - A template starts blank: texts and lists are empty, numbers are 0, and booleans are false. It remembers the item type of each list in it, unless the items it was made from differ there.
 - Every menu of item types offers the templates, and every Add menu does too.
 - A list that takes a template as its item type keeps its data. An item of another kind that cannot be converted starts as a copy of the template, after a question.
-- A list whose item type is a template follows it, with all its items. A field and an item of a mixed list follow a template on their own. Labels, settings, and checks come from the template and reach everything that follows it.
+- A list whose item type is a template follows it, with all its items. A field and an item of a mixed list follow a template on their own. Settings and checks come from the template and reach everything that follows it.
 - A new item is a copy of the template, with its default values. A field with no default starts blank.
 - Changing a template never changes existing values.
 - A primitive value that an item lacks shows as an empty field, "Not set". A structured value or a null that it lacks is offered with a button.
@@ -312,7 +312,6 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 | Template as the item type | `items`, with `$ref` |
 | Field or own item that follows a template | `$ref` |
 | Settings shared by every item | `items`, holding the settings |
-| Label | `title` |
 | Description | `description` |
 | Options of a Choice | `enum` |
 | Min, Max | `minimum`, `maximum` |
@@ -347,7 +346,7 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 - A problem never changes the value by itself. The message of a number that does not fit offers the closest one that does, such as "Set to 50".
 - A problem never blocks typing or saving. Saving says how many are left.
 - A blank field is a problem only when it is required. `false`, 0, and an empty group or list are not blank.
-- A problem names its field by label and shows the path to it. Choosing it opens the field.
+- A problem names its field by key and shows the path to it. Choosing it opens the field.
 
 ## Growth points
 
@@ -460,12 +459,12 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - On a selected row, left goes to the name and right to the content. Escape leaves either box for the row.
 - Del removes the selected row and selects the next one. It does not ask, since undo brings the row back.
 - The side panel shows the settings of the selected field, at the right of the form. It follows the selection and does not take the focus.
-- "Settings" in the row menu, and a Choice without options, open the panel and go to one of its boxes: the options, the min, or else the label. Escape goes back to the row.
+- "Settings" in the row menu, and a Choice without options, open the panel and go to one of its boxes: the options, the min, or else the description. Escape goes back to the row.
 - The title bar button and Ctrl+Alt+B open and close the panel, as in VS Code. It starts closed.
 - In a narrow window the panel gives way first, so the form stays usable.
-- A label takes the place of the key on screen, also in messages and dialogs. Only the question after a rename or removal in a template names the key. The data keeps the key. Going into the name box shows the key, which is what a rename changes. The panel shows both.
+- A field always shows its real key. It has no other name for the screen, as the key is what the file holds and what other programs read. A `title` that another tool gave a field stays in the sidecar and does not show.
 - A field with a description has a question mark beside its name. Pointing at it or reaching it with Tab shows the text in a tooltip. A click keeps the text open until a click elsewhere or Escape. Text in the row would show again in every copy of a template.
-- A label, a description, and whether a field is required belong to the field, not to its value. They stay when the field gets another type or key, or follows a template. A duplicate gets all but the label, and so does a pasted field with another key.
+- A description, and whether a field is required, belong to the field, not to its value. They stay when the field gets another type or key, or follows a template. A duplicate gets them too, and so does a pasted field.
 - A setting applies as it is typed. One visit to its box is one undo step.
 - A number can be limited to integers. `5.0` is one, as in JSON Schema, and stays as written.
 - A number with both limits can show a slider beside its box. Without both, the slider hides and its setting stays.

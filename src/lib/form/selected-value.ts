@@ -8,18 +8,13 @@ import type { Template } from "../document/template";
 import type { Entry, JsonValue } from "../document/value";
 import { buildLabel } from "./entry-labels";
 
-/** A field with the settings that belong to it, not to its value. */
-export interface SelectedField extends FieldSettings {
-    readonly key: string;
-}
-
 /** The value of the selected row, as the side panel shows it. */
 export interface SelectedValue {
     readonly value: JsonValue;
     /** Name of the field or item on screen. */
     readonly name: string;
-    /** Undefined for an item and for the root. */
-    readonly field?: SelectedField;
+    /** Settings that belong to the field, not to its value. Undefined for an item and for the root. */
+    readonly field?: FieldSettings;
     /** Settings of the value. */
     readonly shape: Shape;
     /** Which values its settings reach, such as "Applies to every Dish". Undefined for this value alone. */
@@ -51,8 +46,8 @@ export function findSelectedValue(content: Content, id: number, template?: Templ
     const entry = entries[index];
     const { value } = entry;
     if ("key" in entry) {
-        const field = { key: entry.key, ...pickFieldSettings(readHomeShape(content.schema, ownHome)) };
-        return { value, name: field.label ?? buildLabel(entry, index), field, shape, reach };
+        const field = pickFieldSettings(readHomeShape(content.schema, ownHome));
+        return { value, name: buildLabel(entry, index), field, shape, reach };
     }
     if (value.kind === "group" || value.kind === "list") {
         return { value, name: buildLabel(entry, index, findItemName(content, parent.id)), shape, reach };

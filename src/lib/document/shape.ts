@@ -17,8 +17,6 @@ export type Place = readonly (string | typeof EVERY_ITEM)[];
 
 /** The settings of one place in the data. */
 export interface Shape {
-    /** Name of the field on screen, never blank. Undefined for the key. Has no effect on an item. */
-    readonly label?: string;
     /** Help text of the field, never blank. Undefined for none. Has no effect on an item. */
     readonly description?: string;
     /** Whether the field must not be blank. Undefined for no. Has no effect on an item. */
@@ -52,7 +50,7 @@ export interface Shape {
 }
 
 /** Settings of a field that stay when its value gets another type or follows a template. */
-export type FieldSettings = Pick<Shape, "label" | "description" | "isRequired">;
+export type FieldSettings = Pick<Shape, "description" | "isRequired">;
 
 /** Settings of the value at one place alone, without those of the fields and items inside. */
 export type Settings = Omit<Shape, keyof FieldSettings | "items" | "fields" | "otherKeywords">;
@@ -66,8 +64,8 @@ export const EMPTY_SHAPE: Shape = {};
  * @param shape - Shape of the field.
  * @returns Shape without the settings of the value. `EMPTY_SHAPE` when none are left.
  */
-export function pickFieldSettings({ label, description, isRequired }: Shape): Shape {
-    const settings = { label, description, isRequired };
+export function pickFieldSettings({ description, isRequired }: Shape): Shape {
+    const settings = { description, isRequired };
     return isEmptyShape(settings) ? EMPTY_SHAPE : settings;
 }
 
@@ -81,17 +79,7 @@ export function dropFieldSettings(shape: Shape): Shape {
     if (pickFieldSettings(shape) === EMPTY_SHAPE) {
         return shape;
     }
-    return { ...shape, label: undefined, description: undefined, isRequired: undefined };
-}
-
-/**
- * Settings of a field without its label, for one with another key. Two fields with one name on screen look the same.
- *
- * @param shape - Shape of the field.
- * @returns Shape for the other field. The same shape when there is no label.
- */
-export function dropLabel(shape: Shape): Shape {
-    return shape.label === undefined ? shape : { ...shape, label: undefined };
+    return { ...shape, description: undefined, isRequired: undefined };
 }
 
 /**

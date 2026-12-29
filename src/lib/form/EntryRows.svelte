@@ -196,12 +196,11 @@
     }
 
     function getLabel(entry: Entry, index: number): string {
-        return findFieldSettings(holder, entry).label ?? buildLabel(entry, index, itemTemplate?.name);
+        return buildLabel(entry, index, itemTemplate?.name);
     }
 
     function getSummary(entry: Entry, value: GroupValue | ListValue): string {
-        const entryShape = resolveEntryShape(holder, entry);
-        return buildSummary(value, isList, findItemTemplate(templates, entryShape)?.name, entryShape);
+        return buildSummary(value, isList, findItemTemplate(templates, resolveEntryShape(holder, entry))?.name);
     }
 
     function findEntryType(entry: Entry): FieldType {
@@ -683,7 +682,6 @@
         {#if container.kind === "group" && "key" in entry}
             <NameBox
                 field={entry}
-                label={findFieldSettings(holder, entry).label}
                 group={container}
                 {onEdit}
                 addVisit={newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
@@ -731,7 +729,7 @@
                 summary={getSummary(entry, entry.value)}
                 templateName={findEntryTemplate(holder, entry)?.name}
                 onOpenTemplate={() => openLinkedTemplate(entry)}
-                fieldKey={"key" in entry ? entry.key : undefined}
+                isItem={isList}
                 isExtra={isExtraField(holder, entry)}
                 isOpen={openIds.has(entry.value.id)}
                 isSelected={selectedId === entry.value.id}

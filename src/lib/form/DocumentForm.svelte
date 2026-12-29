@@ -8,7 +8,6 @@
         findCopiesWith,
         findCopyFields,
         findDefaultValue,
-        findFieldName,
         findFillableFields,
         findRenamableCopies,
         findTemplateField,
@@ -148,7 +147,7 @@
             onSelect(id); // a root has no row
         }
         onOpenPanel();
-        await focusFirst(`settings-${id}-options`, `settings-${id}-minimum`, `label-${id}`);
+        await focusFirst(`settings-${id}-options`, `settings-${id}-minimum`, `description-${id}`);
     }
 
     function extendTemplate(edit: Edit, valueIds: readonly number[]): void {
@@ -172,7 +171,7 @@
             return;
         }
         dismissUpdateToast();
-        const names = newFields.map((field) => findFieldName(templates, field));
+        const names = newFields.map(({ keys }) => keys.join(" > "));
         // a new group is filled in through the fields inside it, a new list not at all
         const fillable = findFillableFields(extended, templates).find((field) => {
             return newFields.some(({ keys }) => keys.every((key, index) => key === field.keys[index]));

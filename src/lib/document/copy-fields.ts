@@ -122,20 +122,6 @@ export function resolveFieldShape(templates: readonly Template[], field: Templat
 }
 
 /**
- * Name of a field of a template on screen.
- *
- * @param templates - Templates of the file.
- * @param field - Field to look up.
- * @returns Labels or keys on the way to the field, such as "Size > cm".
- */
-export function findFieldName(templates: readonly Template[], { templateKey, keys }: TemplateField): string {
-    const names = keys.map((key, index) => {
-        return resolveFieldShape(templates, { templateKey, keys: keys.slice(0, index + 1) }).label ?? key;
-    });
-    return names.join(" > ");
-}
-
-/**
  * One field in every copy of its template.
  *
  * @param content - Values and settings.

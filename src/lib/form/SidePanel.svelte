@@ -105,9 +105,6 @@
         {:else}
             <h2 class="text-accent-foreground text-base font-semibold wrap-anywhere">{selected.name}</h2>
             <p class="text-muted-foreground wrap-anywhere">{typeName}</p>
-            {#if selected.field?.label !== undefined}
-                <p class="text-muted-foreground wrap-anywhere">Key: {selected.field.key}</p>
-            {/if}
             {#key selected.value.id}
                 <div class="mt-4 grid gap-3">
                     {#if selected.field !== undefined}

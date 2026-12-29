@@ -48,7 +48,7 @@ export function makeTemplate(document: JastriDocument, valueId: number, name: st
     return hasTemplate || isTemplateItem(home) ? added : writeHomeShape(added, home, linkShape(schema, home, template));
 }
 
-// a field that follows a template keeps its label and the like
+// a field that follows a template keeps its description and the like
 function linkShape(schema: Schema, home: ShapeHome, { key }: Template): Shape {
     return { ...pickFieldSettings(readHomeShape(schema, home)), templateKey: key };
 }

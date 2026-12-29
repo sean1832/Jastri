@@ -36,7 +36,7 @@
     let isClosed = false;
 
     const matches = $derived(findTemplateMatches(document, template));
-    const names = $derived(findCopyNames(document, new Set(matches.map(({ id }) => id))));
+    const names = $derived(findCopyNames(document.root, new Set(matches.map(({ id }) => id))));
     const tickedMatches = $derived(matches.filter(isTicked));
     const valueCount = $derived(tickedMatches.reduce((sum, { count }) => sum + count, 0));
 

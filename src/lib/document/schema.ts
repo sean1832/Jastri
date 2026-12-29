@@ -1,6 +1,6 @@
 import { readJson, writeJson } from "./json";
 import { escapePointerPart, unescapePointerPart } from "./json-pointer";
-import { EMPTY_SHAPE, TEXT_TYPES, dropLabel, isEmptyShape } from "./shape";
+import { EMPTY_SHAPE, TEXT_TYPES, isEmptyShape } from "./shape";
 import type { ItemKind, Shape, TextType } from "./shape";
 import type { Template } from "./template";
 import { buildId, copyValue } from "./value";
@@ -181,7 +181,6 @@ export function writeSchema({ rootShape, templates, items }: SavedSchema): strin
 // ==========================
 
 function readShape(schema: JsonValue, subject: string): Shape {
-    let label: string | undefined;
     let description: string | undefined;
     let textType: TextType | undefined;
     let options: readonly string[] | undefined;
@@ -208,10 +207,6 @@ function readShape(schema: JsonValue, subject: string): Shape {
             case "required":
                 requiredKeys = findRequiredKeys(value);
                 isRead = requiredKeys !== undefined;
-                break;
-            case "title":
-                label = findFilledText(value);
-                isRead = label !== undefined;
                 break;
             case "description":
                 description = findFilledText(value);
@@ -269,7 +264,6 @@ function readShape(schema: JsonValue, subject: string): Shape {
         textType = "choice";
     }
     return {
-        label,
         description,
         textType,
         options,
@@ -335,8 +329,7 @@ function readTemplate({ key, value: definition }: Field): Template | undefined {
     if (value?.kind !== "group" && value?.kind !== "list") {
         return undefined;
     }
-    // the title is the name of the template, not a label
-    const shape = dropLabel(keepReference(readShape(definition, `Schema of ${JSON.stringify(key)}`)));
+    const shape = keepReference(readShape(definition, `Schema of ${JSON.stringify(key)}`));
     const otherKeywords = shape.otherKeywords?.filter((keyword) => !["title", "default"].includes(keyword.key));
     return { key, name: title?.kind === "text" ? title.text : key, value, shape: { ...shape, otherKeywords } };
 }
@@ -493,14 +486,11 @@ function buildSavedItemSchema({ path, hash, shape }: SavedItem): GroupValue {
 
 function buildSchema({ items, fields, otherKeywords = [], ...shape }: Shape): GroupValue {
     const { textType, options, minimum, maximum, isInteger, isSlider, step, itemKind, itemTemplateKey } = shape;
-    const { label, description, templateKey } = shape;
+    const { description, templateKey } = shape;
     const leadingKeywords: Field[] = [];
     const settings: Field[] = [];
     if (templateKey !== undefined) {
         leadingKeywords.push({ key: REFERENCE_KEYWORD, value: buildReferenceText(templateKey) });
-    }
-    if (label !== undefined) {
-        leadingKeywords.push({ key: "title", value: buildText(label) });
     }
     if (description !== undefined) {
         leadingKeywords.push({ key: "description", value: buildText(description) });

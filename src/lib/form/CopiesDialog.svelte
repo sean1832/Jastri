@@ -8,7 +8,6 @@
         fillCopyFields,
         findCopyFields,
         findDefaultValue,
-        findFieldName,
         findFillableFields,
         isSameField,
         resolveFieldShape,
@@ -66,10 +65,8 @@
 
     const fields = $derived(findFillableFields(template, schema.templates));
     const fieldIndex = $derived(fields.findIndex((other) => isSameField(other, field)));
-    const fieldItems = $derived(
-        fields.map((other, index) => ({ value: String(index), label: findFieldName(schema.templates, other) })),
-    );
-    const fieldName = $derived(findFieldName(schema.templates, field));
+    const fieldItems = $derived(fields.map(({ keys }, index) => ({ value: String(index), label: keys.join(" > ") })));
+    const fieldName = $derived(field.keys.join(" > "));
     const shape = $derived(resolveFieldShape(schema.templates, field));
     const copyFields = $derived(findCopyFields({ root, schema }, field));
     const lackingCount = $derived(copyFields.filter(({ value }) => value === undefined).length);
@@ -86,7 +83,7 @@
 
     function findNames(someField: TemplateField): ReadonlyMap<number, CopyName> {
         const ids = findCopyFields({ root, schema }, someField).map(({ copyId }) => copyId);
-        return findCopyNames({ root, schema }, new Set(ids), template.name);
+        return findCopyNames(root, new Set(ids), template.name);
     }
 
     // undo may bring back a copy that was not there on opening

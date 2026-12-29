@@ -1,6 +1,6 @@
 import type { JastriDocument } from "./document";
 import { fitsItemKind, resolveItemKind } from "./item-kind";
-import { EMPTY_SHAPE, dropFieldSettings, dropLabel, isEmptyShape, pickFieldSettings } from "./shape";
+import { EMPTY_SHAPE, dropFieldSettings, isEmptyShape, pickFieldSettings } from "./shape";
 import type { FieldSettings, ItemKind, Settings, Shape } from "./shape";
 import {
     findHomeValues,
@@ -41,7 +41,7 @@ export function replaceValue(document: JastriDocument, id: number, newValue: Jso
 /**
  * Document with one value replaced by one of another type. The id, key, and place stay.
  * The settings and the link to a template go, unless other values share them. A list made of the value gives them to its
- * items. The settings of the field itself, such as its label, stay.
+ * items. The settings of the field itself, such as its description, stay.
  * A list of one type that gets an item of another kind becomes a mixed list.
  *
  * @param document - Document to edit.
@@ -231,7 +231,6 @@ function wrapItems({ itemTemplateKey }: Shape, items: Shape | undefined): Shape 
 
 /**
  * Document with the settings of one value copied to another, such as a duplicate. A copy follows the same template.
- * It does not get the label of a field.
  *
  * @param document - Document to edit.
  * @param sourceId - Id of the value to copy from.
@@ -246,7 +245,7 @@ export function copyShape(document: JastriDocument, sourceId: number, targetId: 
     if (sourceHome === undefined || targetHome === undefined || source === undefined || target === undefined) {
         return document;
     }
-    const copied = writeHomeShape(document, targetHome, dropLabel(readHomeShape(document.schema, sourceHome)));
+    const copied = writeHomeShape(document, targetHome, readHomeShape(document.schema, sourceHome));
     if (copied.schema.itemShapes.size === 0) {
         return copied;
     }

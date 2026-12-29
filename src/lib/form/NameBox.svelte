@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onDestroy, tick } from "svelte";
+    import { onDestroy } from "svelte";
     import Input from "../controls/Input.svelte";
     import ValidationMessage from "../controls/ValidationMessage.svelte";
     import { renameField } from "../document/edits";
@@ -11,8 +11,6 @@
     interface Props {
         /** Field to rename. */
         field: Field;
-        /** Label of the field. It shows until the user goes into the box. Undefined for the key. */
-        label?: string;
         /** Group that holds the field. */
         group: GroupValue;
         /** Edits with the same visit are one undo step. */
@@ -33,37 +31,26 @@
         readonly problem: string | null;
     }
 
-    let { field, label, group, onEdit, addVisit, onDone, onCancel, onLeave }: Props = $props();
+    let { field, group, onEdit, addVisit, onDone, onCancel, onLeave }: Props = $props();
 
     let visit = 0;
     let start: Field | null = null; // as it was when the visit started
     let draft = $state.raw<Draft | null>(null);
-    let isVisited = $state(false);
 
     // an undo changes the key, the typed text is then out of date
     const currentDraft = $derived(draft !== null && draft.key === field.key ? draft : null);
-    const shownName = $derived(isVisited ? (currentDraft?.typed ?? field.key) : (label ?? field.key));
+    const shownName = $derived(currentDraft?.typed ?? field.key);
     const problem = $derived(currentDraft?.problem ?? null);
     const boxId = $derived(`name-${field.value.id}`);
 
     onDestroy(() => onLeave?.()); // an undo can remove the field while its name is open
 
-    function startVisit(event: FocusEvent & { currentTarget: HTMLInputElement }): void {
+    function startVisit(): void {
         if (start !== null) {
             return; // back from another window
         }
         visit = addVisit ?? buildVisit();
         start = field;
-        isVisited = true;
-        if (label !== undefined) {
-            void selectKey(event.currentTarget);
-        }
-    }
-
-    // the key takes the place of the label, and the cursor would be at its end
-    async function selectKey(box: HTMLInputElement): Promise<void> {
-        await tick();
-        box.select();
     }
 
     function endVisit(event: FocusEvent): void {
@@ -75,7 +62,6 @@
         }
         draft = null;
         start = null;
-        isVisited = false;
         onLeave?.();
     }
 

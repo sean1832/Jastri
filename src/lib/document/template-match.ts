@@ -28,7 +28,7 @@ export function findMatchingTemplates(value: JsonValue, templates: readonly Temp
  * @param value - Value to look at.
  * @param template - Template to compare with.
  * @param templates - Templates of the file.
- * @returns Labels or keys such as "size > cm", empty for the same structure. Null when the value does not fit: it has an extra
+ * @returns Names such as "size > cm", empty for the same structure. Null when the value does not fit: it has an extra
  * field, a value of another kind, or none of the fields.
  */
 export function findMissingNames(
@@ -47,13 +47,13 @@ export function findMissingNames(
 function fitsTemplate(
     value: JsonValue,
     template: Template,
-    names: readonly string[],
+    keys: readonly string[],
     templates: readonly Template[],
     missingNames: Set<string>,
 ): boolean {
     return (
         value.kind === template.value.kind &&
-        fitsAt(value, template.value, template.shape, names, templates, missingNames)
+        fitsAt(value, template.value, template.shape, keys, templates, missingNames)
     );
 }
 
@@ -61,7 +61,7 @@ function fitsAt(
     value: JsonValue,
     templateValue: JsonValue,
     shape: Shape,
-    names: readonly string[],
+    keys: readonly string[],
     templates: readonly Template[],
     missingNames: Set<string>,
 ): boolean {
@@ -73,7 +73,7 @@ function fitsAt(
     }
     const linked = findOwnTemplate(templates, shape, value);
     if (linked !== undefined) {
-        return fitsTemplate(value, linked, names, templates, missingNames);
+        return fitsTemplate(value, linked, keys, templates, missingNames);
     }
     if (value.kind === "list") {
         const itemTemplate = findItemTemplate(templates, shape);
@@ -81,7 +81,7 @@ function fitsAt(
             if (itemTemplate === undefined || item.value.kind === "null") {
                 return fitsItemKind(item.value.kind, shape.itemKind);
             }
-            return fitsTemplate(item.value, itemTemplate, names, templates, missingNames);
+            return fitsTemplate(item.value, itemTemplate, keys, templates, missingNames);
         });
     }
     if (value.kind !== "group" || templateValue.kind !== "group") {
@@ -93,14 +93,7 @@ function fitsAt(
         const fieldShape = shape.fields?.get(field.key) ?? EMPTY_SHAPE;
         return (
             templateField !== undefined &&
-            fitsAt(
-                field.value,
-                templateField,
-                fieldShape,
-                [...names, fieldShape.label ?? field.key],
-                templates,
-                missingNames,
-            )
+            fitsAt(field.value, templateField, fieldShape, [...keys, field.key], templates, missingNames)
         );
     });
     if (!isFitting) {
@@ -109,7 +102,7 @@ function fitsAt(
     const presentKeys = new Set(value.fields.map(({ key }) => key));
     for (const key of templateFields.keys()) {
         if (!presentKeys.has(key)) {
-            missingNames.add([...names, shape.fields?.get(key)?.label ?? key].join(" > "));
+            missingNames.add([...keys, key].join(" > "));
         }
     }
     return true;

@@ -368,7 +368,7 @@ function isEmptyText(text: string): boolean {
     return isEmptySchema({ ...readSchema(text), itemShapes: new Map() });
 }
 
-test("reads and writes the label of a field, also beside its link to a template", () => {
+test("keeps the title that another tool gave a field, also beside its link to a template", () => {
     const text = `{
   "$defs": {
     "Dish": {
@@ -388,23 +388,22 @@ ${VERSION_LINE},
 }
 `;
     const schema = readSchema(text);
-    expect(schema.rootShape.fields?.get("special")).toMatchObject({ label: "Special of the day", templateKey: "Dish" });
+    expect(schema.rootShape.fields?.get("special")?.templateKey).toBe("Dish");
     expect(schema.templates[0].name).toBe("Dish");
-    expect(schema.templates[0].shape.label).toBeUndefined();
     expect(writeSchema(readSchema(writeSchema(schema)))).toBe(writeSchema(schema));
     expect(writeSchema(schema)).toContain('"$ref": "#/$defs/Dish",\n      "title": "Special of the day"');
 });
 
-test.each(['""', '" "', "5"])("keeps a title that is no label: %s", (title) => {
-    const shape = readRootShape(`{ "properties": { "a": { "title": ${title} } } }`);
-    expect(shape.fields?.get("a")?.label).toBeUndefined();
-    expect(writeRootShape(shape)).toContain(`"title": ${title}`);
+test("reads and writes the description of a field", () => {
+    const shape = readRootShape('{ "properties": { "a": { "description": "With tax" } } }');
+    expect(shape.fields?.get("a")?.description).toBe("With tax");
+    expect(writeRootShape(shape)).toContain('"description": "With tax"');
 });
 
-test("reads and writes the description of a field, after its label", () => {
-    const shape = readRootShape('{ "properties": { "a": { "description": "With tax", "title": "Price" } } }');
-    expect(shape.fields?.get("a")).toMatchObject({ label: "Price", description: "With tax" });
-    expect(writeRootShape(shape)).toContain('"title": "Price",\n      "description": "With tax"');
+test.each(['""', '" "', "5"])("keeps a description it cannot show: %s", (description) => {
+    const shape = readRootShape(`{ "properties": { "a": { "description": ${description} } } }`);
+    expect(shape.fields?.get("a")?.description).toBeUndefined();
+    expect(writeRootShape(shape)).toContain(`"description": ${description}`);
 });
 
 test("keeps the description of a template that another tool wrote", () => {

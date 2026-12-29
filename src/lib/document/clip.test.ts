@@ -194,33 +194,20 @@ test("tells what is wrong with the text as it was typed", () => {
     expect(() => readClip('"server": {')).toThrow("Line 1");
 });
 
-test("takes the label of a field along only to the same key", () => {
-    const file = readDocument('{ "port": 80, "server": {} }');
-    const port = findAt(file, "port").id;
-    const labelled = changeSettings(changeFieldSettings(file, port, { label: "Port" }), port, { minimum: "1" });
-    const clip = clipAt(labelled, "port");
-    const server = findAt(file, "server").id;
-
-    const same = pasteField(labelled, server, "port", clip);
-    expect(resolveShape(same, findAt(same, "server", "port").id)).toEqual({ label: "Port", minimum: "1" });
-    const other = pasteField(labelled, file.root.id, "port_2", clip);
-    expect(resolveShape(other, findAt(other, "port_2").id)).toEqual({ minimum: "1" });
-});
-
-test("takes the label along with the link to a template", () => {
+test("takes the description along with the link to a template", () => {
     const file = readDocument('{ "special": { "name": "Pie" }, "menu": {} }');
     const { id } = findAt(file, "special");
-    const linked = makeTemplate(changeFieldSettings(file, id, { label: "Special" }), id, "Dish");
+    const linked = makeTemplate(changeFieldSettings(file, id, { description: "Changes daily" }), id, "Dish");
     const pasted = pasteField(linked, findAt(file, "menu").id, "special", clipAt(linked, "special"));
     const menuShape = pasted.schema.rootShape.fields?.get("menu");
-    expect(menuShape?.fields?.get("special")).toEqual({ label: "Special", templateKey: "Dish" });
+    expect(menuShape?.fields?.get("special")).toEqual({ description: "Changes daily", templateKey: "Dish" });
 });
 
 test("takes the description of a field along to another key, but not to an item", () => {
     const file = readDocument('{ "port": 80, "ports": [] }');
     const port = findAt(file, "port").id;
     const limited = changeSettings(file, port, { minimum: "1" });
-    const described = changeFieldSettings(limited, port, { label: "Port", description: "Above 1023" });
+    const described = changeFieldSettings(limited, port, { description: "Above 1023" });
     const clip = clipAt(described, "port");
 
     const field = pasteField(described, file.root.id, "port_2", clip);

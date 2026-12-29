@@ -66,7 +66,8 @@
     <button
         type="button"
         class="group/close hover:bg-accent absolute inset-y-0 right-1.5 my-auto grid size-5 cursor-pointer place-items-center rounded-sm opacity-0 group-hover:opacity-100 group-data-[shown=true]:opacity-100 focus-visible:opacity-100 data-[unsaved=true]:opacity-100 pointer-coarse:opacity-100"
-        data-tooltip={`Close (${SHORTCUT_KEY}+W)`}
+        data-tooltip="Close"
+        data-tooltip-keys={`${SHORTCUT_KEY}+W`}
         aria-label={`Close ${file.name}`}
         data-unsaved={file.isUnsaved}
         onclick={onClose}

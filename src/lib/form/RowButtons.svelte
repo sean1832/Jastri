@@ -1,6 +1,7 @@
 <script lang="ts">
     import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
     import Button from "../controls/Button.svelte";
+    import { SHORTCUT_KEY } from "../controls/shortcut-key";
     import type { FieldType } from "./field-types";
     import TypeButton from "./TypeButton.svelte";
 
@@ -62,7 +63,8 @@
         id={`menu-${valueId}`}
         variant="ghost"
         class="text-muted-foreground size-6.5 p-0"
-        data-tooltip="More actions (Ctrl+.)"
+        data-tooltip="More actions"
+        data-tooltip-keys={`${SHORTCUT_KEY}+.`}
         aria-label={`Actions for ${rowLabel}`}
         aria-haspopup="menu"
         aria-expanded={isMenuOpen}

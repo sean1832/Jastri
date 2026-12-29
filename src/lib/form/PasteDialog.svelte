@@ -1,6 +1,7 @@
 <script lang="ts">
     import { Dialog } from "bits-ui";
     import Button from "../controls/Button.svelte";
+    import { SHORTCUT_KEY } from "../controls/shortcut-key";
     import Textarea from "../controls/Textarea.svelte";
     import type { Clip } from "../document/clip";
     import { JsonError } from "../document/json";
@@ -131,7 +132,9 @@
             {/if}
             <div class="mt-2 flex justify-end gap-2">
                 <Button onclick={onClose}>Cancel</Button>
-                <Button variant="primary" data-tooltip="Add (Ctrl+Enter)" onclick={add}>Add</Button>
+                <Button variant="primary" data-tooltip="Add" data-tooltip-keys={`${SHORTCUT_KEY}+Enter`} onclick={add}>
+                    Add
+                </Button>
             </div>
         </Dialog.Content>
     </Dialog.Portal>

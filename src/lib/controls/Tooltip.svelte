@@ -1,9 +1,12 @@
 <script lang="ts">
     import { Tooltip } from "bits-ui";
     import { twMerge } from "tailwind-merge";
+    import Kbd from "./Kbd.svelte";
 
     interface Props {
         text: string;
+        /** Shortcut after the text, such as "Ctrl+W". Undefined for none. */
+        keys?: string;
         /** Element the text is about. The text shows while the tooltip is drawn. */
         anchor: HTMLElement;
         /** Side of the anchor that the text is on. It goes to the opposite one when there is no room. */
@@ -18,7 +21,7 @@
     }
 
     // the pointer covers a text below the anchor, so it is above by default
-    let { text, anchor, side = "top", class: className, onDismiss }: Props = $props();
+    let { text, keys, anchor, side = "top", class: className, onDismiss }: Props = $props();
 
     let box = $state<HTMLElement | null>(null);
 
@@ -55,6 +58,9 @@
                 )}
             >
                 {text}
+                {#if keys !== undefined}
+                    <Kbd {keys} class="ml-1" />
+                {/if}
                 <Tooltip.Arrow class="text-tooltip">
                     <!-- starts inside the box, so no gap shows between the two -->
                     <svg width="12" height="6" viewBox="0 0 12 6" class="overflow-visible" fill="currentColor">

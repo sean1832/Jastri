@@ -4,7 +4,13 @@
 
     const DELAY_MILLISECONDS = 400;
 
-    let shown = $state.raw<{ readonly anchor: HTMLElement; readonly text: string } | null>(null);
+    interface ShownTooltip {
+        readonly anchor: HTMLElement;
+        readonly text: string;
+        readonly keys?: string;
+    }
+
+    let shown = $state.raw<ShownTooltip | null>(null);
 
     let pointedAt: HTMLElement | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -17,9 +23,12 @@
     }
 
     function show(anchor: HTMLElement): void {
-        const text = anchor.dataset.tooltip ?? "";
-        if (text !== "" && anchor.isConnected && !isReadable(anchor, text)) {
-            shown = { anchor, text };
+        const { tooltip: text = "", tooltipKeys: keys } = anchor.dataset;
+        if (text === "" || !anchor.isConnected) {
+            return;
+        }
+        if (keys !== undefined || !isReadable(anchor, text)) {
+            shown = { anchor, text, keys };
         }
     }
 
@@ -83,5 +92,5 @@
 />
 
 {#if shown !== null}
-    <Tooltip text={shown.text} anchor={shown.anchor} />
+    <Tooltip text={shown.text} keys={shown.keys} anchor={shown.anchor} />
 {/if}

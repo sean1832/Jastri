@@ -93,7 +93,8 @@
                 "hover:bg-accent mx-1 my-0.5 grid w-7 cursor-pointer place-items-center rounded-sm [&_svg]:size-4",
                 isSidePanelOpen ? "bg-accent text-accent-foreground" : "text-muted-foreground",
             ]}
-            data-tooltip={`Side panel (${SHORTCUT_KEY}+Alt+B)`}
+            data-tooltip="Side panel"
+            data-tooltip-keys={`${SHORTCUT_KEY}+Alt+B`}
             aria-label="Side panel"
             aria-pressed={isSidePanelOpen}
             onmousedown={keepFocus}

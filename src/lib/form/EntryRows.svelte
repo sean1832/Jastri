@@ -5,9 +5,11 @@
     import type { SvelteSet } from "svelte/reactivity";
     import Button from "../controls/Button.svelte";
     import Menu from "../controls/Menu.svelte";
+    import { checkItemKind } from "../document/checks";
     import type { JastriDocument } from "../document/document";
     import { addField, addItem, copyShape, makeItemTemplate, moveEntry, removeEntry } from "../document/edits";
     import type { Edit } from "../document/edits";
+    import { fitsItemKind } from "../document/item-kind";
     import { EMPTY_SHAPE } from "../document/shape";
     import type { Shape } from "../document/shape";
     import { findItemTemplate, resolveItemShape } from "../document/template";
@@ -15,17 +17,20 @@
     import { copyValue } from "../document/value";
     import type { Entry, GroupValue, JsonValue, ListValue } from "../document/value";
     import AddButton from "./AddButton.svelte";
+    import type { Conversion } from "./conversion";
     import { buildLabel, buildSummary } from "./entry-labels";
     import EntryRows from "./EntryRows.svelte"; // groups and lists nest
     import { buildNewName } from "./field-name";
-    import { buildFirstValue, getFieldType, setFieldType } from "./field-types";
+    import { buildFirstValue, getFieldType, getFieldTypeLook, setFieldType } from "./field-types";
     import type { FieldType } from "./field-types";
+    import { buildListName, getItemKind, getItemType, setItemType } from "./item-type";
+    import type { ItemType } from "./item-type";
     import NameBox from "./NameBox.svelte";
     import { findRowCommand } from "./row-shortcuts";
     import RowMenu from "./RowMenu.svelte";
     import SettingsForm from "./SettingsForm.svelte";
     import TemplateForm from "./TemplateForm.svelte";
-    import { buildTypeItems } from "./type-items";
+    import { buildItemTypeItems, buildTypeItems } from "./type-items";
     import TypeButton from "./TypeButton.svelte";
     import ValueRow from "./ValueRow.svelte";
     import { buildVisit } from "./visit";
@@ -37,6 +42,8 @@
         shape: Shape;
         /** Whether the group or list is inside a list, whose items share their settings. */
         isShared: boolean;
+        /** Whether the group or list is the root, which has no row of its own. */
+        isRoot?: boolean;
         /** Templates of the file. */
         templates: readonly Template[];
         /** Ids of the open groups and lists. */
@@ -44,8 +51,7 @@
         /** Id of the value in the selected row. Null when no row is selected. */
         selectedId: number | null;
         onSelect: (id: number) => void;
-        /** Receives a value, its settings, the type picked for it, and a function that opens its settings form. */
-        onConvert: (value: JsonValue, shape: Shape, type: FieldType, onOpenSettings: () => void) => void;
+        onConvert: (conversion: Conversion) => void;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
     }
@@ -61,7 +67,18 @@
     const ROWS_STEP = 200; // more at once makes the page slow
     const CHEVRON_CLASS = "text-muted-foreground size-4 shrink-0 data-[open=true]:rotate-90";
 
-    let { container, shape, isShared, templates, openIds, selectedId, onSelect, onConvert, onEdit }: Props = $props();
+    let {
+        container,
+        shape,
+        isShared,
+        isRoot = false,
+        templates,
+        openIds,
+        selectedId,
+        onSelect,
+        onConvert,
+        onEdit,
+    }: Props = $props();
 
     let shownCount = $state(ROWS_STEP);
     let addedCount = $state(0); // rows at the end that show even when rows before them do not
@@ -80,6 +97,10 @@
     const isEntryShared = $derived(isShared || isList);
     const itemShape = $derived(resolveItemShape(templates, shape));
     const itemTemplate = $derived(isList ? findItemTemplate(templates, shape) : undefined);
+    // undefined for a group and for a list that follows a template
+    const listType = $derived(
+        container.kind === "list" && itemTemplate === undefined ? getItemType(container, shape) : undefined,
+    );
     const entries: readonly Entry[] = $derived(container.kind === "group" ? container.fields : container.items);
     const hiddenCount = $derived(Math.max(0, entries.length - shownCount - addedCount));
     const shownEntries = $derived(
@@ -103,7 +124,18 @@
         }
         const entry = entries[typeMenuIndex];
         const entryShape = resolveEntryShape(entry);
-        return buildTypeItems(entry.value, entryShape, isEntryShared, (type) => convert(entry, type));
+        return buildTypeItems(entry.value, entryShape, isEntryShared, (type, itemType) => {
+            convert(entry, type, itemType);
+        });
+    });
+
+    const rootItemTypes = $derived.by(() => {
+        if (!isRoot || listType === undefined) {
+            return undefined;
+        }
+        return buildItemTypeItems(container, shape, false, (itemType) => {
+            onConvert({ value: container, shape, type: "list", itemType, onOpenSettings: () => {} });
+        });
     });
 
     function findIndex(id: number): number {
@@ -125,6 +157,22 @@
         return buildSummary(value, isList, findItemTemplate(templates, resolveEntryShape(entry))?.name);
     }
 
+    function findTypeName(entry: Entry): string | undefined {
+        const { value } = entry;
+        const entryShape = resolveEntryShape(entry);
+        if (value.kind !== "list" || findItemTemplate(templates, entryShape) !== undefined) {
+            return undefined;
+        }
+        return buildListName(getItemType(value, entryShape));
+    }
+
+    function findTypeProblem(entry: Entry, index: number): string | null {
+        if (!isList) {
+            return null;
+        }
+        return checkItemKind(entry.value, shape, `Item ${index + 1}`)?.message ?? null;
+    }
+
     // a cleared number stays a number while its limits are typed
     function findEntryType(entry: Entry): FieldType {
         if (entry.value.kind === "null" && settingsAnchor !== null && settingsId === entry.value.id) {
@@ -137,8 +185,17 @@
         return findEntryType(entries[findIndex(value.id)]) === "null";
     }
 
-    function convert(entry: Entry, type: FieldType): void {
-        onConvert(entry.value, resolveEntryShape(entry), type, () => openSettings(entry.value.id));
+    function convert(entry: Entry, type: FieldType, itemType?: ItemType): void {
+        const { value } = entry;
+        const isLeaving = listType !== undefined && !fitsItemKind(getFieldTypeLook(type).kind, getItemKind(listType));
+        onConvert({
+            value,
+            shape: resolveEntryShape(entry),
+            type,
+            itemType,
+            list: isLeaving ? { id: container.id, itemType: listType } : undefined,
+            onOpenSettings: () => openSettings(value.id),
+        });
     }
 
     // place in the group or list, from the place on screen
@@ -187,13 +244,18 @@
         }
     }
 
-    function add(type: FieldType | Template): void {
+    function add(type: FieldType | Template, itemType?: ItemType): void {
         if (typeof type !== "string") {
             append(copyValue(type.value), false);
             return;
         }
         const value = buildFirstValue(type);
-        append(value, false, (document) => setFieldType(document, value.id, type));
+        append(value, false, (document) => {
+            if (itemType !== undefined) {
+                return setItemType(document, value.id, itemType);
+            }
+            return setFieldType(document, value.id, type);
+        });
     }
 
     function append(value: JsonValue, isFilled: boolean, setSettings?: Edit): void {
@@ -547,6 +609,8 @@
             <TypeButton
                 id={`type-${entry.value.id}`}
                 type={findEntryType(entry)}
+                typeName={findTypeName(entry)}
+                problem={findTypeProblem(entry, toIndex(place))}
                 rowLabel={getLabel(entry, toIndex(place))}
                 isOpen={typeMenuAnchor !== null && typeMenuId === entry.value.id}
                 onclick={() => toggleTypeMenu(entry.value.id)}
@@ -669,7 +733,14 @@
     {@render showMore()}
 {/if}
 
-<AddButton {container} {itemShape} {itemTemplate} onAdd={add} onPaste={(value) => append(value, true)} />
+<AddButton
+    {container}
+    {shape}
+    {itemTemplate}
+    itemTypes={rootItemTypes}
+    onAdd={add}
+    onPaste={(value) => append(value, true)}
+/>
 
 {#if menuIndex !== -1}
     <RowMenu
@@ -684,7 +755,7 @@
         isLast={menuIndex === entries.length - 1}
         onClose={() => (menuAnchor = null)}
         onRename={() => void openName(entries[menuIndex].value.id)}
-        onConvert={(type) => convert(entries[menuIndex], type)}
+        onConvert={(type, itemType) => convert(entries[menuIndex], type, itemType)}
         onOpenSettings={() => openSettings(entries[menuIndex].value.id)}
         onMakeTemplate={() => openTemplateForm(entries[menuIndex].value.id)}
         onDuplicate={() => duplicate(menuIndex)}

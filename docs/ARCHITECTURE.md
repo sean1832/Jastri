@@ -89,6 +89,18 @@ interface Schema {
 - A shared shape stays while another item uses it, so removing, renaming, or retyping in one item leaves it alone. The shape of the items themselves stays with the list, even when it is empty.
 - A component redraws only when the value it received is a different record.
 
+### Item types
+
+A list is a list of one type, or a mixed list. `["apple", { "name": "pear" }]` is mixed.
+
+- A list that never got an item type takes the one that all its items have. Items that differ make it mixed, and so does an empty list. `null` has no say, as it stands for a blank value.
+- Adding an item of another type to a list of one type makes it mixed. So does changing one item alone.
+- Changing one item to another type asks whether to change this item or every item.
+- A new item type converts every item, and those of the lists that share its settings. An item that cannot be converted starts blank, after a question.
+- The settings of the items go with their old type. A mixed list keeps them.
+- An item that does not fit is kept, such as after an edit by another program. Its type icon turns red and says what the item must be.
+- An item type alone never asks for a sidecar, as the items mostly tell it. It is saved once there is a sidecar.
+
 ### Blank values
 
 A blank value is a missing key where a template remembers the field, and `""` or `null` where nothing does.
@@ -233,7 +245,9 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 | Template | `$defs` |
 | Template name | `title` |
 | New item of a template, with its default values | `default`, holding all fields |
-| Item type | `items`, with `$ref` for a template |
+| Item type of a list | `items`, with `type`, such as `["string", "null"]` |
+| Mixed list | `items: true` |
+| Template as the item type | `items`, with `$ref` |
 | Settings shared by every item | `items`, holding the settings |
 | Label | `title` |
 | Description | `description` |
@@ -255,7 +269,8 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 - The data file is written first. A problem with the sidecar then never stops the data from being saved.
 - `document/schema.ts` turns schema files into shapes and back. Nothing else knows JSON Schema.
 - Jastri writes every schema file in the same layout, without comments. A small change then gives a small difference in Git.
-- Jastri writes no `type`, because a field may hold any type of JSON.
+- Jastri writes a `type` only for the items of a list. A field may hold any type of JSON.
+- That `type` allows `null` too, as a cleared number is `null`.
 - Keywords outside the table are ignored and kept. The form names them in one notice.
 - A kept keyword belongs to its shape, so it follows a rename and goes when the field is removed.
 - An `x-input` that Jastri does not know, such as one from a newer version, is kept until the user picks a text type or a slider.
@@ -350,6 +365,8 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - A box with a problem has a red border. Its message shows while the box has the focus or the pointer is over it.
 - Every Add button opens a menu of field types. The chosen field appears in place, ready to name or fill.
 - Every menu of types lists the text types under Text. A click or Enter on Text picks Text. Hovering or the right arrow opens the text types.
+- List holds the item types in the same way. A click on it makes a mixed list.
+- The root has no row, so the Add menu of a root list also changes its item type.
 - A new number starts at 0. A null there would lose the type the user picked.
 - Adding a field and naming it is one undo step. Escape on the first name takes the field back.
 - Enter in the last item of a list adds another of its type. Enter in a new item with nothing typed takes it back and ends the run.
@@ -360,7 +377,8 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - Every field and item shows the icon of its type. A click on it opens the list of types.
 - A null shows as plain text. Enter or the right arrow on its row opens the same list.
 - The rows of a group or list share one row menu and one menu of types, so a long list stays quick to draw.
-- A list puts its template, or the type of its last item, first in its Add menu. The heading of the list names the template.
+- A list puts its template or item type first in its Add menu, and the other types under "Other type". A mixed list puts the type of its last item first.
+- The heading of a list names its template. The tooltip of its type icon names its item type.
 - A list whose template holds only primitive values shows as a table.
 - A long list scrolls in its own area, with its Add button below.
 - Only the first part of a very long list is drawn, until the user asks for more.

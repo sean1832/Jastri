@@ -4,6 +4,7 @@ import type { JastriDocument } from "./document";
 import {
     addField,
     addItem,
+    changeItemSettings,
     copyShape,
     findParent,
     findSharingValues,
@@ -295,6 +296,26 @@ test("gives the settings of a value to the items of a list made of it", () => {
         items: [{ value: { kind: "text", id: buildId(), text: "a" } }],
     };
     expect(retypeValue(event, id, list).schema.rootShape.fields?.get("day")).toEqual({ items: DATE });
+});
+
+test("makes a list of one kind mixed once an item of another kind is in it", () => {
+    const document = readDocument("[1, 2]");
+    const { id } = document.root;
+    const numbers = changeSettings(document, id, { itemKind: "number" });
+    const text: JsonValue = { kind: "text", id: buildId(), text: "a" };
+    expect(addItem(numbers, id, 2, text).schema.rootShape.itemKind).toBe("mixed");
+    expect(retypeValue(numbers, findItem(numbers.root, 0).id, text).schema.rootShape.itemKind).toBe("mixed");
+
+    expect(addItem(numbers, id, 2, buildNumber("3")).schema).toBe(numbers.schema);
+    expect(addItem(numbers, id, 2, { kind: "null", id: buildId() }).schema).toBe(numbers.schema);
+    expect(addItem(document, id, 2, text).schema).toBe(document.schema);
+});
+
+test("sets the settings of the items of an empty list", () => {
+    const empty = readDocument("[]");
+    expect(changeItemSettings(empty, empty.root.id, { textType: "dateTime" }).schema.rootShape).toEqual({
+        items: DATE,
+    });
 });
 
 test("moves the settings of the items into their template, also in a list inside a list", () => {

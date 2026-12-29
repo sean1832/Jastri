@@ -1,6 +1,6 @@
 import { readJson, writeJson } from "./json";
 import { EMPTY_SHAPE, TEXT_TYPES, isEmptyShape } from "./shape";
-import type { Shape, TextType } from "./shape";
+import type { ItemKind, Shape, TextType } from "./shape";
 import type { Template } from "./template";
 import { buildId, copyValue } from "./value";
 import type { Field, GroupValue, JsonValue, ListValue, NumberValue, TextValue } from "./value";
@@ -24,6 +24,14 @@ const TEXT_TYPE_NAMES: Readonly<Record<TextType, string>> = {
     choice: "choice",
 };
 
+const ITEM_KIND_TYPES: Readonly<Record<Exclude<ItemKind, "mixed">, string>> = {
+    text: "string",
+    number: "number",
+    boolean: "boolean",
+    group: "object",
+    list: "array",
+};
+
 /** The templates and settings of one data file. */
 export interface Schema {
     /** Settings of the root and of everything in it. */
@@ -38,13 +46,24 @@ export const EMPTY_SCHEMA: Schema = { rootShape: EMPTY_SHAPE, templates: [] };
 export class SchemaError extends Error {}
 
 /**
- * Whether a schema holds nothing to save.
+ * Whether a schema holds nothing worth a new sidecar.
  *
  * @param schema - Schema to look at.
- * @returns True without templates and settings.
+ * @returns True without templates and settings. Item kinds do not count, the items of a list mostly tell them.
  */
 export function isEmptySchema({ rootShape, templates }: Schema): boolean {
-    return templates.length === 0 && isEmptyShape(rootShape);
+    return templates.length === 0 && isEmptyShape(dropItemKinds(rootShape));
+}
+
+function dropItemKinds(shape: Shape): Shape {
+    const fields = new Map<string, Shape>();
+    for (const [key, fieldShape] of shape.fields ?? []) {
+        const dropped = dropItemKinds(fieldShape);
+        if (!isEmptyShape(dropped)) {
+            fields.set(key, dropped);
+        }
+    }
+    return { ...shape, itemKind: undefined, items: shape.items && dropItemKinds(shape.items), fields };
 }
 
 /**
@@ -135,6 +154,7 @@ function readShape(schema: JsonValue, subject: string): Shape {
     let isInteger: boolean | undefined;
     let step: string | undefined;
     let isSlider: boolean | undefined;
+    let itemKind: ItemKind | undefined;
     let itemTemplateKey: string | undefined;
     let items: Shape | undefined;
     let fields: ReadonlyMap<string, Shape> | undefined;
@@ -174,10 +194,13 @@ function readShape(schema: JsonValue, subject: string): Shape {
                 break;
             case "items":
                 itemTemplateKey = findTemplateKey(value);
-                if (itemTemplateKey === undefined && value.kind === "group") {
-                    items = readShape(value, "Schema of items");
+                if (itemTemplateKey === undefined) {
+                    itemKind = findItemKind(value);
                 }
-                isRead = itemTemplateKey !== undefined || items !== undefined;
+                if (itemTemplateKey === undefined && value.kind === "group") {
+                    items = readItemShape(value, itemKind);
+                }
+                isRead = itemTemplateKey !== undefined || itemKind !== undefined || items !== undefined;
                 break;
             default:
                 isRead = false;
@@ -199,11 +222,21 @@ function readShape(schema: JsonValue, subject: string): Shape {
         isInteger,
         isSlider,
         step,
+        itemKind,
         itemTemplateKey,
         items: items !== undefined && isEmptyShape(items) ? undefined : items,
         fields,
         otherKeywords,
     };
+}
+
+// the kind belongs to the list, not to its items
+function readItemShape(itemSchema: GroupValue, itemKind: ItemKind | undefined): Shape {
+    const shape = readShape(itemSchema, "Schema of items");
+    if (itemKind === undefined) {
+        return shape;
+    }
+    return { ...shape, otherKeywords: shape.otherKeywords?.filter(({ key }) => key !== "type") };
 }
 
 function readFieldShapes(properties: JsonValue): ReadonlyMap<string, Shape> {
@@ -271,6 +304,25 @@ function readFields(value: JsonValue, subject: string): readonly Field[] {
     return value.fields;
 }
 
+// undefined for a schema that does not tell, or that allows more than one kind and null
+function findItemKind(itemSchema: JsonValue): ItemKind | undefined {
+    if (itemSchema.kind === "boolean" && itemSchema.isTrue) {
+        return "mixed"; // everything fits
+    }
+    if (itemSchema.kind !== "group") {
+        return undefined;
+    }
+    const type = itemSchema.fields.find(({ key }) => key === "type")?.value;
+    const names = type?.kind === "list" ? type.items.map(({ value }) => value) : [type];
+    const kindNames = names.filter((name) => name?.kind !== "text" || name.text !== "null");
+    const [name] = kindNames;
+    if (kindNames.length !== 1 || name?.kind !== "text") {
+        return undefined;
+    }
+    const kinds = Object.keys(ITEM_KIND_TYPES) as (keyof typeof ITEM_KIND_TYPES)[]; // Object.keys gives plain strings
+    return kinds.find((kind) => ITEM_KIND_TYPES[kind] === name.text);
+}
+
 function findTextType(value: JsonValue): TextType | undefined {
     if (value.kind !== "text") {
         return undefined;
@@ -310,7 +362,7 @@ function buildTemplateSchema({ name, value, shape }: Template): GroupValue {
 }
 
 function buildSchema({ items, fields, otherKeywords = [], ...shape }: Shape): GroupValue {
-    const { textType, options, minimum, maximum, isInteger, isSlider, step, itemTemplateKey } = shape;
+    const { textType, options, minimum, maximum, isInteger, isSlider, step, itemKind, itemTemplateKey } = shape;
     const settings: Field[] = [];
     if (options !== undefined) {
         settings.push({ key: "enum", value: buildTextList(options) });
@@ -336,8 +388,8 @@ function buildSchema({ items, fields, otherKeywords = [], ...shape }: Shape): Gr
     if (itemTemplateKey !== undefined) {
         settings.push({ key: "items", value: buildReference(itemTemplateKey) });
     }
-    if (itemTemplateKey === undefined && items !== undefined) {
-        settings.push({ key: "items", value: buildSchema(items) });
+    if (itemTemplateKey === undefined && (itemKind !== undefined || items !== undefined)) {
+        settings.push({ key: "items", value: buildItemSchema(itemKind, items) });
     }
     // a setting replaces a keyword that Jastri could not read, such as one from a newer version
     const keptKeywords = otherKeywords.filter((keyword) => !settings.some(({ key }) => key === keyword.key));
@@ -347,6 +399,19 @@ function buildSchema({ items, fields, otherKeywords = [], ...shape }: Shape): Gr
         keywords.push({ key: "properties", value: buildGroup(properties) });
     }
     return buildGroup(keywords);
+}
+
+function buildItemSchema(itemKind: ItemKind | undefined, items: Shape | undefined): JsonValue {
+    if (itemKind === "mixed" && items === undefined) {
+        return { kind: "boolean", id: buildId(), isTrue: true };
+    }
+    const { fields } = buildSchema(items ?? EMPTY_SHAPE);
+    if (itemKind === undefined || itemKind === "mixed") {
+        return buildGroup(fields);
+    }
+    // a cleared number is null, so other tools must accept one
+    const type = { key: "type", value: buildTextList([ITEM_KIND_TYPES[itemKind], "null"]) };
+    return buildGroup([type, ...fields.filter(({ key }) => key !== "type")]);
 }
 
 function buildReference(templateKey: string): GroupValue {

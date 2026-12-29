@@ -1,28 +1,33 @@
 <script lang="ts">
     import ClipboardPasteIcon from "@lucide/svelte/icons/clipboard-paste";
     import PlusIcon from "@lucide/svelte/icons/plus";
+    import ShapesIcon from "@lucide/svelte/icons/shapes";
     import Menu from "../controls/Menu.svelte";
-    import type { MenuItem } from "../controls/MenuEntries.svelte";
+    import type { MenuGroups, MenuItem, Submenu } from "../controls/MenuEntries.svelte";
     import type { Shape } from "../document/shape";
     import type { Template } from "../document/template";
     import type { GroupValue, JsonValue, ListValue } from "../document/value";
     import type { FieldType } from "./field-types";
+    import type { ItemType } from "./item-type";
     import PasteDialog from "./PasteDialog.svelte";
     import { buildAddItems } from "./type-items";
 
     interface Props {
         /** Group or list to add to. */
         container: GroupValue | ListValue;
-        /** Settings that the items of the list share. Not used for a group. */
-        itemShape: Shape;
+        /** Settings of the group or list. */
+        shape: Shape;
         /** Template that the list follows. Undefined for none. */
         itemTemplate: Template | undefined;
-        onAdd: (type: FieldType | Template) => void;
+        /** Entries that change the item type of the list. For a list with no row of its own. */
+        itemTypes?: MenuGroups;
+        /** Receives the picked type, and the item type of a new list. */
+        onAdd: (type: FieldType | Template, itemType?: ItemType) => void;
         /** Receives a value that was pasted as JSON. */
         onPaste: (value: JsonValue) => void;
     }
 
-    let { container, itemShape, itemTemplate, onAdd, onPaste }: Props = $props();
+    let { container, shape, itemTemplate, itemTypes, onAdd, onPaste }: Props = $props();
 
     let button: HTMLButtonElement;
     let anchor = $state.raw<HTMLElement | null>(null);
@@ -34,7 +39,14 @@
         onSelect: () => (isPasting = true),
     };
 
-    const groups = $derived([...buildAddItems(container, itemShape, itemTemplate, onAdd), [pasteItem]]);
+    const groups = $derived.by((): MenuGroups => {
+        const addItems = buildAddItems(container, shape, itemTemplate, onAdd);
+        if (itemTypes === undefined) {
+            return [...addItems, [pasteItem]];
+        }
+        const changeItemType: Submenu = { label: "Change item type", icon: ShapesIcon, groups: itemTypes };
+        return [...addItems, [pasteItem], [changeItemType]];
+    });
 </script>
 
 <button

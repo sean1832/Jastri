@@ -4,15 +4,23 @@
     import Menu from "../controls/Menu.svelte";
     import QuestionDialog from "../controls/QuestionDialog.svelte";
     import type { Question } from "../controls/QuestionDialog.svelte";
-    import { retypeValue } from "../document/edits";
+    import { findItems, retypeValue } from "../document/edits";
     import type { Edit } from "../document/edits";
     import type { Schema } from "../document/schema";
-    import type { Shape } from "../document/shape";
     import type { JsonValue } from "../document/value";
+    import type { Conversion, TypedList } from "./conversion";
     import { buildSummary } from "./entry-labels";
     import EntryRows from "./EntryRows.svelte";
     import { buildFirstValue, convertValue, getFieldType, getFieldTypeLook, setFieldType } from "./field-types";
-    import type { FieldType } from "./field-types";
+    import {
+        buildListName,
+        changeItemType,
+        convertToList,
+        countItemLosses,
+        getItemType,
+        setItemType,
+    } from "./item-type";
+    import type { ItemType } from "./item-type";
     import { findRowCommand } from "./row-shortcuts";
     import SettingsForm from "./SettingsForm.svelte";
     import { buildTypeItems } from "./type-items";
@@ -34,6 +42,15 @@
         onEdit: (edit: Edit, visit?: number) => void;
     }
 
+    /** A change that loses data, to confirm first. */
+    interface LossQuestion {
+        readonly title: string;
+        readonly text: string;
+        /** Value in the row that gets the focus back when the user cancels. */
+        readonly value: JsonValue;
+        readonly onChange: () => void;
+    }
+
     const ROW_KEYS = ["Enter", " ", "ArrowLeft", "ArrowRight", "Delete"];
 
     let { root, schema, openIds, selectedId, onSelect, onEdit }: Props = $props();
@@ -46,49 +63,126 @@
     let typeMenuAnchor = $state.raw<HTMLElement | null>(null);
     let settingsAnchor = $state.raw<HTMLElement | null>(null);
 
-    // asks first when the change loses data
-    function convert(value: JsonValue, shape: Shape, type: FieldType, onOpenSettings: () => void): void {
-        const newValue = convertValue(value, type);
-        if (newValue !== null) {
-            void replace(value, newValue, type, onOpenSettings);
+    // asks first when the change loses data, or could be meant for the whole list
+    function convert(conversion: Conversion): void {
+        const { value, shape, type, itemType, list } = conversion;
+        if (value.kind === "list" && type === "list" && itemType !== undefined) {
+            convertItems({ id: value.id, itemType: getItemType(value, shape) }, itemType, conversion);
             return;
         }
-        const isContainer = value.kind === "group" || value.kind === "list";
-        const loss = isContainer ? `everything in it (${buildSummary(value, false)})` : "its current value";
+        if (list === undefined || type === "null") {
+            convertValueAlone(conversion);
+            return;
+        }
+        const convertAll = (): void => {
+            convertItems(list, type, conversion);
+        };
+        if (findItems(root, list.id).every((item) => item.id === value.id || item.kind === "null")) {
+            convertAll(); // no other item to ask about
+            return;
+        }
         question = {
-            title: `Change ${getFieldTypeLook(getFieldType(value, shape)).label} to ${getFieldTypeLook(type).label}?`,
-            text: `This removes ${loss}.`,
-            choices: [{ label: "Change", answer: "change", variant: "destructive" }],
+            title: `Change this item or every item to ${getFieldTypeLook(type).label}?`,
+            choices: [
+                { label: "This item", answer: "item", variant: "secondary" },
+                { label: "Every item", answer: "all", variant: "primary" },
+            ],
             onAnswer: (answer) => {
                 question = null;
-                if (answer === null) {
-                    void focusFirst(`row-${value.id}`, `value-${value.id}`);
-                    return;
+                switch (answer) {
+                    case "item":
+                        convertValueAlone(conversion);
+                        break;
+                    case "all":
+                        convertAll();
+                        break;
+                    default:
+                        focusValue(value.id);
                 }
-                void replace(value, buildFirstValue(type), type, onOpenSettings);
             },
         };
     }
 
-    async function replace(
-        value: JsonValue,
-        newValue: JsonValue,
-        type: FieldType,
-        onOpenSettings: () => void,
-    ): Promise<void> {
+    function convertItems(list: TypedList, itemType: ItemType, conversion: Conversion): void {
+        const change = (): void => {
+            onEdit((document) => changeItemType(document, list.id, itemType));
+            void finish(conversion);
+        };
+        const lossCount = countItemLosses(root, list.id, itemType);
+        if (lossCount === 0) {
+            change();
+            return;
+        }
+        const items = lossCount === 1 ? "1 item" : `${lossCount} items`;
+        askToLoseData({
+            title: `Change ${buildListName(list.itemType)} to ${buildListName(itemType)}?`,
+            text: `This removes the current value of ${items}.`,
+            value: conversion.value,
+            onChange: change,
+        });
+    }
+
+    function convertValueAlone(conversion: Conversion): void {
+        const { value, shape, type, itemType } = conversion;
+        const newValue = itemType === undefined ? convertValue(value, type) : convertToList(value, itemType);
+        if (newValue !== null) {
+            replace(conversion, newValue);
+            return;
+        }
+        const isContainer = value.kind === "group" || value.kind === "list";
+        const loss = isContainer ? `everything in it (${buildSummary(value, false)})` : "its current value";
+        const newName = itemType === undefined ? getFieldTypeLook(type).label : buildListName(itemType);
+        askToLoseData({
+            title: `Change ${getFieldTypeLook(getFieldType(value, shape)).label} to ${newName}?`,
+            text: `This removes ${loss}.`,
+            value,
+            onChange: () => replace(conversion, buildFirstValue(type)),
+        });
+    }
+
+    function askToLoseData({ title, text, value, onChange }: LossQuestion): void {
+        question = {
+            title,
+            text,
+            choices: [{ label: "Change", answer: "change", variant: "destructive" }],
+            onAnswer: (answer) => {
+                question = null;
+                if (answer === null) {
+                    focusValue(value.id);
+                    return;
+                }
+                onChange();
+            },
+        };
+    }
+
+    function replace(conversion: Conversion, newValue: JsonValue): void {
+        const { value, type, itemType } = conversion;
         const { id } = value;
         if (newValue.kind === "group" || newValue.kind === "list") {
             openIds.add(id);
         }
         onEdit((document) => {
             const retyped = newValue === value ? document : retypeValue(document, id, newValue);
+            if (itemType !== undefined) {
+                return setItemType(retyped, id, itemType);
+            }
             return setFieldType(retyped, id, type);
         });
+        void finish(conversion);
+    }
+
+    async function finish({ value, type, onOpenSettings }: Conversion): Promise<void> {
+        const { id } = value;
         // a null has no box, a root has no heading and no row
         await focusFirst(`value-${id}`, `heading-${id}`, `row-${id}`, `add-${id}`, `type-${id}`);
         if (type === "choice") {
             onOpenSettings(); // for its options
         }
+    }
+
+    function focusValue(id: number): void {
+        void focusFirst(`row-${id}`, `value-${id}`, `add-${id}`);
     }
 
     // first element on screen among the ids, with its text selected as Tab does
@@ -184,6 +278,7 @@
                 container={root}
                 shape={rootShape}
                 isShared={false}
+                isRoot
                 {templates}
                 {openIds}
                 {selectedId}
@@ -217,7 +312,9 @@
         <Menu
             anchor={typeMenuAnchor}
             groups={[
-                buildTypeItems(root, rootShape, false, (type) => convert(root, rootShape, type, openRootSettings)),
+                buildTypeItems(root, rootShape, false, (type, itemType) => {
+                    convert({ value: root, shape: rootShape, type, itemType, onOpenSettings: openRootSettings });
+                }),
             ]}
             onClose={() => (typeMenuAnchor = null)}
         />

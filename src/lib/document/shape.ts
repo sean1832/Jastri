@@ -1,10 +1,13 @@
-import type { Field } from "./value";
+import type { Field, JsonValue } from "./value";
 
 /** Every text type. */
 export const TEXT_TYPES = ["multiline", "dateTime", "color", "choice"] as const;
 
 /** A field type derived from Text. The file holds plain text for each of them. */
 export type TextType = (typeof TEXT_TYPES)[number];
+
+/** Kind of JSON that every item of a list has. Mixed for a list whose items may differ. */
+export type ItemKind = "mixed" | Exclude<JsonValue["kind"], "null">;
 
 /** Step from a list to its items. They share one shape, since the position of an item changes. */
 export const EVERY_ITEM = Symbol("every item");
@@ -28,7 +31,9 @@ export interface Shape {
     readonly isSlider?: boolean;
     /** Distance between two places of the slider, as written in a schema file. Undefined for the default. */
     readonly step?: string;
-    /** Key of the template that every item of the list follows. Undefined for items of any type. */
+    /** Undefined for a list that never got one, its items then tell. Not used for a list that follows a template. */
+    readonly itemKind?: ItemKind;
+    /** Key of the template that every item of the list follows. Undefined for none. */
     readonly itemTemplateKey?: string;
     /** Shape of every item of the list. Undefined without settings, and for a list that follows a template. */
     readonly items?: Shape;

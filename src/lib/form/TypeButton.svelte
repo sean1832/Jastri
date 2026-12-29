@@ -7,6 +7,10 @@
         id: string;
         /** Current type, shown as an icon. */
         type: FieldType;
+        /** Name of the type, such as "List of Text". The one of the field type by default. */
+        typeName?: string;
+        /** What is wrong with the type. Null when nothing is. */
+        problem?: string | null;
         /** Label of the row, for screen readers. */
         rowLabel: string;
         /** Whether the menu of types is open. */
@@ -16,17 +20,18 @@
         onclick: () => void;
     }
 
-    let { id, type, rowLabel, isOpen, isTabStop = false, onclick }: Props = $props();
+    let { id, type, typeName, problem = null, rowLabel, isOpen, isTabStop = false, onclick }: Props = $props();
 
     const look = $derived(getFieldTypeLook(type));
+    const name = $derived(typeName ?? look.label);
 </script>
 
 <Button
     {id}
     variant="ghost"
-    class="text-muted-foreground size-6.5 p-0"
-    title={`${look.label}. Click to change the type`}
-    aria-label={`Type of ${rowLabel}, ${look.label}`}
+    class={problem === null ? "text-muted-foreground size-6.5 p-0" : "text-destructive size-6.5 p-0"}
+    title={`${problem ?? `${name}.`} Click to change the type`}
+    aria-label={`Type of ${rowLabel}, ${name}${problem === null ? "" : `. ${problem}`}`}
     aria-haspopup="menu"
     aria-expanded={isOpen}
     tabindex={isTabStop ? 0 : -1}

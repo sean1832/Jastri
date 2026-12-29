@@ -13,6 +13,7 @@
     import type { JsonValue } from "../document/value";
     import { getFieldTypeLook } from "./field-types";
     import type { FieldType } from "./field-types";
+    import type { ItemType } from "./item-type";
     import { buildTypeItems } from "./type-items";
 
     interface Props {
@@ -32,8 +33,8 @@
         isLast: boolean;
         onClose: () => void;
         onRename: () => void;
-        /** Receives the picked type. */
-        onConvert: (type: FieldType) => void;
+        /** Receives the picked type, and the picked item type of a list. */
+        onConvert: (type: FieldType, itemType?: ItemType) => void;
         onOpenSettings: () => void;
         onMakeTemplate: () => void;
         onDuplicate: () => void;

@@ -21,7 +21,7 @@ import { readOptions } from "./options-text";
 export type FieldType = JsonValue["kind"] | TextType;
 
 /** A setting that the user changes in the settings form. */
-export type SettingName = Exclude<keyof Settings, "textType" | "itemTemplateKey">;
+export type SettingName = Exclude<keyof Settings, "textType" | "itemKind" | "itemTemplateKey">;
 
 /** How a field type looks in a menu, and what the user can set for it. */
 export interface FieldTypeLook {
@@ -140,13 +140,23 @@ export function setFieldType(document: JastriDocument, id: number, type: FieldTy
     if (!needsTypeSettings(type, resolveShape(document, id))) {
         return document;
     }
+    return changeSettings(document, id, buildTypeSettings(type, findSharingValues(document, id)));
+}
+
+/**
+ * Settings that make texts show as a field type.
+ *
+ * @param type - Text or a text type.
+ * @param values - Values that share the settings.
+ * @returns Settings to change. The texts among the values become the options of a choice.
+ */
+export function buildTypeSettings(type: FieldType, values: readonly JsonValue[]): Settings {
     const { textType } = getFieldTypeLook(type);
     if (textType !== "choice") {
-        return changeSettings(document, id, { textType, options: undefined });
+        return { textType, options: undefined };
     }
-    const values = findSharingValues(document, id);
     const texts = values.map((value) => (value.kind === "text" ? value.text : ""));
-    return changeSettings(document, id, { textType, options: readOptions(texts.join("\n")) });
+    return { textType, options: readOptions(texts.join("\n")) };
 }
 
 /**

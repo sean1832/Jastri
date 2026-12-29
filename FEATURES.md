@@ -69,7 +69,11 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] Boolean.
 - [x] Null.
 - [x] Group.
-- [ ] List, of any type, one type, or a template. Lists of lists included.
+- [ ] List, lists of lists included:
+  - [x] List of one type, whose items share their settings.
+  - [x] Mixed list, with items of any type.
+  - [ ] Own settings for each item of a mixed list.
+  - [ ] List of a template.
 
 ### 4. Form
 

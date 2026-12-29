@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { JsonError } from "./json";
 import { SchemaError, isEmptySchema, readSchema, writeSchema } from "./schema";
 import { EMPTY_SHAPE, EVERY_ITEM, TEXT_TYPES, findShape, replaceShape } from "./shape";
-import type { Shape } from "./shape";
+import type { ItemKind, Shape } from "./shape";
 
 const VERSION_LINE = '  "$schema": "https://json-schema.org/draft/2020-12/schema"';
 
@@ -271,16 +271,39 @@ ${VERSION_LINE},
 });
 
 test.each([
-    '{ "type": "string" }',
+    '{ "type": "integer" }',
+    '{ "type": ["string", "number"] }',
     '{ "$ref": "#/$defs/Dish", "title": "Course" }',
     '{ "$ref": "#/$defs/Dish/properties/size" }',
     '{ "$ref": "other.json" }',
     '{ "$ref": "#/$defs/50%" }',
-    "true",
+    "false",
 ])("keeps an item type it does not know, such as %s", (items) => {
     const shape = readRootShape(`{ "items": ${items} }`);
     expect(shape.itemTemplateKey).toBeUndefined();
     expect(writeRootShape(shape).replace(/\s/g, "")).toContain(`"items":${items.replace(/\s/g, "")}`);
+});
+
+test.each<[ItemKind, string]>([
+    ["mixed", "true"],
+    ["text", '{"type":["string","null"]}'],
+    ["number", '{"type":["number","null"]}'],
+    ["boolean", '{"type":["boolean","null"]}'],
+    ["group", '{"type":["object","null"]}'],
+    ["list", '{"type":["array","null"]}'],
+])("reads and writes the item kind %s", (itemKind, items) => {
+    const text = writeRootShape({ itemKind });
+    expect(text.replace(/\s/g, "")).toContain(`"items":${items}`);
+    expect(readRootShape(text)).toMatchObject({ itemKind, items: undefined });
+});
+
+test("reads a kind without null, as another tool writes it", () => {
+    expect(readRootShape('{ "items": { "type": "string" } }').itemKind).toBe("text");
+});
+
+test("writes the item kind beside the settings of the items", () => {
+    const shape: Shape = { itemKind: "number", items: { minimum: "0" } };
+    expect(readRootShape(writeRootShape(shape))).toMatchObject({ itemKind: "number", items: { minimum: "0" } });
 });
 
 test("reads and writes the settings that the items of a list share, at any depth", () => {
@@ -314,6 +337,12 @@ test("is empty only without templates and settings", () => {
     expect(isEmptySchema(readSchema("{}"))).toBe(true);
     expect(isEmptySchema(readSchema('{ "$defs": { "Dish": { "default": [] } } }'))).toBe(false);
     expect(isEmptySchema(readSchema('{ "maximum": 5 }'))).toBe(false);
+    expect(isEmptySchema(readSchema('{ "properties": { "a": { "items": { "minimum": 0 } } } }'))).toBe(false);
+});
+
+test("is empty with item kinds alone, which are not worth a sidecar", () => {
+    const text = '{ "properties": { "a": { "items": { "type": "string" } }, "b": { "items": { "items": true } } } }';
+    expect(isEmptySchema(readSchema(text))).toBe(true);
 });
 
 function readRootShape(text: string): Shape {

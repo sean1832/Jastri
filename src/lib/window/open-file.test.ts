@@ -321,6 +321,26 @@ test("creates no sidecar without settings", async () => {
     expect(disk.sidecarText).toBeNull();
 });
 
+test("asks for no sidecar for an item type alone, and saves it in one that is there", async () => {
+    const disk = new PretendDisk('{"tags": []}');
+    const file = await readOpenFile(PATH);
+    setTagKind(file);
+    expect(file.isUnsaved).toBe(false);
+
+    disk.sidecarText = "{}";
+    const withSidecar = await readOpenFile(PATH);
+    setTagKind(withSidecar);
+    expect(withSidecar.isUnsaved).toBe(true);
+    await withSidecar.saveSidecar();
+    expect(disk.sidecarText).toContain("string");
+});
+
+function setTagKind(file: OpenFile): void {
+    const { root } = file.document;
+    const tags = root.kind === "group" ? root.fields[0].value : root;
+    file.edit(changeSettings(file.document, tags.id, { itemKind: "text" }));
+}
+
 test("has no settings to save once the user chose not to save them", async () => {
     const disk = new PretendDisk('{"opened": "2026-12-28"}');
     const file = await readOpenFile(PATH);

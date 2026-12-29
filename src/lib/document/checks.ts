@@ -1,4 +1,5 @@
-import type { Settings, Shape } from "./shape";
+import { fitsItemKind } from "./item-kind";
+import type { ItemKind, Settings, Shape } from "./shape";
 import type { JsonValue } from "./value";
 
 /** What is wrong with a value. */
@@ -64,6 +65,31 @@ export function checkChoice(value: JsonValue, shape: Shape, label: string): Prob
         return null;
     }
     return { message: `${label} must be one of its options.` };
+}
+
+const ITEM_KIND_NAMES: Readonly<Record<ItemKind, string>> = {
+    mixed: "of any type",
+    text: "a text",
+    number: "a number",
+    boolean: "a boolean",
+    group: "a group",
+    list: "a list",
+};
+
+/**
+ * Problem of an item that is not what its list holds, such as after an edit by another program.
+ *
+ * @param value - Value of the item.
+ * @param listShape - Settings of the list.
+ * @param label - Name of the item, for the message.
+ * @returns Problem, null for an item that fits. Null too for a list that follows a template.
+ */
+export function checkItemKind(value: JsonValue, listShape: Shape, label: string): Problem | null {
+    const { itemKind, itemTemplateKey } = listShape;
+    if (itemKind === undefined || itemTemplateKey !== undefined || fitsItemKind(value.kind, itemKind)) {
+        return null;
+    }
+    return { message: `${label} must be ${ITEM_KIND_NAMES[itemKind]}.` };
 }
 
 /**

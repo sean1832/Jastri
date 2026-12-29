@@ -77,6 +77,15 @@ test("undoes and redoes an edit", () => {
     expect([file.canUndo, file.canRedo]).toEqual([true, false]);
 });
 
+test("finds problems when it opens, and again only when asked", () => {
+    const file = new OpenFile(readJson('{"a": 1, "a": 2}'), null);
+    expect(file.problemList.problems.length).toBe(1);
+    editRoot(file, '{"a": 1}');
+    expect(file.problemList.problems.length).toBe(1);
+    file.checkProblems();
+    expect(file.problemList).toEqual({ content: file.document, problems: [] });
+});
+
 test("is unsaved after a change of text type, until it is undone", () => {
     const file = new OpenFile(readJson('"2026-12-28"'), null);
     file.edit(changeSettings(file.document, file.document.root.id, { textType: "dateTime" }));

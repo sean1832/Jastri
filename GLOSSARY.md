@@ -133,6 +133,11 @@ The top row of the window. It moves the window and holds the **Menu bar** and th
 _Avoid_: Header, caption
 _Reference_: https://learn.microsoft.com/en-us/windows/apps/design/basics/titlebar-design
 
+**Problems panel**:
+Every **Problem** of the file, below the form.
+_Avoid_: Error list, status bar
+_Reference_: https://code.visualstudio.com/docs/editing/editingevolved#_errors-warnings
+
 **Side panel**:
 The settings of the selected **Field** or **Item**, at the right of the window. It follows the selection.
 _Avoid_: Inspector, drawer, sidebar

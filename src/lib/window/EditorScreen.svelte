@@ -15,6 +15,7 @@
         onReload: (file: OpenFile) => void;
         /** Take the settings from the sidecar. */
         onReloadSidecar: (file: OpenFile) => void;
+        isProblemsPanelOpen: boolean;
         /** Width of the side panel, in pixels. Null while it is closed. */
         panelWidth: number | null;
         onOpenPanel: () => void;
@@ -22,7 +23,18 @@
         onResizePanel: (width: number) => void;
     }
 
-    let { file, errorMessage, onReload, onReloadSidecar, panelWidth, onOpenPanel, onResizePanel }: Props = $props();
+    const CHECK_PAUSE_MILLISECONDS = 300;
+
+    let {
+        file,
+        errorMessage,
+        onReload,
+        onReloadSidecar,
+        isProblemsPanelOpen,
+        panelWidth,
+        onOpenPanel,
+        onResizePanel,
+    }: Props = $props();
 
     let page = $state.raw<HTMLElement>();
 
@@ -38,6 +50,15 @@
             document.getElementById(`row-${file.selectedId}`)?.focus({ preventScroll: true });
             page?.scrollTo({ top: scrollTop });
         });
+    });
+
+    // after a pause in typing
+    $effect(() => {
+        if (file.document === file.problemList.content) {
+            return;
+        }
+        const timer = setTimeout(() => file.checkProblems(), CHECK_PAUSE_MILLISECONDS);
+        return () => clearTimeout(timer);
     });
 
     function runEdit(edit: Edit, visit?: number): void {
@@ -114,6 +135,7 @@
         templateKey={file.templateKey}
         openIds={file.openIds}
         selectedId={file.selectedId}
+        problemList={isProblemsPanelOpen ? file.problemList : null}
         {panelWidth}
         onSelect={(id) => (file.selectedId = id)}
         onScroll={(scrollTop) => (file.scrollTop = scrollTop)}

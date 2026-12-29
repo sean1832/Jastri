@@ -3,6 +3,7 @@
     import MinusIcon from "@lucide/svelte/icons/minus";
     import PanelRightIcon from "@lucide/svelte/icons/panel-right";
     import SquareIcon from "@lucide/svelte/icons/square";
+    import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
     import XIcon from "@lucide/svelte/icons/x";
     import { onMount } from "svelte";
     import MenuBar from "../controls/MenuBar.svelte";
@@ -20,6 +21,7 @@
         /** Newest first. */
         recentFiles: readonly RecentFile[];
         isSidePanelOpen: boolean;
+        isProblemsPanelOpen: boolean;
         /** Show the start screen. */
         onShowStart: () => void;
         /** Run a command picked in a menu. */
@@ -30,10 +32,11 @@
 
     const WINDOW_BUTTON_LOOK = "grid w-11.5 place-items-center hover:bg-accent [&_svg]:size-3.5 [&_svg]:stroke-[1.5]";
 
-    let { shownFile, recentFiles, isSidePanelOpen, onShowStart, onRun, onOpen }: Props = $props();
+    let { shownFile, recentFiles, isSidePanelOpen, isProblemsPanelOpen, onShowStart, onRun, onOpen }: Props = $props();
 
     let isMaximized = $state(false);
 
+    const problemCount = $derived(shownFile?.problemList.problems.length ?? 0);
     const maximizeLabel = $derived(isMaximized ? "Restore" : "Maximise");
 
     const menus = $derived(
@@ -87,6 +90,25 @@
     <div class="pointer-events-auto flex-1" data-tauri-drag-region></div>
 
     {#if shownFile !== null}
+        <!-- stays while the panel is open, to close it -->
+        {#if problemCount > 0 || isProblemsPanelOpen}
+            <button
+                type="button"
+                class={[
+                    "hover:bg-accent my-0.5 flex cursor-pointer items-center gap-1 rounded-sm px-1.5 text-xs [&_svg]:size-4",
+                    isProblemsPanelOpen ? "bg-accent text-accent-foreground" : "text-muted-foreground",
+                ]}
+                data-tooltip="Problems"
+                data-tooltip-keys={`${SHORTCUT_KEY}+Shift+M`}
+                aria-label={`Problems, ${problemCount}`}
+                aria-pressed={isProblemsPanelOpen}
+                onmousedown={keepFocus}
+                onclick={() => onRun("toggleProblemsPanel")}
+            >
+                <TriangleAlertIcon />
+                {problemCount}
+            </button>
+        {/if}
         <button
             type="button"
             class={[

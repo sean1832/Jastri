@@ -16,6 +16,13 @@ export interface FoundProblem {
     readonly containerIds: readonly number[];
 }
 
+/** The problems of a document, with the document that they were found in. */
+export interface ProblemList {
+    readonly content: Content;
+    /** In file order. */
+    readonly problems: readonly FoundProblem[];
+}
+
 /**
  * Every problem of a document.
  *

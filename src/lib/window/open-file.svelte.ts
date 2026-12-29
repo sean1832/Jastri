@@ -9,6 +9,8 @@ import { readJson, writeJson } from "../document/json";
 import type { JsonFile } from "../document/json";
 import { buildSavedSchema, resolveSavedSchema } from "../document/saved-schema";
 import { isEmptySchema, writeSchema } from "../document/schema";
+import { findProblems } from "../document/problems";
+import type { ProblemList } from "../document/problems";
 import type { JsonValue } from "../document/value";
 import { findOutsideChange } from "./outside-change";
 import type { OutsideChange } from "./outside-change";
@@ -54,6 +56,8 @@ export class OpenFile {
     errorMessage = $state("");
     /** Keys of the lists whose items lost settings, as another program changed them. Empty for a list without a key. */
     resetKeys: readonly string[] = $state.raw([]);
+    /** Problems when the document was last checked. */
+    problemList: ProblemList;
     /** Whether a save is running. */
     isSaving = $state(false);
     /** Ids of the groups and lists that are open on screen. */
@@ -87,6 +91,7 @@ export class OpenFile {
         if (sidecar.kind === "read") {
             this.sidecarChoice = "save";
         }
+        this.problemList = $state.raw({ content: document, problems: findProblems(document) });
         this.openTopRows(document.root);
     }
 
@@ -149,6 +154,14 @@ export class OpenFile {
      */
     edit(document: JastriDocument, visit?: number): void {
         this.setHistory(recordEdit(this.history, document, visit));
+    }
+
+    /** Look for problems again. An edit does not, as that is slow for a large file. */
+    checkProblems(): void {
+        const { document } = this;
+        const stop = import.meta.env.MODE !== "production" ? startTimer("find problems") : null;
+        this.problemList = { content: document, problems: findProblems(document) };
+        stop?.();
     }
 
     /** Take back the last edit. Does nothing when there is none. */

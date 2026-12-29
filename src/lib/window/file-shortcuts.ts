@@ -1,7 +1,17 @@
 import { IS_MAC } from "../controls/shortcut-key";
 
 /** File command with a keyboard shortcut. */
-export type FileCommand = "new" | "open" | "save" | "saveAs" | "close" | "undo" | "redo" | "toggleSidePanel" | TabMove;
+export type FileCommand =
+    | "new"
+    | "open"
+    | "save"
+    | "saveAs"
+    | "close"
+    | "undo"
+    | "redo"
+    | "toggleSidePanel"
+    | "toggleProblemsPanel"
+    | TabMove;
 
 /** Way to another tab: by last use, or by place in the bar. */
 export type TabMove = "olderTab" | "newerTab" | "leftTab" | "rightTab";
@@ -74,6 +84,8 @@ function findTabMove(press: KeyPress): TabMove | null {
 
 function findShiftCommand(key: string): FileCommand | null {
     switch (key) {
+        case "m":
+            return "toggleProblemsPanel";
         case "s":
             return "saveAs";
         case "z":

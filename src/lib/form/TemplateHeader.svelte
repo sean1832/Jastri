@@ -18,6 +18,8 @@
         onBack: () => void;
         /** Receives the new name. Renames with the same visit are one undo step. */
         onRename: (name: string, visit: number) => void;
+        /** Look for values that could follow the template. */
+        onFindMatches: () => void;
         onDelete: () => void;
     }
 
@@ -26,7 +28,7 @@
         readonly name: string; // name in the document while this is typed
     }
 
-    let { fileName, template, otherTemplates, onBack, onRename, onDelete }: Props = $props();
+    let { fileName, template, otherTemplates, onBack, onRename, onFindMatches, onDelete }: Props = $props();
 
     let visit = 0;
     let startName: string | null = null; // null outside a visit
@@ -120,6 +122,7 @@
                 onkeydown={runKey}
             />
         </ValidationMessage>
-        <Button class="ml-auto shrink-0" onclick={onDelete}>Delete template</Button>
+        <Button id="template-matches" class="ml-auto shrink-0" onclick={onFindMatches}>Find matches</Button>
+        <Button class="shrink-0" onclick={onDelete}>Delete template</Button>
     </div>
 </div>

@@ -23,6 +23,7 @@
     import CopiesDialog from "./CopiesDialog.svelte";
     import { focusFirst } from "./focus";
     import Form from "./Form.svelte";
+    import MatchesDialog from "./MatchesDialog.svelte";
     import TemplateHeader from "./TemplateHeader.svelte";
     import { buildCopiesQuestion, buildUpdateMessage } from "./update-message";
 
@@ -77,6 +78,7 @@
     let question = $state.raw<Question | null>(null);
     let copiesView = $state.raw<CopiesView | null>(null);
     let updateToast = $state.raw<UpdateToast | null>(null);
+    let isFindingMatches = $state(false);
     let visitStart: VisitStart | null = null;
     let editedDocument: JastriDocument | null = null; // after the last edit of a template page
 
@@ -231,6 +233,17 @@
         copiesView = field === undefined ? null : { field, isFiltered: false };
     }
 
+    function closeMatches(): void {
+        isFindingMatches = false;
+        void focusFirst("template-matches");
+    }
+
+    function attachMatches(edit: Edit, count: number): void {
+        onEdit(edit);
+        closeMatches();
+        toast(`Attached ${count} to ${template?.name}.`); // nothing on the page shows it
+    }
+
     function closeCopies(): void {
         copiesView = null;
         void focusFirst(`row-${selectedId}`);
@@ -245,6 +258,7 @@
             otherTemplates={templates.filter((other) => other !== template)}
             onBack={() => onShowTemplate(null)}
             onRename={(name, visit) => editContent((page) => renameTemplate(page, template.key, name), visit)}
+            onFindMatches={() => (isFindingMatches = true)}
             onDelete={() => onEdit((current) => deleteTemplate(current, template.key))}
         />
     {/key}
@@ -264,6 +278,9 @@
 />
 
 <QuestionDialog {question} />
+{#if isFindingMatches && template !== undefined}
+    <MatchesDialog {fileName} {document} {template} onAttach={attachMatches} onClose={closeMatches} />
+{/if}
 {#if copiesView !== null && copiesTemplate !== undefined && copiesDefault !== undefined}
     <CopiesDialog
         root={document.root}

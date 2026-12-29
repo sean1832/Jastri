@@ -13,13 +13,13 @@ export interface CopyName {
  *
  * @param root - Root of the document.
  * @param copyIds - Ids of the copies.
- * @param templateName - Name of the template, for a numbered item.
+ * @param templateName - Name of the template, for a numbered item. "Item" by default.
  * @returns Names by the id of the copy.
  */
 export function findCopyNames(
     root: JsonValue,
     copyIds: ReadonlySet<number>,
-    templateName: string,
+    templateName?: string,
 ): ReadonlyMap<number, CopyName> {
     const names = new Map<number, CopyName>();
     addNames(root, "", copyIds, templateName, names);
@@ -30,7 +30,7 @@ function addNames(
     value: JsonValue,
     location: string,
     copyIds: ReadonlySet<number>,
-    templateName: string,
+    templateName: string | undefined,
     names: Map<number, CopyName>,
 ): void {
     if (value.kind !== "group" && value.kind !== "list") {

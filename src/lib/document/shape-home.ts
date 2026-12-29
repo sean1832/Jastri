@@ -42,7 +42,7 @@ export function findShapeHome(content: Content, id: number): ShapeHome | undefin
     if (path === undefined || home === undefined) {
         return undefined;
     }
-    return followTemplate(content.schema, home, path.at(-1)?.entry.value ?? content.root);
+    return findContentHome(content.schema, home, path.at(-1)?.entry.value ?? content.root);
 }
 
 /**
@@ -60,28 +60,40 @@ export function findOwnHome({ root, schema }: Content, id: number): ShapeHome | 
     }
     let home: ShapeHome = { place: [], base: root };
     for (const { container, entry } of path) {
-        home = followTemplate(schema, home, container);
-        if ("key" in entry) {
-            home = addStep(home, entry.key);
-            continue;
-        }
-        if (container.kind !== "list") {
-            continue; // only a list holds an entry without a key
-        }
-        const listShape = readHomeShape(schema, home);
-        const template = findItemTemplate(schema.templates, listShape);
-        if (template !== undefined) {
-            home = { templateKey: template.key, place: [] };
-            continue;
-        }
-        if (resolveItemKind(container, listShape, schema.templates) !== "mixed") {
-            home = addStep(home, EVERY_ITEM);
-            continue;
-        }
-        const mixedItem = { id: entry.value.id, listId: container.id, sharedShape: listShape.items ?? EMPTY_SHAPE };
-        home = { mixedItem, place: [], base: entry.value };
+        home = buildEntryHomes(schema, findContentHome(schema, home, container), container)(entry);
     }
     return home;
+}
+
+/**
+ * Lookup for the homes of the fields or items of one group or list.
+ *
+ * @param schema - Schema of the document.
+ * @param contentHome - Home of the settings inside the group or list.
+ * @param container - Group or list that holds the entries.
+ * @returns Function that gives the home of the place of an entry.
+ */
+export function buildEntryHomes(
+    schema: Schema,
+    contentHome: ShapeHome,
+    container: GroupValue | ListValue,
+): (entry: Entry) => ShapeHome {
+    const listShape = container.kind === "list" ? readHomeShape(schema, contentHome) : EMPTY_SHAPE;
+    const template = findItemTemplate(schema.templates, listShape);
+    const isMixed = container.kind === "list" && resolveItemKind(container, listShape, schema.templates) === "mixed";
+    return (entry) => {
+        if ("key" in entry) {
+            return addStep(contentHome, entry.key);
+        }
+        if (template !== undefined) {
+            return { templateKey: template.key, place: [] };
+        }
+        if (!isMixed) {
+            return addStep(contentHome, EVERY_ITEM);
+        }
+        const mixedItem = { id: entry.value.id, listId: container.id, sharedShape: listShape.items ?? EMPTY_SHAPE };
+        return { mixedItem, place: [], base: entry.value };
+    };
 }
 
 /**
@@ -266,8 +278,15 @@ function findValuesAt(value: JsonValue, place: Place): JsonValue[] {
     return fields.flatMap((field) => findValuesAt(field.value, innerPlace));
 }
 
-// on to the template of a value that follows one on its own
-function followTemplate(schema: Schema, home: ShapeHome, value: JsonValue): ShapeHome {
+/**
+ * Home of the settings inside a value. For one that follows a template on its own, this is the template.
+ *
+ * @param schema - Schema of the document.
+ * @param home - Home of the place of the value.
+ * @param value - Value at the place.
+ * @returns Home of the template, else the same home.
+ */
+export function findContentHome(schema: Schema, home: ShapeHome, value: JsonValue): ShapeHome {
     const template = findOwnTemplate(schema.templates, readHomeShape(schema, home), value);
     return template === undefined ? home : { templateKey: template.key, place: [] };
 }

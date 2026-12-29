@@ -6,31 +6,65 @@ import type { Template } from "./template";
 import type { JsonValue } from "./value";
 
 /**
- * Templates whose structure a value has exactly.
+ * Templates that a value could follow.
  *
  * @param value - Value to look at.
  * @param templates - Templates of the file.
- * @returns Templates in file order. None for a primitive value.
+ * @returns Templates that fit, those without a missing field first. None for a primitive value.
  */
 export function findMatchingTemplates(value: JsonValue, templates: readonly Template[]): Template[] {
-    return templates.filter((template) => matchesTemplate(value, template, templates));
+    const fitting = templates.flatMap((template) => {
+        const missingNames = findMissingNames(value, template, templates);
+        return missingNames === null ? [] : [{ template, isExact: missingNames.length === 0 }];
+    });
+    const sorted = fitting.toSorted((match, other) => Number(other.isExact) - Number(match.isExact));
+    return sorted.map(({ template }) => template);
 }
 
 /**
- * Whether a value has exactly the structure of a template: the same fields with the same kinds, in any order. The values
- * and the settings do not count.
+ * Fields that a value lacks to have the structure of a template. The order of the fields, the values, and the settings
+ * do not count.
  *
  * @param value - Value to look at.
  * @param template - Template to compare with.
  * @param templates - Templates of the file.
- * @returns True without a missing field, an extra field, and a value of another kind, those of the groups inside
- * included.
+ * @returns Names such as "size > cm", empty for the same structure. Null when the value does not fit: it has an extra
+ * field, a value of another kind, or none of the fields.
  */
-export function matchesTemplate(value: JsonValue, template: Template, templates: readonly Template[]): boolean {
-    return value.kind === template.value.kind && matchesAt(value, template.value, template.shape, templates);
+export function findMissingNames(
+    value: JsonValue,
+    template: Template,
+    templates: readonly Template[],
+): readonly string[] | null {
+    const missingNames = new Set<string>();
+    if (!fitsTemplate(value, template, [], templates, missingNames)) {
+        return null;
+    }
+    const isEmptyGroup = value.kind === "group" && value.fields.length === 0;
+    return isEmptyGroup && missingNames.size > 0 ? null : [...missingNames];
 }
 
-function matchesAt(value: JsonValue, templateValue: JsonValue, shape: Shape, templates: readonly Template[]): boolean {
+function fitsTemplate(
+    value: JsonValue,
+    template: Template,
+    keys: readonly string[],
+    templates: readonly Template[],
+    missingNames: Set<string>,
+): boolean {
+    return (
+        value.kind === template.value.kind &&
+        fitsAt(value, template.value, template.shape, keys, templates, missingNames)
+    );
+}
+
+function fitsAt(
+    value: JsonValue,
+    templateValue: JsonValue,
+    shape: Shape,
+    keys: readonly string[],
+    templates: readonly Template[],
+    missingNames: Set<string>,
+): boolean {
     if (value.kind === "null" || templateValue.kind === "null") {
         return true; // a blank value of any kind
     }
@@ -39,7 +73,7 @@ function matchesAt(value: JsonValue, templateValue: JsonValue, shape: Shape, tem
     }
     const linked = findOwnTemplate(templates, shape, value);
     if (linked !== undefined) {
-        return matchesTemplate(value, linked, templates);
+        return fitsTemplate(value, linked, keys, templates, missingNames);
     }
     if (value.kind === "list") {
         const itemTemplate = findItemTemplate(templates, shape);
@@ -47,20 +81,29 @@ function matchesAt(value: JsonValue, templateValue: JsonValue, shape: Shape, tem
             if (itemTemplate === undefined || item.value.kind === "null") {
                 return fitsItemKind(item.value.kind, shape.itemKind);
             }
-            return matchesTemplate(item.value, itemTemplate, templates);
+            return fitsTemplate(item.value, itemTemplate, keys, templates, missingNames);
         });
     }
     if (value.kind !== "group" || templateValue.kind !== "group") {
         return true;
     }
     const templateFields = new Map(templateValue.fields.map((field) => [field.key, field.value]));
-    const keys = new Set(value.fields.map(({ key }) => key)); // a file may repeat a key
-    return (
-        keys.size === templateFields.size &&
-        value.fields.every((field) => {
-            const templateField = templateFields.get(field.key);
-            const fieldShape = shape.fields?.get(field.key) ?? EMPTY_SHAPE;
-            return templateField !== undefined && matchesAt(field.value, templateField, fieldShape, templates);
-        })
-    );
+    const isFitting = value.fields.every((field) => {
+        const templateField = templateFields.get(field.key);
+        const fieldShape = shape.fields?.get(field.key) ?? EMPTY_SHAPE;
+        return (
+            templateField !== undefined &&
+            fitsAt(field.value, templateField, fieldShape, [...keys, field.key], templates, missingNames)
+        );
+    });
+    if (!isFitting) {
+        return false;
+    }
+    const presentKeys = new Set(value.fields.map(({ key }) => key));
+    for (const key of templateFields.keys()) {
+        if (!presentKeys.has(key)) {
+            missingNames.add([...keys, key].join(" > "));
+        }
+    }
+    return true;
 }

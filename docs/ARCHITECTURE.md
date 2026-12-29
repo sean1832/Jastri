@@ -210,8 +210,10 @@ Jastri draws its own title bar, as VS Code does.
 - A template added to a group or a mixed list is copied. The copy follows the template on its own.
 - The link belongs to the place, as settings do. A rename moves it, a duplicate copies it, and it goes when the field is removed or changes its type.
 - "Detach from template" removes the link. The group or list keeps a copy of the settings. Its list becomes mixed when it was one of the template.
-- "Attach to Dish" sets the link again. The menu offers it for a group or list with exactly the structure of the template: the same fields with the same kinds, in any order. With several such templates it lists them. The settings of the template replace the ones of the group or list, and no value changes.
-- An item attaches with its whole list when that makes all items follow the template, or when all items of a list of one type match it. Otherwise it follows on its own, in a mixed list.
+- "Attach to Dish" sets the link again. The menu offers it for a group or list that fits the template: its fields are all in the template, with the same kinds, in any order. It may lack some, but not all. An extra field or a value of another kind does not fit. With several such templates it lists them, those without a missing field first. The settings of the template replace the ones of the group or list, and no value changes.
+- An item attaches with its whole list when that makes all items follow the template, or when all items of a list of one type fit it. Otherwise it follows on its own, in a mixed list.
+- "Find matches" on the page of a template lists every group and list of the file that fits it and follows no template. The ones that lack fields start without a tick, as they may be something else. The ticked ones attach as one undo step.
+- Values that share their settings are one match there, such as all items of a list, or one field in every item. They are left out when one of them does not fit, except that the items of a list are then offered one by one. The values inside a match are not looked at.
 - A link has no effect while its template is gone, or while the place holds another kind of value.
 - The first template added to an empty list without an item type becomes the item type.
 - Several lists and fields may follow one template. A setting made in one of them, or in a field inside it, then reaches all of them.

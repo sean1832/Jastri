@@ -92,6 +92,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] Add extra fields to the template from an item.
 - [x] Keep a copy linked to its template, or detach it.
 - [x] Attach a group or list to a template that it matches.
+- [x] Find everything in the file that matches a template, and attach it at once.
 - [x] Edit one field in every copy, and fill in the copies that lack it.
 
 ### 6. Settings and checks

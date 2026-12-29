@@ -8,7 +8,7 @@ import { findHomeValues, findOwnHome, isSharedHome, makeMixedList, readHomeShape
 import type { ShapeHome } from "./shape-home";
 import { copyBlank, findItemTemplate, findOwnTemplate } from "./template";
 import type { Template } from "./template";
-import { matchesTemplate } from "./template-match";
+import { findMissingNames } from "./template-match";
 import type { JsonValue } from "./value";
 
 /**
@@ -102,43 +102,69 @@ export function detachFromTemplate(document: JastriDocument, valueId: number): J
 
 /**
  * Document with a value that follows a template from now on. The settings of the template replace its own. No value
- * changes. For an item, the whole list follows once every item does, or when the items of a list of one type all have the
- * structure of the template. Otherwise the list becomes a mixed list.
+ * changes. An item takes its list along where `attachItems` does.
  *
  * @param document - Document to edit.
  * @param valueId - Id of the group or list.
  * @param template - Template of the document to follow.
- * @returns New document, or the same document when the value does not have the structure of the template.
+ * @returns New document, or the same document when the value does not fit the template.
  */
 export function attachToTemplate(document: JastriDocument, valueId: number, template: Template): JastriDocument {
-    const { templates, itemShapes } = document.schema;
     const value = findValue(document.root, valueId);
-    if (value === undefined || !matchesTemplate(value, template, templates)) {
+    const home = findOwnHome(document, valueId);
+    if (value === undefined || home === undefined) {
+        return document;
+    }
+    if (findMissingNames(value, template, document.schema.templates) === null) {
         return document;
     }
     const parent = findParent(document.root, valueId);
-    if (parent?.kind !== "list") {
-        return writeOwnLink(document, valueId, template);
+    if (parent?.kind === "list") {
+        return attachItems(document, parent.id, new Set([valueId]), template);
     }
-    const isMixed = resolveItemKind(parent, resolveShape(document, parent.id), templates) === "mixed";
-    const isWholeList = findItems(document, parent.id).every((item) => {
-        if (item.id === valueId || item.kind === "null") {
+    return writeHomeShape(document, home, { templateKey: template.key });
+}
+
+/**
+ * Document with items that follow a template from now on. The whole list follows once every item does, or when all items
+ * of a list of one type fit the template. Otherwise the list becomes a mixed list. No value changes.
+ *
+ * @param document - Document to edit.
+ * @param listId - Id of the list.
+ * @param itemIds - Ids of items that fit the template, in the list or in one that shares its settings.
+ * @param template - Template of the document to follow.
+ * @returns New document, or the same document when no list has the id.
+ */
+export function attachItems(
+    document: JastriDocument,
+    listId: number,
+    itemIds: ReadonlySet<number>,
+    template: Template,
+): JastriDocument {
+    const { templates, itemShapes } = document.schema;
+    const list = findValue(document.root, listId);
+    if (list?.kind !== "list") {
+        return document;
+    }
+    const isMixed = resolveItemKind(list, resolveShape(document, listId), templates) === "mixed";
+    const isWholeList = findItems(document, listId).every((item) => {
+        if (item.kind === "null" || itemIds.has(item.id)) {
             return true;
         }
         if (isMixed) {
             return findOwnTemplate(templates, itemShapes.get(item.id) ?? EMPTY_SHAPE, item)?.key === template.key;
         }
-        return matchesTemplate(item, template, templates);
+        return findMissingNames(item, template, templates) !== null;
     });
     if (isWholeList) {
-        return retypeItems(document, parent.id, template, (item) => item);
+        return retypeItems(document, listId, template, (item) => item);
     }
-    return writeOwnLink(makeMixedList(document, parent.id), valueId, template);
-}
-
-function writeOwnLink(document: JastriDocument, valueId: number, { key }: Template): JastriDocument {
-    const home = findOwnHome(document, valueId);
-    return home === undefined ? document : writeHomeShape(document, home, { templateKey: key });
+    const mixed = makeMixedList(document, listId);
+    const newItemShapes = new Map(mixed.schema.itemShapes);
+    for (const id of itemIds) {
+        newItemShapes.set(id, { templateKey: template.key });
+    }
+    return { ...mixed, schema: { ...mixed.schema, itemShapes: newItemShapes } };
 }
 
 /**

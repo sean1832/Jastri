@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import type { FileErrorKind, Stamp, TextFile } from "../disk/text-file";
 import { changeSettings, replaceValue } from "../document/edits";
 import { JsonError, readJson, writeJson } from "../document/json";
+import { toggleLock } from "../document/lock";
 import { readSchema, writeSchema } from "../document/schema";
 import { findShape } from "../document/shape";
 import type { TextType } from "../document/shape";
@@ -286,6 +287,22 @@ test("writes a new sidecar and leaves unchanged data alone", async () => {
     expect(disk.sidecarText).toBe(DATE_SCHEMA);
     expect(file.isUnsaved).toBe(false);
     expect(findOpenedType(await readOpenFile(PATH))).toBe("dateTime");
+});
+
+test("keeps a lock in the sidecar, and takes it back with one undo", async () => {
+    const disk = new PretendDisk('{"opened": "2026-12-28"}');
+    const file = await readOpenFile(PATH);
+    file.edit(toggleLock(file.document));
+    expect([file.isLocked, file.isUnsaved]).toEqual([true, true]);
+
+    await file.save();
+    await file.saveSidecar();
+
+    expect(disk.sidecarText).toContain('"x-locked": true');
+    expect(disk.writeCount).toBe(0);
+    expect((await readOpenFile(PATH)).isLocked).toBe(true);
+    file.undo();
+    expect([file.isLocked, file.isUnsaved]).toEqual([false, true]);
 });
 
 test("keeps a template in the sidecar", async () => {

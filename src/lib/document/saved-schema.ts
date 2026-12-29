@@ -19,12 +19,12 @@ export interface ResolvedSchema {
  * @returns Schema with the settings of items in file order.
  */
 export function buildSavedSchema({ root, schema }: Pick<JastriDocument, "root" | "schema">): SavedSchema {
-    const { rootShape, templates, itemShapes } = schema;
+    const { rootShape, templates, itemShapes, isLocked } = schema;
     const items: SavedItem[] = [];
     if (itemShapes.size > 0) {
         addSavedItems(root, [], itemShapes, items);
     }
-    return { rootShape, templates, items };
+    return { rootShape, templates, items, isLocked };
 }
 
 function addSavedItems(
@@ -64,7 +64,7 @@ function addSavedItems(
  * @returns Schema by the ids of the values, and the lists that lost settings.
  */
 export function resolveSavedSchema(root: JsonValue, savedSchema: SavedSchema): ResolvedSchema {
-    const { rootShape, templates, items } = savedSchema;
+    const { rootShape, templates, items, isLocked } = savedSchema;
     const itemShapes = new Map<number, Shape>();
     const movedItems: SavedItem[] = [];
     for (const savedItem of items) {
@@ -89,7 +89,7 @@ export function resolveSavedSchema(root: JsonValue, savedSchema: SavedSchema): R
         }
         itemShapes.set(candidates[0].id, shape);
     }
-    return { schema: { rootShape, templates, itemShapes }, resetKeys: [...resetKeys] };
+    return { schema: { rootShape, templates, itemShapes, isLocked }, resetKeys: [...resetKeys] };
 }
 
 // undefined when nothing is there, or no item

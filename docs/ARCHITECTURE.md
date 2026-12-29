@@ -77,7 +77,7 @@ interface Schema {
   readonly rootShape: Shape;
   readonly templates: readonly Template[];
   readonly itemShapes: ReadonlyMap<number, Shape>;  // items of mixed lists, by id
-  readonly isLocked: boolean;      // not built yet
+  readonly isLocked: boolean;
 }
 ```
 
@@ -338,6 +338,8 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 - A kept keyword belongs to its shape, so it follows a rename and goes when the field is removed.
 - An `x-input` that Jastri does not know, such as one from a newer version, is kept until the user picks a text type or a slider.
 - The lock prevents mistakes. It is not security.
+- A button at the right end of the tab bar turns the lock on and off, as one undo step. Buttons that act on the file on screen go there, as the editor actions of VS Code. A locked file has a lock icon in its tab.
+- The lock is a setting like any other, so a locked file gets a sidecar.
 
 ## Checks
 

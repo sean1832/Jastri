@@ -12,6 +12,7 @@
     import type { SidePanelView } from "./lib/disk/side-panel";
     import { FileError } from "./lib/disk/text-file";
     import { guardWindowClose } from "./lib/disk/window-close";
+    import { toggleLock } from "./lib/document/lock";
     import { focusFirst } from "./lib/form/focus";
     import EditorScreen from "./lib/window/EditorScreen.svelte";
     import { buildOpenErrorMessage, buildSaveErrorMessage, buildSidecarErrorMessage } from "./lib/window/file-errors";
@@ -480,7 +481,13 @@
         onOpen={(path) => openPaths([path])}
     />
     {#if tabs.files.length > 0}
-        <TabBar files={tabs.files} shownFile={tabs.shownFile} onShow={showTab} onClose={closeTab} />
+        <TabBar
+            files={tabs.files}
+            shownFile={tabs.shownFile}
+            onShow={showTab}
+            onClose={closeTab}
+            onToggleLock={(file) => file.edit(toggleLock(file.document))}
+        />
     {/if}
     <div class="min-h-0 flex-1 overflow-auto">
         {#if tabs.shownFile === null}

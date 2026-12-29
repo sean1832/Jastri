@@ -141,6 +141,11 @@ export class OpenFile {
         return this.history.future.length > 0;
     }
 
+    /** Whether keys, types, settings, and templates are kept from changes. */
+    get isLocked(): boolean {
+        return this.document.schema.isLocked;
+    }
+
     /** Whether a save has anything to write. */
     get canSave(): boolean {
         return this.place === null || this.isUnsaved || this.outsideChange !== null;

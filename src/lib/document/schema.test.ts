@@ -23,6 +23,22 @@ ${VERSION_LINE},
 }
 `;
 
+test("reads back a lock, and writes none for a file without one", () => {
+    const text = `{\n${VERSION_LINE},\n  "x-locked": true\n}\n`;
+    const schema = readSchema(text);
+    expect(schema.isLocked).toBe(true);
+    expect(writeSchema(schema)).toBe(text);
+    expect(isEmptySchema({ ...schema, itemShapes: new Map() })).toBe(false);
+    expect(writeSchema({ ...schema, isLocked: false })).not.toContain("x-locked");
+});
+
+test("keeps a lock that it does not know, until the file is locked", () => {
+    const schema = readSchema('{ "x-locked": "keys" }');
+    expect(schema.isLocked).toBe(false);
+    expect(writeSchema(schema)).toContain('"x-locked": "keys"');
+    expect(writeSchema({ ...schema, isLocked: true }).match(/x-locked.*/g)).toEqual(['x-locked": true']);
+});
+
 test("reads the text type of a field at any depth", () => {
     const shape = readRootShape(MENU_SCHEMA);
     expect(findShape(shape, ["opened"])?.textType).toBe("dateTime");
@@ -238,7 +254,7 @@ test("reads and writes a template and the list that follows it", () => {
     expect(templates[0]).toMatchObject({ key: "Main dish", name: "Dish", value: { kind: "group" } });
     expect(findShape(templates[0].shape, ["price"])?.maximum).toBe("50");
     expect(findShape(rootShape, ["dishes"])?.itemTemplateKey).toBe("Main dish");
-    expect(writeSchema({ rootShape, templates, items: [] })).toBe(MENU_TEMPLATES);
+    expect(writeSchema({ rootShape, templates, items: [], isLocked: false })).toBe(MENU_TEMPLATES);
 });
 
 test.each(["Dish", "a/b~c", "50% off", "Caf\u00e9 #1", "~1", "$defs", ""])(
@@ -252,7 +268,7 @@ test("reads and writes the link of a field to a template, but not one of the roo
     const text = '{ "$ref": "#/$defs/Dish", "$defs": { "Dish": { "default": {}, "$ref": "#/$defs/Dish" } } }';
     const { rootShape, templates } = readSchema(text);
     expect([rootShape.templateKey, templates[0].shape.templateKey]).toEqual([undefined, undefined]);
-    expect(writeSchema({ rootShape, templates, items: [] }).match(/"\$ref"/g)).toHaveLength(2);
+    expect(writeSchema({ rootShape, templates, items: [], isLocked: false }).match(/"\$ref"/g)).toHaveLength(2);
 
     const special = readRootShape('{ "properties": { "special": { "title": "Today", "$ref": "#/$defs/Dish" } } }');
     expect(special.fields?.get("special")?.templateKey).toBe("Dish");
@@ -361,7 +377,7 @@ function readRootShape(text: string): Shape {
 }
 
 function writeRootShape(rootShape: Shape): string {
-    return writeSchema({ rootShape, templates: [], items: [] });
+    return writeSchema({ rootShape, templates: [], items: [], isLocked: false });
 }
 
 function isEmptyText(text: string): boolean {

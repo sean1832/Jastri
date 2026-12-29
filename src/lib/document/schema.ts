@@ -16,6 +16,7 @@ const REFERENCE_START = `#/${TEMPLATES_KEYWORD}/`;
 // other tools ignore a keyword they do not know
 const INPUT_KEYWORD = "x-input";
 const STEP_KEYWORD = "x-step";
+const LOCK_KEYWORD = "x-locked";
 const ITEMS_KEYWORD = "x-items";
 const PATH_KEYWORD = "x-path";
 const HASH_KEYWORD = "x-hash";
@@ -44,10 +45,17 @@ export interface Schema {
     readonly templates: readonly Template[];
     /** Settings of the items of mixed lists, by the id of the item. An item without settings has none. */
     readonly itemShapes: ReadonlyMap<number, Shape>;
+    /** Whether keys, types, settings, and templates are kept from changes. */
+    readonly isLocked: boolean;
 }
 
 /** Schema of a file without templates and settings. */
-export const EMPTY_SCHEMA: Schema = { rootShape: EMPTY_SHAPE, templates: [], itemShapes: new Map() };
+export const EMPTY_SCHEMA: Schema = {
+    rootShape: EMPTY_SHAPE,
+    templates: [],
+    itemShapes: new Map(),
+    isLocked: false,
+};
 
 /** What a schema file holds. */
 export interface SavedSchema extends Omit<Schema, "itemShapes"> {
@@ -71,11 +79,11 @@ export class SchemaError extends Error {}
  * Whether a schema holds nothing worth a new sidecar.
  *
  * @param schema - Schema to look at.
- * @returns True without templates and settings. Item kinds do not count, the items of a list mostly tell them.
+ * @returns True without templates, settings, and a lock. Item kinds do not count, the items of a list mostly tell them.
  */
-export function isEmptySchema({ rootShape, templates, itemShapes }: Schema): boolean {
+export function isEmptySchema({ rootShape, templates, itemShapes, isLocked }: Schema): boolean {
     const shapes = [rootShape, ...itemShapes.values()];
-    return templates.length === 0 && shapes.every((shape) => isEmptyShape(dropItemKinds(shape)));
+    return !isLocked && templates.length === 0 && shapes.every((shape) => isEmptyShape(dropItemKinds(shape)));
 }
 
 function dropItemKinds(shape: Shape): Shape {
@@ -96,7 +104,10 @@ function dropItemKinds(shape: Shape): Shape {
  * @param name - Name of the template.
  * @returns The name, with a number when the schema file has that key already.
  */
-export function buildTemplateKey({ rootShape, templates }: Omit<Schema, "itemShapes">, name: string): string {
+export function buildTemplateKey(
+    { rootShape, templates }: Pick<Schema, "rootShape" | "templates">,
+    name: string,
+): string {
     const otherDefinitions = findDefinitions(rootShape.otherKeywords);
     const takenKeys = new Set([...templates, ...otherDefinitions].map(({ key }) => key));
     let key = name;
@@ -129,6 +140,7 @@ export function readSchema(text: string): SavedSchema {
 
     const otherKeywords: Field[] = [];
     let items: readonly SavedItem[] = [];
+    let isLocked = false;
     for (const keyword of shape.otherKeywords ?? []) {
         if (isSchemaVersion(keyword)) {
             continue;
@@ -136,6 +148,10 @@ export function readSchema(text: string): SavedSchema {
         const savedItems = keyword.key === ITEMS_KEYWORD ? readSavedItems(keyword.value) : undefined;
         if (savedItems !== undefined) {
             items = savedItems;
+            continue;
+        }
+        if (keyword.key === LOCK_KEYWORD && keyword.value.kind === "boolean") {
+            isLocked = keyword.value.isTrue;
             continue;
         }
         if (keyword.key !== TEMPLATES_KEYWORD || templates.length === 0) {
@@ -146,7 +162,7 @@ export function readSchema(text: string): SavedSchema {
             otherKeywords.push({ key: TEMPLATES_KEYWORD, value: buildGroup(otherDefinitions) });
         }
     }
-    return { rootShape: { ...shape, otherKeywords }, templates, items };
+    return { rootShape: { ...shape, otherKeywords }, templates, items, isLocked };
 }
 
 /**
@@ -155,7 +171,7 @@ export function readSchema(text: string): SavedSchema {
  * @param schema - Schema to write.
  * @returns Whole text of the schema file, without a byte order mark.
  */
-export function writeSchema({ rootShape, templates, items }: SavedSchema): string {
+export function writeSchema({ rootShape, templates, items, isLocked }: SavedSchema): string {
     let keywords = [...buildSchema(rootShape).fields];
     if (templates.length > 0) {
         const definitions = [
@@ -169,6 +185,10 @@ export function writeSchema({ rootShape, templates, items }: SavedSchema): strin
         const itemSchemas = items.map((item) => ({ value: buildSavedItemSchema(item) }));
         keywords = keywords.filter(({ key }) => key !== ITEMS_KEYWORD);
         keywords.push({ key: ITEMS_KEYWORD, value: { kind: "list", id: buildId(), items: itemSchemas } });
+    }
+    if (isLocked) {
+        keywords = keywords.filter(({ key }) => key !== LOCK_KEYWORD);
+        keywords.unshift({ key: LOCK_KEYWORD, value: { kind: "boolean", id: buildId(), isTrue: true } });
     }
     if (!keywords.some(({ key }) => key === "$schema")) {
         keywords.unshift({ key: "$schema", value: buildText(SCHEMA_VERSION) });

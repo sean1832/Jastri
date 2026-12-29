@@ -222,6 +222,7 @@ export function deleteTemplate(document: JastriDocument, templateKey: string): J
     return {
         ...document,
         schema: {
+            ...document.schema,
             rootShape: replaceLinks(rootShape, template, ownShape),
             templates: otherTemplates.map((other) => ({
                 ...other,

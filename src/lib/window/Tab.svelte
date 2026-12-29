@@ -1,4 +1,5 @@
 <script lang="ts">
+    import LockIcon from "@lucide/svelte/icons/lock";
     import XIcon from "@lucide/svelte/icons/x";
     import { SHORTCUT_KEY } from "../controls/shortcut-key";
     import type { OpenFile } from "./open-file.svelte";
@@ -57,6 +58,12 @@
         <span class="truncate">{file.name}</span>
         {#if folderHint !== ""}
             <span class="text-muted-foreground min-w-8 truncate text-xs">{folderHint}</span>
+        {/if}
+        {#if file.isLocked}
+            <span class="shrink-0" data-tooltip="The structure is locked">
+                <LockIcon class="size-3" aria-hidden="true" />
+                <span class="sr-only">, locked</span>
+            </span>
         {/if}
         {#if file.isUnsaved}
             <span class="sr-only">, unsaved changes</span>

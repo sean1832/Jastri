@@ -68,7 +68,7 @@
     function convert(conversion: Conversion): void {
         const { value, shape, type, itemType, list } = conversion;
         if (value.kind === "list" && type === "list" && itemType !== undefined) {
-            convertItems({ id: value.id, itemType: getItemType(value, shape) }, itemType, conversion);
+            convertItems({ id: value.id, itemType: getItemType(value, shape, templates) }, itemType, conversion);
             return;
         }
         if (list === undefined || type === "null") {
@@ -315,7 +315,7 @@
         <Menu
             anchor={typeMenuAnchor}
             groups={[
-                buildTypeItems(root, rootShape, false, false, (type, itemType) => {
+                buildTypeItems(root, rootShape, templates, false, false, (type, itemType) => {
                     convert({ value: root, shape: rootShape, type, itemType, onOpenSettings: openRootSettings });
                 }),
             ]}

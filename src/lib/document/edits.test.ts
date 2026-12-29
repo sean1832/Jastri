@@ -8,7 +8,6 @@ import {
     copyShape,
     findParent,
     findSharingValues,
-    makeItemTemplate,
     moveEntry,
     removeEntry,
     renameField,
@@ -370,31 +369,6 @@ test("sets the settings of the items of an empty list", () => {
     });
 });
 
-test("moves the settings of the items into their template, also in a list inside a list", () => {
-    const trips = readTrips();
-    const stop = findItem(findValue(findItem(trips.root, 0), "stops"), 0);
-    const inner = makeItemTemplate(trips, stop.id, "Stop");
-    expect(inner.schema.templates[0].shape.fields).toEqual(new Map([["at", { maximum: "5" }]]));
-    expect(findShape(inner.schema.rootShape, [EVERY_ITEM, "stops"])).toEqual({ itemTemplateKey: "Stop" });
-
-    const outer = makeItemTemplate(inner, findItem(trips.root, 0).id, "Trip");
-    expect(outer.schema.rootShape).toMatchObject({ itemTemplateKey: "Trip", items: undefined });
-    const otherStop = findValue(findItem(findValue(findItem(trips.root, 1), "stops"), 0), "at");
-    expect(resolveShape(outer, otherStop.id)).toEqual({ maximum: "5" });
-});
-
-test("changes the settings of a template from any item, and keeps them when the field is gone", () => {
-    const list = readDocument('[{ "price": 1 }]');
-    const price = findValue(findItem(list.root, 0), "price");
-    const menu = makeItemTemplate(list, findItem(list.root, 0).id, "Dish");
-    const limited = changeSettings(menu, price.id, { maximum: "50" });
-    expect(limited.schema.templates[0].shape.fields).toEqual(new Map([["price", { maximum: "50" }]]));
-    expect(limited.schema.rootShape).toBe(menu.schema.rootShape);
-    for (const edited of [removeEntry(limited, price.id), renameField(limited, price.id, "cost")]) {
-        expect(edited.schema).toBe(limited.schema);
-    }
-});
-
 // every day is a date, every at has a max
 function readTrips(): JastriDocument {
     const trips = readDocument(TRIPS);
@@ -402,43 +376,6 @@ function readTrips(): JastriDocument {
     const dated = changeSettings(trips, findValue(item, "day").id, { textType: "dateTime" });
     return changeSettings(dated, findValue(findItem(findValue(item, "stops"), 0), "at").id, { maximum: "5" });
 }
-
-const DISHES = '{\n  "dishes": [\n    {"name": "Pie", "price": 9.5},\n    {"name": "Tea"},\n    7\n  ]\n}\n';
-
-test("makes a template from an item, has the list follow it, and leaves the data alone", () => {
-    const menu = readDocument(DISHES);
-    const dishes = findValue(menu.root, "dishes");
-    const edited = makeItemTemplate(menu, findItem(dishes, 0).id, "Dish");
-
-    expect(edited.root).toBe(menu.root);
-    expect(edited.schema.rootShape.fields?.get("dishes")).toMatchObject({ itemTemplateKey: "Dish" });
-    const [template] = edited.schema.templates;
-    expect(template).toMatchObject({ key: "Dish", name: "Dish" });
-    expect(writeJson(addItem(edited, dishes.id, 3, copyValue(template.value)))).toBe(
-        DISHES.replace("7", '7,\n    {"name": "", "price": 0}'),
-    );
-});
-
-test("makes a template from an item of a list that is the root", () => {
-    const list = readDocument('[{"name": "Pie"}]');
-    const edited = makeItemTemplate(list, findItem(list.root, 0).id, "Dish");
-    expect(edited.schema.rootShape).toMatchObject({ itemTemplateKey: "Dish" });
-});
-
-test("gives a template another key when the schema file has its name already", () => {
-    const list = readDocument('[{"name": "Pie"}]');
-    const { id } = findItem(list.root, 0);
-    const once = makeItemTemplate({ ...list, schema: readFileSchema('{ "$defs": { "Dish": {} } }') }, id, "Dish");
-    const twice = makeItemTemplate(once, id, "Dish");
-    expect(twice.schema.templates.map(({ key }) => key)).toEqual(["Dish_2", "Dish_3"]);
-});
-
-test("makes no template from a primitive value or a field", () => {
-    const menu = readDocument('{"dishes": [7], "seo": {}}');
-    for (const id of [findItem(findValue(menu.root, "dishes"), 0).id, findValue(menu.root, "seo").id]) {
-        expect(makeItemTemplate(menu, id, "Dish")).toBe(menu);
-    }
-});
 
 // day and venue.opened are dates
 function readDatedEvent(): JastriDocument {

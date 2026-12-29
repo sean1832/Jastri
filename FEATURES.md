@@ -69,11 +69,11 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] Boolean.
 - [x] Null.
 - [x] Group.
-- [ ] List, lists of lists included:
+- [x] List, lists of lists included:
   - [x] List of one type, whose items share their settings.
   - [x] Mixed list, with items of any type.
   - [x] Own settings for each item of a mixed list, kept when another program moves the item.
-  - [ ] List of a template.
+  - [x] List of a template.
 
 ### 4. Form
 
@@ -84,9 +84,9 @@ Before `1.0.0`, a minor version may also change the format of these files.
 
 ### 5. Templates
 
-- [ ] Make a template from a group or list.
-- [ ] Set a template as the item type of a list.
-- [ ] Add a template anywhere.
+- [x] Make a template from a group or list.
+- [x] Set a template as the item type of a list.
+- [x] Add a template anywhere.
 - [ ] Edit, rename, and delete a template.
 - [ ] Offer fields that an item lacks, and mark extra ones.
 

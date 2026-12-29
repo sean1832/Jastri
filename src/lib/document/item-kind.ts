@@ -1,4 +1,6 @@
 import type { ItemKind, Shape } from "./shape";
+import { findItemTemplate } from "./template";
+import type { Template } from "./template";
 import type { JsonValue, ListValue } from "./value";
 
 /**
@@ -6,11 +8,13 @@ import type { JsonValue, ListValue } from "./value";
  *
  * @param list - List to look at.
  * @param listShape - Settings of the list.
- * @returns Kind from the settings, else the one that all items have. Mixed for items that differ and for an empty list.
+ * @param templates - Templates of the file.
+ * @returns Kind of the template that the list follows, else the one from the settings, else the one that all items have. Mixed for items that differ and for an empty list.
  */
-export function resolveItemKind(list: ListValue, listShape: Shape): ItemKind {
-    if (listShape.itemKind !== undefined) {
-        return listShape.itemKind;
+export function resolveItemKind(list: ListValue, listShape: Shape, templates: readonly Template[]): ItemKind {
+    const setKind = findItemTemplate(templates, listShape)?.value.kind ?? listShape.itemKind;
+    if (setKind !== undefined) {
+        return setKind;
     }
     let sharedKind: ItemKind | undefined;
     for (const { value } of list.items) {

@@ -3,6 +3,8 @@ import { buildDocument } from "../document/document";
 import type { JastriDocument } from "../document/document";
 import { changeItemSettings } from "../document/edits";
 import { readJson, writeJson } from "../document/json";
+import type { Template } from "../document/template";
+import { buildId } from "../document/value";
 import type { JsonValue } from "../document/value";
 import { buildListName, changeItemType, convertToList, countItemLosses, getItemType, setItemType } from "./item-type";
 import type { ItemType } from "./item-type";
@@ -10,6 +12,7 @@ import type { ItemType } from "./item-type";
 test("names a list by its item type", () => {
     expect(buildListName("mixed")).toBe("Mixed list");
     expect(buildListName("dateTime")).toBe("List of Date and time");
+    expect(buildListName(buildDish())).toBe("List of Dish");
 });
 
 test("tells the text type of a list, but only of a list of texts", () => {
@@ -63,6 +66,21 @@ test("drops the settings of the old type, and gives them to the lists that the i
     });
 });
 
+test.each<[string, string, number]>([
+    ['[{ "size": 2 }, null]', '[{ "size": 2 }, null]', 0],
+    ['["", "red"]', '[{ "name": "" }, { "name": "" }]', 1],
+])("changes %s to a list of a template", (text, expected, lossCount) => {
+    const dish = buildDish();
+    const document = buildDocument(readJson(text));
+    const withDish = { ...document, schema: { ...document.schema, templates: [dish] } };
+    const changed = changeItemType(withDish, document.root.id, dish);
+    expect(readItemIds(changed.root)).toEqual(readItemIds(document.root));
+    expect(readJson(writeJson(changed)).root).toMatchObject(withoutIds(readJson(expected).root));
+    expect(countItemLosses(withDish, document.root.id, dish)).toBe(lossCount);
+    expect(readRootItemType(changed)).toBe(dish);
+    expect(changeItemType(changed, document.root.id, "group").schema.rootShape).toEqual({ itemKind: "group" });
+});
+
 test("offers the texts of a list as options, and none for an empty list", () => {
     const document = buildDocument(readJson('["red", "blue"]'));
     const choice = changeItemType(document, document.root.id, "choice");
@@ -86,13 +104,30 @@ test.each<[string, ItemType, string | null]>([
     expect(list && writeJson({ ...file, root: list })).toBe(expected);
 });
 
+function buildDish(): Template {
+    const name = { key: "name", value: { kind: "text", id: buildId(), text: "" } } as const;
+    return { key: "Dish", name: "Dish", value: { kind: "group", id: buildId(), fields: [name] }, shape: {} };
+}
+
+// plain data, to compare without spacing
+function withoutIds(value: JsonValue): object {
+    if (value.kind === "group") {
+        return { fields: value.fields.map(({ key, value: inner }) => ({ key, value: withoutIds(inner) })) };
+    }
+    if (value.kind === "list") {
+        return { items: value.items.map((item) => ({ value: withoutIds(item.value) })) };
+    }
+    const { id, ...data } = value;
+    return data;
+}
+
 function readItemType(text: string, textType: "color"): ItemType | undefined {
     const { root } = readJson(text);
-    return root.kind === "list" ? getItemType(root, { items: { textType } }) : undefined;
+    return root.kind === "list" ? getItemType(root, { items: { textType } }, []) : undefined;
 }
 
 function readRootItemType({ root, schema }: JastriDocument): ItemType | undefined {
-    return root.kind === "list" ? getItemType(root, schema.rootShape) : undefined;
+    return root.kind === "list" ? getItemType(root, schema.rootShape, schema.templates) : undefined;
 }
 
 function readItemIds(root: JsonValue): readonly number[] {

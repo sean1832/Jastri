@@ -1,5 +1,4 @@
 <script lang="ts">
-    import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
     import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
     import { tick } from "svelte";
     import type { SvelteSet } from "svelte/reactivity";
@@ -7,13 +6,14 @@
     import Menu from "../controls/Menu.svelte";
     import { checkItemKind } from "../document/checks";
     import type { JastriDocument } from "../document/document";
-    import { addField, addItem, copyShape, makeItemTemplate, moveEntry, removeEntry } from "../document/edits";
+    import { addField, addItem, copyShape, moveEntry, removeEntry } from "../document/edits";
     import type { Edit } from "../document/edits";
     import { EMPTY_SHAPE } from "../document/shape";
     import type { Shape } from "../document/shape";
     import { makeMixedList } from "../document/shape-home";
     import { findItemTemplate, resolveItemShape } from "../document/template";
     import type { Template } from "../document/template";
+    import { makeTemplate, setCopySettings } from "../document/template-edits";
     import { copyValue } from "../document/value";
     import type { Entry, GroupValue, JsonValue, ListValue } from "../document/value";
     import AddButton from "./AddButton.svelte";
@@ -25,6 +25,7 @@
     import type { FieldType } from "./field-types";
     import { buildListName, getItemType, setItemType } from "./item-type";
     import type { ItemType } from "./item-type";
+    import HeadingRow from "./HeadingRow.svelte";
     import NameBox from "./NameBox.svelte";
     import { findRowCommand } from "./row-shortcuts";
     import RowMenu from "./RowMenu.svelte";
@@ -67,7 +68,6 @@
     }
 
     const ROWS_STEP = 200; // more at once makes the page slow
-    const CHEVRON_CLASS = "text-muted-foreground size-4 shrink-0 data-[open=true]:rotate-90";
 
     let {
         container,
@@ -99,10 +99,8 @@
     const isList = $derived(container.kind === "list");
     const itemShape = $derived(resolveItemShape(templates, shape));
     const itemTemplate = $derived(isList ? findItemTemplate(templates, shape) : undefined);
-    // undefined for a group and for a list that follows a template
-    const listType = $derived(
-        container.kind === "list" && itemTemplate === undefined ? getItemType(container, shape) : undefined,
-    );
+    // undefined for a group
+    const listType = $derived(container.kind === "list" ? getItemType(container, shape, templates) : undefined);
     const isTypedList = $derived(listType !== undefined && listType !== "mixed");
     const isEntryShared = $derived(isList ? listType !== "mixed" : isShared);
     const entries: readonly Entry[] = $derived(container.kind === "group" ? container.fields : container.items);
@@ -128,7 +126,7 @@
         }
         const entry = entries[typeMenuIndex];
         const entryShape = resolveEntryShape(entry);
-        return buildTypeItems(entry.value, entryShape, isEntryShared, isTypedList, (type, itemType) => {
+        return buildTypeItems(entry.value, entryShape, templates, isEntryShared, isTypedList, (type, itemType) => {
             convert(entry, type, itemType);
         });
     });
@@ -137,7 +135,7 @@
         if (!isRoot || listType === undefined) {
             return undefined;
         }
-        return buildItemTypeItems(container, shape, false, (itemType) => {
+        return buildItemTypeItems(container, shape, templates, false, (itemType) => {
             onConvert({ value: container, shape, type: "list", itemType, onOpenSettings: () => {} });
         });
     });
@@ -164,18 +162,17 @@
 
     function findTypeName(entry: Entry): string | undefined {
         const { value } = entry;
-        const entryShape = resolveEntryShape(entry);
-        if (value.kind !== "list" || findItemTemplate(templates, entryShape) !== undefined) {
+        if (value.kind !== "list") {
             return undefined;
         }
-        return buildListName(getItemType(value, entryShape));
+        return buildListName(getItemType(value, resolveEntryShape(entry), templates));
     }
 
     function findTypeProblem(entry: Entry, index: number): string | null {
         if (!isList) {
             return null;
         }
-        return checkItemKind(entry.value, shape, `Item ${index + 1}`)?.message ?? null;
+        return checkItemKind(entry.value, shape, templates, `Item ${index + 1}`)?.message ?? null;
     }
 
     // a cleared number stays a number while its limits are typed
@@ -204,7 +201,8 @@
 
     // whether an item of the type makes a list of one type mixed
     function isLeavingType(type: FieldType): boolean {
-        return isTypedList && type !== "null" && type !== listType;
+        const itemType = itemTemplate?.value.kind ?? listType;
+        return isTypedList && type !== "null" && type !== itemType;
     }
 
     // place in the group or list, from the place on screen
@@ -255,7 +253,8 @@
 
     function add(type: FieldType | Template, itemType?: ItemType): void {
         if (typeof type !== "string") {
-            append(copyValue(type.value), false);
+            const copy = copyValue(type.value);
+            append(copy, false, (document) => setCopySettings(document, copy.id, type));
             return;
         }
         const value = buildFirstValue(type);
@@ -393,13 +392,13 @@
         templateSourceId = id;
     }
 
-    function makeTemplate(name: string): void {
-        const itemId = templateSourceId;
-        if (itemId === null) {
+    function addTemplate(name: string): void {
+        const sourceId = templateSourceId;
+        if (sourceId === null) {
             return;
         }
-        onEdit((document) => makeItemTemplate(document, itemId, name));
-        void focusFirst(`row-${itemId}`);
+        onEdit((document) => makeTemplate(document, sourceId, name));
+        void focusFirst(`row-${sourceId}`);
     }
 
     function toggleTypeMenu(id: number): void {
@@ -652,53 +651,20 @@
 
     {#if entry.value.kind === "group" || entry.value.kind === "list"}
         <section>
-            <div
-                role="presentation"
-                id={`row-${entry.value.id}`}
-                class={[
-                    "hover:bg-accent relative -mx-3.5 flex h-9 items-center border-t pr-3.5 whitespace-nowrap outline-none",
-                    selectedId === entry.value.id && "bg-muted",
-                ]}
-                tabindex="-1"
-                data-stop
-                onfocusin={() => onSelect(entry.value.id)}
+            <HeadingRow
+                valueId={entry.value.id}
+                label={getLabel(entry, toIndex(place))}
+                summary={getSummary(entry, entry.value)}
+                isItem={isList}
+                isOpen={openIds.has(entry.value.id)}
+                isSelected={selectedId === entry.value.id}
+                nameBox={namingId === entry.value.id ? nameBox : undefined}
+                actions={rowButtons}
+                onSelect={() => onSelect(entry.value.id)}
+                onToggle={() => toggle(entry.value.id)}
+                onRename={() => void openName(entry.value.id)}
                 onkeydown={(event) => runRowKey(event, entry.value)}
-            >
-                <!-- covers the heading, the name and the row buttons lie on top -->
-                <button
-                    type="button"
-                    id={`heading-${entry.value.id}`}
-                    class="absolute inset-0 cursor-pointer"
-                    aria-label={`${getLabel(entry, toIndex(place))}, ${getSummary(entry, entry.value)}`}
-                    aria-expanded={openIds.has(entry.value.id)}
-                    onclick={() => toggle(entry.value.id)}
-                ></button>
-                <div class="pointer-events-none relative flex min-w-0 flex-1 items-center gap-1.5 pl-1.5">
-                    <ChevronRightIcon class={CHEVRON_CLASS} data-open={openIds.has(entry.value.id)} />
-                    {#if namingId === entry.value.id}
-                        <div class="pointer-events-auto -ml-2 min-w-60">{@render nameBox()}</div>
-                    {:else if isList}
-                        <span class="text-accent-foreground truncate font-semibold">
-                            {getLabel(entry, toIndex(place))}
-                        </span>
-                    {:else}
-                        <!-- same size and place as the name box -->
-                        <button
-                            type="button"
-                            class="text-accent-foreground hover:border-input pointer-events-auto -ml-2 h-7 cursor-text truncate rounded-sm border border-transparent px-1.75 font-semibold"
-                            title="Rename (F2)"
-                            tabindex={-1}
-                            onclick={() => void openName(entry.value.id)}
-                        >
-                            {getLabel(entry, toIndex(place))}
-                        </button>
-                    {/if}
-                    <span class="text-muted-foreground min-w-0 flex-1 truncate">
-                        {getSummary(entry, entry.value)}
-                    </span>
-                </div>
-                {@render rowButtons()}
-            </div>
+            />
             {#if openIds.has(entry.value.id)}
                 <!-- guide line under the chevron, 17px per level -->
                 <div class="@container mb-3 ml-0.5 border-l pl-3.5">
@@ -752,7 +718,7 @@
 <AddButton
     {container}
     {shape}
-    {itemTemplate}
+    {templates}
     lastShape={entries.length === 0 ? EMPTY_SHAPE : resolveEntryShape(entries[entries.length - 1])}
     itemTypes={rootItemTypes}
     onAdd={add}
@@ -765,10 +731,11 @@
         value={entries[menuIndex].value}
         type={findEntryType(entries[menuIndex])}
         shape={resolveEntryShape(entries[menuIndex])}
+        {templates}
         isItem={isList}
         isShared={isEntryShared}
         isAsking={isTypedList}
-        isListFollowing={itemTemplate !== undefined}
+        isFollowing={itemTemplate !== undefined}
         isFirst={menuIndex === 0}
         isLast={menuIndex === entries.length - 1}
         onClose={() => (menuAnchor = null)}
@@ -804,7 +771,7 @@
     <TemplateForm
         anchor={templateAnchor}
         {templates}
-        onMake={makeTemplate}
+        onMake={addTemplate}
         onEscape={() => void focusFirst(`row-${templateSourceId}`)}
         onClose={() => (templateAnchor = null)}
     />

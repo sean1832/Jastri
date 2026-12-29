@@ -5,22 +5,30 @@ import type { Content } from "../document/shape-home";
 import { fitsItemKind, resolveItemKind } from "../document/item-kind";
 import { EMPTY_SHAPE } from "../document/shape";
 import type { ItemKind, Shape } from "../document/shape";
+import type { Template } from "../document/template";
+import { findItemTemplate } from "../document/template";
+import { copyValue } from "../document/value";
 import type { JsonValue, ListValue } from "../document/value";
 import { buildFirstValue, buildTypeSettings, convertValue, getFieldTypeLook, needsTypeSettings } from "./field-types";
 import type { FieldType } from "./field-types";
 
 /** What the user picks for the items of a list. */
-export type ItemType = "mixed" | Exclude<FieldType, "null">;
+export type ItemType = "mixed" | Exclude<FieldType, "null"> | Template;
 
 /**
  * Item type of a list.
  *
- * @param list - List to look at. It follows no template.
+ * @param list - List to look at.
  * @param listShape - Settings of the list.
+ * @param templates - Templates of the file.
  * @returns Type that all items share. Mixed for items that differ and for an empty list without a type.
  */
-export function getItemType(list: ListValue, listShape: Shape): ItemType {
-    const itemKind = resolveItemKind(list, listShape);
+export function getItemType(list: ListValue, listShape: Shape, templates: readonly Template[]): ItemType {
+    const template = findItemTemplate(templates, listShape);
+    if (template !== undefined) {
+        return template;
+    }
+    const itemKind = resolveItemKind(list, listShape, templates);
     return itemKind === "text" ? (listShape.items?.textType ?? "text") : itemKind;
 }
 
@@ -28,11 +36,14 @@ export function getItemType(list: ListValue, listShape: Shape): ItemType {
  * Kind of JSON that an item type stands for.
  *
  * @param itemType - Type of the items.
- * @returns Kind, such as text for Colour.
+ * @returns Kind, such as text for Colour, and group for a template of a group.
  */
 export function getItemKind(itemType: ItemType): ItemKind {
     if (itemType === "mixed") {
         return "mixed";
+    }
+    if (typeof itemType !== "string") {
+        return itemType.value.kind;
     }
     const { kind } = getFieldTypeLook(itemType);
     return kind === "null" ? "mixed" : kind; // no item type is a null
@@ -42,10 +53,14 @@ export function getItemKind(itemType: ItemType): ItemKind {
  * Name of a list with an item type.
  *
  * @param itemType - Type of the items.
- * @returns Name on screen, such as "List of Text".
+ * @returns Name on screen, such as "List of Text", or "List of Dish" for a template.
  */
 export function buildListName(itemType: ItemType): string {
-    return itemType === "mixed" ? "Mixed list" : `List of ${getFieldTypeLook(itemType).label}`;
+    if (itemType === "mixed") {
+        return "Mixed list";
+    }
+    const itemName = typeof itemType === "string" ? getFieldTypeLook(itemType).label : itemType.name;
+    return `List of ${itemName}`;
 }
 
 /**
@@ -84,11 +99,11 @@ export function countItemLosses(content: Content, listId: number, itemType: Item
 }
 
 /**
- * Document with every item of a list turned into one type. An item that cannot be converted starts blank.
- * In a mixed list, every item keeps its type and its settings.
+ * Document with every item of a list turned into one type. An item that cannot be converted starts blank, or as a copy
+ * of the template. In a mixed list, every item keeps its type and its settings.
  *
  * @param document - Document to edit.
- * @param listId - Id of the list. It follows no template.
+ * @param listId - Id of the list.
  * @param itemType - Type to change to.
  * @returns New document.
  */
@@ -96,6 +111,11 @@ export function changeItemType(document: JastriDocument, listId: number, itemTyp
     const itemKind = getItemKind(itemType);
     if (itemKind === "mixed") {
         return makeMixedList(document, listId);
+    }
+    if (typeof itemType !== "string") {
+        return retypeItems(document, listId, itemType, (value) => {
+            return convertItem(value, itemType) ?? copyValue(itemType.value);
+        });
     }
     const retyped = retypeItems(document, listId, itemKind, (value) => {
         return convertItem(value, itemType) ?? buildFirstValue(itemKind);
@@ -115,7 +135,13 @@ export function setItemType(document: JastriDocument, listId: number, itemType: 
     if (itemType === "mixed") {
         return makeMixedList(document, listId);
     }
-    const changed = changeSettings(document, listId, { itemKind: getItemKind(itemType) });
+    if (typeof itemType !== "string") {
+        return retypeItems(document, listId, itemType, (value) => value);
+    }
+    const changed = changeSettings(document, listId, {
+        itemKind: getItemKind(itemType),
+        itemTemplateKey: undefined,
+    });
     if (!needsTypeSettings(itemType, resolveShape(changed, listId).items ?? EMPTY_SHAPE)) {
         return changed;
     }
@@ -127,5 +153,12 @@ function convertItem(value: JsonValue, itemType: ItemType): JsonValue | null {
     if (itemType === "mixed" || fitsItemKind(value.kind, getItemKind(itemType))) {
         return value;
     }
-    return convertValue(value, itemType);
+    if (typeof itemType === "string") {
+        return convertValue(value, itemType);
+    }
+    const converted = convertValue(value, itemType.value.kind);
+    const isEmpty =
+        (converted?.kind === "group" && converted.fields.length === 0) ||
+        (converted?.kind === "list" && converted.items.length === 0);
+    return isEmpty ? copyValue(itemType.value) : converted;
 }

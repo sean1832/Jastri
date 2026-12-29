@@ -10,6 +10,7 @@
     import Menu from "../controls/Menu.svelte";
     import type { MenuItem, Submenu } from "../controls/MenuEntries.svelte";
     import type { Shape } from "../document/shape";
+    import type { Template } from "../document/template";
     import type { JsonValue } from "../document/value";
     import { getFieldTypeLook } from "./field-types";
     import type { FieldType } from "./field-types";
@@ -24,13 +25,15 @@
         type: FieldType;
         /** Settings of the value. */
         shape: Shape;
+        /** Templates of the file. */
+        templates: readonly Template[];
         isItem: boolean;
         /** Whether other values share its settings, as in a list of one type. */
         isShared: boolean;
         /** Whether the user is asked how far a change of type goes, as for an item of a list of one type. */
         isAsking: boolean;
-        /** Whether the list that holds the row follows a template. */
-        isListFollowing: boolean;
+        /** Whether the row is an item that follows a template already. */
+        isFollowing: boolean;
         isFirst: boolean;
         isLast: boolean;
         onClose: () => void;
@@ -48,11 +51,12 @@
     let props: Props = $props();
 
     const groups = $derived.by((): (MenuItem | Submenu)[][] => {
+        const { value, shape, templates, isShared, isAsking, onConvert } = props;
         const rename: MenuItem = { label: "Rename", icon: PencilIcon, hint: "F2", onSelect: props.onRename };
         const changeType: Submenu = {
             label: "Change type",
             icon: ShapesIcon,
-            groups: [buildTypeItems(props.value, props.shape, props.isShared, props.isAsking, props.onConvert)],
+            groups: [buildTypeItems(value, shape, templates, isShared, isAsking, onConvert)],
         };
         const settings: MenuItem = {
             label: "Settings",
@@ -64,8 +68,8 @@
             icon: LayoutTemplateIcon,
             onSelect: props.onMakeTemplate,
         };
-        const isContainer = props.value.kind === "group" || props.value.kind === "list";
-        const canMakeTemplate = props.isItem && isContainer && !props.isListFollowing;
+        const isContainer = value.kind === "group" || value.kind === "list";
+        const canMakeTemplate = isContainer && !props.isFollowing;
         const hasSettings = getFieldTypeLook(props.type).settings !== undefined;
         return [
             [

@@ -93,7 +93,7 @@ interface Schema {
 
 ### Item types
 
-A list is a list of one type, or a mixed list. `["apple", { "name": "pear" }]` is mixed.
+A list is a list of one type, a list of a template, or a mixed list. `["apple", { "name": "pear" }]` is mixed.
 
 - A list that never got an item type takes the one that all its items have. Items that differ make it mixed, and so does an empty list. `null` has no say, as it stands for a blank value.
 - Adding an item of another type to a list of one type makes it mixed. So does changing one item alone. Each item then gets its own copy of the settings that they shared.
@@ -101,6 +101,8 @@ A list is a list of one type, or a mixed list. `["apple", { "name": "pear" }]` i
 - Changing one item to another type asks whether to change this item or every item.
 - A new item type converts every item, and those of the lists that share its settings. An item that cannot be converted starts blank, after a question.
 - The settings of the items go with their old type, and so do the own settings of the items of a mixed list.
+- A list of a template works like a list of one type. An item of another kind, or a copy of another template, makes it mixed.
+- A list that stops following a template keeps a copy of its settings, as long as the kind of the items stays.
 - An item that does not fit is kept, such as after an edit by another program. Its type icon turns red and says what the item must be.
 - An item type alone never asks for a sidecar, as the items mostly tell it. It is saved once there is a sidecar.
 
@@ -187,14 +189,18 @@ Jastri draws its own title bar, as VS Code does.
 ## Templates
 
 - A user makes a template from any group or list. The data does not change.
-- "Make template..." in the menu of an item asks for a name. The list of the item then follows the template.
-- A template starts blank: texts and lists are empty, numbers are 0, and booleans are false.
+- "Make template..." in the menu of a group or list asks for a name. A list of groups or of lists then follows the template made from its item. A field and an item of a mixed list have no link to it.
+- A template starts blank: texts and lists are empty, numbers are 0, and booleans are false. It remembers the item type of each list in it, unless the items it was made from differ there.
+- Every menu of item types offers the templates, and every Add menu does too.
+- A list that takes a template as its item type keeps its data. An item of another kind that cannot be converted starts as a copy of the template, after a question.
 - A list whose item type is a template follows it. Labels, settings, and checks come from the template and reach every item.
 - A new item is a copy of the template, with its default values. A field with no default starts blank.
 - Changing a template never changes existing values.
 - A primitive value that an item lacks shows as an empty field. A structured value that it lacks is offered.
 - An item may hold extra fields. They are marked, not refused.
-- Dropping a template into a group copies it. The copy has no link back.
+- A template added to a group or a mixed list is copied with its settings. The copy has no link back.
+- The first template added to an empty list without an item type becomes the item type.
+- Several lists may follow one template. A setting made in an item, or in a field inside it, then reaches the items of all of them.
 - The template takes over the settings that the items of the list shared. From then on they belong to the template and reach every list that follows it.
 
 ## Sidecar
@@ -406,7 +412,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - Every field and item shows the icon of its type. A click on it opens the list of types.
 - A null shows as plain text. Enter or the right arrow on its row opens the same list.
 - The rows of a group or list share one row menu and one menu of types, so a long list stays quick to draw.
-- A list puts its template or item type first in its Add menu, and the other types under "Other type". A mixed list puts the type of its last item first.
+- A list puts its template or item type first in its Add menu, and the other types and templates under "Other type". A mixed list puts the type of its last item first.
 - The heading of a list names its template. The tooltip of its type icon names its item type.
 - A list whose template holds only primitive values shows as a table.
 - A long list scrolls in its own area, with its Add button below.

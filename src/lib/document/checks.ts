@@ -1,5 +1,7 @@
 import { fitsItemKind } from "./item-kind";
 import type { ItemKind, Settings, Shape } from "./shape";
+import { findItemTemplate } from "./template";
+import type { Template } from "./template";
 import type { JsonValue } from "./value";
 
 /** What is wrong with a value. */
@@ -81,12 +83,18 @@ const ITEM_KIND_NAMES: Readonly<Record<ItemKind, string>> = {
  *
  * @param value - Value of the item.
  * @param listShape - Settings of the list.
+ * @param templates - Templates of the file.
  * @param label - Name of the item, for the message.
- * @returns Problem, null for an item that fits. Null too for a list that follows a template.
+ * @returns Problem, null for an item that fits.
  */
-export function checkItemKind(value: JsonValue, listShape: Shape, label: string): Problem | null {
-    const { itemKind, itemTemplateKey } = listShape;
-    if (itemKind === undefined || itemTemplateKey !== undefined || fitsItemKind(value.kind, itemKind)) {
+export function checkItemKind(
+    value: JsonValue,
+    listShape: Shape,
+    templates: readonly Template[],
+    label: string,
+): Problem | null {
+    const itemKind = findItemTemplate(templates, listShape)?.value.kind ?? listShape.itemKind;
+    if (itemKind === undefined || fitsItemKind(value.kind, itemKind)) {
         return null;
     }
     return { message: `${label} must be ${ITEM_KIND_NAMES[itemKind]}.` };

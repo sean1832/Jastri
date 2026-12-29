@@ -1,9 +1,9 @@
 import type { JastriDocument } from "./document";
-import { resolveItemKind } from "./item-kind";
+import { fitsItemKind, resolveItemKind } from "./item-kind";
 import type { Schema } from "./schema";
 import { EMPTY_SHAPE, EVERY_ITEM, findShape, isEmptyShape, replaceShape } from "./shape";
 import type { Place, Shape } from "./shape";
-import { findItemTemplate } from "./template";
+import { findItemTemplate, resolveItemShape } from "./template";
 import type { Entry, GroupValue, JsonValue, ListValue } from "./value";
 
 /** Values and settings of a document, without the text around them. */
@@ -17,10 +17,8 @@ export interface ShapeHome {
     readonly mixedItem?: MixedItem;
     /** Way from the template, the item, or the root shape to the place. */
     readonly place: Place;
-    /** Value around all values that share the settings: the item of a mixed list, or the root. */
-    readonly base: JsonValue;
-    /** Way from the base to the values. */
-    readonly basePlace: Place;
+    /** Value that the place starts from: the item of a mixed list, or the root. Undefined for a template. */
+    readonly base?: JsonValue;
 }
 
 /** An item with settings of its own. */
@@ -43,7 +41,7 @@ export function findShapeHome({ root, schema }: Content, id: number): ShapeHome 
     if (path === undefined) {
         return undefined;
     }
-    let home: ShapeHome = { place: [], base: root, basePlace: [] };
+    let home: ShapeHome = { place: [], base: root };
     for (const { container, entry } of path) {
         if ("key" in entry) {
             home = addStep(home, entry.key);
@@ -55,15 +53,15 @@ export function findShapeHome({ root, schema }: Content, id: number): ShapeHome 
         const listShape = readHomeShape(schema, home);
         const template = findItemTemplate(schema.templates, listShape);
         if (template !== undefined) {
-            home = { ...addStep(home, EVERY_ITEM), templateKey: template.key, mixedItem: undefined, place: [] };
+            home = { templateKey: template.key, place: [] };
             continue;
         }
-        if (resolveItemKind(container, listShape) !== "mixed") {
+        if (resolveItemKind(container, listShape, schema.templates) !== "mixed") {
             home = addStep(home, EVERY_ITEM);
             continue;
         }
         const mixedItem = { id: entry.value.id, listId: container.id, sharedShape: listShape.items ?? EMPTY_SHAPE };
-        home = { mixedItem, place: [], base: entry.value, basePlace: [] };
+        home = { mixedItem, place: [], base: entry.value };
     }
     return home;
 }
@@ -122,11 +120,12 @@ export function writeHomeShape(document: JastriDocument, home: ShapeHome, shape:
 
 /**
  * Document with a list turned into a mixed list, and with it the lists that share its settings.
- * Every item gets its own copy of the settings that they shared. No value changes.
+ * Every item of the old type gets its own copy of the settings that they shared or took from a template.
+ * No value changes.
  *
  * @param document - Document to edit.
  * @param listId - Id of the list.
- * @returns New document, or the same document when the list is one already, follows a template, or is not there.
+ * @returns New document, or the same document when the list is one already or is not there.
  */
 export function makeMixedList(document: JastriDocument, listId: number): JastriDocument {
     const home = findShapeHome(document, listId);
@@ -134,18 +133,27 @@ export function makeMixedList(document: JastriDocument, listId: number): JastriD
         return document;
     }
     const listShape = readHomeShape(document.schema, home);
-    const isMixed = listShape.itemKind === "mixed" && listShape.items === undefined;
-    if (isMixed || findItemTemplate(document.schema.templates, listShape) !== undefined) {
+    const { itemKind, itemTemplateKey, items } = listShape;
+    if (itemKind === "mixed" && itemTemplateKey === undefined && items === undefined) {
         return document;
     }
+    const itemShape = resolveItemShape(document.schema.templates, listShape);
     const itemShapes = new Map(document.schema.itemShapes);
-    if (listShape.items !== undefined) {
-        for (const { id } of findValuesAt(home.base, [...home.basePlace, EVERY_ITEM])) {
-            itemShapes.set(id, itemShapes.get(id) ?? listShape.items);
+    if (!isEmptyShape(itemShape)) {
+        const sharedKind = findItemTemplate(document.schema.templates, listShape)?.value.kind ?? itemKind;
+        for (const { id, kind } of findHomeValues(document, getItemsHome(home))) {
+            if (fitsItemKind(kind, sharedKind)) {
+                itemShapes.set(id, itemShapes.get(id) ?? itemShape);
+            }
         }
     }
     const withItemShapes = { ...document, schema: { ...document.schema, itemShapes } };
-    return writeHomeShape(withItemShapes, home, { ...listShape, itemKind: "mixed", items: undefined });
+    return writeHomeShape(withItemShapes, home, {
+        ...listShape,
+        itemKind: "mixed",
+        itemTemplateKey: undefined,
+        items: undefined,
+    });
 }
 
 /**
@@ -154,18 +162,71 @@ export function makeMixedList(document: JastriDocument, listId: number): JastriD
  * @param home - Home to look at.
  * @returns True for a template and for a place inside a list of one type.
  */
-export function isSharedHome({ templateKey, basePlace }: ShapeHome): boolean {
-    return templateKey !== undefined || basePlace.includes(EVERY_ITEM);
+export function isSharedHome({ templateKey, place }: ShapeHome): boolean {
+    return templateKey !== undefined || place.includes(EVERY_ITEM);
 }
 
 /**
- * Values at a place. Several inside a list, or when a file repeats a key.
+ * Values that share the settings kept at a home. For a template, those in every list that follows it.
  *
- * @param value - Value to start from.
- * @param place - Way from the value.
- * @returns Values in file order.
+ * @param content - Values and settings.
+ * @param home - Home of the settings. Its base must be from the same content.
+ * @returns Values, in file order unless a template holds lists that follow it too.
  */
-export function findValuesAt(value: JsonValue, place: Place): readonly JsonValue[] {
+export function findHomeValues({ root, schema }: Content, { templateKey, base, place }: ShapeHome): JsonValue[] {
+    if (templateKey === undefined) {
+        return findValuesAt(base ?? root, place);
+    }
+    const items: JsonValue[] = [];
+    addTemplateItems(root, schema.rootShape, schema, templateKey, items);
+    return items.flatMap((item) => findValuesAt(item, place));
+}
+
+/**
+ * Home of the settings that the items of a list share. For a list that follows a template, it only tells the items.
+ *
+ * @param listHome - Home of the settings of the list.
+ * @returns Home one step further in.
+ */
+export function getItemsHome(listHome: ShapeHome): ShapeHome {
+    return addStep(listHome, EVERY_ITEM);
+}
+
+function addTemplateItems(
+    value: JsonValue,
+    shape: Shape,
+    schema: Schema,
+    templateKey: string,
+    foundItems: JsonValue[],
+): void {
+    if (value.kind === "group") {
+        for (const field of value.fields) {
+            const fieldShape = shape.fields?.get(field.key) ?? EMPTY_SHAPE;
+            addTemplateItems(field.value, fieldShape, schema, templateKey, foundItems);
+        }
+        return;
+    }
+    if (value.kind !== "list") {
+        return;
+    }
+    const isFollowing = findItemTemplate(schema.templates, shape)?.key === templateKey;
+    const itemShape = resolveItemShape(schema.templates, shape);
+    for (const item of value.items) {
+        if (isFollowing) {
+            foundItems.push(item.value);
+        }
+        addTemplateItems(
+            item.value,
+            schema.itemShapes.get(item.value.id) ?? itemShape,
+            schema,
+            templateKey,
+            foundItems,
+        );
+    }
+}
+
+// several inside a list, or when a file repeats a key
+function findValuesAt(value: JsonValue, place: Place): JsonValue[] {
     if (place.length === 0) {
         return [value];
     }
@@ -179,7 +240,7 @@ export function findValuesAt(value: JsonValue, place: Place): readonly JsonValue
 }
 
 function addStep(home: ShapeHome, step: string | typeof EVERY_ITEM): ShapeHome {
-    return { ...home, place: [...home.place, step], basePlace: [...home.basePlace, step] };
+    return { ...home, place: [...home.place, step] };
 }
 
 /** One group or list on the way to a value, and the entry that leads on. */

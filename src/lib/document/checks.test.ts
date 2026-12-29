@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { checkChoice, checkItemKind, checkNumber } from "./checks";
 import { readJson } from "./json";
 import type { Shape } from "./shape";
+import type { Template } from "./template";
 
 const RANGE: Shape = { minimum: "1", maximum: "50" };
 
@@ -34,11 +35,15 @@ test.each<[string, Shape]>([
 
 test("finds an item that is not what its list holds", () => {
     const text = readJson('"a"').root;
-    expect(checkItemKind(text, { itemKind: "number" }, "Item 2")).toEqual({ message: "Item 2 must be a number." });
-    expect(checkItemKind(text, { itemKind: "mixed" }, "Item 2")).toBeNull();
-    expect(checkItemKind(text, {}, "Item 2")).toBeNull();
-    expect(checkItemKind(text, { itemKind: "number", itemTemplateKey: "Dish" }, "Item 2")).toBeNull();
-    expect(checkItemKind(readJson("null").root, { itemKind: "number" }, "Item 2")).toBeNull();
+    expect(checkItemKind(text, { itemKind: "number" }, [], "Item 2")).toEqual({ message: "Item 2 must be a number." });
+    expect(checkItemKind(text, { itemKind: "mixed" }, [], "Item 2")).toBeNull();
+    expect(checkItemKind(text, {}, [], "Item 2")).toBeNull();
+    const dish: Template = { key: "Dish", name: "Dish", value: { kind: "group", id: 0, fields: [] }, shape: {} };
+    const dishes: Shape = { itemTemplateKey: "Dish" };
+    expect(checkItemKind(text, dishes, [dish], "Item 2")).toEqual({ message: "Item 2 must be a group." });
+    expect(checkItemKind(readJson("{}").root, dishes, [dish], "Item 2")).toBeNull();
+    expect(checkItemKind(text, dishes, [], "Item 2")).toBeNull();
+    expect(checkItemKind(readJson("null").root, { itemKind: "number" }, [], "Item 2")).toBeNull();
 });
 
 test("finds a choice that is none of its options", () => {

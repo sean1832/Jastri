@@ -23,6 +23,7 @@ const MIXED_HINT = "Makes a mixed list";
  *
  * @param value - Value to change.
  * @param shape - Settings of its place.
+ * @param templates - Templates of the file.
  * @param isShared - Whether other values share its settings, as in a list of one type.
  * @param isAsking - Whether the user is asked later how far the change goes, as for an item of a list of one type.
  * @param onConvert - Receives the picked type.
@@ -32,6 +33,7 @@ const MIXED_HINT = "Makes a mixed list";
 export function buildTypeItems(
     value: JsonValue,
     shape: Shape,
+    templates: readonly Template[],
     isShared: boolean,
     isAsking: boolean,
     onConvert: OnPick,
@@ -42,10 +44,10 @@ export function buildTypeItems(
         const itemType = type === "list" && !isShared ? "mixed" : undefined;
         return { label, icon, hint, warning, onSelect: () => onConvert(type, itemType) };
     };
-    // a new list among others takes their item type, and a template sets its own
-    const hasOwnItemType = value.kind === "list" ? shape.itemTemplateKey === undefined : !isShared;
+    // a new list among others takes their item type
+    const hasOwnItemType = value.kind === "list" || !isShared;
     const itemTypes = hasOwnItemType
-        ? buildItemTypeItems(value, shape, isShared, (itemType) => onConvert("list", itemType))
+        ? buildItemTypeItems(value, shape, templates, isShared, (itemType) => onConvert("list", itemType))
         : undefined;
     return buildEntries(getFieldType(value, shape), buildItem, itemTypes);
 }
@@ -55,6 +57,7 @@ export function buildTypeItems(
  *
  * @param value - List to change, or the value that becomes a list.
  * @param shape - Settings of its place.
+ * @param templates - Templates of the file.
  * @param isShared - Whether other lists share its settings, as in a list of one type.
  * @param onPick - Receives the picked item type.
  * @returns One entry for every other item type, with a warning where the change loses data.
@@ -62,12 +65,16 @@ export function buildTypeItems(
 export function buildItemTypeItems(
     value: JsonValue,
     shape: Shape,
+    templates: readonly Template[],
     isShared: boolean,
     onPick: (itemType: ItemType) => void,
 ): MenuGroups {
-    const currentType = value.kind === "list" ? getItemType(value, shape) : undefined;
-    const hint = isShared ? SHARED_HINT : undefined;
-    return buildItemTypeEntries(currentType, hint, onPick, (itemType) => convertToList(value, itemType) === null);
+    const currentType = value.kind === "list" ? getItemType(value, shape, templates) : undefined;
+    return buildItemTypeEntries(currentType, templates, (itemType, look) => {
+        const hint = isShared ? SHARED_HINT : undefined;
+        const warning = convertToList(value, itemType) === null ? "Loses data" : undefined;
+        return { ...look, hint, warning, onSelect: () => onPick(itemType) };
+    });
 }
 
 /**
@@ -75,102 +82,96 @@ export function buildItemTypeItems(
  *
  * @param container - Group or list to add to.
  * @param shape - Settings of the group or list.
- * @param itemTemplate - Template that the list follows. Undefined for none.
+ * @param templates - Templates of the file.
  * @param lastShape - Settings of the last item of a list. Not used for a group.
  * @param onAdd - Receives the picked type or template.
- * @returns Entries for every type, in groups. The template, the item type of the list, or the type of the last item of a
- * mixed list comes first.
+ * @returns Entries for every type and template, in groups. The item type of the list, or the type of the last item of a
+ * mixed list, comes first.
  */
 export function buildAddItems(
     container: GroupValue | ListValue,
     shape: Shape,
-    itemTemplate: Template | undefined,
+    templates: readonly Template[],
     lastShape: Shape,
     onAdd: (type: FieldType | Template, itemType?: ItemType) => void,
 ): MenuGroups {
-    if (container.kind === "group") {
-        const buildField = ({ type, label, icon }: FieldTypeLook): MenuItem => {
-            const itemType = type === "list" ? "mixed" : undefined;
-            return { label, icon, onSelect: () => onAdd(type, itemType) };
-        };
-        const itemTypes = buildItemTypeEntries(
-            undefined,
-            undefined,
-            (itemType) => onAdd("list", itemType),
-            () => false,
-        );
-        return [buildEntries(undefined, buildField, itemTypes)];
-    }
-
-    if (itemTemplate !== undefined) {
-        const templateItem: MenuItem = {
-            label: itemTemplate.name,
-            icon: LayoutTemplateIcon,
-            onSelect: () => onAdd(itemTemplate),
-        };
-        return [[templateItem], buildEntries(undefined, buildItemEntryBuilder(itemTemplate.shape, onAdd))];
-    }
-
     const buildItem = ({ type, label, icon }: FieldTypeLook): MenuItem => {
-        return { label, icon, onSelect: () => onAdd(type) };
+        const itemType = container.kind === "group" && type === "list" ? "mixed" : undefined;
+        return { label, icon, onSelect: () => onAdd(type, itemType) };
     };
-    const itemType = getItemType(container, shape);
+    const templateItems = templates.map((template): MenuItem => {
+        return { ...getTemplateLook(template), onSelect: () => onAdd(template) };
+    });
+    if (container.kind === "group") {
+        const itemTypes = buildItemTypeEntries(undefined, templates, (itemType, look) => {
+            return { ...look, onSelect: () => onAdd("list", itemType) };
+        });
+        return dropEmptyGroups([buildEntries(undefined, buildItem, itemTypes), templateItems]);
+    }
+
+    const itemType = getItemType(container, shape, templates);
     if (itemType !== "mixed") {
-        const { label, icon } = getFieldTypeLook(itemType);
-        const buildOtherItem = (look: FieldTypeLook): MenuItem => {
-            return { ...buildItem(look), hint: look.type === "null" ? undefined : MIXED_HINT };
+        const isTemplate = typeof itemType !== "string";
+        const look = isTemplate ? getTemplateLook(itemType) : getFieldTypeLook(itemType);
+        const buildOtherItem = (otherLook: FieldTypeLook): MenuItem => {
+            return { ...buildItem(otherLook), hint: otherLook.type === "null" ? undefined : MIXED_HINT };
         };
+        const otherTemplates = templateItems.filter((_, index) => templates[index] !== itemType);
         const otherTypes: Submenu = {
             label: "Other type",
             icon: ShapesIcon,
-            groups: [buildEntries(itemType, buildOtherItem)],
+            groups: dropEmptyGroups([
+                buildEntries(isTemplate ? itemType.value.kind : itemType, buildOtherItem),
+                otherTemplates.map((item) => ({ ...item, hint: MIXED_HINT })),
+            ]),
         };
-        return [[{ label, icon, onSelect: () => onAdd(itemType) }], [otherTypes]];
+        return [[{ label: look.label, icon: look.icon, onSelect: () => onAdd(itemType) }], [otherTypes]];
     }
 
     const lastValue = container.items.at(-1)?.value;
     if (lastValue === undefined) {
-        return [buildEntries(undefined, buildItem)];
+        return dropEmptyGroups([buildEntries(undefined, buildItem), templateItems]);
     }
     const lastType = getFieldType(lastValue, lastShape);
     const lastItem = { ...buildItem(getFieldTypeLook(lastType)), hint: "Same as last" };
     if (getFieldTypeLook(lastType).textType !== undefined) {
-        return [[lastItem], buildEntries(lastType, buildItem)];
+        return dropEmptyGroups([[lastItem], buildEntries(lastType, buildItem), templateItems]);
     }
     const entries = buildEntries(undefined, buildItem);
     const isLast = ({ label }: TypeEntry): boolean => label === lastItem.label;
     const lastEntries = entries.filter(isLast).map((entry) => ({ ...entry, hint: lastItem.hint }));
-    return [lastEntries, entries.filter((entry) => !isLast(entry))];
+    return dropEmptyGroups([lastEntries, entries.filter((entry) => !isLast(entry)), templateItems]);
 }
 
-function buildItemEntryBuilder(itemShape: Shape, onAdd: (type: FieldType) => void): (look: FieldTypeLook) => MenuItem {
-    return ({ type, label, icon }) => {
-        const hint = needsTypeSettings(type, itemShape) ? SHARED_HINT : undefined;
-        return { label, icon, hint, onSelect: () => onAdd(type) };
-    };
+/** Name and icon of a type in a menu. */
+type EntryLook = Pick<MenuItem, "label" | "icon">;
+
+function getTemplateLook({ name }: Template): EntryLook {
+    return { label: name, icon: LayoutTemplateIcon };
 }
 
+// a menu draws a line around each group
+function dropEmptyGroups(groups: MenuGroups): MenuGroups {
+    return groups.filter((entries) => entries.length > 0);
+}
+
+// every item type but the current one
 function buildItemTypeEntries(
     currentType: ItemType | undefined,
-    hint: string | undefined,
-    onPick: (itemType: ItemType) => void,
-    losesData: (itemType: ItemType) => boolean,
+    templates: readonly Template[],
+    buildItem: (itemType: ItemType, look: EntryLook) => MenuItem,
 ): MenuGroups {
-    const buildItem = (itemType: ItemType, { label, icon }: Pick<MenuItem, "label" | "icon">): MenuItem => {
-        const warning = losesData(itemType) ? "Loses data" : undefined;
-        return { label, icon, hint, warning, onSelect: () => onPick(itemType) };
-    };
-    const looks = FIELD_TYPES.filter(({ type }) => type !== "null"); // a list of nothing
-    const entries = buildEntries(
-        currentType === "mixed" ? undefined : currentType,
-        (look) => buildItem(look.type === "null" ? "mixed" : look.type, look),
+    const mixedItems = currentType === "mixed" ? [] : [buildItem("mixed", { label: "Mixed", icon: BracketsIcon })];
+    const isFieldType = typeof currentType === "string" && currentType !== "mixed";
+    const typeEntries = buildEntries(
+        isFieldType ? currentType : undefined,
+        ({ type, label, icon }) => buildItem(type === "null" ? "mixed" : type, { label, icon }),
         undefined,
-        looks,
+        FIELD_TYPES.filter(({ type }) => type !== "null"), // a list of nothing
     );
-    if (currentType === "mixed") {
-        return [entries];
-    }
-    return [[buildItem("mixed", { label: "Mixed", icon: BracketsIcon })], entries];
+    const otherTemplates = templates.filter((template) => template !== currentType);
+    const templateItems = otherTemplates.map((template) => buildItem(template, getTemplateLook(template)));
+    return dropEmptyGroups([mixedItems, typeEntries, templateItems]);
 }
 
 // one entry per kind of JSON. The text types lie under Text, the item types under List

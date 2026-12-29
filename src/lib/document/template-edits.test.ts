@@ -1,0 +1,225 @@
+import { expect, test } from "vitest";
+import { buildDocument } from "./document";
+import type { JastriDocument } from "./document";
+import {
+    addField,
+    addItem,
+    changeItemSettings,
+    changeSettings,
+    findSharingValues,
+    removeEntry,
+    renameField,
+    resolveShape,
+    retypeItems,
+} from "./edits";
+import { readJson, writeJson } from "./json";
+import { readSchema } from "./schema";
+import { EVERY_ITEM, findShape } from "./shape";
+import { makeMixedList } from "./shape-home";
+import { makeTemplate, setCopySettings } from "./template-edits";
+import { buildId, copyValue } from "./value";
+import type { JsonValue } from "./value";
+
+const DISHES = '{\n  "dishes": [\n    {"name": "Pie", "price": 9.5},\n    {"name": "Tea"}\n  ]\n}\n';
+const TWO_MENUS = '{ "lunch": [{ "tags": ["1"] }], "dinner": [{ "tags": ["2", "3"] }, {}] }';
+
+test("makes a template from an item, has the list follow it, and leaves the data alone", () => {
+    const menu = readDocument(DISHES);
+    const dishes = findValue(menu.root, "dishes");
+    const edited = makeTemplate(menu, findItem(dishes, 0).id, "Dish");
+
+    expect(edited.root).toBe(menu.root);
+    expect(edited.schema.rootShape.fields?.get("dishes")).toMatchObject({ itemTemplateKey: "Dish" });
+    const [template] = edited.schema.templates;
+    expect(template).toMatchObject({ key: "Dish", name: "Dish" });
+    expect(writeJson(addItem(edited, dishes.id, 2, copyValue(template.value)))).toBe(
+        DISHES.replace('"Tea"}', '"Tea"},\n    {"name": "", "price": 0}'),
+    );
+});
+
+test("makes a template from a field or an item of a mixed list, with their settings and without a link", () => {
+    const page = readDocument('{ "seo": { "color": "red" }, "blocks": [{ "color": "blue" }, 7] }');
+    for (const holder of [findValue(page.root, "seo"), findItem(findValue(page.root, "blocks"), 0)]) {
+        const colored = changeSettings(page, findValue(holder, "color").id, { textType: "color" });
+        const edited = makeTemplate(colored, holder.id, "Look");
+        expect(edited.root).toBe(page.root);
+        expect(edited.schema).toMatchObject({
+            rootShape: colored.schema.rootShape,
+            itemShapes: colored.schema.itemShapes,
+        });
+        expect(edited.schema.templates[0].shape.fields).toEqual(new Map([["color", { textType: "color" }]]));
+    }
+});
+
+test("makes a template from an item of a list that is the root", () => {
+    const list = readDocument('[{"name": "Pie"}]');
+    const edited = makeTemplate(list, findItem(list.root, 0).id, "Dish");
+    expect(edited.schema.rootShape).toMatchObject({ itemTemplateKey: "Dish" });
+});
+
+test("gives a template another key when the schema file has its name already", () => {
+    const list = readDocument('[{"name": "Pie"}]');
+    const { id } = findItem(list.root, 0);
+    const schema = { ...readSchema('{ "$defs": { "Dish": {} } }'), itemShapes: new Map() };
+    const once = makeTemplate({ ...list, schema }, id, "Dish");
+    const twice = makeTemplate(once, id, "Dish");
+    expect(twice.schema.templates.map(({ key }) => key)).toEqual(["Dish_2", "Dish_3"]);
+});
+
+test("makes no template from a primitive value", () => {
+    const menu = readDocument('{"dishes": [7]}');
+    expect(makeTemplate(menu, findItem(findValue(menu.root, "dishes"), 0).id, "Dish")).toBe(menu);
+});
+
+test("remembers what the lists of a template hold, unless they differ", () => {
+    const text = '[{ "tags": ["a"], "sizes": [1], "notes": [] }, { "tags": [], "sizes": ["s"], "notes": [] }]';
+    const list = readDocument(text);
+    const { schema } = makeTemplate(list, findItem(list.root, 0).id, "Dish");
+    expect(schema.templates[0].shape.fields).toEqual(new Map([["tags", { itemKind: "text" }]]));
+
+    const names = readDocument('{ "names": ["a"] }');
+    const made = makeTemplate(names, findValue(names.root, "names").id, "Names");
+    expect(made.schema.templates[0].shape).toEqual({ itemKind: "text" });
+});
+
+test("moves the settings of the items into their template, also in a list inside a list", () => {
+    const trips = readDocument('[{ "stops": [{ "at": 1 }] }, { "stops": [{ "at": 2 }] }, {}]');
+    const stop = findItem(findValue(findItem(trips.root, 0), "stops"), 0);
+    const limited = changeSettings(trips, findValue(stop, "at").id, { maximum: "5" });
+    const inner = makeTemplate(limited, stop.id, "Stop");
+    expect(inner.schema.templates[0].shape.fields).toEqual(new Map([["at", { maximum: "5" }]]));
+    expect(findShape(inner.schema.rootShape, [EVERY_ITEM, "stops"])).toEqual({ itemTemplateKey: "Stop" });
+
+    const outer = makeTemplate(inner, findItem(trips.root, 0).id, "Trip");
+    expect(outer.schema.rootShape).toMatchObject({ itemTemplateKey: "Trip", items: undefined });
+    const otherStop = findItem(findValue(findItem(trips.root, 1), "stops"), 0);
+    expect(resolveShape(outer, findValue(otherStop, "at").id)).toEqual({ maximum: "5" });
+});
+
+test("changes the settings of a template from any item, and keeps them when the field is gone", () => {
+    const list = readDocument('[{ "price": 1 }]');
+    const price = findValue(findItem(list.root, 0), "price");
+    const menu = makeTemplate(list, findItem(list.root, 0).id, "Dish");
+    const limited = changeSettings(menu, price.id, { maximum: "50" });
+    expect(limited.schema.templates[0].shape.fields).toEqual(new Map([["price", { maximum: "50" }]]));
+    expect(limited.schema.rootShape).toBe(menu.schema.rootShape);
+    for (const edited of [removeEntry(limited, price.id), renameField(limited, price.id, "cost")]) {
+        expect(edited.schema).toBe(limited.schema);
+    }
+});
+
+test("reaches every list that follows a template", () => {
+    const menus = followTwice();
+    const lunchTags = findValue(findItem(findValue(menus.root, "lunch"), 0), "tags");
+    const dinnerTags = findValue(findItem(findValue(menus.root, "dinner"), 0), "tags");
+    expect(findSharingValues(menus, lunchTags.id)).toEqual([lunchTags, dinnerTags]);
+
+    const numbered = retypeItems(menus, lunchTags.id, "number", (value) => {
+        return { kind: "number", id: buildId(), text: value.kind === "text" ? value.text : "0" };
+    });
+    expect(writeJson(numbered)).toBe('{ "lunch": [{ "tags": [1] }], "dinner": [{ "tags": [2, 3] }, {}] }');
+});
+
+test("reaches the items of a template inside its own items", () => {
+    const tree = readDocument('[{ "name": "a", "parts": [{ "name": "b", "parts": [] }] }]');
+    const made = makeTemplate(tree, findItem(tree.root, 0).id, "Part");
+    const parts = findValue(findItem(tree.root, 0), "parts");
+    const nested = retypeItems(made, parts.id, made.schema.templates[0], (value) => value);
+    const names = findSharingValues(nested, findValue(findItem(tree.root, 0), "name").id);
+    expect(names).toMatchObject([{ text: "a" }, { text: "b" }]);
+});
+
+test("leaves the other lists alone when one stops following a template, and keeps its settings", () => {
+    const menus = followTwice();
+    const dinner = findValue(menus.root, "dinner");
+    const limited = changeItemSettings(menus, findValue(findItem(dinner, 0), "tags").id, { textType: "color" });
+    const { fields } = limited.schema.templates[0].shape;
+    const loose = retypeItems(limited, dinner.id, "group", (value) => value);
+    expect(loose.root).toBe(menus.root);
+    expect(resolveShape(loose, dinner.id)).toMatchObject({ itemKind: "group", items: { fields } });
+    expect(resolveShape(loose, dinner.id).itemTemplateKey).toBeUndefined();
+    expect(resolveShape(loose, findValue(menus.root, "lunch").id).itemTemplateKey).toBe("Dish");
+});
+
+test("makes a list mixed when an item of another kind joins those of a template, which keep their settings", () => {
+    const list = readDocument('[{ "price": 1 }]');
+    const item = findItem(list.root, 0);
+    const limited = changeSettings(list, findValue(item, "price").id, { maximum: "50" });
+    const menu = makeTemplate(limited, item.id, "Dish");
+    const added = addItem(menu, list.root.id, 1, { kind: "text", id: buildId(), text: "" });
+    expect(added.schema.rootShape).toEqual({ itemKind: "mixed" });
+    expect([...added.schema.itemShapes.keys()]).toEqual([item.id]);
+    const misfits = { ...added, schema: menu.schema }; // as after an edit by another program
+    expect([...makeMixedList(misfits, list.root.id).schema.itemShapes.keys()]).toEqual([item.id]);
+    expect(resolveShape(added, findValue(item, "price").id)).toEqual({ maximum: "50" });
+});
+
+test("gives a copy in a group the settings of the template, but not over those of other items", () => {
+    const { document, template } = readWithTemplate('{ "looks": [{}, {}] }');
+    const inGroup = copyValue(template.value);
+    const added = setCopySettings(addField(document, document.root.id, 1, "seo", inGroup), inGroup.id, template);
+    expect(resolveShape(added, inGroup.id)).toEqual(template.shape);
+
+    const [first, second] = [0, 1].map((index) => findItem(findValue(document.root, "looks"), index));
+    const taken = addField(document, first.id, 0, "x", { kind: "number", id: buildId(), text: "1" });
+    const limited = changeSettings(taken, findValue(findItem(findValue(taken.root, "looks"), 0), "x").id, {
+        maximum: "5",
+    });
+    const inItem = copyValue(template.value);
+    const shared = addField(limited, second.id, 0, "x", inItem);
+    expect(setCopySettings(shared, inItem.id, template)).toBe(shared);
+});
+
+test.each([
+    ["[]", { itemTemplateKey: "Look" }, 0],
+    ["[7]", { itemKind: "mixed" }, 1],
+    ["[{}]", { itemKind: "mixed" }, 1],
+])("adds a copy to %s, which gets the settings %o", (text, expected, ownCount) => {
+    const { document, template } = readWithTemplate(`{ "list": ${text} }`);
+    const list = findValue(document.root, "list");
+    const count = list.kind === "list" ? list.items.length : 0;
+    const copy = copyValue(template.value);
+    const added = setCopySettings(addItem(document, list.id, count, copy), copy.id, template);
+    expect(resolveShape(added, list.id)).toEqual(expected);
+    expect(resolveShape(added, copy.id)).toEqual(template.shape);
+    expect(added.schema.itemShapes.size).toBe(ownCount);
+});
+
+// lunch and dinner follow Dish
+function followTwice(): JastriDocument {
+    const menus = readDocument(TWO_MENUS);
+    const made = makeTemplate(menus, findItem(findValue(menus.root, "lunch"), 0).id, "Dish");
+    return retypeItems(made, findValue(menus.root, "dinner").id, made.schema.templates[0], (value) => value);
+}
+
+// Look has a colour
+function readWithTemplate(text: string): {
+    document: JastriDocument;
+    template: JastriDocument["schema"]["templates"][0];
+} {
+    const look = readDocument('{ "look": { "color": "red" } }');
+    const holder = findValue(look.root, "look");
+    const colored = changeSettings(look, findValue(holder, "color").id, { textType: "color" });
+    const { templates } = makeTemplate(colored, holder.id, "Look").schema;
+    const document = readDocument(text);
+    return { document: { ...document, schema: { ...document.schema, templates } }, template: templates[0] };
+}
+
+function readDocument(text: string): JastriDocument {
+    return buildDocument(readJson(text));
+}
+
+function findValue(group: JsonValue, key: string): JsonValue {
+    const field = group.kind === "group" ? group.fields.find((candidate) => candidate.key === key) : undefined;
+    if (field === undefined) {
+        throw new Error(`The group must have the key ${key}.`);
+    }
+    return field.value;
+}
+
+function findItem(list: JsonValue, index: number): JsonValue {
+    if (list.kind !== "list") {
+        throw new Error("The value must be a list.");
+    }
+    return list.items[index].value;
+}

@@ -1,11 +1,12 @@
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, expect, test, vi } from "vitest";
 import type { FileErrorKind, Stamp, TextFile } from "../disk/text-file";
-import { changeSettings, makeItemTemplate, replaceValue } from "../document/edits";
+import { changeSettings, replaceValue } from "../document/edits";
 import { JsonError, readJson, writeJson } from "../document/json";
 import { readSchema, writeSchema } from "../document/schema";
 import { findShape } from "../document/shape";
 import type { TextType } from "../document/shape";
+import { makeTemplate } from "../document/template-edits";
 import type { JsonValue } from "../document/value";
 import { buildNewFile, readOpenFile, OpenFile } from "./open-file.svelte";
 
@@ -283,7 +284,7 @@ test("keeps a template in the sidecar", async () => {
     const file = await readOpenFile(PATH);
     const { root } = file.document;
     const itemId = root.kind === "list" ? root.items[0].value.id : root.id;
-    file.edit(makeItemTemplate(file.document, itemId, "Dish"));
+    file.edit(makeTemplate(file.document, itemId, "Dish"));
     expect(file.isUnsaved).toBe(true);
 
     await file.save();

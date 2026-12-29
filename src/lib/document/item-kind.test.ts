@@ -13,7 +13,7 @@ test.each<[string, Shape, string]>([
     ['["a", "b"]', { itemKind: "mixed" }, "mixed"],
 ])("takes the items of %s with the settings %o for %s", (text, shape, expected) => {
     const { root } = readJson(text);
-    expect(root.kind === "list" && resolveItemKind(root, shape)).toBe(expected);
+    expect(root.kind === "list" && resolveItemKind(root, shape, [])).toBe(expected);
 });
 
 test("takes null in a list of any kind, and everything in a mixed list", () => {

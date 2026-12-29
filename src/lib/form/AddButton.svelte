@@ -17,19 +17,19 @@
         container: GroupValue | ListValue;
         /** Settings of the group or list. */
         shape: Shape;
-        /** Template that the list follows. Undefined for none. */
-        itemTemplate: Template | undefined;
+        /** Templates of the file. */
+        templates: readonly Template[];
         /** Settings of the last item of a list. Not used for a group. */
         lastShape: Shape;
         /** Entries that change the item type of the list. For a list with no row of its own. */
         itemTypes?: MenuGroups;
-        /** Receives the picked type, and the item type of a new list. */
+        /** Receives the picked type or template, and the item type of a new list. */
         onAdd: (type: FieldType | Template, itemType?: ItemType) => void;
         /** Receives a value that was pasted as JSON. */
         onPaste: (value: JsonValue) => void;
     }
 
-    let { container, shape, itemTemplate, lastShape, itemTypes, onAdd, onPaste }: Props = $props();
+    let { container, shape, templates, lastShape, itemTypes, onAdd, onPaste }: Props = $props();
 
     let button: HTMLButtonElement;
     let anchor = $state.raw<HTMLElement | null>(null);
@@ -42,7 +42,7 @@
     };
 
     const groups = $derived.by((): MenuGroups => {
-        const addItems = buildAddItems(container, shape, itemTemplate, lastShape, onAdd);
+        const addItems = buildAddItems(container, shape, templates, lastShape, onAdd);
         if (itemTypes === undefined) {
             return [...addItems, [pasteItem]];
         }

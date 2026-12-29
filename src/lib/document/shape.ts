@@ -19,6 +19,8 @@ export type Place = readonly (string | typeof EVERY_ITEM)[];
 export interface Shape {
     /** Name of the field on screen, never blank. Undefined for the key. Has no effect on an item. */
     readonly label?: string;
+    /** Help text of the field, never blank. Undefined for none. Has no effect on an item. */
+    readonly description?: string;
     /** Undefined for plain text. Has no effect while the place holds something other than a text. */
     readonly textType?: TextType;
     /** Texts that a choice offers, at least one. Undefined for none. */
@@ -48,7 +50,7 @@ export interface Shape {
 }
 
 /** Settings of a field that stay when its value gets another type or follows a template. */
-export type FieldSettings = Pick<Shape, "label">;
+export type FieldSettings = Pick<Shape, "label" | "description">;
 
 /** Settings of the value at one place alone, without those of the fields and items inside. */
 export type Settings = Omit<Shape, keyof FieldSettings | "items" | "fields" | "otherKeywords">;
@@ -62,8 +64,9 @@ export const EMPTY_SHAPE: Shape = {};
  * @param shape - Shape of the field.
  * @returns Shape without the settings of the value. `EMPTY_SHAPE` when none are left.
  */
-export function pickFieldSettings({ label }: Shape): Shape {
-    return label === undefined ? EMPTY_SHAPE : { label };
+export function pickFieldSettings({ label, description }: Shape): Shape {
+    const settings = { label, description };
+    return isEmptyShape(settings) ? EMPTY_SHAPE : settings;
 }
 
 /**
@@ -73,6 +76,19 @@ export function pickFieldSettings({ label }: Shape): Shape {
  * @returns Shape for another place, such as an item or a template. The same shape when there are none to drop.
  */
 export function dropFieldSettings(shape: Shape): Shape {
+    if (pickFieldSettings(shape) === EMPTY_SHAPE) {
+        return shape;
+    }
+    return { ...shape, label: undefined, description: undefined };
+}
+
+/**
+ * Settings of a field without its label, for one with another key. Two fields with one name on screen look the same.
+ *
+ * @param shape - Shape of the field.
+ * @returns Shape for the other field. The same shape when there is no label.
+ */
+export function dropLabel(shape: Shape): Shape {
     return shape.label === undefined ? shape : { ...shape, label: undefined };
 }
 

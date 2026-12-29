@@ -215,3 +215,16 @@ test("takes the label along with the link to a template", () => {
     const menuShape = pasted.schema.rootShape.fields?.get("menu");
     expect(menuShape?.fields?.get("special")).toEqual({ label: "Special", templateKey: "Dish" });
 });
+
+test("takes the description of a field along to another key, but not to an item", () => {
+    const file = readDocument('{ "port": 80, "ports": [] }');
+    const port = findAt(file, "port").id;
+    const limited = changeSettings(file, port, { minimum: "1" });
+    const described = changeFieldSettings(limited, port, { label: "Port", description: "Above 1023" });
+    const clip = clipAt(described, "port");
+
+    const field = pasteField(described, file.root.id, "port_2", clip);
+    expect(resolveShape(field, findAt(field, "port_2").id)).toEqual({ description: "Above 1023", minimum: "1" });
+    const item = pasteItem(described, findAt(file, "ports").id, clip);
+    expect(resolveShape(item, findAt(item, "ports", 0).id)).toEqual({ minimum: "1" });
+});

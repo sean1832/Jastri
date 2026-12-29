@@ -103,7 +103,8 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] Side panel that follows the selected field.
 - [x] Options, min, and max.
 - [x] Label of a field, shown in place of its key.
-- [ ] Description, required, and layout.
+- [x] Description of a field, shown by a question mark beside its name.
+- [ ] Required, and layout.
 - [ ] Message beside the field, and a list of all problems.
 - [ ] Lock structure.
 - [ ] Leave out a blank value that a template remembers.

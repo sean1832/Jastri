@@ -400,3 +400,15 @@ test.each(['""', '" "', "5"])("keeps a title that is no label: %s", (title) => {
     expect(shape.fields?.get("a")?.label).toBeUndefined();
     expect(writeRootShape(shape)).toContain(`"title": ${title}`);
 });
+
+test("reads and writes the description of a field, after its label", () => {
+    const shape = readRootShape('{ "properties": { "a": { "description": "With tax", "title": "Price" } } }');
+    expect(shape.fields?.get("a")).toMatchObject({ label: "Price", description: "With tax" });
+    expect(writeRootShape(shape)).toContain('"title": "Price",\n      "description": "With tax"');
+});
+
+test("keeps the description of a template that another tool wrote", () => {
+    const text =
+        '{ "$defs": { "Dish": { "title": "Dish", "description": "On the menu", "default": { "name": "" } } } }';
+    expect(writeSchema(readSchema(text))).toContain('"description": "On the menu"');
+});

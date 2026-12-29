@@ -1,5 +1,6 @@
 import { findParent } from "../document/edits";
-import type { Shape } from "../document/shape";
+import { pickFieldSettings } from "../document/shape";
+import type { FieldSettings, Shape } from "../document/shape";
 import { findOwnHome, findShapeHome, isSharedHome, readHomeShape } from "../document/shape-home";
 import type { Content, ShapeHome } from "../document/shape-home";
 import { findItemTemplate } from "../document/template";
@@ -7,15 +8,18 @@ import type { Template } from "../document/template";
 import type { Entry, JsonValue } from "../document/value";
 import { buildLabel } from "./entry-labels";
 
+/** A field with the settings that belong to it, not to its value. */
+export interface SelectedField extends FieldSettings {
+    readonly key: string;
+}
+
 /** The value of the selected row, as the side panel shows it. */
 export interface SelectedValue {
     readonly value: JsonValue;
     /** Name of the field or item on screen. */
     readonly name: string;
     /** Undefined for an item and for the root. */
-    readonly key?: string;
-    /** Label of the field. Undefined for none. */
-    readonly label?: string;
+    readonly field?: SelectedField;
     /** Settings of the value. */
     readonly shape: Shape;
     /** Which values its settings reach, such as "Applies to every Dish". Undefined for this value alone. */
@@ -47,8 +51,8 @@ export function findSelectedValue(content: Content, id: number, template?: Templ
     const entry = entries[index];
     const { value } = entry;
     if ("key" in entry) {
-        const { label } = readHomeShape(content.schema, ownHome);
-        return { value, name: label ?? buildLabel(entry, index), key: entry.key, label, shape, reach };
+        const field = { key: entry.key, ...pickFieldSettings(readHomeShape(content.schema, ownHome)) };
+        return { value, name: field.label ?? buildLabel(entry, index), field, shape, reach };
     }
     if (value.kind === "group" || value.kind === "list") {
         return { value, name: buildLabel(entry, index, findItemName(content, parent.id)), shape, reach };

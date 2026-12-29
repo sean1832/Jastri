@@ -36,7 +36,7 @@ test("gives the name and settings of a field", () => {
 
     expect(selected).toMatchObject({
         name: "port",
-        key: "port",
+        field: { key: "port" },
         value: { kind: "number", text: "80" },
         shape: { minimum: "1" },
     });
@@ -86,7 +86,10 @@ test("gives the label of a field, and tells the template that the label reaches"
     const name = findAt(document.root, "special", "name").id;
     const made = makeTemplate(changeFieldSettings(document, special, { label: "Special" }), special, "Dish");
 
-    expect(findSelectedValue(made, special)).toMatchObject({ name: "Special", label: "Special", key: "special" });
+    expect(findSelectedValue(made, special)).toMatchObject({
+        name: "Special",
+        field: { key: "special", label: "Special" },
+    });
     expect(findSelectedValue(made, special)?.reach).toBeUndefined(); // the label is not in the template
     expect(findSelectedValue(made, name)?.reach).toBe("Applies to every Dish");
 });

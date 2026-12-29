@@ -21,6 +21,10 @@
     --color-popover: light-dark(#fafafd, #202122);
     --color-popover-foreground: light-dark(#202020, #bfbfbf);
 
+    /* tooltip, the reverse of the page */
+    --color-tooltip: light-dark(#202020, #ffffff);
+    --color-tooltip-foreground: light-dark(#ffffff, #202020);
+
     /* buttons */
     --color-primary: light-dark(#0069cc, #297aa0);
     --color-primary-foreground: #ffffff;

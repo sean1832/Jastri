@@ -3,7 +3,7 @@ import { changeFieldSettings, copyItemShapes, findParent, findValue } from "./ed
 import { JsonError, readJson, writeJson } from "./json";
 import { EMPTY_SCHEMA } from "./schema";
 import type { Schema } from "./schema";
-import { dropFieldSettings, isEmptyShape, pickFieldSettings } from "./shape";
+import { dropFieldSettings, dropLabel, isEmptyShape, pickFieldSettings } from "./shape";
 import type { Shape } from "./shape";
 import { findHomeValues, findOwnHome, readHomeShape, writeHomeShape } from "./shape-home";
 import type { Content, ShapeHome } from "./shape-home";
@@ -116,7 +116,7 @@ export function writeClip({ value, key }: Clip, indentation: string): string {
 /**
  * Document with the settings of a clip given to its pasted value. No value changes.
  * Settings that the place shares with other values stay. A template of another file is left out, its settings are not.
- * The label of a field stays behind when the pasted one has another key.
+ * The label of a field stays behind when the pasted one has another key. An item gets neither label nor description.
  *
  * @param document - Document to edit. It holds the pasted value already.
  * @param valueId - Id of the pasted value.
@@ -129,8 +129,7 @@ export function applyClipSettings(document: JastriDocument, valueId: number, cli
         return document;
     }
     const { rootShape, itemShapes } = dropForeignTemplates(document, clip);
-    const isSameKey = clip.key !== undefined && clip.key === findKey(document.root, valueId);
-    const pasted = giveShape(document, valueId, isSameKey ? rootShape : dropFieldSettings(rootShape));
+    const pasted = giveShape(document, valueId, fitToKey(rootShape, clip.key, findKey(document.root, valueId)));
     if (itemShapes.size === 0) {
         return pasted;
     }
@@ -144,6 +143,14 @@ export function applyClipSettings(document: JastriDocument, valueId: number, cli
         }
     }
     return { ...pasted, schema: { ...pasted.schema, itemShapes: newItemShapes } };
+}
+
+// a key is undefined for an item
+function fitToKey(shape: Shape, oldKey: string | undefined, newKey: string | undefined): Shape {
+    if (newKey === undefined) {
+        return dropFieldSettings(shape);
+    }
+    return newKey === oldKey ? shape : dropLabel(shape);
 }
 
 // undefined for an item and for the root

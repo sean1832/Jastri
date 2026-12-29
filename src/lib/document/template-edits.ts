@@ -48,7 +48,7 @@ export function makeTemplate(document: JastriDocument, valueId: number, name: st
     return hasTemplate || isTemplateItem(home) ? added : writeHomeShape(added, home, linkShape(schema, home, template));
 }
 
-// a field that follows a template keeps its label
+// a field that follows a template keeps its label and description
 function linkShape(schema: Schema, home: ShapeHome, { key }: Template): Shape {
     return { ...pickFieldSettings(readHomeShape(schema, home)), templateKey: key };
 }
@@ -108,7 +108,7 @@ export function detachFromTemplate(document: JastriDocument, valueId: number): J
     if (template === undefined) {
         return document;
     }
-    return writeHomeShape(loose, home, { ...template.shape, ...pickFieldSettings(oldShape) });
+    return writeHomeShape(loose, home, { ...dropFieldSettings(template.shape), ...pickFieldSettings(oldShape) });
 }
 
 /**
@@ -210,7 +210,7 @@ export function deleteTemplate(document: JastriDocument, templateKey: string): J
     if (template === undefined) {
         return document;
     }
-    const ownShape = replaceLinks(template.shape, template, EMPTY_SHAPE); // a copy inside itself has nothing to keep
+    const ownShape = replaceLinks(dropFieldSettings(template.shape), template, EMPTY_SHAPE); // a copy inside itself has nothing to keep
     const newItemShapes = new Map<number, Shape>();
     for (const [id, shape] of itemShapes) {
         const newShape = replaceLinks(shape, template, ownShape);

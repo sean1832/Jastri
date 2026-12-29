@@ -44,7 +44,7 @@
 
     const type = $derived(selected && findType(selected));
     const hasSettings = $derived(
-        selected?.key !== undefined || (type !== undefined && getFieldTypeLook(type).settings !== undefined),
+        selected?.field !== undefined || (type !== undefined && getFieldTypeLook(type).settings !== undefined),
     );
     const typeName = $derived.by(() => {
         if (selected === undefined || type === undefined) {
@@ -105,18 +105,13 @@
         {:else}
             <h2 class="text-accent-foreground text-base font-semibold wrap-anywhere">{selected.name}</h2>
             <p class="text-muted-foreground wrap-anywhere">{typeName}</p>
-            {#if selected.label !== undefined}
-                <p class="text-muted-foreground wrap-anywhere">Key: {selected.key}</p>
+            {#if selected.field?.label !== undefined}
+                <p class="text-muted-foreground wrap-anywhere">Key: {selected.field.key}</p>
             {/if}
             {#key selected.value.id}
                 <div class="mt-4 grid gap-3">
-                    {#if selected.key !== undefined}
-                        <FieldSettingsForm
-                            valueId={selected.value.id}
-                            fieldKey={selected.key}
-                            label={selected.label}
-                            {onEdit}
-                        />
+                    {#if selected.field !== undefined}
+                        <FieldSettingsForm valueId={selected.value.id} field={selected.field} {onEdit} />
                     {/if}
                     <SettingsForm valueId={selected.value.id} {type} shape={selected.shape} {onEdit} />
                     {#if !hasSettings}

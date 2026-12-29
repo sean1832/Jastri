@@ -21,9 +21,9 @@
     import { buildLabel, buildSummary } from "./entry-labels";
     import {
         findCopiesLabel,
-        findEntryLabel,
         findEntryTemplate,
         findEntryTemplateGroup,
+        findFieldSettings,
         findLinkedTemplate,
         findTypeName,
         findTypeProblem,
@@ -196,7 +196,7 @@
     }
 
     function getLabel(entry: Entry, index: number): string {
-        return findEntryLabel(holder, entry) ?? buildLabel(entry, index, itemTemplate?.name);
+        return findFieldSettings(holder, entry).label ?? buildLabel(entry, index, itemTemplate?.name);
     }
 
     function getSummary(entry: Entry, value: GroupValue | ListValue): string {
@@ -683,7 +683,7 @@
         {#if container.kind === "group" && "key" in entry}
             <NameBox
                 field={entry}
-                label={findEntryLabel(holder, entry)}
+                label={findFieldSettings(holder, entry).label}
                 group={container}
                 {onEdit}
                 addVisit={newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
@@ -717,6 +717,7 @@
     {#if isMissing(entry) && isOffered(entry.value)}
         <MissingRow
             name={getLabel(entry, shownRows.toIndex(place))}
+            description={findFieldSettings(holder, entry).description}
             groupId={container.id}
             onAdd={() => void addMissing(entry)}
         />
@@ -725,6 +726,7 @@
             <HeadingRow
                 valueId={entry.value.id}
                 label={getLabel(entry, shownRows.toIndex(place))}
+                description={findFieldSettings(holder, entry).description}
                 summary={getSummary(entry, entry.value)}
                 templateName={findEntryTemplate(holder, entry)?.name}
                 onOpenTemplate={() => openLinkedTemplate(entry)}
@@ -780,6 +782,7 @@
         >
             <ValueRow
                 label={getLabel(entry, shownRows.toIndex(place))}
+                description={findFieldSettings(holder, entry).description}
                 isItem={isList}
                 value={entry.value}
                 isMissing={isMissing(entry)}

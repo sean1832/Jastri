@@ -476,3 +476,14 @@ test("copies the settings of a field without its label", () => {
     const copied = copyShape(limited, id, findValue(shop.root, "stock").id);
     expect(copied.schema.rootShape.fields?.get("stock")).toEqual({ minimum: "1" });
 });
+
+test("keeps the description of a field through another type, and copies it to a duplicate", () => {
+    const shop = readDocument(SHOP);
+    const { id } = findValue(shop.root, "price");
+    const described = changeFieldSettings(shop, id, { label: "Price", description: "With tax" });
+
+    const retyped = retypeValue(described, id, { kind: "text", id: buildId(), text: "free" });
+    expect(retyped.schema.rootShape.fields?.get("price")).toEqual({ label: "Price", description: "With tax" });
+    const copied = copyShape(described, id, findValue(shop.root, "stock").id);
+    expect(copied.schema.rootShape.fields?.get("stock")).toEqual({ description: "With tax" });
+});

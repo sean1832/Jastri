@@ -463,7 +463,8 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - The title bar button and Ctrl+Alt+B open and close the panel, as in VS Code. It starts closed.
 - In a narrow window the panel gives way first, so the form stays usable.
 - A label takes the place of the key on screen, also in messages and dialogs. Only the question after a rename or removal in a template names the key. The data keeps the key. Going into the name box shows the key, which is what a rename changes. The panel shows both.
-- A label belongs to the field, not to its value. It stays when the field gets another type or key, or follows a template. A duplicate does not get it, and neither does a pasted field with another key.
+- A field with a description has a question mark beside its name. Pointing at it, clicking it, or reaching it with Tab shows the text in a tooltip. Text in the row would show again in every copy of a template.
+- A label and a description belong to the field, not to its value. They stay when the field gets another type or key, or follows a template. A duplicate gets only the description, and so does a pasted field with another key.
 - A setting applies as it is typed. One visit to its box is one undo step.
 - A number can be limited to integers. `5.0` is one, as in JSON Schema, and stays as written.
 - A number with both limits can show a slider beside its box. Without both, the slider hides and its setting stays.

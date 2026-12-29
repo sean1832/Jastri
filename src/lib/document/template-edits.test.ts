@@ -431,3 +431,16 @@ test("labels the same field in every copy of a template", () => {
     const labelled = changeFieldSettings(made, name.id, { label: "Dish name" });
     expect(labelled.schema.templates[0].shape.fields?.get("name")).toEqual({ label: "Dish name" });
 });
+
+test("gives a detached field no description of the template", () => {
+    const menu = readDocument('{ "special": { "name": "Pie" } }');
+    const { id } = findValue(menu.root, "special");
+    const linked = makeTemplate(changeFieldSettings(menu, id, { description: "Changes daily" }), id, "Dish");
+    const [template] = linked.schema.templates;
+    const described = { ...template, shape: { ...template.shape, description: "On the menu" } };
+    const file = { ...linked, schema: { ...linked.schema, templates: [described] } };
+
+    const expected = { description: "Changes daily" };
+    expect(detachFromTemplate(file, id).schema.rootShape.fields?.get("special")).toEqual(expected);
+    expect(deleteTemplate(file, "Dish").schema.rootShape.fields?.get("special")).toEqual(expected);
+});

@@ -4,12 +4,15 @@
     import type { Edit } from "../document/edits";
     import type { Shape } from "../document/shape";
     import type { PrimitiveValue } from "../document/value";
+    import DescriptionMark from "./DescriptionMark.svelte";
     import ExtraMark from "./ExtraMark.svelte";
     import type { FieldType } from "./field-types";
     import ValueBox from "./ValueBox.svelte";
 
     interface Props {
         label: string;
+        /** Help text of the field. Undefined for none. */
+        description?: string;
         /** Whether the value is an item. Its label is then a plain number. */
         isItem: boolean;
         value: PrimitiveValue;
@@ -35,6 +38,7 @@
 
     let {
         label,
+        description,
         isItem,
         value,
         isMissing = false,
@@ -50,6 +54,7 @@
     }: Props = $props();
 
     const boxId = $derived(`value-${value.id}`);
+    const hasMark = $derived(isExtra || description !== undefined);
 </script>
 
 <!-- reaches past the text on both sides, so the hover color does not touch it -->
@@ -62,25 +67,39 @@
     {#if nameBox}
         <!-- the box border and padding stay left of the text column. A long name covers the value while in use -->
         <div
-            class="group/name relative -ml-2 flex items-center gap-1.5 focus-within:z-10 focus-within:w-max focus-within:max-w-[100cqw] focus-within:min-w-[calc(100%+8px)]"
+            class="group/name relative -ml-2 flex items-center gap-1.5 has-[input:focus]:z-10 has-[input:focus]:w-max has-[input:focus]:max-w-[100cqw] has-[input:focus]:min-w-[calc(100%+8px)]"
         >
             <label for={boxId} class="sr-only">{label}</label>
-            <div class={["min-w-0 group-focus-within/name:flex-1", !isExtra && "flex-1"]}>{@render nameBox()}</div>
-            {#if isExtra}
-                <div class="flex shrink-0 group-focus-within/name:hidden"><ExtraMark /></div>
+            <div class={["min-w-0 group-has-[input:focus]/name:flex-1", !hasMark && "flex-1"]}>
+                {@render nameBox()}
+            </div>
+            {#if hasMark}
+                <div class="flex shrink-0 items-center gap-1.5 group-has-[input:focus]/name:hidden">
+                    {#if description !== undefined}
+                        <DescriptionMark {label} text={description} />
+                    {/if}
+                    {#if isExtra}
+                        <ExtraMark />
+                    {/if}
+                </div>
             {/if}
         </div>
     {:else}
-        <label
-            for={boxId}
-            class={[
-                "flex min-h-7 items-center gap-1.5 self-start wrap-anywhere",
-                isItem || isMissing ? "text-muted-foreground" : "text-accent-foreground",
-                !isItem && "font-semibold",
-            ]}
-        >
-            {label}
-        </label>
+        <div class="flex min-h-7 items-center gap-1.5 self-start">
+            <label
+                for={boxId}
+                class={[
+                    "wrap-anywhere",
+                    isItem || isMissing ? "text-muted-foreground" : "text-accent-foreground",
+                    !isItem && "font-semibold",
+                ]}
+            >
+                {label}
+            </label>
+            {#if description !== undefined}
+                <DescriptionMark {label} text={description} />
+            {/if}
+        </div>
     {/if}
     <ValueBox
         id={boxId}

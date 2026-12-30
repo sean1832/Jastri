@@ -630,8 +630,13 @@ function isHomeUsed(document: JastriDocument, home: ShapeHome): boolean {
     return base !== undefined && findHomeValues(document, { ...home, base }).length > 0;
 }
 
-// the settings of items that are gone. Undo brings them back, since the history keeps the old schema
-function dropUnusedItemShapes(document: JastriDocument): JastriDocument {
+/**
+ * Document without the settings of items that are gone. Undo brings them back, since the history keeps the old schema.
+ *
+ * @param document - Document after items were removed.
+ * @returns New document, or the same document when every item with settings is there.
+ */
+export function dropUnusedItemShapes(document: JastriDocument): JastriDocument {
     const { itemShapes } = document.schema;
     if (itemShapes.size === 0) {
         return document;

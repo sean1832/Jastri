@@ -557,12 +557,14 @@ Planned, not built yet. The form and the JSON view edit the same document. Neith
 `readJson` gives every value a new id. Open rows, the selection, and the settings of items hang on ids, so the new values are matched to the old ones:
 
 1. A value that did not change is the old value itself. The form does not draw it again.
-2. Fields are matched by key. When one key of a group is gone and a new one has its position, the field was renamed, and its settings go with it.
-3. Items are matched from both ends of the list while they are equal. The rest are matched by position.
+2. Fields are matched by key. When keys of a group are gone and as many new ones are below the same field, the fields were renamed, and their settings go with them.
+3. Items are matched from both ends of the list while they are equal. Of the rest, equal ones are matched wherever they moved, and then the others in order.
 4. A matched value of the same kind keeps its id. One of another kind is new.
 
 - The settings of a field that is gone from the text stay, so a cut and paste in the text does not lose them.
-- The matching is a plain function in `document/`.
+- A key is typed letter by letter, so the settings are taken from the document before the first letter, as in the name box.
+- `document/edited-text.ts` does the matching. The document it returns writes exactly the typed text.
+- For a file of 6 MB this takes about 170 ms, of which reading the text takes 115 ms.
 
 ### Draft
 

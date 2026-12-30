@@ -533,7 +533,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - A list puts its template or item type first in its Add menu, and the other types and templates under "Other type". A mixed list puts the type of its last item first.
 - The heading of a list names its template. Every object or list that follows one shows its name in a tag. The tooltip of its type icon names its item type.
 - A list always shows its items as rows below each other, whatever they hold. A table for some lists would show the same kind of data in two ways.
-- A long list scrolls in its own area, with its Add button below.
+- The whole form scrolls as one page, however long a list is.
 - Only the first part of a very long list is drawn, until the user asks for more. Going to a hidden row, or moving a row to a hidden place, draws about 100 rows around it, with a "Show more" button in each gap.
 - Going to a problem opens the objects and lists around it. Its box gets the focus, or else its row. A missing field without a row leads to its object.
 - A closed object or list with a problem inside has a red dot at the end of its row. An open one has none, as the rows inside show where the problem is.

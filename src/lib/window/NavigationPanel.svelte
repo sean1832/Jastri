@@ -144,36 +144,38 @@
 <aside
     id="navigation"
     aria-label="Outline and templates"
-    class="bg-sidebar text-sidebar-foreground border-sidebar-border relative min-w-40 border-r"
+    class="relative min-w-40"
     style:width={`${draggedWidth ?? width}px`}
     bind:offsetWidth={shownWidth}
     onkeydown={runKey}
 >
-    <div
-        bind:this={panel}
-        class={["flex h-full flex-col transition-opacity", hasDraft && "opacity-50 delay-800"]}
-        inert={hasDraft}
-    >
+    <div class="bg-background rounded-panel h-full overflow-hidden border">
         <div
-            class={[
-                "grid min-h-8 shrink-0 basis-8 grid-rows-[auto_1fr] transition-[flex-grow]",
-                MOTION,
-                isOutlineOpen ? "grow" : "grow-0",
-            ]}
+            bind:this={panel}
+            class={["flex h-full flex-col transition-opacity", hasDraft && "opacity-50 delay-800"]}
+            inert={hasDraft}
         >
-            {@render partContent("outline", "Outline", isOutlineOpen, outline)}
-        </div>
-        <!-- takes the room of a closed outline. -->
-        <div
-            class={[
-                "border-sidebar-border grid min-h-0 content-start border-t transition-[flex-grow,max-height,grid-template-rows]",
-                MOTION,
-                isTemplateListOpen ? "grid-rows-[auto_1fr]" : "grid-rows-[auto_0fr]",
-                isTemplateListOpen && !isOutlineOpen ? "grow" : "grow-0",
-                isOutlineOpen ? "max-h-2/5" : "max-h-full",
-            ]}
-        >
-            {@render partContent("templates", "Templates", isTemplateListOpen, templateList)}
+            <div
+                class={[
+                    "grid min-h-8 shrink-0 basis-8 grid-rows-[auto_1fr] transition-[flex-grow]",
+                    MOTION,
+                    isOutlineOpen ? "grow" : "grow-0",
+                ]}
+            >
+                {@render partContent("outline", "Outline", isOutlineOpen, outline)}
+            </div>
+            <!-- takes the room of a closed outline. -->
+            <div
+                class={[
+                    "grid min-h-0 content-start border-t transition-[flex-grow,max-height,grid-template-rows]",
+                    MOTION,
+                    isTemplateListOpen ? "grid-rows-[auto_1fr]" : "grid-rows-[auto_0fr]",
+                    isTemplateListOpen && !isOutlineOpen ? "grow" : "grow-0",
+                    isOutlineOpen ? "max-h-2/5" : "max-h-full",
+                ]}
+            >
+                {@render partContent("templates", "Templates", isTemplateListOpen, templateList)}
+            </div>
         </div>
     </div>
     <ResizeHandle

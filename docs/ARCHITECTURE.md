@@ -172,7 +172,7 @@ Jastri draws its own title bar, as VS Code does.
 
 - Windows and Linux: `decorations` is off in `tauri.conf.json`, and `TitleBar` draws the window buttons.
 - macOS: `tauri.macos.conf.json` keeps the system buttons and lays them over the bar. Tauri replaces the whole `windows` list with the one in that file, so a change to the window size goes in both files.
-- The window is created hidden. `window_start.rs` gives it the theme the user picked and the page colour of that theme, then shows it, as an empty web view is white. The two colours in `window_theme.rs` match `background` in `app.css`.
+- The window is created hidden. `window_start.rs` gives it the theme the user picked and the frame colour of that theme, then shows it, as an empty web view is white. The two colours in `window_theme.rs` match `frame` in `app.css`.
 - `data-tauri-drag-region` marks what moves the window. It does not reach child elements.
 - The close button takes the same way as Alt+F4, so unsaved files are asked about.
 - A dialog overlay starts below the bar. The window can be moved, minimised, and closed while a question is open.
@@ -768,7 +768,10 @@ Text that is not JSON yet is a draft. `document/draft.ts` keeps it as the last d
 - A tooltip stays away when its element shows the same text in full.
 - Bits UI supplies the behaviour of menus, dialogs, tooltips, drop-down lists, and the calendar: keyboard, focus, and position.
 - Tailwind supplies the style. `src/app.css` holds the theme: colours, sizes, and fonts.
-- Theme colours are named by role, with the names shadcn uses: `background`, `foreground`, `muted`, `border`, `primary`, `destructive`, `sidebar`.
+- Theme colours are named by role, with the names shadcn uses: `background`, `foreground`, `muted`, `border`, `primary`, `destructive`. `frame` is our own.
+- The outline, the form, the JSON, the problems, and the side panel are rounded panels with a gap between them. The start screen is one panel. All have the page colour, and the frame around them has its own.
+- The title bar and the tab bar lie on the frame, without lines. The tab bar runs over the whole width, as the outline and the side panel belong to the file on screen too.
+- The gap, the frame colour, and the corners are set once, in `app.css`. The handle that resizes a panel lies in the gap. A panel cuts off what runs over its corners, so the handle and the search bar sit outside the cut-off part.
 - Theme colours are CSS variables. A theme or one area can set them again.
 - The full Tailwind palette stays available, such as `bg-blue-500`.
 - A control has a default look and takes a `class` that overrides it.

@@ -122,7 +122,7 @@
     id="problems"
     aria-label="Problems"
     tabindex="-1"
-    class="bg-sidebar text-sidebar-foreground border-sidebar-border flex h-48 max-h-1/2 shrink-0 flex-col border-t outline-none"
+    class="bg-background rounded-panel flex h-48 max-h-1/2 shrink-0 flex-col overflow-hidden border outline-none"
     onkeydown={runKey}
     oncopy={runCopy}
 >

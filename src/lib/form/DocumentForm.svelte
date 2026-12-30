@@ -574,12 +574,15 @@
 </script>
 
 {#snippet rows()}
-    <div class={["relative flex flex-1 flex-col", json === undefined ? "min-w-105" : "min-w-60"]}>
+    <div class={["relative flex flex-1 flex-col", json === undefined ? "min-w-105" : "min-w-58.5"]}>
         <!-- a row that is scrolled to stays clear of the pinned heading, and of the header of a template -->
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
         <main
             bind:this={page}
-            class={["min-h-0 flex-1 overflow-auto", template === undefined ? "scroll-pt-10" : "scroll-pt-22"]}
+            class={[
+                "bg-background rounded-panel min-h-0 flex-1 overflow-auto border",
+                template === undefined ? "scroll-pt-10" : "scroll-pt-22",
+            ]}
             onscroll={(event) => onScroll(event.currentTarget.scrollTop)}
             onclick={showDraftMessage}
         >
@@ -655,10 +658,10 @@
     </div>
 {/snippet}
 
-<div class="flex min-h-0 flex-1">
+<div class="gap-frame flex min-h-0 flex-1">
     <!-- the side panel gives way in a narrow window -->
-    <div class="flex min-w-105 flex-1 flex-col">
-        <div class="flex min-h-0 flex-1">
+    <div class="gap-frame flex min-w-105 flex-1 flex-col">
+        <div class="gap-frame flex min-h-0 flex-1">
             {#if isFormShown}
                 {@render rows()}
             {/if}

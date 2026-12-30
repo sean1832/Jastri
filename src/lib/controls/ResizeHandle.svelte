@@ -81,8 +81,8 @@
     aria-valuemax={maxWidth}
     tabindex="0"
     class={[
-        "group absolute inset-y-0 z-10 w-2.25 cursor-col-resize touch-none outline-none",
-        edge === "right" ? "-right-0.75" : "-left-0.75",
+        "group absolute inset-y-0 z-10 w-2 cursor-col-resize touch-none outline-none",
+        edge === "right" ? "-right-1.75" : "-left-1.75", // middle of the gap between two panels
     ]}
     data-dragged={drag !== null}
     onpointerdown={startDrag}
@@ -94,9 +94,6 @@
 >
     <!-- waits a little, so it does not flash when the pointer only passes -->
     <div
-        class={[
-            "bg-ring h-full w-0.75 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-hover:delay-300 group-focus-visible:opacity-100 group-data-[dragged=true]:opacity-100 group-data-[dragged=true]:delay-0",
-            edge === "right" ? "mr-0.25 ml-auto" : "ml-0.25",
-        ]}
+        class="bg-ring mx-auto h-full w-0.5 rounded-full opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-hover:delay-300 group-focus-visible:opacity-100 group-data-[dragged=true]:opacity-100 group-data-[dragged=true]:delay-0"
     ></div>
 </div>

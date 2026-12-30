@@ -95,7 +95,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <aside
     aria-label="Side panel"
-    class="bg-sidebar text-sidebar-foreground border-sidebar-border relative min-w-55 border-l"
+    class="relative min-w-55"
     style:width={`${draggedWidth ?? width}px`}
     bind:offsetWidth={shownWidth}
     onkeydown={runKey}
@@ -108,7 +108,7 @@
         onDrag={(newWidth) => (draggedWidth = newWidth)}
         onResize={resize}
     />
-    <div class="h-full overflow-auto px-4 py-3.5" inert={isDisabled}>
+    <div class="bg-background rounded-panel h-full overflow-auto border px-4 py-3.5" inert={isDisabled}>
         {#if shownId === null}
             <p class="text-muted-foreground">Select a field to see its settings.</p>
         {:else if selected === undefined || type === undefined}

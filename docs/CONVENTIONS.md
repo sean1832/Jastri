@@ -99,7 +99,7 @@ One verb has one meaning:
 ## Style
 
 - Tailwind classes in the markup.
-- Start with a theme colour, such as `bg-sidebar`. It follows light and dark by itself.
+- Start with a theme colour, such as `bg-muted`. It follows light and dark by itself.
 - A palette colour, such as `bg-blue-500`, is for a deliberate exception. Give it a `dark:` pair when it needs one.
 - Text uses one of the four sizes below. No sizes in brackets, such as `text-[15px]`.
 - Emphasis is `font-semibold`. `font-medium` looks like normal text in Segoe UI, the Windows font.
@@ -108,6 +108,7 @@ One verb has one meaning:
 - An icon comes from Lucide. One that Lucide lacks comes from [Codicons](https://github.com/microsoft/vscode-codicons), the icons of VS Code, as a component in `icons/`. It keeps the drawing and names the source and the license. It is named and used like those of Lucide: `import ReplaceIcon from "../icons/replace.svelte"`. No other component holds the drawing of an icon.
 - A tooltip is `data-tooltip` on the element, never `title`. `HoverTooltip` shows it. A shortcut goes in `data-tooltip-keys`, not in the text. It opens above the element, or to its left with `data-tooltip-side="left"`, as for a choice in a list. The tooltip is not a name for screen readers, so an icon needs an `aria-label` too.
 - Scroll bars get their look once, in `controls/scroll-bar.css`. Never set `scrollbar-color` or `scrollbar-width: thin`, as either brings back the scroll bar of the system. `scrollbar-width: none` is fine.
+- A panel is `bg-background rounded-panel border`, `gap-frame` apart from the next one. A box inside a panel uses `rounded-md` or `rounded-sm`.
 - Repeated markup becomes a component. `@apply` is not used.
 - A `<style>` block is for what Tailwind says badly.
 - Every control works with the keyboard and has a name for screen readers.

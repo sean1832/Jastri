@@ -25,25 +25,27 @@
 <!-- see-through, as it covers the tabs it may land between -->
 <div
     bind:this={element}
-    class="bg-background text-accent-foreground border-sidebar-border pointer-events-none fixed top-0 left-0 z-40 flex items-center gap-1.5 border pr-2 pl-3.5 opacity-80 shadow-md"
+    class="text-accent-foreground pointer-events-none fixed top-0 left-0 z-40 flex px-0.5 py-1 opacity-80"
     style:width={`${width}px`}
     style:height={`${height}px`}
     style:transform={`translate(${left}px, ${top}px)`}
     aria-hidden="true"
     data-tab-ghost
 >
-    <span class="truncate">{file.name}</span>
-    {#if folderHint !== ""}
-        <span class="text-muted-foreground min-w-8 truncate text-xs">{folderHint}</span>
-    {/if}
-    {#if file.isLocked}
-        <LockIcon class="size-3 shrink-0" />
-    {/if}
-    <span class="ml-auto grid size-4 shrink-0 place-items-center">
-        {#if file.isUnsaved}
-            <span class="size-2 rounded-full bg-current"></span>
-        {:else}
-            <XIcon class="size-4" />
+    <div class="bg-background flex min-w-0 flex-1 items-center gap-1.5 rounded-md border pr-1.5 pl-2.5 shadow-md">
+        <span class="truncate">{file.name}</span>
+        {#if folderHint !== ""}
+            <span class="text-muted-foreground min-w-8 truncate text-xs">{folderHint}</span>
         {/if}
-    </span>
+        {#if file.isLocked}
+            <LockIcon class="size-3 shrink-0" />
+        {/if}
+        <span class="ml-auto grid size-4 shrink-0 place-items-center">
+            {#if file.isUnsaved}
+                <span class="size-2 rounded-full bg-current"></span>
+            {:else}
+                <XIcon class="size-4" />
+            {/if}
+        </span>
+    </div>
 </div>

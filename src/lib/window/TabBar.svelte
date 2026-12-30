@@ -137,7 +137,7 @@
     <div class="bg-border h-4 w-px"></div>
 {/snippet}
 
-<div class="bg-sidebar border-sidebar-border flex h-10 shrink-0 border-b">
+<div class="flex h-9 shrink-0 px-1">
     <TabList {files} {shownFile} {onShow} {onClose} {onReorder} />
     <!-- buttons for the file on screen, as the editor actions of VS Code. A press leaves the focus in the form -->
     {#if shownFile !== null}

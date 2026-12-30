@@ -1,10 +1,10 @@
 import { expect, test } from "vitest";
 import { readJson } from "./json";
-import { findNextResult, findSearchResults, isValueFound, splitText } from "./search";
-import type { SearchDirection, SearchQuery } from "./search";
+import { findNextResult, findSearchResults, isValueFound, splitKey } from "./search";
+import type { SearchDirection, SearchQuery, SearchScope } from "./search";
 import type { Entry, JsonValue } from "./value";
 
-const ANY_MATCH = { isCaseSensitive: false, isWholeWord: false };
+const ANY_MATCH = { isCaseSensitive: false, isWholeWord: false, scope: "all" } as const;
 
 // path of each result, such as "menu > 0 > name"
 function findPaths(json: string, text: string, options: Partial<SearchQuery> = {}): string[] {
@@ -38,6 +38,13 @@ test("ignores case unless asked not to", () => {
     const json = '{ "Port": 1, "port": 2 }';
     expect(findPaths(json, "PORT")).toEqual(["Port", "port"]);
     expect(findPaths(json, "Port", { isCaseSensitive: true })).toEqual(["Port"]);
+});
+
+test("finds only keys or only values when asked to", () => {
+    const json = '{ "port": 80, "note": "port", "list": ["port"], "ports": { "a": 1 } }';
+    expect(findPaths(json, "port", { scope: "keys" })).toEqual(["port", "ports"]);
+    expect(findPaths(json, "port", { scope: "values" })).toEqual(["note", "list > 0"]);
+    expect(findPaths('"port"', "port", { scope: "keys" })).toEqual([]);
 });
 
 test("finds only whole words when asked to", () => {
@@ -107,7 +114,7 @@ test("goes nowhere without results", () => {
 
 // marked parts in brackets
 function markText(text: string, searched: string, options: Partial<SearchQuery> = {}): string {
-    const parts = splitText(text, { ...ANY_MATCH, text: searched, ...options });
+    const parts = splitKey(text, { ...ANY_MATCH, text: searched, ...options });
     return parts.map((part) => (part.isMarked ? `[${part.text}]` : part.text)).join("");
 }
 
@@ -132,8 +139,13 @@ test("marks the whole text when its lowercase is longer", () => {
     expect(markText("\u0130zmir port", "port")).toBe("[\u0130zmir port]");
 });
 
+test("marks no key when only values are searched", () => {
+    expect(markText("port", "port", { scope: "keys" })).toBe("[port]");
+    expect(markText("port", "port", { scope: "values" })).toBe("port");
+});
+
 test("marks nothing without a search", () => {
-    expect(splitText("port", null)).toEqual([{ text: "port", isMarked: false }]);
+    expect(splitKey("port", null)).toEqual([{ text: "port", isMarked: false }]);
     expect(markText("port", "")).toBe("port");
 });
 
@@ -142,9 +154,13 @@ test("tells a value that has the text from one whose key has it", () => {
     if (root.kind !== "group") {
         throw new Error("The root must be a group.");
     }
-    const query = { ...ANY_MATCH, text: "port" };
-    const found = root.fields.filter(({ value }) => {
-        return value.kind !== "group" && value.kind !== "list" && isValueFound(value, query);
-    });
-    expect(found.map(({ key }) => key)).toEqual(["name"]);
+    const findKeys = (scope: SearchScope): string[] => {
+        const query = { ...ANY_MATCH, text: "port", scope };
+        const found = root.fields.filter(({ value }) => {
+            return value.kind !== "group" && value.kind !== "list" && isValueFound(value, query);
+        });
+        return found.map(({ key }) => key);
+    };
+    expect(findKeys("all")).toEqual(["name"]);
+    expect(findKeys("keys")).toEqual([]);
 });

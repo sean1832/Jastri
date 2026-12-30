@@ -5,7 +5,7 @@
     import DescriptionMark from "./DescriptionMark.svelte";
     import ExtraMark from "./ExtraMark.svelte";
     import { REPEATED_NAME_MESSAGE } from "./field-name";
-    import MarkedText from "./MarkedText.svelte";
+    import MarkedKey from "./MarkedKey.svelte";
     import TemplateTag from "./TemplateTag.svelte";
 
     interface Props {
@@ -107,7 +107,7 @@
             <div class="pointer-events-auto -ml-2 min-w-60">{@render nameBox()}</div>
         {:else if isItem || isLocked}
             <span class={["text-accent-foreground truncate font-semibold", isRepeated && "text-destructive underline"]}>
-                <MarkedText text={label} searchQuery={isItem ? null : searchQuery} />
+                <MarkedKey text={label} searchQuery={isItem ? null : searchQuery} />
             </span>
         {:else}
             <!-- same size and place as the name box -->
@@ -122,7 +122,7 @@
                 tabindex={-1}
                 onclick={onRename}
             >
-                <MarkedText text={label} {searchQuery} />
+                <MarkedKey text={label} {searchQuery} />
             </button>
         {/if}
         {#if nameBox === undefined}

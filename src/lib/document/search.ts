@@ -1,6 +1,9 @@
 import { isPrimitive } from "./value";
 import type { Entry, JsonValue, PrimitiveValue } from "./value";
 
+/** Parts of a row to search. */
+export type SearchScope = "all" | "keys" | "values";
+
 /** What the user searches for. */
 export interface SearchQuery {
     /** Text to look for, spaces included. Empty finds nothing. */
@@ -9,9 +12,11 @@ export interface SearchQuery {
     readonly isCaseSensitive: boolean;
     /** Whether `port` is left out of `ports`. */
     readonly isWholeWord: boolean;
+    /** Items have no key, so `keys` never finds one. */
+    readonly scope: SearchScope;
 }
 
-/** A field or item whose key or primitive value contains the searched text. */
+/** A field or item whose key or primitive value contains the searched text, in the parts that were searched. */
 export interface SearchResult {
     /** Id of the value. */
     readonly valueId: number;
@@ -19,7 +24,7 @@ export interface SearchResult {
     readonly containerIds: readonly number[];
 }
 
-/** Part of a text that holds the searched text, or that lies beside it. */
+/** Part of a key that holds the searched text, or that lies beside it. */
 export interface TextPart {
     readonly text: string;
     readonly isMarked: boolean;
@@ -27,6 +32,12 @@ export interface TextPart {
 
 /** Way from one search result to another. */
 export type SearchDirection = "next" | "previous";
+
+// tests of one search, built once for all rows
+interface RowTests {
+    readonly hasInKey: (key: string) => boolean;
+    readonly hasInValue: (value: PrimitiveValue) => boolean;
+}
 
 /**
  * Every field and item that contains a text.
@@ -39,13 +50,13 @@ export function findSearchResults(root: JsonValue, query: SearchQuery): SearchRe
     if (query.text === "") {
         return []; // every text contains an empty one
     }
-    const contains = buildTextTest(query);
+    const tests = buildRowTests(query);
     const results: SearchResult[] = [];
     // a file might hold a single value, which is in no group or list
-    if (isPrimitive(root) && contains(writePrimitive(root))) {
+    if (isPrimitive(root) && tests.hasInValue(root)) {
         results.push({ valueId: root.id, containerIds: [] });
     }
-    addResults(root, contains, [], results);
+    addResults(root, tests, [], results);
     return results;
 }
 
@@ -74,46 +85,46 @@ export function findNextResult(
 }
 
 /**
- * Whether a primitive value contains the searched text.
+ * Whether a primitive value contains the searched text. Never when only keys are searched.
  *
  * @param value - Value to look at.
  * @param query - Text to look for. Null finds nothing.
  * @returns True for a value that is a search result by itself, not by its key.
  */
 export function isValueFound(value: PrimitiveValue, query: SearchQuery | null): boolean {
-    return query !== null && query.text !== "" && buildTextTest(query)(writePrimitive(value));
+    return query !== null && query.text !== "" && buildRowTests(query).hasInValue(value);
 }
 
 /**
- * Text cut around every place that has the searched text.
+ * Key cut around every place that has the searched text.
  *
- * @param text - Text to cut, such as a key.
- * @param query - Text to look for. Null marks nothing.
- * @returns Parts in order. Together they are the text.
+ * @param key - Key to cut.
+ * @param query - Text to look for. Null marks nothing, and neither does a search of values only.
+ * @returns Parts in order. Together they are the key.
  */
-export function splitText(text: string, query: SearchQuery | null): TextPart[] {
-    if (query === null || query.text === "") {
-        return [{ text, isMarked: false }];
+export function splitKey(key: string, query: SearchQuery | null): TextPart[] {
+    if (query === null || query.text === "" || query.scope === "values") {
+        return [{ text: key, isMarked: false }];
     }
     const searched = query.isCaseSensitive ? query.text : query.text.toLowerCase();
-    const haystack = query.isCaseSensitive ? text : text.toLowerCase();
+    const haystack = query.isCaseSensitive ? key : key.toLowerCase();
     const parts: TextPart[] = [];
     let end = 0; // of the last part
     let start = findPlace(haystack, searched, query.isWholeWord, 0);
-    if (haystack.length !== text.length) {
+    if (haystack.length !== key.length) {
         // some letters get longer in lowercase, such as a capital I with a dot, so the places do not fit
-        return [{ text, isMarked: start !== -1 }];
+        return [{ text: key, isMarked: start !== -1 }];
     }
     while (start !== -1) {
         if (start > end) {
-            parts.push({ text: text.slice(end, start), isMarked: false });
+            parts.push({ text: key.slice(end, start), isMarked: false });
         }
         end = start + searched.length;
-        parts.push({ text: text.slice(start, end), isMarked: true });
+        parts.push({ text: key.slice(start, end), isMarked: true });
         start = findPlace(haystack, searched, query.isWholeWord, end);
     }
-    if (end < text.length) {
-        parts.push({ text: text.slice(end), isMarked: false });
+    if (end < key.length) {
+        parts.push({ text: key.slice(end), isMarked: false });
     }
     return parts;
 }
@@ -137,12 +148,7 @@ function countResultsBefore(root: JsonValue, results: readonly SearchResult[], i
     return isIn(root) ? count : 0;
 }
 
-function addResults(
-    container: JsonValue,
-    contains: (text: string) => boolean,
-    outerIds: readonly number[],
-    results: SearchResult[],
-): void {
+function addResults(container: JsonValue, tests: RowTests, outerIds: readonly number[], results: SearchResult[]): void {
     if (isPrimitive(container)) {
         return;
     }
@@ -150,13 +156,21 @@ function addResults(
     const entries: readonly Entry[] = container.kind === "group" ? container.fields : container.items;
     for (const entry of entries) {
         const { value } = entry;
-        const isInKey = "key" in entry && contains(entry.key); // items have no key
-        const isInValue = isPrimitive(value) && contains(writePrimitive(value));
+        const isInKey = "key" in entry && tests.hasInKey(entry.key); // items have no key
+        const isInValue = isPrimitive(value) && tests.hasInValue(value);
         if (isInKey || isInValue) {
             results.push({ valueId: value.id, containerIds });
         }
-        addResults(value, contains, containerIds, results); // after the push, which keeps file order
+        addResults(value, tests, containerIds, results); // after the push, which keeps file order
     }
+}
+
+function buildRowTests(query: SearchQuery): RowTests {
+    const contains = buildTextTest(query);
+    return {
+        hasInKey: (key) => query.scope !== "values" && contains(key),
+        hasInValue: (value) => query.scope !== "keys" && contains(writePrimitive(value)),
+    };
 }
 
 function buildTextTest({ text, isCaseSensitive, isWholeWord }: SearchQuery): (text: string) => boolean {

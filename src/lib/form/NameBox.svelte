@@ -4,11 +4,11 @@
     import ValidationMessage from "../controls/ValidationMessage.svelte";
     import { renameField } from "../document/edits";
     import type { Edit } from "../document/edits";
-    import { splitText } from "../document/search";
+    import { splitKey } from "../document/search";
     import type { SearchQuery } from "../document/search";
     import type { Field, GroupValue } from "../document/value";
     import { findNameProblem, REPEATED_NAME_MESSAGE } from "./field-name";
-    import MarkedText from "./MarkedText.svelte";
+    import MarkedKey from "./MarkedKey.svelte";
     import { buildVisit } from "./visit";
 
     interface Props {
@@ -50,7 +50,7 @@
     const typedProblem = $derived(currentDraft?.problem ?? null); // not in the document
     const problem = $derived(typedProblem ?? (isRepeated ? REPEATED_NAME_MESSAGE : null));
     const boxId = $derived(`name-${field.value.id}`);
-    const isMarked = $derived(splitText(shownName, searchQuery).some((part) => part.isMarked));
+    const isMarked = $derived(splitKey(shownName, searchQuery).some((part) => part.isMarked));
 
     onDestroy(() => onLeave?.()); // an undo can remove the field while its name is open
 
@@ -140,7 +140,7 @@
     >
         <!-- centered with this line height, as the web view does in a box. Any other moves the text by a pixel -->
         <span class="min-w-0 overflow-hidden leading-[normal] text-ellipsis">
-            <MarkedText text={shownName} {searchQuery} />
+            <MarkedKey text={shownName} {searchQuery} />
         </span>
     </span>
     <Input

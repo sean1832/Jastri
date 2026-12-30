@@ -9,7 +9,7 @@
     import DescriptionMark from "./DescriptionMark.svelte";
     import ExtraMark from "./ExtraMark.svelte";
     import type { FieldType } from "./field-types";
-    import MarkedText from "./MarkedText.svelte";
+    import MarkedKey from "./MarkedKey.svelte";
     import ValueBox from "./ValueBox.svelte";
 
     interface Props {
@@ -107,7 +107,7 @@
                     isRepeated && "text-destructive underline",
                 ]}
             >
-                <MarkedText text={label} searchQuery={isItem ? null : searchQuery} />
+                <MarkedKey text={label} searchQuery={isItem ? null : searchQuery} />
             </label>
             {#if description !== undefined}
                 <DescriptionMark {label} text={description} />

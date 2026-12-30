@@ -6,10 +6,18 @@
     import XIcon from "@lucide/svelte/icons/x";
     import Button from "../controls/Button.svelte";
     import Input from "../controls/Input.svelte";
+    import Select from "../controls/Select.svelte";
     import { IS_MAC } from "../controls/shortcut-key";
-    import type { SearchDirection, SearchQuery } from "../document/search";
+    import type { SearchDirection, SearchQuery, SearchScope } from "../document/search";
 
     const TOGGLE_KEYS = IS_MAC ? "Cmd+Alt" : "Alt"; // held for the letters of the toggles, as in VS Code
+
+    // `text` is the short form on the button
+    const SCOPES: readonly { value: SearchScope; label: string; text: string }[] = [
+        { value: "all", label: "Keys and values", text: "All" },
+        { value: "keys", label: "Keys", text: "Keys" },
+        { value: "values", label: "Values", text: "Values" },
+    ];
 
     interface Props {
         query: SearchQuery;
@@ -24,6 +32,8 @@
 
     let { query, resultCount, resultNumber, onSearch, onMove, onClose }: Props = $props();
 
+    const scopeText = $derived(SCOPES.find(({ value }) => value === query.scope)?.text ?? "");
+
     const summary = $derived.by(() => {
         if (query.text === "") {
             return "";
@@ -37,16 +47,32 @@
         return resultCount === 1 ? "1 result" : `${resultCount} results`;
     });
 
+    // Enter then goes to a result, instead of pressing the same button again
+    function changeOptions(options: Partial<SearchQuery>): void {
+        onSearch({ ...query, ...options });
+        document.getElementById("search-text")?.focus();
+    }
+
     function toggleCase(): void {
-        onSearch({ ...query, isCaseSensitive: !query.isCaseSensitive });
+        changeOptions({ isCaseSensitive: !query.isCaseSensitive });
     }
 
     function toggleWholeWord(): void {
-        onSearch({ ...query, isWholeWord: !query.isWholeWord });
+        changeOptions({ isWholeWord: !query.isWholeWord });
+    }
+
+    function pickScope(value: string): void {
+        const picked = SCOPES.find((scope) => scope.value === value);
+        if (picked !== undefined) {
+            changeOptions({ scope: picked.value });
+        }
     }
 
     function runKey(event: KeyboardEvent): void {
-        if (event.isComposing) {
+        // Escape in the open drop-down list closes that list only
+        const isInList =
+            event.target instanceof Element && event.target.closest("[aria-expanded=true], [role=listbox]");
+        if (event.isComposing || isInList) {
             return;
         }
         if (event.key === "Escape") {
@@ -87,7 +113,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
     role="search"
-    class="bg-popover text-popover-foreground flex w-96 max-w-full items-center gap-0.5 rounded-lg border p-1 shadow-lg"
+    class="bg-popover text-popover-foreground flex w-112 max-w-full items-center gap-0.5 rounded-lg border p-1 shadow-lg"
     onkeydown={runKey}
 >
     <Input
@@ -102,6 +128,15 @@
         onkeydown={runTextKey}
     >
         {#snippet controls()}
+            <!-- before the toggles, which then stay in place when its text gets longer -->
+            <Select
+                label="Search in"
+                text={scopeText}
+                value={query.scope}
+                groups={[SCOPES]}
+                class="text-muted-foreground h-5.5 shrink-0"
+                onSelect={pickScope}
+            />
             <Button
                 variant="ghost"
                 class="aria-pressed:bg-accent aria-pressed:text-accent-foreground h-5.5 px-1"

@@ -501,6 +501,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 
 - Ctrl+F opens a bar at the top right of the form, as in VS Code. It shows the number of results, such as "3 of 12", and has buttons for the next one, the previous one, match case (Alt+C), and match whole word (Alt+W).
 - It searches the keys and the primitive values, as the file holds them. Closed groups and lists count too, and so do rows that are not drawn.
+- A drop-down list in the bar limits the search to keys or to values. The highlight follows it. Items have no key, so a search of keys never finds one.
 - A word is a run of letters, digits and underscores, as in VS Code. So a search for the whole word `port` finds "Port 80", but not `ports` or `support_port`.
 - A row is one result, even when its key and its value both contain the text.
 - Typing only counts the results. Going to each one while the user types would leave many groups open.

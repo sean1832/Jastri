@@ -50,6 +50,8 @@
         "newerTab",
         "leftTab",
         "rightTab",
+        "moveTabLeft",
+        "moveTabRight",
     ];
 
     const tabs = new Tabs();
@@ -482,9 +484,26 @@
                 openErrorMessage = "";
                 tabs.move(command);
                 break;
+            case "moveTabLeft":
+                void moveShownTab(-1);
+                break;
+            case "moveTabRight":
+                void moveShownTab(1);
+                break;
             default:
                 command satisfies never;
         }
+    }
+
+    async function moveShownTab(step: 1 | -1): Promise<void> {
+        const focused = document.activeElement;
+        tabs.reorderShown(step);
+        await tick();
+        if (focused instanceof HTMLElement && focused !== document.activeElement) {
+            focused.focus({ preventScroll: true }); // a tab loses the focus when its place on the page changes
+        }
+        const tab = document.querySelector("[data-tab][data-shown=true]");
+        tab?.scrollIntoView({ block: "nearest", inline: "nearest" }); // the bar may hold more tabs than fit
     }
 
     // Ctrl+Tab goes on to older tabs until Ctrl is released

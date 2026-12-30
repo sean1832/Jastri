@@ -152,7 +152,7 @@
 >
     <Button
         variant="ghost"
-        class="h-full px-0.5"
+        class="h-full px-0.5 aria-expanded:row-span-2"
         aria-label="Toggle replace"
         aria-expanded={replaceText !== null}
         data-tooltip="Toggle replace"
@@ -252,8 +252,7 @@
         </Button>
     </div>
     {#if replaceText !== null}
-        <!-- under the search box and its buttons, the first column holds the arrow -->
-        <span></span>
+        <!-- under the search box and its buttons, beside the arrow that spans both rows -->
         <ReplaceRow
             bind:this={replaceRow}
             text={replaceText}

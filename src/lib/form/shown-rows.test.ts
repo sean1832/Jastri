@@ -39,6 +39,15 @@ test("follows a row that moves to a hidden place", () => {
     expect(shown.findShown(rows).slice(-2)).toEqual([199, 299]);
 });
 
+test("shows the rows around a hidden place that a row moves to from far away", () => {
+    const rows = Array.from({ length: 1000 }, (_, index) => index);
+    const shown = new ShownRows(() => rows.length);
+    shown.follow(3, 999);
+    rows.push(...rows.splice(3, 1));
+    expect(shown.findShown(rows).slice(-2)).toEqual([999, 3]);
+    expect(shown.findGap(201)).toEqual({ start: 201, end: 949 });
+});
+
 test("shows only some of very many new rows", () => {
     const start = new ShownRows(() => 5000);
     start.makeRoom(3, 4000);

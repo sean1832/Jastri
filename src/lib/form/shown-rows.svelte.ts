@@ -129,7 +129,8 @@ export class ShownRows {
     }
 
     /**
-     * Keep a row on screen that moves to a hidden place. Call it before the row moves.
+     * Keep a row on screen that moves to a hidden place. Far from the rows on screen, some rows around that place show
+     * too. Call it before the row moves.
      *
      * @param index - Index of the row.
      * @param target - Index that it gets.
@@ -143,15 +144,14 @@ export class ShownRows {
         if (index >= endIndex && target < endIndex) {
             this.endCount += 1;
         }
-        if (middle === null || index < middle.start || index >= middle.end) {
-            return;
-        }
-        if (target === middle.start - 1) {
+        const isInMiddle = middle !== null && index >= middle.start && index < middle.end;
+        if (isInMiddle && target === middle.start - 1) {
             this.middle = { ...middle, start: target };
         }
-        if (target === middle.end) {
+        if (isInMiddle && target === middle.end) {
             this.middle = { ...middle, end: target + 1 };
         }
+        this.reveal(target);
     }
 
     // in order, without empty ones, and joined where they meet

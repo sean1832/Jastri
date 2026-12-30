@@ -70,8 +70,8 @@
         /** Cut, copy, and paste for the rows. */
         clipboard: RowClipboard;
         onDuplicate: (index: number) => void;
-        /** Receives -1 for up, 1 for down. */
-        onMove: (index: number, step: -1 | 1) => void;
+        /** Receives the place of the row and the one it goes to. */
+        onMove: (index: number, target: number) => void;
         onRemove: (index: number) => void;
     }
 
@@ -124,9 +124,9 @@
         return id === null ? -1 : entries.findIndex((entry) => entry.value.id === id);
     }
 
-    function moveFromMenu(step: -1 | 1): void {
+    function moveFromMenu(target: number): void {
         document.getElementById(`menu-${entries[menuIndex].value.id}`)?.focus(); // the closing menu still has it
-        onMove(menuIndex, step);
+        onMove(menuIndex, target);
     }
 
     function copy(onCopy: (id: number) => void): void {
@@ -193,7 +193,9 @@
         onCopyValue={() => copy(clipboard.onCopyValue)}
         onPaste={() => clipboard.onPaste(entries[menuIndex].value.id)}
         onDuplicate={() => onDuplicate(menuIndex)}
-        onMove={moveFromMenu}
+        onMove={(step) => moveFromMenu(menuIndex + step)}
+        onMoveToTop={() => moveFromMenu(0)}
+        onMoveToBottom={() => moveFromMenu(entries.length - 1)}
         onRemove={() => onRemove(menuIndex)}
     />
 {/if}

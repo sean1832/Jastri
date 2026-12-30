@@ -525,7 +525,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - The heading of a list names its template. Every object or list that follows one shows its name in a tag. The tooltip of its type icon names its item type.
 - A list whose template holds only primitive values shows as a table.
 - A long list scrolls in its own area, with its Add button below.
-- Only the first part of a very long list is drawn, until the user asks for more. Going to a hidden row draws about 100 rows around it, with a "Show more" button in each gap.
+- Only the first part of a very long list is drawn, until the user asks for more. Going to a hidden row, or moving a row to a hidden place, draws about 100 rows around it, with a "Show more" button in each gap.
 - Going to a problem opens the objects and lists around it. Its box gets the focus, or else its row. A missing field without a row leads to its object.
 - A closed object or list with a problem inside has a red dot at the end of its row. An open one has none, as the rows inside show where the problem is.
 - A repeated key has a red border around its name, on every field but the first. Its problem goes to the name, not to the value.
@@ -554,7 +554,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 
 ### Moving rows
 
-Dragging and the two long moves are planned, not built yet.
+Dragging is planned, not built yet.
 
 - Alt+Up and Alt+Down move the selected row by one place. "Move to top" and "Move to bottom" in the row menu go all the way, as dragging over a thousand rows is slow.
 - A handle of six dots at the left of a row shows while the pointer is on the row. Only the handle starts a drag, so text in a box can still be selected with the mouse.

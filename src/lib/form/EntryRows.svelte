@@ -435,12 +435,11 @@
         await focusFirst(`add-${container.id}`);
     }
 
-    async function move(index: number, step: -1 | 1): Promise<void> {
+    async function move(index: number, target: number): Promise<void> {
         if (isFixed) {
             showLockMessage();
             return;
         }
-        const target = index + step;
         if (target < 0 || target >= entries.length) {
             return;
         }
@@ -554,7 +553,7 @@
             onCopyValue: () => clipboard.onCopyValue(id),
             onOpenMenu: () => popups.menu.toggle(id),
             onOpenTypeMenu: () => toggleTypeMenu(id),
-            onMove: (step) => void move(findIndex(id), step),
+            onMove: (step) => void move(findIndex(id), findIndex(id) + step),
             onRemove: () => void remove(findIndex(id)),
             onOpen: () => openIds.add(id),
             onToggle: () => toggle(id),
@@ -797,6 +796,6 @@
     onConvert={convert}
     {clipboard}
     onDuplicate={duplicate}
-    onMove={(index, step) => void move(index, step)}
+    onMove={(index, target) => void move(index, target)}
     onRemove={(index) => void remove(index)}
 />

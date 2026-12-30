@@ -36,6 +36,13 @@ test("searches as VS Code does", () => {
     expect(findFileCommand({ ...f3Press, ctrlKey: true }, false)).toBeNull();
 });
 
+test("opens the replace row as VS Code does", () => {
+    const optionPress = { ...plainPress, metaKey: true, altKey: true };
+    expect(findFileCommand({ ...plainPress, key: "h", ctrlKey: true }, false)).toBe("replace");
+    expect(findFileCommand({ ...optionPress, key: "\u0192" }, true)).toBe("replace");
+    expect(findFileCommand({ ...plainPress, key: "h", metaKey: true }, true)).toBeNull(); // hides the app
+});
+
 test("redoes with both common shortcuts", () => {
     expect(findFileCommand({ ...plainPress, key: "y", ctrlKey: true }, false)).toBe("redo");
     expect(findFileCommand({ ...plainPress, key: "Z", ctrlKey: true, shiftKey: true }, false)).toBe("redo");

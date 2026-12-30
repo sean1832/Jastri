@@ -19,8 +19,10 @@
     import type { JastriDocument } from "../document/document";
     import type { Edit } from "../document/edits";
     import type { FoundProblem, ProblemList } from "../document/problems";
+    import { replaceInResults } from "../document/replace";
+    import type { Replacement } from "../document/replace";
     import { findNextResult, findSearchResults } from "../document/search";
-    import type { SearchDirection, SearchQuery } from "../document/search";
+    import type { SearchDirection, SearchQuery, SearchResult } from "../document/search";
     import { deleteTemplate, renameTemplate } from "../document/template-edits";
     import { buildTemplatePage, editTemplatePage } from "../document/template-page";
     import CopiesDialog from "./CopiesDialog.svelte";
@@ -28,7 +30,9 @@
     import Form from "./Form.svelte";
     import MatchesDialog from "./MatchesDialog.svelte";
     import ProblemsPanel from "./ProblemsPanel.svelte";
+    import { buildReplaceMessage } from "./replace-message";
     import SearchBar from "./SearchBar.svelte";
+    import type { ReplaceProblem } from "./SearchBar.svelte";
     import SidePanel from "./SidePanel.svelte";
     import TemplateHeader from "./TemplateHeader.svelte";
     import { buildCopiesQuestion, buildUpdateMessage } from "./update-message";
@@ -62,6 +66,10 @@
         searchQuery: SearchQuery | null;
         onSearch: (query: SearchQuery) => void;
         onCloseSearch: () => void;
+        /** Text to put in the place of the searched one. Null while the row for it is closed. */
+        replaceText: string | null;
+        onToggleReplace: () => void;
+        onReplaceTextChange: (text: string) => void;
         /** Width of the side panel, in pixels. Null while it is closed. */
         panelWidth: number | null;
         onOpenPanel: () => void;
@@ -97,7 +105,10 @@
         readonly edit: Edit;
     }
 
-    const SEARCH_SPACE_PIXELS = 48; // height of the search bar and the gap above it
+    // height of the search bar and the gap above it, and what each further line adds
+    const SEARCH_SPACE_PIXELS = 48;
+    const REPLACE_SPACE_PIXELS = 30;
+    const REPLACE_PROBLEM_SPACE_PIXELS = 22;
 
     let {
         fileName,
@@ -116,6 +127,9 @@
         searchQuery,
         onSearch,
         onCloseSearch,
+        replaceText,
+        onToggleReplace,
+        onReplaceTextChange,
         panelWidth,
         onOpenPanel,
         onResizePanel,
@@ -129,7 +143,6 @@
     let isFindingMatches = $state(false);
     let visitStart: VisitStart | null = null;
     let editedDocument: JastriDocument | null = null; // after the last edit of a template page
-    let hadSearchBar = untrack(() => searchQuery !== null);
 
     const templates = $derived(document.schema.templates);
     const template = $derived(templates.find(({ key }) => key === templateKey));
@@ -142,6 +155,29 @@
     const searchResults = $derived(searchQuery === null ? [] : findSearchResults(content.root, searchQuery));
     const resultIndex = $derived(searchResults.findIndex(({ valueId }) => valueId === selectedId));
 
+    const hasLockedKeys = $derived(template === undefined && document.schema.isLocked);
+    const replaceProblem = $derived.by((): ReplaceProblem | null => {
+        if (template !== undefined) {
+            return "template";
+        }
+        if (hasLockedKeys && searchQuery?.scope !== "values") {
+            return "lockedKeys";
+        }
+        return null;
+    });
+
+    const searchSpacePixels = $derived.by(() => {
+        if (searchQuery === null) {
+            return 0;
+        }
+        if (replaceText === null) {
+            return SEARCH_SPACE_PIXELS;
+        }
+        const problemSpacePixels = replaceProblem === null ? 0 : REPLACE_PROBLEM_SPACE_PIXELS;
+        return SEARCH_SPACE_PIXELS + REPLACE_SPACE_PIXELS + problemSpacePixels;
+    });
+    let oldSearchSpacePixels = untrack(() => searchSpacePixels);
+
     // undo may take a new field out of its template again
     $effect(() => {
         if (copiesView !== null && copiesDefault === undefined) {
@@ -152,14 +188,13 @@
         }
     });
 
-    // the space above the rows comes and goes with the search bar, and the rows stay where they are
+    // the space above the rows follows the height of the search bar, and the rows stay where they are
     $effect.pre(() => {
-        const hasSearchBar = searchQuery !== null;
-        if (hasSearchBar === hadSearchBar || page === undefined) {
+        if (searchSpacePixels === oldSearchSpacePixels || page === undefined) {
             return;
         }
-        hadSearchBar = hasSearchBar;
-        const top = page.scrollTop + (hasSearchBar ? SEARCH_SPACE_PIXELS : -SEARCH_SPACE_PIXELS);
+        const top = page.scrollTop + searchSpacePixels - oldSearchSpacePixels;
+        oldSearchSpacePixels = searchSpacePixels;
         void tick().then(() => page?.scrollTo({ top }));
     });
 
@@ -197,6 +232,36 @@
         if (top < barBottom || bottom > pageBottom) {
             row.scrollIntoView({ block: "center" });
         }
+    }
+
+    // a row that is no result yet is only shown, so the user sees what would change
+    async function replaceSelected(): Promise<void> {
+        const result = resultIndex === -1 ? undefined : searchResults[resultIndex];
+        if (result !== undefined) {
+            const replacement = replace([result]);
+            if (replacement?.replacedCount === 0) {
+                toast(buildReplaceMessage(replacement), { id: "replace" }); // else the row shows it
+            }
+            await tick();
+        }
+        await goToResult("next");
+    }
+
+    function replaceAll(): void {
+        const replacement = replace(searchResults);
+        if (replacement !== null) {
+            toast(buildReplaceMessage(replacement), { id: "replace" });
+        }
+    }
+
+    // null when nothing may be replaced
+    function replace(results: readonly SearchResult[]): Replacement | null {
+        if (searchQuery === null || replaceText === null || replaceProblem !== null) {
+            return null;
+        }
+        const replacement = replaceInResults(document, searchQuery, results, replaceText);
+        onEdit(() => replacement.document);
+        return replacement;
     }
 
     function closeSearch(): void {
@@ -398,7 +463,7 @@
             {/if}
             {#if searchQuery !== null}
                 <!-- lets the first rows scroll clear of the search bar, as in VS Code -->
-                <div style:height={`${SEARCH_SPACE_PIXELS}px`}></div>
+                <div style:height={`${searchSpacePixels}px`}></div>
             {/if}
             <Form
                 bind:this={form}
@@ -433,6 +498,13 @@
                     {onSearch}
                     onMove={(direction) => void goToResult(direction)}
                     onClose={closeSearch}
+                    {replaceText}
+                    {replaceProblem}
+                    {hasLockedKeys}
+                    {onToggleReplace}
+                    {onReplaceTextChange}
+                    onReplace={() => void replaceSelected()}
+                    onReplaceAll={replaceAll}
                 />
             </div>
         {/if}

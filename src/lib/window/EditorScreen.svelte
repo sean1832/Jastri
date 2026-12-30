@@ -21,6 +21,10 @@
         searchQuery: SearchQuery | null;
         onSearch: (query: SearchQuery) => void;
         onCloseSearch: () => void;
+        /** Text to put in the place of the searched one. Null while the row for it is closed. */
+        replaceText: string | null;
+        onToggleReplace: () => void;
+        onReplaceTextChange: (text: string) => void;
         /** Width of the side panel, in pixels. Null while it is closed. */
         panelWidth: number | null;
         onOpenPanel: () => void;
@@ -39,6 +43,9 @@
         searchQuery,
         onSearch,
         onCloseSearch,
+        replaceText,
+        onToggleReplace,
+        onReplaceTextChange,
         panelWidth,
         onOpenPanel,
         onResizePanel,
@@ -159,6 +166,9 @@
         {searchQuery}
         {onSearch}
         {onCloseSearch}
+        {replaceText}
+        {onToggleReplace}
+        {onReplaceTextChange}
         {panelWidth}
         onSelect={(id) => (file.selectedId = id)}
         onScroll={(scrollTop) => (file.scrollTop = scrollTop)}

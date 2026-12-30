@@ -123,7 +123,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] Search by name or value, in closed groups and lists too.
 - [x] Match case, match whole word, and search only keys or only values.
 - [x] Highlight the searched text in keys, and the boxes of values that hold it.
-- [ ] Replace in all search results, with a preview of each change and one undo step. Decide after the JSON view, which has its own find and replace.
+- [x] Replace in one search result, or in all of them as one undo step. The settings of a renamed field go with it.
 
 ### 9. JSON view
 

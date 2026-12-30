@@ -135,8 +135,9 @@ test("marks only whole words when asked to", () => {
     expect(markText("80%", "%", options)).toBe("80[%]"); // no word to be part of
 });
 
-test("marks the whole text when its lowercase is longer", () => {
-    expect(markText("\u0130zmir port", "port")).toBe("[\u0130zmir port]");
+test("marks the right place after a letter whose lowercase is longer", () => {
+    expect(markText("\u0130zmir port", "port")).toBe("\u0130zmir [port]");
+    expect(markText("\u0130zmir", "izmir")).toBe("[\u0130zmir]");
 });
 
 test("marks no key when only values are searched", () => {

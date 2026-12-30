@@ -87,6 +87,12 @@ export function buildTitleBarMenus(options: TitleBarMenuOptions): BarMenu[] {
                         isDisabled: hasNoFile,
                         onSelect: () => onRun("find"),
                     },
+                    {
+                        label: "Replace",
+                        hint: IS_MAC ? "Cmd+Alt+F" : "Ctrl+H",
+                        isDisabled: hasNoFile,
+                        onSelect: () => onRun("replace"),
+                    },
                 ],
             ],
         },

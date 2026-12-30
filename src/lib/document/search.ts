@@ -24,7 +24,7 @@ export interface SearchResult {
     readonly containerIds: readonly number[];
 }
 
-/** Part of a key that holds the searched text, or that lies beside it. */
+/** Part of a text that holds the searched text, or that lies beside it. */
 export interface TextPart {
     readonly text: string;
     readonly isMarked: boolean;
@@ -103,28 +103,38 @@ export function isValueFound(value: PrimitiveValue, query: SearchQuery | null): 
  * @returns Parts in order. Together they are the key.
  */
 export function splitKey(key: string, query: SearchQuery | null): TextPart[] {
-    if (query === null || query.text === "" || query.scope === "values") {
+    if (query === null || query.scope === "values") {
         return [{ text: key, isMarked: false }];
     }
-    const searched = query.isCaseSensitive ? query.text : query.text.toLowerCase();
-    const haystack = query.isCaseSensitive ? key : key.toLowerCase();
+    return splitText(key, query);
+}
+
+/**
+ * Text cut around every place that has the searched text, in any scope.
+ *
+ * @param text - Text to cut, such as a key or a text value.
+ * @param query - Text to look for.
+ * @returns Parts in order. Together they are the text.
+ */
+export function splitText(text: string, query: SearchQuery): TextPart[] {
+    if (query.text === "") {
+        return [{ text, isMarked: false }];
+    }
+    const searched = query.isCaseSensitive ? query.text : foldCase(query.text);
+    const haystack = query.isCaseSensitive ? text : foldCase(text);
     const parts: TextPart[] = [];
     let end = 0; // of the last part
     let start = findPlace(haystack, searched, query.isWholeWord, 0);
-    if (haystack.length !== key.length) {
-        // some letters get longer in lowercase, such as a capital I with a dot, so the places do not fit
-        return [{ text: key, isMarked: start !== -1 }];
-    }
     while (start !== -1) {
         if (start > end) {
-            parts.push({ text: key.slice(end, start), isMarked: false });
+            parts.push({ text: text.slice(end, start), isMarked: false });
         }
         end = start + searched.length;
-        parts.push({ text: key.slice(start, end), isMarked: true });
+        parts.push({ text: text.slice(start, end), isMarked: true });
         start = findPlace(haystack, searched, query.isWholeWord, end);
     }
-    if (end < key.length) {
-        parts.push({ text: key.slice(end), isMarked: false });
+    if (end < text.length) {
+        parts.push({ text: text.slice(end), isMarked: false });
     }
     return parts;
 }
@@ -177,8 +187,18 @@ function buildTextTest({ text, isCaseSensitive, isWholeWord }: SearchQuery): (te
     if (isCaseSensitive) {
         return (other) => findPlace(other, text, isWholeWord, 0) !== -1;
     }
-    const lowerText = text.toLowerCase(); // once, not for every value
-    return (other) => findPlace(other.toLowerCase(), lowerText, isWholeWord, 0) !== -1;
+    const foldedText = foldCase(text); // once, not for every value
+    return (other) => findPlace(foldCase(other), foldedText, isWholeWord, 0) !== -1;
+}
+
+// lowercase of the same length, so that places in it fit the text
+function foldCase(text: string): string {
+    const lowerText = text.toLowerCase();
+    if (lowerText.length === text.length) {
+        return lowerText;
+    }
+    // a capital I with a dot becomes two characters, an i and its dot
+    return Array.from(text, (character) => character.toLowerCase().slice(0, character.length)).join("");
 }
 
 // index of the first place at or after a start, -1 without one

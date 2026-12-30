@@ -10,6 +10,7 @@ export type FileCommand =
     | "undo"
     | "redo"
     | "find"
+    | "replace"
     | "findNext"
     | "findPrevious"
     | "toggleSidePanel"
@@ -43,9 +44,7 @@ export function findFileCommand(press: KeyPress, isMac: boolean = IS_MAC): FileC
     }
     const key = press.key.toLowerCase(); // uppercase with Shift or Caps Lock
     if (press.altKey) {
-        // AltGr counts as Ctrl and Alt, but types another character. Option+B types an integral sign
-        const isPanelKey = key === "b" || (isMac && key === "\u222b");
-        return isPanelKey && !press.shiftKey ? "toggleSidePanel" : null;
+        return press.shiftKey ? null : findAltCommand(key, isMac);
     }
     if (press.shiftKey) {
         return findShiftCommand(key);
@@ -53,6 +52,8 @@ export function findFileCommand(press: KeyPress, isMac: boolean = IS_MAC): FileC
     switch (key) {
         case "f":
             return "find";
+        case "h":
+            return isMac ? null : "replace"; // Cmd+H hides the app
         case "n":
             return "new";
         case "o":
@@ -86,6 +87,19 @@ function findTabMove(press: KeyPress): TabMove | null {
     }
     if (press.key === "PageDown" && !press.shiftKey) {
         return "rightTab";
+    }
+    return null;
+}
+
+// AltGr counts as Ctrl and Alt, but types another character
+function findAltCommand(key: string, isMac: boolean): FileCommand | null {
+    // Option+B types an integral sign
+    if (key === "b" || (isMac && key === "\u222b")) {
+        return "toggleSidePanel";
+    }
+    // Option+F types a florin sign
+    if (isMac && (key === "f" || key === "\u0192")) {
+        return "replace";
     }
     return null;
 }

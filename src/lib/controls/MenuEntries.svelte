@@ -15,8 +15,14 @@
         readonly isChecked?: boolean;
         /** Whether the action loses data. */
         readonly isDestructive?: boolean;
+        /** Shows after a while under the pointer, such as a path. */
+        readonly tooltip?: string;
         /** Runs once the menu is closed, so it can move the focus. */
         readonly onSelect: () => void;
+        /** Runs for the cross on the right, and for Delete. The menu stays open, unless the entry is unsaved. */
+        readonly onRemove?: () => void;
+        /** Whether a dot stands in for the cross, as in a tab. A question then follows the removal. */
+        readonly isUnsaved?: boolean;
     }
 
     /** An entry that opens more items beside the menu. */
@@ -49,7 +55,9 @@
 <script lang="ts">
     import CheckIcon from "@lucide/svelte/icons/check";
     import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
+    import XIcon from "@lucide/svelte/icons/x";
     import { DropdownMenu } from "bits-ui";
+    import { tick } from "svelte";
 
     interface Props {
         groups: MenuGroups;
@@ -98,6 +106,40 @@
         onPick(onSelect);
         onClose();
     }
+
+    function clickItem(event: MouseEvent & { currentTarget: HTMLElement }, item: MenuItem): void {
+        if (event.target instanceof Element && event.target.closest("[data-remove]") !== null) {
+            void remove(event, item);
+        }
+    }
+
+    function pressItem(event: KeyboardEvent & { currentTarget: HTMLElement }, item: MenuItem): void {
+        if (event.key === "Delete") {
+            void remove(event, item);
+        }
+    }
+
+    async function remove(
+        event: Event & { currentTarget: HTMLElement },
+        { onRemove, isUnsaved }: MenuItem,
+    ): Promise<void> {
+        if (onRemove === undefined) {
+            return;
+        }
+        event.preventDefault(); // does not pick the entry
+        if (isUnsaved) {
+            onPick(onRemove);
+            onClose();
+            return;
+        }
+        const menu = event.currentTarget.closest("[role=menu]");
+        onRemove();
+        await tick();
+        // the next entry takes the place of the removed one, only the last leaves the focus nowhere
+        if (menu !== null && !menu.contains(document.activeElement)) {
+            [...menu.querySelectorAll<HTMLElement>("[role=menuitem]")].at(-1)?.focus();
+        }
+    }
 </script>
 
 <svelte:window onpointerdowncapture={closeOnRightPress} />
@@ -129,12 +171,33 @@
     <DropdownMenu.Item
         class={[MENU_ENTRY_CLASS, item.isDestructive && "text-destructive data-highlighted:text-destructive"]}
         disabled={item.isDisabled}
+        data-tooltip={item.tooltip}
+        data-tooltip-side="left"
+        aria-keyshortcuts={item.onRemove === undefined ? undefined : "Delete"}
+        onclick={(event) => clickItem(event, item)}
+        onkeydown={(event) => pressItem(event, item)}
         onSelect={() => onPick(item.onSelect)}
     >
         {#if item.icon}
             <item.icon class={["size-4 shrink-0", !item.isDestructive && "text-muted-foreground"]} />
         {/if}
         {@render labelAndNotes(item)}
+        {#if item.isUnsaved}
+            <span class="sr-only">, unsaved changes</span>
+        {/if}
+        {#if item.onRemove !== undefined}
+            <!-- for the pointer. A menu entry can hold no button, the keyboard has Delete -->
+            <span
+                class="group/remove hover:bg-accent text-muted-foreground hover:text-accent-foreground -mr-1.5 grid size-5 shrink-0 place-items-center rounded-sm"
+                aria-hidden="true"
+                data-remove
+            >
+                {#if item.isUnsaved}
+                    <span class="size-2 rounded-full bg-current group-hover/remove:hidden"></span>
+                {/if}
+                <XIcon class={["size-4", item.isUnsaved && "hidden group-hover/remove:block"]} />
+            </span>
+        {/if}
     </DropdownMenu.Item>
 {/snippet}
 

@@ -44,6 +44,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] Open several files at once, and move between tabs with the keyboard.
 - [x] Close button on each tab. It asks first when the file is unsaved.
 - [x] Move a tab to another place in the bar, by dragging it or with the keyboard.
+- [x] List of the tabs that do not fit in the bar, to show or close them.
 
 ### 2. Adding and editing
 

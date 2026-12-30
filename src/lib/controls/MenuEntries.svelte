@@ -58,7 +58,17 @@
     const ENTRY_CLASS =
         "data-highlighted:bg-accent data-highlighted:text-accent-foreground data-[state=open]:bg-accent flex min-h-7 cursor-pointer items-center gap-2.5 rounded-md px-2.5 outline-none data-disabled:cursor-default data-disabled:opacity-50";
 
+    type SubmenuSide = "left" | "right";
+
     let { groups, onPick, onClose }: Props = $props();
+
+    // items of a list on the left open further left, away from the lists before it
+    function resolveSubmenuSide(listProps: Record<string, unknown>): SubmenuSide {
+        if (listProps["data-side"] === "left") {
+            return "left";
+        }
+        return "right";
+    }
 
     // the menu turns the right arrow into a click without detail, which opens the items
     function clickSubmenu(event: MouseEvent, { onSelect }: Submenu): void {
@@ -117,7 +127,7 @@
     </DropdownMenu.Item>
 {/snippet}
 
-{#snippet submenuEntry(submenu: Submenu)}
+{#snippet submenuEntry(submenu: Submenu, side: SubmenuSide)}
     <DropdownMenu.Sub>
         <DropdownMenu.SubTrigger
             class={ENTRY_CLASS}
@@ -138,23 +148,31 @@
         </DropdownMenu.SubTrigger>
         <DropdownMenu.Portal>
             <DropdownMenu.SubContent
+                {side}
                 collisionPadding={8}
                 class={[MENU_LIST_CLASS, "w-max max-w-[min(560px,var(--bits-floating-available-width))] min-w-60"]}
             >
-                {@render entryGroups(submenu.groups)}
+                <!-- drawn here to read the side the list ended on, which is the other one when the first has no room -->
+                {#snippet child({ props, wrapperProps })}
+                    <div {...wrapperProps}>
+                        <div {...props}>
+                            {@render entryGroups(submenu.groups, resolveSubmenuSide(props))}
+                        </div>
+                    </div>
+                {/snippet}
             </DropdownMenu.SubContent>
         </DropdownMenu.Portal>
     </DropdownMenu.Sub>
 {/snippet}
 
-{#snippet entryGroups(shownGroups: MenuGroups)}
+{#snippet entryGroups(shownGroups: MenuGroups, submenuSide: SubmenuSide)}
     {#each shownGroups as entries, index (index)}
         {#if index > 0}
             <DropdownMenu.Separator class="bg-border my-1 h-px" />
         {/if}
         {#each entries as entry, entryIndex (entryIndex)}
             {#if "groups" in entry}
-                {@render submenuEntry(entry)}
+                {@render submenuEntry(entry, submenuSide)}
             {:else if entry.isChecked !== undefined}
                 {@render choiceEntry(entry)}
             {:else}
@@ -164,4 +182,4 @@
     {/each}
 {/snippet}
 
-{@render entryGroups(groups)}
+{@render entryGroups(groups, "right")}

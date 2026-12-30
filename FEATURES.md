@@ -125,6 +125,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 ### 8. Finding things
 
 - [x] Outline of objects and lists.
+- [x] Open and close the outline and the templates, each on its own.
 - [x] Search by name or value, in closed objects and lists too.
 - [x] Match case, match whole word, and search only keys or only values.
 - [x] Highlight the searched text in keys, and the boxes of values that hold it.

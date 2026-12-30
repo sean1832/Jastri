@@ -250,7 +250,8 @@ A template opens on a page of its own, in the tab of its file.
 A panel at the left holds the outline of the page on screen, and below it every template of the file. The left side shows what the file has, and the right side shows the settings of the selected field.
 
 - A button in the title bar and Ctrl+B open and close the panel, as in VS Code. Its width and open state are kept like those of the side panel.
-- The templates take the height they need, up to two fifths of the panel. The outline takes the rest. Each part scrolls on its own.
+- The outline and the templates each have a header that opens and closes them, as the views in the side bar of VS Code. The closed ones are stored with the width of the panel, so they are the same for every file and after a restart.
+- The templates take the height they need, up to two fifths of the panel. The outline takes the rest. A closed part takes the height of its header, and closing the outline gives its room to the templates. Each part scrolls on its own, below its header.
 - Escape gives the focus back to the form.
 - While the text in the JSON view is a draft, the panel is dimmed and cannot be used.
 - The panel belongs to `window/` and gets its place from `App.svelte`, not from `DocumentForm`. The file tree of 0.2 goes in the same place, and panels that can move need all places at that level.

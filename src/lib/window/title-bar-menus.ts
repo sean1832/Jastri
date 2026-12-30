@@ -80,6 +80,14 @@ export function buildTitleBarMenus(options: TitleBarMenuOptions): BarMenu[] {
                         onSelect: () => onRun("redo"),
                     },
                 ],
+                [
+                    {
+                        label: "Find",
+                        hint: `${SHORTCUT_KEY}+F`,
+                        isDisabled: hasNoFile,
+                        onSelect: () => onRun("find"),
+                    },
+                ],
             ],
         },
         {

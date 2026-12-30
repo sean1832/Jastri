@@ -11,6 +11,7 @@
     import { JsonError } from "../document/json";
     import type { FoundProblem } from "../document/problems";
     import type { Schema } from "../document/schema";
+    import type { SearchQuery, SearchResult } from "../document/search";
     import { makeMixedList } from "../document/shape-home";
     import type { Template } from "../document/template";
     import type { JsonValue } from "../document/value";
@@ -54,6 +55,8 @@
         selectedId: number | null;
         /** Ids of the groups and lists with a problem inside. */
         problemHolderIds: ReadonlySet<number>;
+        /** Text to mark in the keys and values. Null marks nothing. */
+        searchQuery: SearchQuery | null;
         /** Receives null when the focus goes to an Add button, which is not a row. */
         onSelect: (id: number | null) => void;
         /** Edits with the same visit are one undo step. */
@@ -81,7 +84,7 @@
         readonly onChange: () => void;
     }
 
-    const OWN_KEYS = "[role=menu], [role=dialog], [role=alertdialog], aside, #problems"; // these keep their keys and clipboard
+    const OWN_KEYS = "[role=menu], [role=dialog], [role=alertdialog], [role=search], aside, #problems"; // these keep their keys and clipboard
     const ROW_KEYS = ["Enter", " ", "ArrowLeft", "ArrowRight", "Delete"];
 
     let {
@@ -92,6 +95,7 @@
         openIds,
         selectedId,
         problemHolderIds,
+        searchQuery,
         onSelect,
         onEdit,
         onExtendTemplate,
@@ -125,6 +129,26 @@
      */
     export async function goToProblem(problem: FoundProblem): Promise<void> {
         const { containerIds, valueId, isKeyProblem, missingKey } = problem;
+        await openAround(containerIds, valueId);
+        const groupId = containerIds.at(-1) ?? root.id;
+        const missingId = missingKey && clipboard.openRows.get(groupId)?.findMissingId(missingKey);
+        const id = valueId ?? missingId ?? groupId;
+        const nameIds = isKeyProblem ? [`name-${id}`] : [];
+        await focusFirst(...nameIds, `value-${id}`, `heading-${id}`, `row-${id}`, `add-${id}`);
+    }
+
+    /**
+     * Open the groups and lists around a search result. Neither the focus nor the selection changes.
+     *
+     * @param result - Result to show.
+     */
+    export async function showResult({ containerIds, valueId }: SearchResult): Promise<void> {
+        await openAround(containerIds, valueId);
+        await tick(); // its row is on screen now
+    }
+
+    // from the root inwards, as each one draws the rows of the next
+    async function openAround(containerIds: readonly number[], valueId?: number): Promise<void> {
         for (const [index, containerId] of containerIds.entries()) {
             if (containerId !== root.id) {
                 openIds.add(containerId); // the root is always open
@@ -135,11 +159,6 @@
                 clipboard.openRows.get(containerId)?.reveal(innerId);
             }
         }
-        const groupId = containerIds.at(-1) ?? root.id;
-        const missingId = missingKey && clipboard.openRows.get(groupId)?.findMissingId(missingKey);
-        const id = valueId ?? missingId ?? groupId;
-        const nameIds = isKeyProblem ? [`name-${id}`] : [];
-        await focusFirst(...nameIds, `value-${id}`, `heading-${id}`, `row-${id}`, `add-${id}`);
     }
 
     // asks first when the change loses data, or could be meant for the whole list
@@ -461,6 +480,7 @@
                 {openIds}
                 {selectedId}
                 {problemHolderIds}
+                {searchQuery}
                 {clipboard}
                 {onSelect}
                 onConvert={convert}
@@ -494,6 +514,7 @@
             type={getFieldType(root, rootShape)}
             shape={rootShape}
             isSelected={false}
+            {searchQuery}
             {isLocked}
             {onEdit}
             onOpenSettings={() => onOpenSettings(root.id)}

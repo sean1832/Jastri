@@ -4,8 +4,11 @@
     import ValidationMessage from "../controls/ValidationMessage.svelte";
     import { renameField } from "../document/edits";
     import type { Edit } from "../document/edits";
+    import { splitKey } from "../document/search";
+    import type { SearchQuery } from "../document/search";
     import type { Field, GroupValue } from "../document/value";
     import { findNameProblem, REPEATED_NAME_MESSAGE } from "./field-name";
+    import MarkedKey from "./MarkedKey.svelte";
     import { buildVisit } from "./visit";
 
     interface Props {
@@ -15,6 +18,8 @@
         group: GroupValue;
         /** Whether an earlier field of the group has the same name. */
         isRepeated: boolean;
+        /** Text to mark in the name while it is not edited. Null marks nothing. */
+        searchQuery: SearchQuery | null;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
         /** Visit that added the field. Naming it is then part of the same undo step. */
@@ -33,7 +38,7 @@
         readonly problem: string | null;
     }
 
-    let { field, group, isRepeated, onEdit, addVisit, onDone, onCancel, onLeave }: Props = $props();
+    let { field, group, isRepeated, searchQuery, onEdit, addVisit, onDone, onCancel, onLeave }: Props = $props();
 
     let visit = 0;
     let start: Field | null = null; // as it was when the visit started
@@ -45,6 +50,7 @@
     const typedProblem = $derived(currentDraft?.problem ?? null); // not in the document
     const problem = $derived(typedProblem ?? (isRepeated ? REPEATED_NAME_MESSAGE : null));
     const boxId = $derived(`name-${field.value.id}`);
+    const isMarked = $derived(splitKey(shownName, searchQuery).some((part) => part.isMarked));
 
     onDestroy(() => onLeave?.()); // an undo can remove the field while its name is open
 
@@ -124,16 +130,28 @@
     messageClass="max-w-60"
 >
     <!-- gives the box the width of its text, not every web view has field-sizing. Size 1 drops the default width -->
+    <!-- shows the marks too, as a box cannot. The background of the focused box covers it -->
     <span
-        class="invisible col-start-1 row-start-1 h-7 overflow-hidden border pr-3 pl-1.75 font-semibold whitespace-pre"
+        class={[
+            "col-start-1 row-start-1 flex h-7 items-center border border-transparent pr-3 pl-1.75 font-semibold whitespace-pre",
+            isMarked ? "text-accent-foreground" : "invisible",
+        ]}
         aria-hidden="true"
     >
-        {shownName}
+        <!-- centered with this line height, as the web view does in a box. Any other moves the text by a pixel -->
+        <span class="min-w-0 overflow-hidden leading-[normal] text-ellipsis">
+            <MarkedKey text={shownName} {searchQuery} />
+        </span>
     </span>
     <Input
         id={boxId}
         size={1}
-        class="text-accent-foreground hover:border-input focus:bg-box aria-invalid:border-destructive col-start-1 row-start-1 border-transparent bg-transparent font-semibold text-ellipsis"
+        class={[
+            "text-accent-foreground hover:border-input focus:bg-box aria-invalid:border-destructive col-start-1 row-start-1 border-transparent bg-transparent font-semibold text-ellipsis",
+            isMarked && "not-focus:text-transparent",
+        ]
+            .filter(Boolean)
+            .join(" ")}
         value={shownName}
         placeholder={'""'}
         data-tooltip={field.key}

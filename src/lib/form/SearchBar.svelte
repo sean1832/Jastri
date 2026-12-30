@@ -1,0 +1,205 @@
+<script lang="ts">
+    import ArrowDownIcon from "@lucide/svelte/icons/arrow-down";
+    import ArrowUpIcon from "@lucide/svelte/icons/arrow-up";
+    import CaseSensitiveIcon from "@lucide/svelte/icons/case-sensitive";
+    import WholeWordIcon from "@lucide/svelte/icons/whole-word";
+    import XIcon from "@lucide/svelte/icons/x";
+    import Button from "../controls/Button.svelte";
+    import Input from "../controls/Input.svelte";
+    import Select from "../controls/Select.svelte";
+    import { IS_MAC } from "../controls/shortcut-key";
+    import type { SearchDirection, SearchQuery, SearchScope } from "../document/search";
+
+    const TOGGLE_KEYS = IS_MAC ? "Cmd+Alt" : "Alt"; // held for the letters of the toggles, as in VS Code
+
+    // `text` is the short form on the button
+    const SCOPES: readonly { value: SearchScope; label: string; text: string }[] = [
+        { value: "all", label: "Keys and values", text: "All" },
+        { value: "keys", label: "Keys", text: "Keys" },
+        { value: "values", label: "Values", text: "Values" },
+    ];
+
+    interface Props {
+        query: SearchQuery;
+        resultCount: number;
+        /** Number of the selected result, from 1. Null when the selected row is no result. */
+        resultNumber: number | null;
+        onSearch: (query: SearchQuery) => void;
+        /** Go to another result. */
+        onMove: (direction: SearchDirection) => void;
+        onClose: () => void;
+    }
+
+    let { query, resultCount, resultNumber, onSearch, onMove, onClose }: Props = $props();
+
+    const scopeText = $derived(SCOPES.find(({ value }) => value === query.scope)?.text ?? "");
+
+    const summary = $derived.by(() => {
+        if (query.text === "") {
+            return "";
+        }
+        if (resultCount === 0) {
+            return "No results";
+        }
+        if (resultNumber !== null) {
+            return `${resultNumber} of ${resultCount}`;
+        }
+        return resultCount === 1 ? "1 result" : `${resultCount} results`;
+    });
+
+    // Enter then goes to a result, instead of pressing the same button again
+    function changeOptions(options: Partial<SearchQuery>): void {
+        onSearch({ ...query, ...options });
+        document.getElementById("search-text")?.focus();
+    }
+
+    function toggleCase(): void {
+        changeOptions({ isCaseSensitive: !query.isCaseSensitive });
+    }
+
+    function toggleWholeWord(): void {
+        changeOptions({ isWholeWord: !query.isWholeWord });
+    }
+
+    function pickScope(value: string): void {
+        const picked = SCOPES.find((scope) => scope.value === value);
+        if (picked !== undefined) {
+            changeOptions({ scope: picked.value });
+        }
+    }
+
+    function runKey(event: KeyboardEvent): void {
+        // Escape in the open drop-down list closes that list only
+        const isInList =
+            event.target instanceof Element && event.target.closest("[aria-expanded=true], [role=listbox]");
+        if (event.isComposing || isInList) {
+            return;
+        }
+        if (event.key === "Escape") {
+            event.preventDefault();
+            onClose();
+            return;
+        }
+        const isHeld = event.altKey && !event.ctrlKey && !event.shiftKey && event.metaKey === IS_MAC;
+        if (!isHeld) {
+            return;
+        }
+        const key = event.key.toLowerCase(); // uppercase with Caps Lock
+        // Option+C types a c with a cedilla, and Option+W a sum sign
+        if (key === "c" || (IS_MAC && key === "\u00e7")) {
+            event.preventDefault();
+            toggleCase();
+            return;
+        }
+        if (key === "w" || (IS_MAC && key === "\u2211")) {
+            event.preventDefault();
+            toggleWholeWord();
+        }
+    }
+
+    function runTextKey(event: KeyboardEvent): void {
+        const isUndoKey = ["z", "y"].includes(event.key.toLowerCase());
+        if ((event.ctrlKey || event.metaKey) && isUndoKey) {
+            event.stopPropagation(); // undo of the box, not of the file
+            return;
+        }
+        if (event.key === "Enter" && !event.isComposing) {
+            event.preventDefault();
+            onMove(event.shiftKey ? "previous" : "next");
+        }
+    }
+</script>
+
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<div
+    role="search"
+    class="bg-popover text-popover-foreground flex w-112 max-w-full items-center gap-0.5 rounded-lg border p-1 shadow-lg"
+    onkeydown={runKey}
+>
+    <Input
+        id="search-text"
+        class="min-w-0 flex-1"
+        aria-label="Search"
+        placeholder="Search"
+        autocomplete="off"
+        spellcheck="false"
+        value={query.text}
+        oninput={(event) => onSearch({ ...query, text: event.currentTarget.value })}
+        onkeydown={runTextKey}
+    >
+        {#snippet controls()}
+            <!-- before the toggles, which then stay in place when its text gets longer -->
+            <Select
+                label="Search in"
+                text={scopeText}
+                value={query.scope}
+                groups={[SCOPES]}
+                class="text-muted-foreground h-5.5 shrink-0"
+                onSelect={pickScope}
+            />
+            <Button
+                variant="ghost"
+                class="aria-pressed:bg-accent aria-pressed:text-accent-foreground h-5.5 px-1"
+                aria-label="Match case"
+                aria-pressed={query.isCaseSensitive}
+                data-tooltip="Match case"
+                data-tooltip-keys={`${TOGGLE_KEYS}+C`}
+                onclick={toggleCase}
+            >
+                <CaseSensitiveIcon />
+            </Button>
+            <Button
+                variant="ghost"
+                class="aria-pressed:bg-accent aria-pressed:text-accent-foreground h-5.5 px-1"
+                aria-label="Match whole word"
+                aria-pressed={query.isWholeWord}
+                data-tooltip="Match whole word"
+                data-tooltip-keys={`${TOGGLE_KEYS}+W`}
+                onclick={toggleWholeWord}
+            >
+                <WholeWordIcon />
+            </Button>
+        {/snippet}
+    </Input>
+    <p
+        role="status"
+        class={[
+            "min-w-20 px-1.5 text-xs whitespace-nowrap tabular-nums",
+            summary === "No results" ? "text-destructive" : "text-muted-foreground",
+        ]}
+    >
+        {summary}
+    </p>
+    <Button
+        variant="ghost"
+        class="px-1"
+        aria-label="Previous result"
+        data-tooltip="Previous result"
+        data-tooltip-keys="Shift+Enter"
+        disabled={resultCount === 0}
+        onclick={() => onMove("previous")}
+    >
+        <ArrowUpIcon />
+    </Button>
+    <Button
+        variant="ghost"
+        class="px-1"
+        aria-label="Next result"
+        data-tooltip="Next result"
+        data-tooltip-keys="Enter"
+        disabled={resultCount === 0}
+        onclick={() => onMove("next")}
+    >
+        <ArrowDownIcon />
+    </Button>
+    <Button
+        variant="ghost"
+        class="px-1"
+        aria-label="Close search"
+        data-tooltip="Close"
+        data-tooltip-keys="Escape"
+        onclick={onClose}
+    >
+        <XIcon />
+    </Button>
+</div>

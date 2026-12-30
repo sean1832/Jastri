@@ -1,9 +1,11 @@
 <script lang="ts">
     import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
     import type { Snippet } from "svelte";
+    import type { SearchQuery } from "../document/search";
     import DescriptionMark from "./DescriptionMark.svelte";
     import ExtraMark from "./ExtraMark.svelte";
     import { REPEATED_NAME_MESSAGE } from "./field-name";
+    import MarkedKey from "./MarkedKey.svelte";
     import TemplateTag from "./TemplateTag.svelte";
 
     interface Props {
@@ -30,6 +32,8 @@
         hasInnerProblem: boolean;
         isOpen: boolean;
         isSelected: boolean;
+        /** Text to mark in the name. Null marks nothing. */
+        searchQuery: SearchQuery | null;
         /** Box for the name, in place of the label. Undefined while the name is not edited. */
         nameBox?: Snippet;
         /** Buttons at the end of the row. */
@@ -54,6 +58,7 @@
         hasInnerProblem,
         isOpen,
         isSelected,
+        searchQuery,
         nameBox,
         actions,
         onSelect,
@@ -102,7 +107,7 @@
             <div class="pointer-events-auto -ml-2 min-w-60">{@render nameBox()}</div>
         {:else if isItem || isLocked}
             <span class={["text-accent-foreground truncate font-semibold", isRepeated && "text-destructive underline"]}>
-                {label}
+                <MarkedKey text={label} searchQuery={isItem ? null : searchQuery} />
             </span>
         {:else}
             <!-- same size and place as the name box -->
@@ -117,7 +122,7 @@
                 tabindex={-1}
                 onclick={onRename}
             >
-                {label}
+                <MarkedKey text={label} {searchQuery} />
             </button>
         {/if}
         {#if nameBox === undefined}

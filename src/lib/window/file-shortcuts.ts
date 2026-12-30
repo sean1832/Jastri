@@ -9,6 +9,9 @@ export type FileCommand =
     | "close"
     | "undo"
     | "redo"
+    | "find"
+    | "findNext"
+    | "findPrevious"
     | "toggleSidePanel"
     | "toggleProblemsPanel"
     | TabMove;
@@ -31,6 +34,9 @@ export function findFileCommand(press: KeyPress, isMac: boolean = IS_MAC): FileC
     if (tabMove !== null) {
         return tabMove;
     }
+    if (press.key === "F3" && !press.ctrlKey && !press.metaKey && !press.altKey) {
+        return press.shiftKey ? "findPrevious" : "findNext";
+    }
     const isHeld = isMac ? press.metaKey && !press.ctrlKey : press.ctrlKey && !press.metaKey;
     if (!isHeld) {
         return null;
@@ -45,6 +51,8 @@ export function findFileCommand(press: KeyPress, isMac: boolean = IS_MAC): FileC
         return findShiftCommand(key);
     }
     switch (key) {
+        case "f":
+            return "find";
         case "n":
             return "new";
         case "o":

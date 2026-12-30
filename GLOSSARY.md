@@ -138,6 +138,18 @@ Every **Problem** of the file, below the form.
 _Avoid_: Error list, status bar
 _Reference_: https://code.visualstudio.com/docs/editing/editingevolved#_errors-warnings
 
+**JSON view**:
+The text of the file, which can be edited beside the form or in its place.
+_Avoid_: Source view, raw view, code view
+
+**Draft**:
+Text in the **JSON view** that is not JSON yet, such as `{ "port": `.
+_Avoid_: Invalid text, broken text
+
+**Search result**:
+A **Field** or **Item** whose **Key** or **Primitive value** contains the searched text.
+_Avoid_: Match, hit
+
 **Side panel**:
 The settings of the selected **Field** or **Item**, at the right of the window. It follows the selection.
 _Avoid_: Inspector, drawer, sidebar
@@ -146,6 +158,10 @@ _Reference_: https://code.visualstudio.com/docs/getstarted/userinterface
 **Visit**:
 One stay in a box, from entering it to leaving it. All typing in one visit is one undo step.
 _Avoid_: Session, transaction
+
+**Preference**:
+A choice of the user about Jastri itself, such as the theme or a shortcut. It applies to every file.
+_Avoid_: Setting, option, config
 
 **Sidecar**:
 A file beside a data file that holds its **Templates** and settings, such as `menu.json.jastri`.

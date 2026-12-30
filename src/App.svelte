@@ -13,6 +13,7 @@
     import { FileError } from "./lib/disk/text-file";
     import { guardWindowClose } from "./lib/disk/window-close";
     import { toggleLock } from "./lib/document/lock";
+    import type { SearchQuery } from "./lib/document/search";
     import { focusFirst } from "./lib/form/focus";
     import EditorScreen from "./lib/window/EditorScreen.svelte";
     import { buildOpenErrorMessage, buildSaveErrorMessage, buildSidecarErrorMessage } from "./lib/window/file-errors";
@@ -28,7 +29,16 @@
     import { Tabs } from "./lib/window/tabs.svelte";
     import TitleBar from "./lib/window/TitleBar.svelte";
 
-    const REPEATABLE_COMMANDS: readonly FileCommand[] = ["undo", "redo", "olderTab", "newerTab", "leftTab", "rightTab"];
+    const REPEATABLE_COMMANDS: readonly FileCommand[] = [
+        "undo",
+        "redo",
+        "findNext",
+        "findPrevious",
+        "olderTab",
+        "newerTab",
+        "leftTab",
+        "rightTab",
+    ];
 
     const tabs = new Tabs();
     let recentFiles = $state.raw<readonly RecentFile[]>([]);
@@ -37,6 +47,10 @@
     let question = $state.raw<Question | null>(null);
     let sidePanel = $state.raw<SidePanelView>(FIRST_SIDE_PANEL_VIEW);
     let isProblemsPanelOpen = $state(false);
+    let isSearchOpen = $state(false);
+    // stays for the next search
+    let searchQuery = $state.raw<SearchQuery>({ text: "", isCaseSensitive: false, isWholeWord: false, scope: "all" });
+    let editor = $state<EditorScreen>();
 
     onMount(() => {
         void loadRecentFiles();
@@ -387,6 +401,11 @@
             case "redo":
                 tabs.shownFile?.redo();
                 break;
+            case "find":
+            case "findNext":
+            case "findPrevious":
+                void runSearchCommand(command);
+                break;
             case "toggleSidePanel":
                 if (tabs.shownFile !== null) {
                     void changeSidePanel({ ...sidePanel, isOpen: !sidePanel.isOpen });
@@ -446,6 +465,27 @@
         }
     }
 
+    // ============ search ============
+
+    async function openSearch(): Promise<void> {
+        if (tabs.shownFile === null) {
+            return;
+        }
+        isSearchOpen = true;
+        await focusFirst("search-text");
+    }
+
+    async function runSearchCommand(command: "find" | "findNext" | "findPrevious"): Promise<void> {
+        if (document.querySelector("[aria-modal=true]") !== null) {
+            return; // a dialog keeps the focus
+        }
+        if (command === "find" || !isSearchOpen) {
+            await openSearch();
+            return;
+        }
+        await editor?.goToResult(command === "findNext" ? "next" : "previous");
+    }
+
     // ============ recent files ============
 
     async function rememberPath(path: string): Promise<void> {
@@ -503,11 +543,15 @@
         {:else}
             {#key tabs.shownFile}
                 <EditorScreen
+                    bind:this={editor}
                     file={tabs.shownFile}
                     errorMessage={openErrorMessage}
                     onReload={reloadFile}
                     onReloadSidecar={(file) => file.reloadSidecar()}
                     {isProblemsPanelOpen}
+                    searchQuery={isSearchOpen ? searchQuery : null}
+                    onSearch={(query) => (searchQuery = query)}
+                    onCloseSearch={() => (isSearchOpen = false)}
                     panelWidth={sidePanel.isOpen ? sidePanel.width : null}
                     onOpenPanel={() => void changeSidePanel({ ...sidePanel, isOpen: true })}
                     onResizePanel={(width) => void changeSidePanel({ ...sidePanel, width })}

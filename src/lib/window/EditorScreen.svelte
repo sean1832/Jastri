@@ -4,6 +4,7 @@
     import { readClipboard } from "../disk/clipboard";
     import DocumentForm from "../form/DocumentForm.svelte";
     import type { Edit } from "../document/edits";
+    import type { SearchDirection, SearchQuery } from "../document/search";
     import type { OpenFile } from "./open-file.svelte";
     import { startTimer } from "./profile";
 
@@ -16,6 +17,10 @@
         /** Take the settings from the sidecar. */
         onReloadSidecar: (file: OpenFile) => void;
         isProblemsPanelOpen: boolean;
+        /** Null while the search bar is closed. */
+        searchQuery: SearchQuery | null;
+        onSearch: (query: SearchQuery) => void;
+        onCloseSearch: () => void;
         /** Width of the side panel, in pixels. Null while it is closed. */
         panelWidth: number | null;
         onOpenPanel: () => void;
@@ -31,12 +36,16 @@
         onReload,
         onReloadSidecar,
         isProblemsPanelOpen,
+        searchQuery,
+        onSearch,
+        onCloseSearch,
         panelWidth,
         onOpenPanel,
         onResizePanel,
     }: Props = $props();
 
     let page = $state.raw<HTMLElement>();
+    let form = $state<DocumentForm>();
 
     onMount(() => {
         void file.checkDisk();
@@ -60,6 +69,15 @@
         const timer = setTimeout(() => file.checkProblems(), CHECK_PAUSE_MILLISECONDS);
         return () => clearTimeout(timer);
     });
+
+    /**
+     * Select another search result. Does nothing without results.
+     *
+     * @param direction - Way to go from the selected row.
+     */
+    export async function goToResult(direction: SearchDirection): Promise<void> {
+        await form?.goToResult(direction);
+    }
 
     function runEdit(edit: Edit, visit?: number): void {
         const stop = import.meta.env.MODE !== "production" ? startTimer("edit document") : null;
@@ -129,6 +147,7 @@
     {/if}
 
     <DocumentForm
+        bind:this={form}
         bind:page
         fileName={file.name}
         document={file.document}
@@ -137,6 +156,9 @@
         selectedId={file.selectedId}
         problemList={file.problemList}
         {isProblemsPanelOpen}
+        {searchQuery}
+        {onSearch}
+        {onCloseSearch}
         {panelWidth}
         onSelect={(id) => (file.selectedId = id)}
         onScroll={(scrollTop) => (file.scrollTop = scrollTop)}

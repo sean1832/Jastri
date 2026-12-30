@@ -30,6 +30,8 @@
         shape: Shape;
         /** Visit that added the item. Filling it in is then part of the same undo step. */
         addVisit?: number;
+        /** Whether the value contains the searched text. */
+        isMarked?: boolean;
         /** Whether the value keeps its type. A number that would be a null without its text then cannot be cleared. */
         isLocked?: boolean;
         /** Receives the new value, with the same id. Changes with the same visit are one undo step. */
@@ -48,6 +50,7 @@
         shape,
         isLocked = false,
         addVisit,
+        isMarked = false,
         onChange,
         onOpenSettings,
     }: Props = $props();
@@ -90,7 +93,18 @@
     }
 </script>
 
-<div class="grid min-h-7 grid-cols-1 content-center gap-1" onfocusin={startVisit} onfocusout={endVisit}>
+<!-- the letters inside a box cannot be marked, so a found value changes the colors of its whole box -->
+<div
+    class={[
+        "grid min-h-7 grid-cols-1 content-center gap-1",
+        isMarked && [
+            "[--color-box:var(--color-accent)] [--color-input:var(--color-mark)]",
+            "[--color-checkbox-border:var(--color-mark)] [--color-checkbox:var(--color-accent)]",
+        ],
+    ]}
+    onfocusin={startVisit}
+    onfocusout={endVisit}
+>
     {#if isNumber}
         <div class="flex items-center gap-3">
             <NumberBox
@@ -165,7 +179,7 @@
                     message === null ? "text-muted-foreground" : "text-destructive",
                 ]}
             >
-                null
+                <span class={[isMarked && "bg-mark text-mark-foreground rounded-xs"]}>null</span>
             </span>
         </ValidationMessage>
     {/if}

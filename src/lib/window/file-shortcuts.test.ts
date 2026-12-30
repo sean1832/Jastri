@@ -27,6 +27,15 @@ test("opens and closes the problems panel as VS Code does", () => {
     expect(findFileCommand({ ...plainPress, key: "m", ctrlKey: true }, false)).toBeNull();
 });
 
+test("searches as VS Code does", () => {
+    const f3Press = { ...plainPress, key: "F3" };
+    expect(findFileCommand({ ...plainPress, key: "f", ctrlKey: true }, false)).toBe("find");
+    expect(findFileCommand({ ...plainPress, key: "f", metaKey: true }, true)).toBe("find");
+    expect(findFileCommand(f3Press, false)).toBe("findNext");
+    expect(findFileCommand({ ...f3Press, shiftKey: true }, false)).toBe("findPrevious");
+    expect(findFileCommand({ ...f3Press, ctrlKey: true }, false)).toBeNull();
+});
+
 test("redoes with both common shortcuts", () => {
     expect(findFileCommand({ ...plainPress, key: "y", ctrlKey: true }, false)).toBe("redo");
     expect(findFileCommand({ ...plainPress, key: "Z", ctrlKey: true, shiftKey: true }, false)).toBe("redo");

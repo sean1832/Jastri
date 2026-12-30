@@ -189,6 +189,7 @@
             takesPaste: () => takesEntries,
             paste: (index, clip) => void paste(index, clip),
             remove: (valueId) => void remove(findIndex(valueId)),
+            move: (valueId, index) => void move(findIndex(valueId), index),
             reveal: (valueId) => shownRows.reveal(findIndex(valueId)),
             findMissingId: (key) => {
                 const row = objectRows?.entries.find(

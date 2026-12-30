@@ -39,6 +39,7 @@
     import type { ProblemMarks } from "./problem-marks";
     import { buildClipboardText, readClipboardText } from "./row-clipboard";
     import type { PasteRequest, RowClipboard } from "./row-clipboard";
+    import RowDrag from "./RowDrag.svelte";
     import { findRowCommand } from "./row-shortcuts";
     import { buildTypeItems } from "./type-items";
     import TypeButton from "./TypeButton.svelte";
@@ -49,6 +50,8 @@
         root: JsonValue;
         /** Templates and settings of the file. */
         schema: Schema;
+        /** Area that scrolls. */
+        page?: HTMLElement;
         /** Text of one level of the file. */
         indentation: string;
         /** Template that the values belong to. Undefined for the data. */
@@ -94,6 +97,7 @@
     let {
         root,
         schema,
+        page,
         indentation,
         template,
         openIds,
@@ -328,6 +332,13 @@
         }
     }
 
+    function move(id: number, index: number): void {
+        const parent = findParent(root, id);
+        if (parent !== undefined) {
+            clipboard.openRows.get(parent.id)?.move(id, index);
+        }
+    }
+
     // text that is not JSON can be corrected first
     function paste(text: string, place: PastePlace | undefined, rowId: number | null): void {
         const rows = place === undefined ? undefined : clipboard.openRows.get(place.containerId);
@@ -475,7 +486,7 @@
 <div
     bind:this={form}
     role="presentation"
-    class="@container mx-auto max-w-[900px] px-9.5 pt-6 pb-[45vh]"
+    class="@container relative isolate mx-auto max-w-[900px] px-9.5 pt-6 pb-[45vh]"
     onfocusin={clearSelection}
 >
     {#if root.kind === "object" || root.kind === "list"}
@@ -507,6 +518,7 @@
                 templateName={template?.name}
             />
         {/key}
+        <RowDrag {root} {isLocked} {page} onMove={move} />
     {:else}
         {#snippet typeButton()}
             <TypeButton

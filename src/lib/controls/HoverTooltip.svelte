@@ -77,9 +77,10 @@
         hide();
     }
 
+    // a drag may follow, and the tooltip would stay behind
     function runPress(): void {
         isTabbing = false;
-        clearTimeout(timer);
+        hide();
     }
 </script>
 

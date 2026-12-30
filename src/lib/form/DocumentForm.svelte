@@ -576,6 +576,7 @@
                     bind:this={form}
                     root={content.root}
                     schema={content.schema}
+                    {page}
                     indentation={document.indentation}
                     {template}
                     {openIds}

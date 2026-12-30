@@ -554,11 +554,13 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 
 ### Moving rows
 
-Dragging is planned, not built yet.
+Dragging works inside one object or list. Dragging into another one is planned, not built yet.
 
 - Alt+Up and Alt+Down move the selected row by one place. "Move to top" and "Move to bottom" in the row menu go all the way, as dragging over a thousand rows is slow.
-- A handle of six dots at the left of a row shows while the pointer is on the row. Only the handle starts a drag, so text in a box can still be selected with the mouse.
-- A line shows where the row will land, and the object or list that takes it is marked. Near the top or bottom edge, the page scrolls. Escape cancels.
+- A handle of six dots at the left of a row shows while the pointer is on the row, or in the space left of it. The hover colour of the row goes around the handle. Only the handle starts a drag, so text in a box can still be selected with the mouse. A click on it selects the row.
+- `RowDrag` draws one handle for the whole form and puts it at the row under the pointer. One in every row would make a long list slow to draw.
+- A line shows where the row will land, and the object or list that takes it is marked. Near the top or bottom edge, the page scrolls. Escape cancels. All other keys wait until the drag ends, as typing or an undo would change the rows under it.
+- The row lands at the edge of a row that is nearest to the pointer. No line shows where the row would stay in its place. Hidden rows behind "Show more" have a place on both sides.
 - A row can go to any place in the file, except into itself. Another tab takes it by cut and paste.
 - The line above the Add button of an object or list is its last place, and the one below that button is the place after it. The line starts at the indentation of the place, so the two look different.
 - Holding the row over a closed object or list opens it. An empty one takes the row above its Add button.

@@ -180,6 +180,14 @@ _Reference_: https://code.visualstudio.com/docs/getstarted/userinterface
 Every **Template** of the file, at the left of the window.
 _Avoid_: Template manager, library, sidebar
 
+**Drag handle**:
+The six dots at the left of a row. Dragging them moves its **Field** or **Item**.
+_Avoid_: Grip, gripper, mover
+
+**Drop indicator**:
+The line that shows where a dragged row will land.
+_Avoid_: Insertion line, placeholder, guide
+
 **Visit**:
 One stay in a box, from entering it to leaving it. All typing in one visit is one undo step.
 _Avoid_: Session, transaction

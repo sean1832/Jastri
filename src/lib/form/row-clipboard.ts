@@ -10,6 +10,8 @@ export interface OpenRows {
     readonly paste: (index: number, clip: Clip) => void;
     /** Remove the row of a value. */
     readonly remove: (id: number) => void;
+    /** Move the row of a value to an index in the same object or list. */
+    readonly move: (id: number, index: number) => void;
     /** Bring the row of a value on screen that is hidden in a long object or list. */
     readonly reveal: (id: number) => void;
     /** Id of the value in the row of a field that the object lacks. Undefined when no row shows it. */

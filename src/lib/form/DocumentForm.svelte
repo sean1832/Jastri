@@ -261,6 +261,19 @@
     }
 
     /**
+     * Open an object or list, and bring its heading to the top of the page with the focus.
+     *
+     * @param place - Object or list to go to.
+     */
+    export async function goToHeading(place: ValuePlace): Promise<void> {
+        openIds.add(place.valueId);
+        await form?.showValue(place);
+        const row = window.document.getElementById(`row-${place.valueId}`);
+        row?.focus({ preventScroll: true });
+        row?.scrollIntoView({ block: "start" }); // clear of the pinned heading, by the scroll padding of the page
+    }
+
+    /**
      * Close every object and list on the page. A selected row that goes with them hands its selection to the one it is
      * in.
      */

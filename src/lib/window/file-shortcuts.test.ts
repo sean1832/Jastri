@@ -22,8 +22,8 @@ test("opens and closes the side panel as VS Code does", () => {
 
 test("opens and closes the panel at the left as VS Code does", () => {
     const press = { ...plainPress, key: "b" };
-    expect(findFileCommand({ ...press, ctrlKey: true }, false)).toBe("toggleTemplatePanel");
-    expect(findFileCommand({ ...press, metaKey: true }, true)).toBe("toggleTemplatePanel");
+    expect(findFileCommand({ ...press, ctrlKey: true }, false)).toBe("toggleNavigationPanel");
+    expect(findFileCommand({ ...press, metaKey: true }, true)).toBe("toggleNavigationPanel");
     expect(findFileCommand({ ...press, ctrlKey: true }, true)).toBeNull(); // moves the cursor back on a Mac
 });
 

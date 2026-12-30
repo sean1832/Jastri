@@ -25,7 +25,7 @@
         /** Theme that the user picked. */
         theme: ThemeChoice;
         isSidePanelOpen: boolean;
-        isTemplatePanelOpen: boolean;
+        isNavigationPanelOpen: boolean;
         isProblemsPanelOpen: boolean;
         /** Show the start screen. */
         onShowStart: () => void;
@@ -46,7 +46,7 @@
         recentFiles,
         theme,
         isSidePanelOpen,
-        isTemplatePanelOpen,
+        isNavigationPanelOpen,
         isProblemsPanelOpen,
         onShowStart,
         onRun,
@@ -64,7 +64,7 @@
             file: shownFile,
             recentFiles,
             theme,
-            isTemplatePanelOpen,
+            isNavigationPanelOpen,
             isSidePanelOpen,
             isProblemsPanelOpen,
             onRun,
@@ -144,12 +144,12 @@
         <button
             type="button"
             class={[PANEL_BUTTON_LOOK, "ml-1"]}
-            data-tooltip="Templates"
+            data-tooltip="Outline and templates"
             data-tooltip-keys={`${SHORTCUT_KEY}+B`}
-            aria-label="Templates"
-            aria-pressed={isTemplatePanelOpen}
+            aria-label="Outline and templates"
+            aria-pressed={isNavigationPanelOpen}
             onmousedown={keepFocus}
-            onclick={() => onRun("toggleTemplatePanel")}
+            onclick={() => onRun("toggleNavigationPanel")}
         >
             <PanelLeftIcon />
         </button>

@@ -15,7 +15,7 @@ export interface TitleBarMenuOptions {
     /** Newest first. */
     readonly recentFiles: readonly RecentFile[];
     readonly theme: ThemeChoice;
-    readonly isTemplatePanelOpen: boolean;
+    readonly isNavigationPanelOpen: boolean;
     readonly isSidePanelOpen: boolean;
     readonly isProblemsPanelOpen: boolean;
     readonly onRun: (command: FileCommand) => void;
@@ -145,15 +145,15 @@ function buildViewItems({ file, onChangeView }: TitleBarMenuOptions): MenuItem[]
 
 // the start screen shows no panels, open or not
 function buildPanelItems(options: TitleBarMenuOptions): MenuItem[] {
-    const { file, isTemplatePanelOpen, isSidePanelOpen, isProblemsPanelOpen, onRun } = options;
+    const { file, isNavigationPanelOpen, isSidePanelOpen, isProblemsPanelOpen, onRun } = options;
     const hasNoFile = file === null;
     return [
         {
-            label: "Templates",
+            label: "Outline and templates",
             hint: `${SHORTCUT_KEY}+B`,
-            isChecked: !hasNoFile && isTemplatePanelOpen,
+            isChecked: !hasNoFile && isNavigationPanelOpen,
             isDisabled: hasNoFile,
-            onSelect: () => onRun("toggleTemplatePanel"),
+            onSelect: () => onRun("toggleNavigationPanel"),
         },
         {
             label: "Side panel",

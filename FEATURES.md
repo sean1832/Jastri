@@ -124,7 +124,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 
 ### 8. Finding things
 
-- [ ] Outline of objects and lists.
+- [x] Outline of objects and lists.
 - [x] Search by name or value, in closed objects and lists too.
 - [x] Match case, match whole word, and search only keys or only values.
 - [x] Highlight the searched text in keys, and the boxes of values that hold it.
@@ -231,4 +231,4 @@ Before `1.0.0`, a minor version may also change the format of these files.
 6. Tabs, each with a close button.
 7. Settings form and templates.
 8. Problems, lock, search, JSON view, and replace.
-9. Template panel, IDs, and dragging rows.
+9. Navigation panel, IDs, and dragging rows.

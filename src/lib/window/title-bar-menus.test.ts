@@ -8,7 +8,7 @@ function findItem(changes: Partial<TitleBarMenuOptions>, menuLabel: string, path
         file: null,
         recentFiles: [],
         theme: "system",
-        isTemplatePanelOpen: false,
+        isNavigationPanelOpen: false,
         isSidePanelOpen: false,
         isProblemsPanelOpen: false,
         onRun: () => {},
@@ -41,7 +41,7 @@ test("turns off what needs a file while none is shown", () => {
     expect(findItem({}, "Edit", ["Find"]).isDisabled).toBe(true);
     expect(findItem({}, "Edit", ["Replace"]).isDisabled).toBe(true);
     expect(findItem({}, "View", ["JSON"]).isDisabled).toBe(true);
-    expect(findItem({}, "View", ["Templates"]).isDisabled).toBe(true);
+    expect(findItem({}, "View", ["Outline and templates"]).isDisabled).toBe(true);
     expect(findItem({}, "File", ["Open..."]).isDisabled).toBeFalsy();
 });
 

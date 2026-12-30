@@ -38,7 +38,7 @@
     import StartScreen from "./lib/window/StartScreen.svelte";
     import TabBar from "./lib/window/TabBar.svelte";
     import { Tabs } from "./lib/window/tabs.svelte";
-    import TemplatePanel from "./lib/window/TemplatePanel.svelte";
+    import NavigationPanel from "./lib/window/NavigationPanel.svelte";
     import TitleBar from "./lib/window/TitleBar.svelte";
 
     const REPEATABLE_COMMANDS: readonly FileCommand[] = [
@@ -59,7 +59,7 @@
     let question = $state.raw<Question | null>(null);
     let preferences = $state.raw<Preferences>(FIRST_PREFERENCES);
     let sidePanel = $state.raw<PanelView>(FIRST_PANEL_VIEWS["side-panel"]);
-    let templatePanel = $state.raw<PanelView>(FIRST_PANEL_VIEWS["template-panel"]);
+    let navigationPanel = $state.raw<PanelView>(FIRST_PANEL_VIEWS["navigation-panel"]);
     let isProblemsPanelOpen = $state(false);
     let isSearchOpen = $state(false);
     let openedSide = $state<SearchSide>("form"); // side that the user was in when the search opened
@@ -465,9 +465,9 @@
                     void changeSidePanel({ ...sidePanel, isOpen: !sidePanel.isOpen });
                 }
                 break;
-            case "toggleTemplatePanel":
+            case "toggleNavigationPanel":
                 if (tabs.shownFile !== null) {
-                    void toggleTemplatePanel(tabs.shownFile);
+                    void toggleNavigationPanel(tabs.shownFile);
                 }
                 break;
             case "toggleProblemsPanel":
@@ -511,10 +511,13 @@
         }
     }
 
-    // ============ side panel and template panel ============
+    // ============ side panel and navigation panel ============
 
     async function loadPanels(): Promise<void> {
-        [sidePanel, templatePanel] = await Promise.all([readPanelView("side-panel"), readPanelView("template-panel")]);
+        [sidePanel, navigationPanel] = await Promise.all([
+            readPanelView("side-panel"),
+            readPanelView("navigation-panel"),
+        ]);
     }
 
     async function changeSidePanel(view: PanelView): Promise<void> {
@@ -522,9 +525,9 @@
         await storePanel("side-panel", view);
     }
 
-    async function changeTemplatePanel(view: PanelView): Promise<void> {
-        templatePanel = view;
-        await storePanel("template-panel", view);
+    async function changeNavigationPanel(view: PanelView): Promise<void> {
+        navigationPanel = view;
+        await storePanel("navigation-panel", view);
     }
 
     async function storePanel(panel: PanelName, view: PanelView): Promise<void> {
@@ -535,9 +538,9 @@
         }
     }
 
-    async function toggleTemplatePanel(file: OpenFile): Promise<void> {
-        const isFocused = document.activeElement?.closest("#templates") != null;
-        void changeTemplatePanel({ ...templatePanel, isOpen: !templatePanel.isOpen });
+    async function toggleNavigationPanel(file: OpenFile): Promise<void> {
+        const isFocused = document.activeElement?.closest("#navigation") != null;
+        void changeNavigationPanel({ ...navigationPanel, isOpen: !navigationPanel.isOpen });
         if (isFocused) {
             await focusFirst(`row-${file.selectedId}`, `add-${file.pageRoot.id}`);
         }
@@ -659,7 +662,7 @@
         {recentFiles}
         theme={preferences.theme}
         isSidePanelOpen={sidePanel.isOpen}
-        isTemplatePanelOpen={templatePanel.isOpen}
+        isNavigationPanelOpen={navigationPanel.isOpen}
         {isProblemsPanelOpen}
         onShowStart={() => showTab(null)}
         onRun={runCommand}
@@ -680,13 +683,14 @@
         />
     {/if}
     <div class="flex min-h-0 flex-1">
-        {#if tabs.shownFile !== null && templatePanel.isOpen}
+        {#if tabs.shownFile !== null && navigationPanel.isOpen}
             {#key tabs.shownFile}
-                <TemplatePanel
+                <NavigationPanel
                     file={tabs.shownFile}
-                    width={templatePanel.width}
+                    width={navigationPanel.width}
                     onFindMatches={() => editor?.findMatches()}
-                    onResize={(width) => void changeTemplatePanel({ ...templatePanel, width })}
+                    onGoTo={(place) => void editor?.goToHeading(place)}
+                    onResize={(width) => void changeNavigationPanel({ ...navigationPanel, width })}
                 />
             {/key}
         {/if}

@@ -176,9 +176,14 @@ The settings of the selected **Field** or **Item**, at the right of the window. 
 _Avoid_: Inspector, drawer, sidebar
 _Reference_: https://code.visualstudio.com/docs/getstarted/userinterface
 
-**Template panel**:
-Every **Template** of the file, at the left of the window.
+**Navigation panel**:
+The **Outline** and every **Template** of the file, at the left of the window.
 _Avoid_: Template manager, library, sidebar
+
+**Outline**:
+Every **Object** and **List** of the file or of the **Template** on screen, as a tree. A click on one goes to it in the form.
+_Avoid_: Table of contents, document map, navigator
+_Reference_: https://code.visualstudio.com/docs/getstarted/userinterface
 
 **Drag handle**:
 The six dots at the left of a row. Dragging them moves its **Field** or **Item**.

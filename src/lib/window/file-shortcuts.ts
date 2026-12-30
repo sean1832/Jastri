@@ -14,7 +14,7 @@ export type FileCommand =
     | "findNext"
     | "findPrevious"
     | "toggleSidePanel"
-    | "toggleTemplatePanel"
+    | "toggleNavigationPanel"
     | "toggleProblemsPanel"
     | TabMove;
 
@@ -52,7 +52,7 @@ export function findFileCommand(press: KeyPress, isMac: boolean = IS_MAC): FileC
     }
     switch (key) {
         case "b":
-            return "toggleTemplatePanel";
+            return "toggleNavigationPanel";
         case "f":
             return "find";
         case "h":

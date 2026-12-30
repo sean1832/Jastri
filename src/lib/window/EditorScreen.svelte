@@ -138,6 +138,17 @@
         jsonColumn?.expandAll();
     }
 
+    /**
+     * Go to an object or list in the form, which comes back on screen for it.
+     *
+     * @param place - Object or list to go to.
+     */
+    export async function goToHeading(place: ValuePlace): Promise<void> {
+        file.showForm();
+        await tick();
+        await form?.goToHeading(place);
+    }
+
     /** Look for values that could follow the template on screen. */
     export function findMatches(): void {
         form?.findMatches();

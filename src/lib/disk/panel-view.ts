@@ -2,7 +2,7 @@ import { appConfigDir, join } from "@tauri-apps/api/path";
 import { readTextFile, writeTextFile } from "./text-file";
 
 /** A panel at an edge of the window. */
-export type PanelName = "side-panel" | "template-panel";
+export type PanelName = "side-panel" | "navigation-panel";
 
 /** How the user left a panel. */
 export interface PanelView {
@@ -14,7 +14,7 @@ export interface PanelView {
 /** Panels on the first start of the app. */
 export const FIRST_PANEL_VIEWS: Readonly<Record<PanelName, PanelView>> = {
     "side-panel": { isOpen: false, width: 280 },
-    "template-panel": { isOpen: false, width: 220 },
+    "navigation-panel": { isOpen: false, width: 220 },
 };
 
 /**

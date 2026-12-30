@@ -1,9 +1,16 @@
 <script lang="ts">
     import ResizeHandle from "../controls/ResizeHandle.svelte";
+    import { toast } from "svelte-sonner";
+    import type { SearchDirection, SearchQuery } from "../document/search";
     import type { ValuePlace } from "../document/value-range";
     import { showLockMessage } from "../form/lock-message";
+    import { buildReplaceMessage } from "../form/replace-message";
+    import SearchBar from "../form/SearchBar.svelte";
+    import type { ReplaceProblem } from "../form/SearchBar.svelte";
+    import { findSearchSpace } from "../form/search-space";
     import { buildVisit } from "../form/visit";
     import JsonView from "../json-view/JsonView.svelte";
+    import type { TextResults } from "../json-view/text-search";
     import type { OpenFile } from "./open-file.svelte";
     import { findFollowingTop, followScrolling, pickGuidingRows } from "./scroll-link";
     import type { LinkedRow, ScrollLeader } from "./scroll-link";
@@ -18,13 +25,33 @@
         onResize: (widthFraction: number) => void;
         /** Receives the value at the cursor when the user moves it. Null for one without a row. */
         onSelect: (place: ValuePlace | null) => void;
+        /** Null while the search bar is not over the JSON. */
+        searchQuery: SearchQuery | null;
+        onSearch: (query: SearchQuery) => void;
+        onCloseSearch: () => void;
+        /** Text to put in the place of the searched one. Null while the row for it is closed. */
+        replaceText: string | null;
+        onToggleReplace: () => void;
+        onReplaceTextChange: (text: string) => void;
     }
 
     // the smallest window has room for both and the side panel
     const MIN_WIDTH_PIXELS = 180;
     const FORM_MIN_WIDTH_PIXELS = 240;
 
-    let { file, formPage, widthFraction, onResize, onSelect }: Props = $props();
+    let {
+        file,
+        formPage,
+        widthFraction,
+        onResize,
+        onSelect,
+        searchQuery,
+        onSearch,
+        onCloseSearch,
+        replaceText,
+        onToggleReplace,
+        onReplaceTextChange,
+    }: Props = $props();
 
     let column = $state.raw<HTMLElement>();
     let draggedFraction = $state<number | null>(null);
@@ -33,7 +60,16 @@
     let jsonView = $state<JsonView>();
     let visit = buildVisit();
 
+    let results = $state.raw<TextResults>({ count: 0, selectedNumber: null });
+
     const isBesideForm = $derived(file.view === "both");
+    const replaceProblem: ReplaceProblem | null = $derived(file.isLocked ? "lockedText" : null);
+    const searchSpace = $derived.by(() => {
+        if (searchQuery === null) {
+            return 0;
+        }
+        return findSearchSpace(replaceText !== null, replaceProblem !== null);
+    });
 
     // the element around both columns belongs to the form
     $effect(() => {
@@ -72,6 +108,20 @@
         jsonView?.goToValue(valueId);
     }
 
+    /**
+     * Select another search result in the text. Does nothing without results.
+     *
+     * @param direction - Way to go from the selection.
+     */
+    export function goToResult(direction: SearchDirection): void {
+        jsonView?.goToResult(direction);
+    }
+
+    /** Selected text, empty without any and for one of several lines. */
+    export function getSelectedText(): string {
+        return jsonView?.getSelectedText() ?? "";
+    }
+
     /** Collapse every group and list inside the root. */
     export function collapseAll(): void {
         jsonView?.collapseAll();
@@ -105,6 +155,25 @@
             }
         }
         return pickGuidingRows(rows);
+    }
+
+    function closeSearch(): void {
+        onCloseSearch();
+        jsonView?.focus();
+    }
+
+    function replaceSelected(): void {
+        if (replaceText !== null && replaceProblem === null) {
+            jsonView?.replaceSelected(replaceText);
+        }
+    }
+
+    function replaceAll(): void {
+        if (replaceText === null || replaceProblem !== null) {
+            return;
+        }
+        const replacedCount = jsonView?.replaceAll(replaceText) ?? 0;
+        toast(buildReplaceMessage({ replacedCount, skippedKeyCount: 0, skippedValueCount: 0 }), { id: "replace" });
     }
 
     function type(readText: () => string, isNewStep: boolean): void {
@@ -150,10 +219,33 @@
         {onSelect}
         foldedIds={file.jsonFoldedIds}
         onKeepFolds={(foldedIds) => (file.jsonFoldedIds = foldedIds)}
+        {searchQuery}
+        {searchSpace}
+        onFind={(newResults) => (results = newResults)}
         topOffset={file.jsonTopOffset}
         onScroll={(topOffset) => (file.jsonTopOffset = topOffset)}
         onType={type}
         onBlockedType={showLockMessage}
         onLeave={() => file.takeTyping()}
     />
+    {#if searchQuery !== null}
+        <!-- floats beside the scroll bar. In a narrow column it runs over the form -->
+        <div class="absolute top-2 right-5 z-10 w-116">
+            <SearchBar
+                query={searchQuery}
+                hasScopes={false}
+                resultCount={results.count}
+                resultNumber={results.selectedNumber}
+                {onSearch}
+                onMove={goToResult}
+                onClose={closeSearch}
+                {replaceText}
+                {replaceProblem}
+                {onToggleReplace}
+                {onReplaceTextChange}
+                onReplace={replaceSelected}
+                onReplaceAll={replaceAll}
+            />
+        </div>
+    {/if}
 </section>

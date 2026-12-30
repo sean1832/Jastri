@@ -137,7 +137,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] Name the line to fix while the text is not JSON.
 - [x] Colours for keys, texts, numbers, `true`, `false`, `null`, and comments.
 - [x] Mark matching brackets.
-- [ ] Find and replace in the text.
+- [x] Find and replace in the text.
 
 ### 10. Platform
 

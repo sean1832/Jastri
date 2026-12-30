@@ -7,10 +7,12 @@ import type { DecorationSet, Tooltip } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import scrollBarStyles from "../controls/scroll-bar.css?inline";
 import { findTextChange } from "../document/text-change";
-import { folding } from "./folding";
 import { jsonIndentation } from "./json-indentation";
 import { jsonLanguage } from "./json-language";
-import { selectionMark } from "./selection-mark";
+import { buildUnfoldEffects, folding } from "./folding";
+import { isOnScreen, selectionMark } from "./selection-mark";
+import type { TextRange } from "./selection-mark";
+import { textSearch } from "./text-search";
 
 /** What keeps a text from being JSON. */
 export interface Mistake {
@@ -36,6 +38,8 @@ export interface TextEditorOptions {
     readonly onBlockedType: () => void;
     /** The user moved the cursor, other than by typing. */
     readonly onMoveCursor: () => void;
+    /** The text or the selection changed, by the user or not. Receives whether the text did. */
+    readonly onChange: (isTextChanged: boolean) => void;
 }
 
 const BRACKET_DISTANCE_MAX = 100_000; // characters, a longer search makes the cursor slow
@@ -54,7 +58,8 @@ const LOOK = EditorView.theme({
     "&": { height: "100%", color: "var(--color-foreground)", fontSize: "var(--text-sm)" },
     "&.cm-focused": { outline: "none" }, // the cursor shows the focus
     ".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "1.5" },
-    ".cm-content": { padding: "0", caretColor: "var(--color-foreground)" },
+    // lets the first lines scroll clear of the search bar
+    ".cm-content": { padding: "var(--search-space, 0px) 0 0", caretColor: "var(--color-foreground)" },
     ".cm-line": { padding: "0 16px 0 4px" },
     ".cm-gutters": {
         border: "none",
@@ -106,6 +111,7 @@ const EXTENSIONS: Extension = [
     indentOnInput(),
     syntaxHighlighting(COLORS),
     selectionMark,
+    textSearch,
     mistakeMark,
     keymap.of([...defaultKeymap, indentWithTab]), // Escape and then Tab leaves the text
     scrollPastEnd(),
@@ -139,6 +145,11 @@ export function buildTextEditor(host: HTMLElement, text: string, options: TextEd
             followTyping(options.onType),
             guardInput(options.onBlockedType),
             followCursor(options.onMoveCursor),
+            EditorView.updateListener.of(({ docChanged, selectionSet }) => {
+                if (docChanged || selectionSet) {
+                    options.onChange(docChanged);
+                }
+            }),
         ],
         parent,
         scrollTo: EditorView.scrollIntoView(top, { y: "start", yMargin: 0 }),
@@ -202,6 +213,38 @@ export function goToOffset(editor: EditorView, offset: number): void {
     editor.focus();
 }
 
+/**
+ * Select a part of the text and bring it on screen. The focus stays where it is.
+ *
+ * @param editor - Editor to change.
+ * @param range - Part to select.
+ */
+export function selectText(editor: EditorView, { from, to }: TextRange): void {
+    editor.dispatch({
+        selection: { anchor: from, head: to },
+        effects: [
+            ...buildUnfoldEffects(editor.state, from),
+            EditorView.scrollIntoView(from, { y: isOnScreen(editor, from) ? "nearest" : "center" }),
+        ],
+    });
+}
+
+/**
+ * Put a text in the place of others, as one undo step.
+ *
+ * @param editor - Editor to change.
+ * @param ranges - Parts to replace, in order. After a single one, the cursor goes behind the new text.
+ * @param insert - Text to put in.
+ */
+export function replaceText(editor: EditorView, ranges: readonly TextRange[], insert: string): void {
+    const selection = ranges.length === 1 ? { anchor: ranges[0].from + insert.length } : undefined;
+    editor.dispatch({
+        changes: ranges.map(({ from, to }) => ({ from, to, insert })),
+        selection,
+        userEvent: "input.replace",
+    });
+}
+
 function followTyping(onType: (isNewStep: boolean) => void): Extension {
     let typedAt = 0;
     let typedHead = -1;
@@ -211,10 +254,11 @@ function followTyping(onType: (isNewStep: boolean) => void): Extension {
             return;
         }
         const now = performance.now();
+        const isReplace = transactions.some((transaction) => transaction.isUserEvent("input.replace"));
         const isMoved = startState.selection.main.head !== typedHead;
-        onType(isMoved || now - typedAt > STEP_PAUSE_MILLISECONDS);
+        onType(isReplace || isMoved || now - typedAt > STEP_PAUSE_MILLISECONDS);
         typedAt = now;
-        typedHead = state.selection.main.head;
+        typedHead = isReplace ? -1 : state.selection.main.head; // typing after a replace is a step of its own
     });
 }
 

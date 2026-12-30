@@ -36,6 +36,7 @@
     import { buildReplaceMessage } from "./replace-message";
     import SearchBar from "./SearchBar.svelte";
     import type { ReplaceProblem } from "./SearchBar.svelte";
+    import { findSearchSpace } from "./search-space";
     import SidePanel from "./SidePanel.svelte";
     import TemplateHeader from "./TemplateHeader.svelte";
     import { buildCopiesQuestion, buildUpdateMessage } from "./update-message";
@@ -76,7 +77,7 @@
         /** Problems of the data. */
         problemList: ProblemList;
         isProblemsPanelOpen: boolean;
-        /** Null while the search bar is closed. */
+        /** Null while the search bar is not over the form. */
         searchQuery: SearchQuery | null;
         onSearch: (query: SearchQuery) => void;
         onCloseSearch: () => void;
@@ -120,11 +121,6 @@
     }
 
     const EXPANDED_ROWS_MAX = 2000; // take about 0.4 s to draw, and 4000 more than 1 s
-
-    // height of the search bar and the gap above it, and what each further line adds
-    const SEARCH_SPACE_PIXELS = 48;
-    const REPLACE_SPACE_PIXELS = 30;
-    const REPLACE_PROBLEM_SPACE_PIXELS = 22;
 
     let {
         fileName,
@@ -195,11 +191,7 @@
         if (searchQuery === null) {
             return 0;
         }
-        if (replaceText === null) {
-            return SEARCH_SPACE_PIXELS;
-        }
-        const problemSpacePixels = replaceProblem === null ? 0 : REPLACE_PROBLEM_SPACE_PIXELS;
-        return SEARCH_SPACE_PIXELS + REPLACE_SPACE_PIXELS + problemSpacePixels;
+        return findSearchSpace(replaceText !== null, replaceProblem !== null);
     });
     let oldSearchSpacePixels = untrack(() => searchSpacePixels);
 

@@ -74,10 +74,18 @@ export function hasOwnLines(text: Text, { from, to }: TextRange): boolean {
     return before.trim() === "" && /^\s*,?\s*(?:\/\/.*)?$/.test(after);
 }
 
-function isOnScreen(editor: EditorView, offset: number): boolean {
+/**
+ * Whether a line can be seen. One below the search bar cannot.
+ *
+ * @param editor - Editor to look at.
+ * @param offset - Offset of a place in the line.
+ * @returns False for a line that is partly off screen.
+ */
+export function isOnScreen(editor: EditorView, offset: number): boolean {
     const { top, bottom } = editor.lineBlockAt(offset);
     const { scrollTop, clientHeight } = editor.scrollDOM;
-    return top >= scrollTop && bottom <= scrollTop + clientHeight;
+    const searchSpace = editor.documentPadding.top; // as high as the bar
+    return top >= scrollTop && bottom + searchSpace <= scrollTop + clientHeight;
 }
 
 // only for the lines on screen, as a group can have very many

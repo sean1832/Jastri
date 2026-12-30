@@ -8,6 +8,7 @@
     import type { ValuePlace } from "../document/value-range";
     import JsonColumn from "./JsonColumn.svelte";
     import type { OpenFile } from "./open-file.svelte";
+    import type { SearchSide } from "./search-side";
     import { startTimer } from "./profile";
 
     interface Props {
@@ -21,6 +22,8 @@
         isProblemsPanelOpen: boolean;
         /** Null while the search bar is closed. */
         searchQuery: SearchQuery | null;
+        /** Side that the search bar is over. */
+        searchSide: SearchSide;
         onSearch: (query: SearchQuery) => void;
         onCloseSearch: () => void;
         /** Text to put in the place of the searched one. Null while the row for it is closed. */
@@ -46,6 +49,7 @@
         onReloadSidecar,
         isProblemsPanelOpen,
         searchQuery,
+        searchSide,
         onSearch,
         onCloseSearch,
         replaceText,
@@ -99,9 +103,16 @@
      * @param direction - Way to go from the selected row.
      */
     export async function goToResult(direction: SearchDirection): Promise<void> {
-        file.showForm();
-        await tick();
+        if (searchSide === "json") {
+            jsonColumn?.goToResult(direction);
+            return;
+        }
         await form?.goToResult(direction);
+    }
+
+    /** Text that is selected in the JSON, empty without any and for one of several lines. */
+    export function getSelectedText(): string {
+        return jsonColumn?.getSelectedText() ?? "";
     }
 
     /** Show the JSON with the cursor where the draft must be fixed. Does nothing without a draft. */
@@ -167,6 +178,12 @@
         widthFraction={jsonWidthFraction}
         onResize={onResizeJson}
         onSelect={selectPlace}
+        searchQuery={searchSide === "json" ? searchQuery : null}
+        {onSearch}
+        {onCloseSearch}
+        {replaceText}
+        {onToggleReplace}
+        {onReplaceTextChange}
     />
 {/snippet}
 
@@ -247,7 +264,7 @@
         selectedId={file.selectedId}
         problemList={file.problemList}
         {isProblemsPanelOpen}
-        {searchQuery}
+        searchQuery={searchSide === "form" ? searchQuery : null}
         {onSearch}
         {onCloseSearch}
         {replaceText}

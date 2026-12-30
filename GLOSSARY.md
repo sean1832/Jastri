@@ -151,7 +151,7 @@ Text in the **JSON view** that is not JSON yet, such as `{ "port": `.
 _Avoid_: Invalid text, broken text
 
 **Search result**:
-A **Field** or **Item** whose **Key** or **Primitive value** contains the searched text.
+A **Field** or **Item** whose **Key** or **Primitive value** contains the searched text. In the JSON view, a place in the text that matches it.
 _Avoid_: Match, hit
 
 **Side panel**:

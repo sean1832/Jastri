@@ -5,13 +5,25 @@
     import { isDraft } from "../document/draft";
     import type { Draft } from "../document/draft";
     import { findValueRanges, isSameJson } from "../document/json";
+    import { findTextPlaces } from "../document/search";
+    import type { SearchDirection, SearchQuery } from "../document/search";
     import { findValueAt } from "../document/value-range";
     import type { ValuePlace, ValueRange } from "../document/value-range";
     import { findEntryColumn } from "./cursor-column";
     import * as folds from "./folding";
     import { findEditorOffset, findEditorStarts, findFileOffset, readEditorText, writeEditorText } from "./line-breaks";
     import { markSelection } from "./selection-mark";
-    import { buildTextEditor, goToOffset, setReadOnly, showMistake, showText } from "./text-editor";
+    import {
+        buildTextEditor,
+        goToOffset,
+        replaceText,
+        selectText,
+        setReadOnly,
+        showMistake,
+        showText,
+    } from "./text-editor";
+    import { findNextPlace, findSelectedNumber, highlightText } from "./text-search";
+    import type { TextResults } from "./text-search";
 
     interface Props {
         /** Name for screen readers. */
@@ -34,6 +46,12 @@
         foldedIds: ReadonlySet<number>;
         /** Receives the ids of those that are collapsed when this view goes away. */
         onKeepFolds: (foldedIds: ReadonlySet<number>) => void;
+        /** Text to find and highlight. Null while the search bar is not over the text. */
+        searchQuery: SearchQuery | null;
+        /** Space above the first line for the search bar, in pixels. */
+        searchSpace: number;
+        /** Receives the results after a change of the search, the text, or the selection. */
+        onFind: (results: TextResults) => void;
         /** Offset in the editor of the first line to show at the start. */
         topOffset: number;
         /** Receives the offset in the editor of the first line on screen. */
@@ -47,6 +65,7 @@
     }
 
     const UPDATE_PAUSE_MILLISECONDS = 120;
+    const FIND_PAUSE_MILLISECONDS = 120; // a search of a large file takes a while
     const SELECT_INTERVAL_MILLISECONDS = 100; // a held arrow key passes many rows
 
     let {
@@ -61,6 +80,9 @@
         onSelect,
         foldedIds,
         onKeepFolds,
+        searchQuery,
+        searchSpace,
+        onFind,
         topOffset,
         onScroll,
         onType,
@@ -75,6 +97,11 @@
     let hasTyping = false; // that was not read yet
     let cursorTimer: ReturnType<typeof setTimeout> | undefined;
     let selectedAt = -Infinity; // when the cursor last selected a row
+    let isCursorInSearch = false; // moved by a search, while the focus is in the search bar
+    let places: readonly number[] = []; // offsets in the editor where the search results start
+    let hasOldPlaces = false; // the text changed since
+    let placesTimer: ReturnType<typeof setTimeout> | undefined;
+    let shownSearchSpace = 0;
     let waitingFolds: ReadonlySet<number> | null = null; // until a document shows, as a draft has no places for them
     let foundStarts: { readonly document: JastriDocument; readonly starts: ReadonlyMap<number, number> } | undefined;
     let foundRanges: { readonly document: JastriDocument; readonly ranges: readonly ValueRange[] } | undefined;
@@ -94,10 +121,12 @@
             },
             onBlockedType,
             onMoveCursor: followCursor,
+            onChange: followSearch,
         });
         show();
         return () => {
             clearTimeout(cursorTimer);
+            clearTimeout(placesTimer);
             onLeave(); // reads the last typing while the editor is still there
             if (editor !== undefined) {
                 onKeepFolds(waitingFolds ?? folds.readFoldedIds(editor.state));
@@ -136,6 +165,24 @@
     });
 
     $effect(() => {
+        if (editor !== undefined) {
+            highlightText(editor, searchQuery);
+            untrack(findPlaces);
+        }
+    });
+
+    // the lines on screen stay where they are
+    $effect(() => {
+        if (editor === undefined || searchSpace === shownSearchSpace) {
+            return;
+        }
+        host.style.setProperty("--search-space", `${searchSpace}px`);
+        editor.scrollDOM.scrollTop += searchSpace - shownSearchSpace;
+        shownSearchSpace = searchSpace;
+        editor.requestMeasure();
+    });
+
+    $effect(() => {
         if (editor === undefined) {
             return;
         }
@@ -169,6 +216,80 @@
             goToOffset(editor, findEditorOffset(fileText, range.from));
             followCursor();
         }
+    }
+
+    /**
+     * Select another search result and its row. Does nothing without results. The focus stays where it is.
+     *
+     * @param direction - Way to go from the selection.
+     */
+    export function goToResult(direction: SearchDirection): void {
+        if (editor === undefined || searchQuery === null) {
+            return;
+        }
+        if (hasOldPlaces) {
+            findPlaces();
+        }
+        const { length } = searchQuery.text;
+        const from = findNextPlace(places, length, editor.state.selection.main, direction);
+        if (from !== undefined) {
+            isCursorInSearch = true;
+            selectText(editor, { from, to: from + length });
+            followCursor();
+        }
+    }
+
+    /**
+     * Put a text in the place of the selected search result, and go to the next one. When the selection is no result,
+     * it only goes to one, so the user sees what would change.
+     *
+     * @param insert - Text to put in.
+     */
+    export function replaceSelected(insert: string): void {
+        if (editor === undefined || searchQuery === null) {
+            return;
+        }
+        if (hasOldPlaces) {
+            findPlaces();
+        }
+        const { from, to } = editor.state.selection.main;
+        if (findSelectedNumber(places, searchQuery.text.length, { from, to }) !== null) {
+            replaceText(editor, [{ from, to }], insert);
+        }
+        goToResult("next");
+    }
+
+    /**
+     * Put a text in the place of every search result.
+     *
+     * @param insert - Text to put in.
+     * @returns Number of results that were replaced.
+     */
+    export function replaceAll(insert: string): number {
+        if (editor === undefined || searchQuery === null) {
+            return 0;
+        }
+        findPlaces();
+        const { length } = searchQuery.text;
+        const ranges = places.map((from) => ({ from, to: from + length }));
+        if (ranges.length > 0) {
+            replaceText(editor, ranges, insert);
+        }
+        return ranges.length;
+    }
+
+    /** Selected text, empty without any and for one of several lines. */
+    export function getSelectedText(): string {
+        if (editor === undefined) {
+            return "";
+        }
+        const { from, to } = editor.state.selection.main;
+        return editor.state.doc.lineAt(from).to < to ? "" : editor.state.sliceDoc(from, to);
+    }
+
+    /** Take the focus. */
+    export function focus(): void {
+        editor?.focus();
     }
 
     /** Collapse every group and list inside the root. */
@@ -266,6 +387,39 @@
         }
     }
 
+    function followSearch(isTextChanged: boolean): void {
+        if (searchQuery === null) {
+            return;
+        }
+        if (isTextChanged) {
+            hasOldPlaces = true;
+            clearTimeout(placesTimer);
+            placesTimer = setTimeout(findPlaces, FIND_PAUSE_MILLISECONDS);
+            return;
+        }
+        if (!hasOldPlaces) {
+            tellResults();
+        }
+    }
+
+    function findPlaces(): void {
+        clearTimeout(placesTimer);
+        hasOldPlaces = false;
+        places = [];
+        if (editor !== undefined && searchQuery !== null) {
+            places = findTextPlaces(editor.state.doc.toString(), searchQuery);
+            tellResults();
+        }
+    }
+
+    function tellResults(): void {
+        if (editor !== undefined && searchQuery !== null) {
+            const selection = editor.state.selection.main;
+            const selectedNumber = findSelectedNumber(places, searchQuery.text.length, selection);
+            onFind({ count: places.length, selectedNumber });
+        }
+    }
+
     // at once after a single move, and at intervals while the cursor keeps moving
     function followCursor(): void {
         clearTimeout(cursorTimer);
@@ -279,7 +433,7 @@
 
     function selectAtCursor(): void {
         const isOld = hasTyping || content !== shownContent; // this runs again when the content is shown
-        if (editor === undefined || !editor.hasFocus || isOld || isDraft(content)) {
+        if (editor === undefined || isOld || isDraft(content) || (!editor.hasFocus && !isCursorInSearch)) {
             return;
         }
         selectedAt = performance.now();
@@ -287,7 +441,16 @@
         const line = editor.state.doc.lineAt(head);
         const offset = findFileOffset(fileText, line.from + findEntryColumn(line.text, head - line.from));
         const place = findValueAt(findRanges(content), offset);
-        onSelect(place === undefined || place.containerIds.length === 0 ? null : place);
+        const rowPlace = place === undefined || place.containerIds.length === 0 ? null : place;
+        if (!editor.hasFocus) {
+            onMark(rowPlace?.valueId ?? null); // else the text would scroll from the result to the start of the value
+        }
+        onSelect(rowPlace);
+    }
+
+    function takeFocus(): void {
+        isCursorInSearch = false;
+        showNewContent();
     }
 
     function findRange(valueId: number): ValueRange | undefined {
@@ -327,7 +490,7 @@
     id="json-view"
     role="presentation"
     class="h-full"
-    onfocusin={showNewContent}
+    onfocusin={takeFocus}
     onclick={followCursor}
     onfocusout={onLeave}
 ></div>

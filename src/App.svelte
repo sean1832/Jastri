@@ -18,6 +18,8 @@
     import type { SearchQuery } from "./lib/document/search";
     import { focusFirst } from "./lib/form/focus";
     import EditorScreen from "./lib/window/EditorScreen.svelte";
+    import { findSearchSide } from "./lib/window/search-side";
+    import type { SearchSide } from "./lib/window/search-side";
     import { buildOpenErrorMessage, buildSaveErrorMessage, buildSidecarErrorMessage } from "./lib/window/file-errors";
     import { findFileCommand } from "./lib/window/file-shortcuts";
     import type { FileCommand } from "./lib/window/file-shortcuts";
@@ -50,12 +52,16 @@
     let sidePanel = $state.raw<SidePanelView>(FIRST_SIDE_PANEL_VIEW);
     let isProblemsPanelOpen = $state(false);
     let isSearchOpen = $state(false);
+    let openedSide = $state<SearchSide>("form"); // side that the user was in when the search opened
+    let focusedSide: SearchSide = "form"; // last one
     // stays for the next search
     let searchQuery = $state.raw<SearchQuery>({ text: "", isCaseSensitive: false, isWholeWord: false, scope: "all" });
     let isReplaceOpen = $state(false);
     let replaceText = $state(""); // stays too
     let jsonWidthFraction = $state(0.5); // beside the form
     let editor = $state<EditorScreen>();
+
+    const searchSide = $derived(findSearchSide(tabs.shownFile?.view ?? "form", openedSide));
 
     onMount(() => {
         void loadRecentFiles();
@@ -490,11 +496,30 @@
 
     // ============ search ============
 
+    // a menu or the title bar is on neither side
+    function noteSide({ target }: FocusEvent): void {
+        if (!(target instanceof Element)) {
+            return;
+        }
+        if (target.closest("[role=search]") !== null) {
+            focusedSide = searchSide;
+        } else if (target.closest("#json-view") !== null) {
+            focusedSide = "json";
+        } else if (target.closest("main") !== null) {
+            focusedSide = "form";
+        }
+    }
+
     async function openSearch(): Promise<void> {
         if (tabs.shownFile === null) {
             return;
         }
-        tabs.shownFile.showForm(); // the search bar is part of it
+        openedSide = focusedSide;
+        const isInText = document.activeElement?.closest("#json-view") != null;
+        const selectedText = isInText ? (editor?.getSelectedText() ?? "") : "";
+        if (selectedText !== "") {
+            searchQuery = { ...searchQuery, text: selectedText }; // as in VS Code
+        }
         isSearchOpen = true;
         await focusFirst("search-text");
     }
@@ -557,7 +582,12 @@
     }
 </script>
 
-<svelte:window onkeydown={runShortcut} onkeyup={endTabMoves} onblur={() => tabs.show(tabs.shownFile)} />
+<svelte:window
+    onfocusin={noteSide}
+    onkeydown={runShortcut}
+    onkeyup={endTabMoves}
+    onblur={() => tabs.show(tabs.shownFile)}
+/>
 
 <div class="flex h-screen flex-col">
     <TitleBar
@@ -601,6 +631,7 @@
                     onReloadSidecar={(file) => file.reloadSidecar()}
                     {isProblemsPanelOpen}
                     searchQuery={isSearchOpen ? searchQuery : null}
+                    {searchSide}
                     onSearch={(query) => (searchQuery = query)}
                     onCloseSearch={closeSearch}
                     replaceText={isReplaceOpen ? replaceText : null}

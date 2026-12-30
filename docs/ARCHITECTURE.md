@@ -540,11 +540,12 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 
 ## JSON view
 
-Partly built: the text has no find of its own yet. The form and the JSON view edit the same document. Neither writes to the disk before a save.
+The form and the JSON view edit the same document. Neither writes to the disk before a save.
 
 - Three buttons beside the lock pick what a tab shows: the form, both side by side, or the JSON. A file opens with the form, and the choice lasts until its tab closes.
 - `OpenFile.view` holds the choice. The JSON sits in the same row as the form, so the side panel and the problems panel stay in every view.
-- A search brings the form back beside the JSON. A chosen problem does not, as the cursor goes to its value in the text.
+- A search never changes the view. With only the JSON open, a search or a chosen problem goes to the place in the text.
+- Choosing the problem of a draft opens the JSON beside the form when only the form shows.
 - `isForRows` and `runKey` in `Form.svelte` skip keys and the clipboard in the JSON. Else Delete in the text would remove the selected row.
 - The document stays the source of both, since it holds the ids and the settings. The text comes from `writeJson`, so it is what a save writes.
 - The JSON view always shows the data of the file, never a template or the sidecar.
@@ -584,6 +585,17 @@ Partly built: the text has no find of its own yet. The form and the JSON view ed
 - Collapsed parts are kept by the id of their value, so they outlast an edit in the form and a change of tab. They last until the file closes.
 - The form keeps its own open rows. Selecting a row in it opens the collapsed parts around its value. Scrolling opens nothing.
 
+### Find and replace in the text
+
+- The form and the JSON share one search bar with one searched text. Side by side, the bar opens over the side used last.
+- The search goes through the text as it is written, so it finds comments and brackets too. It has no choice between keys and values.
+- With text selected in the JSON, Ctrl+F searches for that text, as in VS Code.
+- Going to a result opens the collapsed parts around it, and selects its row in the form.
+- "Replace all" is one undo step. A replacement can leave text that is not JSON, which is then a draft like any other.
+- While the structure is locked, nothing can be replaced in the text. The reason shows under the box.
+- `findTextPlaces` in `document/search.ts` finds the places, so match case and whole word mean the same on both sides. The search package of CodeMirror has rules of its own, so it is not used.
+- `json-view/text-search.ts` highlights only the lines on screen. In a file of 5 MB, replacing 40,000 results takes about 0.6 s.
+
 ### Matching text to rows
 
 `readJson` gives every value a new id. Open rows, the selection, and the settings of items hang on ids, so the new values are matched to the old ones:
@@ -619,7 +631,6 @@ Text that is not JSON yet is a draft. `document/draft.ts` keeps it as the last d
 
 ### Text editor
 
-- Ctrl+F opens the find and replace of the text.
 - CodeMirror 6 draws the text. It draws only the lines on screen, so a large file stays usable. Only `json-view/` imports it.
 - Highlighting is a small reader of our own. The JSON package of CodeMirror marks comments and trailing commas as errors, and Jastri allows both.
 - Keys, texts, numbers, `true`, `false`, `null`, and comments have a colour. Brackets, colons, and commas have the colour of plain text.

@@ -524,7 +524,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - "Replace" and Enter in the box change the selected result and go to the next one. When the selected row is no result, they only go to one, so the user sees what would change.
 - "Replace all" and Ctrl+Alt+Enter, or Cmd+Enter on a Mac, change every result as one undo step. A message tells how many changed, and why others did not.
 - There is no preview. The highlight shows the results on screen, and one undo takes the replace back. Right after a replace, Ctrl+Z in the box is the undo of the file, and after typing it is the one of the box.
-- While the structure is locked, only a search in values can replace. The buttons are off otherwise, with the reason under the box. Keys are never skipped for the lock, as "Replace all" would look finished then.
+- While the structure is locked, only a search in values can replace. The buttons are off otherwise, with the reason under the box. The scopes that take in keys are red, on the button and in its list, and "Search in values" in the reason switches the scope. It never switches by itself, as the results would change without the user asking. Keys are never skipped for the lock, as "Replace all" would look finished then.
 - The page of a template offers no replace.
 - `document/replace.ts` changes the matching part of the keys and values of some search results, one or all of them. The scope of the search tells which of the two.
 - A key stays when the new one is blank, or when another field of the group has it. Of two fields that would get the same key, the first one gets it.

@@ -3,6 +3,8 @@
     export interface SelectItem {
         readonly value: string;
         readonly label: string;
+        /** Whether picking it causes a problem. Its label is red. */
+        readonly hasProblem?: boolean;
     }
 </script>
 
@@ -56,7 +58,11 @@
                         value={item.value}
                         label={item.label}
                         onpointermove={(event) => event.preventDefault()}
-                        class="hover:bg-accent hover:text-accent-foreground data-highlighted:bg-accent data-highlighted:text-accent-foreground flex min-h-7 cursor-pointer items-center gap-2.5 rounded-md px-2.5 outline-none"
+                        class={twMerge(
+                            "hover:bg-accent hover:text-accent-foreground data-highlighted:bg-accent data-highlighted:text-accent-foreground flex min-h-7 cursor-pointer items-center gap-2.5 rounded-md px-2.5 outline-none",
+                            item.hasProblem &&
+                                "text-destructive hover:text-destructive data-highlighted:text-destructive",
+                        )}
                     >
                         {#snippet children({ selected })}
                             <span class="flex-1">{item.label}</span>

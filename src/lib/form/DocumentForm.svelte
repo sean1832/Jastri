@@ -32,6 +32,7 @@
     import ProblemsPanel from "./ProblemsPanel.svelte";
     import { buildReplaceMessage } from "./replace-message";
     import SearchBar from "./SearchBar.svelte";
+    import type { ReplaceProblem } from "./SearchBar.svelte";
     import SidePanel from "./SidePanel.svelte";
     import TemplateHeader from "./TemplateHeader.svelte";
     import { buildCopiesQuestion, buildUpdateMessage } from "./update-message";
@@ -154,12 +155,13 @@
     const searchResults = $derived(searchQuery === null ? [] : findSearchResults(content.root, searchQuery));
     const resultIndex = $derived(searchResults.findIndex(({ valueId }) => valueId === selectedId));
 
-    const replaceProblem = $derived.by(() => {
+    const hasLockedKeys = $derived(template === undefined && document.schema.isLocked);
+    const replaceProblem = $derived.by((): ReplaceProblem | null => {
         if (template !== undefined) {
-            return "Replace works in the data, not in a template.";
+            return "template";
         }
-        if (document.schema.isLocked && searchQuery?.scope !== "values") {
-            return "Keys are locked. Search in values to replace.";
+        if (hasLockedKeys && searchQuery?.scope !== "values") {
+            return "lockedKeys";
         }
         return null;
     });
@@ -498,6 +500,7 @@
                     onClose={closeSearch}
                     {replaceText}
                     {replaceProblem}
+                    {hasLockedKeys}
                     {onToggleReplace}
                     {onReplaceTextChange}
                     onReplace={() => void replaceSelected()}

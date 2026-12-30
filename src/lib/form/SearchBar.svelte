@@ -1,3 +1,8 @@
+<script lang="ts" module>
+    /** Why nothing may be replaced: a template is on screen, or the search takes in locked keys. */
+    export type ReplaceProblem = "template" | "lockedKeys";
+</script>
+
 <script lang="ts">
     import ArrowDownIcon from "@lucide/svelte/icons/arrow-down";
     import ArrowUpIcon from "@lucide/svelte/icons/arrow-up";
@@ -35,8 +40,10 @@
         onClose: () => void;
         /** Text to put in. Null while the row to replace is closed. */
         replaceText: string | null;
-        /** Why nothing may be replaced. Null when it may. */
-        replaceProblem: string | null;
+        /** Null when results may be replaced. */
+        replaceProblem: ReplaceProblem | null;
+        /** Whether the keys are locked, so that only values may be replaced. */
+        hasLockedKeys: boolean;
         onToggleReplace: () => void;
         onReplaceTextChange: (text: string) => void;
         /** Replace in the selected result. */
@@ -53,6 +60,7 @@
         onClose,
         replaceText,
         replaceProblem,
+        hasLockedKeys,
         onToggleReplace,
         onReplaceTextChange,
         onReplace,
@@ -61,7 +69,15 @@
 
     let replaceRow = $state<ReplaceRow>();
 
-    const scopeText = $derived(SCOPES.find(({ value }) => value === query.scope)?.text ?? "");
+    // red marks the scopes that keep the replace from running
+    const scopes = $derived(
+        SCOPES.map((scope) => ({
+            ...scope,
+            hasProblem: replaceText !== null && hasLockedKeys && scope.value !== "values",
+        })),
+    );
+    const pickedScope = $derived(scopes.find(({ value }) => value === query.scope));
+    const scopeColor = $derived(pickedScope?.hasProblem ? "text-destructive" : "text-muted-foreground");
 
     const summary = $derived.by(() => {
         if (resultCount === 0) {
@@ -77,6 +93,12 @@
     function changeOptions(options: Partial<SearchQuery>): void {
         onSearch({ ...query, ...options });
         document.getElementById("search-text")?.focus();
+    }
+
+    // the link is gone after the click, and the user came to replace
+    function searchInValues(): void {
+        onSearch({ ...query, scope: "values" });
+        document.getElementById("replace-text")?.focus();
     }
 
     function toggleCase(): void {
@@ -178,10 +200,10 @@
             <!-- before the toggles, which then stay in place when its text gets longer -->
             <Select
                 label="Search in"
-                text={scopeText}
+                text={pickedScope?.text ?? ""}
                 value={query.scope}
-                groups={[SCOPES]}
-                class="text-muted-foreground h-5.5 shrink-0"
+                groups={[scopes]}
+                class={`h-5.5 shrink-0 ${scopeColor}`}
                 onSelect={pickScope}
             />
             <Button
@@ -268,7 +290,19 @@
                 id="replace-problem"
                 class="text-destructive col-span-2 col-start-2 h-5 truncate px-1.75 text-xs leading-5"
             >
-                {replaceProblem}
+                {#if replaceProblem === "lockedKeys"}
+                    Keys are locked.
+                    <button
+                        type="button"
+                        class="text-link cursor-pointer rounded-sm hover:underline"
+                        onclick={searchInValues}
+                    >
+                        Search in values
+                    </button>
+                    to replace.
+                {:else}
+                    Replace works in the data, not in a template.
+                {/if}
             </p>
         {/if}
     {/if}

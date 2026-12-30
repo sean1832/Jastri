@@ -21,6 +21,8 @@
     /* menus, dialogs */
     --color-popover: light-dark(#fafafd, #202122);
     --color-popover-foreground: light-dark(#202020, #bfbfbf);
+    /* darker than shadow-lg, sets a list apart from the menu it lies over */
+    --shadow-menu: 0 8px 24px light-dark(#00000029, #000000a0), 0 0 0 1px light-dark(#00000000, #00000040);
 
     /* tooltip, the reverse of the page */
     --color-tooltip: light-dark(#202020, #ffffff);

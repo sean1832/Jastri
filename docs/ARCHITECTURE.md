@@ -175,6 +175,7 @@ Jastri draws its own title bar, as VS Code does.
 - `title-bar-menus.ts` lists what the menus hold. Their items run the same commands as the shortcuts.
 - Closing a menu puts the focus back where it was, then runs the picked item.
 - `MenuBar` and `Menu` draw their entries with `MenuEntries`.
+- A submenu opens on the right, or on the left when the right has no room. Its own submenus open on the side it ended on, away from the menu.
 - The GitHub page opens in the browser. It is the only address that `capabilities/default.json` allows.
 
 ### Tabs

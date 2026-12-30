@@ -6,6 +6,8 @@ export interface ValueRange {
     readonly parentIndex: number;
     /** Offset of the key, or of the value when it has none. */
     readonly from: number;
+    /** Offset of the value itself, after any key. */
+    readonly valueFrom: number;
     /** Offset after the value. */
     readonly to: number;
 }

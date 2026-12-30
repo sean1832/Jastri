@@ -1,6 +1,13 @@
 import { expect, test } from "vitest";
 import { findValueRanges, readJson } from "../document/json";
-import { findEditorOffset, findEditorStarts, findFileOffset, readEditorText, writeEditorText } from "./line-breaks";
+import {
+    buildEditorOffsetFinder,
+    findEditorOffset,
+    findEditorStarts,
+    findFileOffset,
+    readEditorText,
+    writeEditorText,
+} from "./line-breaks";
 
 const MIXED = "{\r\n  1\n  2\r\n}\r\n";
 
@@ -17,6 +24,10 @@ test("finds a place of the file in the editor", () => {
     expect(findEditorOffset(MIXED, MIXED.indexOf("2"))).toBe(writeEditorText(MIXED).indexOf("2"));
     expect(findEditorOffset(MIXED, MIXED.length)).toBe(writeEditorText(MIXED).length);
     expect(findEditorOffset("\r1\r\n2", 5)).toBe(4);
+    const findOffset = buildEditorOffsetFinder(MIXED);
+    for (const part of ["1", "2", "}"]) {
+        expect(findOffset(MIXED.indexOf(part))).toBe(writeEditorText(MIXED).indexOf(part));
+    }
 });
 
 test("finds where all values start in the editor", () => {

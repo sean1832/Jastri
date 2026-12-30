@@ -70,6 +70,35 @@ export function findEditorStarts(text: string, ranges: readonly ValueRange[]): M
 }
 
 /**
+ * Quick way to find many places of a file in the editor, in any order.
+ *
+ * @param text - Text of the file.
+ * @returns Gives the offset in the text of the editor for an offset in the file.
+ */
+export function buildEditorOffsetFinder(text: string): (offset: number) => number {
+    const lineBreaks: number[] = [];
+    let lineBreak = text.indexOf("\r\n");
+    while (lineBreak !== -1) {
+        lineBreaks.push(lineBreak);
+        lineBreak = text.indexOf("\r\n", lineBreak + 2);
+    }
+    // binary search for the number of line breaks before the offset
+    return (offset) => {
+        let low = 0;
+        let high = lineBreaks.length;
+        while (low < high) {
+            const middle = (low + high) >> 1;
+            if (lineBreaks[middle] < offset) {
+                low = middle + 1;
+            } else {
+                high = middle;
+            }
+        }
+        return offset - low;
+    };
+}
+
+/**
  * Place in the file of a place in the editor. A `\r\n` takes two characters there and one here.
  *
  * @param text - Text of the file.

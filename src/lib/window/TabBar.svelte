@@ -2,6 +2,8 @@
     import BracesIcon from "@lucide/svelte/icons/braces";
     import Columns2Icon from "@lucide/svelte/icons/columns-2";
     import FormIcon from "@lucide/svelte/icons/form";
+    import CollapseAllIcon from "@lucide/svelte/icons/list-chevrons-down-up";
+    import ExpandAllIcon from "@lucide/svelte/icons/list-chevrons-up-down";
     import LockIcon from "@lucide/svelte/icons/lock";
     import LockOpenIcon from "@lucide/svelte/icons/lock-open";
     import type { Component } from "svelte";
@@ -18,6 +20,10 @@
         /** Close a tab. Not yet confirmed when the file is unsaved. */
         onClose: (file: OpenFile) => void;
         onToggleLock: (file: OpenFile) => void;
+        /** Collapse every group and list in the JSON on screen. */
+        onCollapseAll: () => void;
+        /** Open every group and list in the JSON on screen. */
+        onExpandAll: () => void;
     }
 
     /** Button for the file on screen. */
@@ -44,7 +50,7 @@
         { view: "json", label: "JSON", Icon: BracesIcon },
     ];
 
-    let { files, shownFile, onShow, onClose, onToggleLock }: Props = $props();
+    let { files, shownFile, onShow, onClose, onToggleLock, onCollapseAll, onExpandAll }: Props = $props();
 
     const lockLabel = $derived(shownFile?.isLocked ? "Unlock structure" : "Lock structure");
 
@@ -103,6 +109,23 @@
     <!-- buttons for the file on screen, as the editor actions of VS Code. A press leaves the focus in the form -->
     {#if shownFile !== null}
         <div class="flex shrink-0 items-center gap-2 px-1.5">
+            <!-- left of the others, which then stay in place when these come and go -->
+            {#if shownFile.view !== "form"}
+                <div class="flex gap-0.5">
+                    {@render button({
+                        label: "Collapse all",
+                        isOn: false,
+                        Icon: CollapseAllIcon,
+                        onclick: onCollapseAll,
+                    })}
+                    {@render button({
+                        label: "Expand all",
+                        isOn: false,
+                        Icon: ExpandAllIcon,
+                        onclick: onExpandAll,
+                    })}
+                </div>
+            {/if}
             <div role="group" aria-label="View" class="flex gap-0.5">
                 {#each VIEW_BUTTONS as { view, label, Icon } (view)}
                     {@render button({

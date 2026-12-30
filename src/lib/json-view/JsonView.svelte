@@ -4,10 +4,11 @@
     import type { JastriDocument } from "../document/document";
     import { isDraft } from "../document/draft";
     import type { Draft } from "../document/draft";
-    import { findValueRanges } from "../document/json";
+    import { findValueRanges, isSameJson } from "../document/json";
     import { findValueAt } from "../document/value-range";
     import type { ValuePlace, ValueRange } from "../document/value-range";
     import { findEntryColumn } from "./cursor-column";
+    import * as folds from "./folding";
     import { findEditorOffset, findEditorStarts, findFileOffset, readEditorText, writeEditorText } from "./line-breaks";
     import { markSelection } from "./selection-mark";
     import { buildTextEditor, goToOffset, setReadOnly, showMistake, showText } from "./text-editor";
@@ -29,6 +30,10 @@
         onMark: (id: number | null) => void;
         /** Receives the value at the cursor when the user moves it. Null outside the data, and in the root itself. */
         onSelect: (place: ValuePlace | null) => void;
+        /** Ids of the groups and lists that are collapsed at the start. */
+        foldedIds: ReadonlySet<number>;
+        /** Receives the ids of those that are collapsed when this view goes away. */
+        onKeepFolds: (foldedIds: ReadonlySet<number>) => void;
         /** Offset in the editor of the first line to show at the start. */
         topOffset: number;
         /** Receives the offset in the editor of the first line on screen. */
@@ -54,6 +59,8 @@
         markedId,
         onMark,
         onSelect,
+        foldedIds,
+        onKeepFolds,
         topOffset,
         onScroll,
         onType,
@@ -68,11 +75,13 @@
     let hasTyping = false; // that was not read yet
     let cursorTimer: ReturnType<typeof setTimeout> | undefined;
     let selectedAt = -Infinity; // when the cursor last selected a row
+    let waitingFolds: ReadonlySet<number> | null = null; // until a document shows, as a draft has no places for them
     let foundStarts: { readonly document: JastriDocument; readonly starts: ReadonlyMap<number, number> } | undefined;
     let foundRanges: { readonly document: JastriDocument; readonly ranges: readonly ValueRange[] } | undefined;
 
     onMount(() => {
         const { indentation } = findDocument();
+        waitingFolds = foldedIds;
         fileText = onReadText();
         editor = buildTextEditor(host, writeEditorText(fileText), {
             label,
@@ -90,6 +99,9 @@
         return () => {
             clearTimeout(cursorTimer);
             onLeave(); // reads the last typing while the editor is still there
+            if (editor !== undefined) {
+                onKeepFolds(waitingFolds ?? folds.readFoldedIds(editor.state));
+            }
             editor?.destroy();
             editor = undefined;
         };
@@ -159,6 +171,20 @@
         }
     }
 
+    /** Collapse every group and list inside the root. */
+    export function collapseAll(): void {
+        if (editor !== undefined) {
+            folds.collapseAll(editor);
+        }
+    }
+
+    /** Open every group and list. */
+    export function expandAll(): void {
+        if (editor !== undefined) {
+            folds.expandAll(editor);
+        }
+    }
+
     /** Element that scrolls the text. Undefined before the text is on screen. */
     export function getScroller(): HTMLElement | undefined {
         return editor?.scrollDOM;
@@ -187,7 +213,7 @@
         if (editor === undefined || hasTyping || content !== shownContent || isDraft(content)) {
             return undefined;
         }
-        if (foundStarts?.document !== content) {
+        if (foundStarts === undefined || !isSameJson(foundStarts.document, content)) {
             foundStarts = { document: content, starts: findEditorStarts(fileText, findRanges(content)) };
         }
         const start = foundStarts.starts.get(valueId);
@@ -204,12 +230,18 @@
         if (editor === undefined) {
             return;
         }
+        const oldFolds = waitingFolds ?? folds.readFoldedIds(editor.state);
         const newText = onReadText();
         if (newText !== fileText) {
             fileText = newText;
             showText(editor, writeEditorText(newText));
         }
         shownContent = content;
+        if (!isDraft(content) && (foundRanges === undefined || !isSameJson(foundRanges.document, content))) {
+            const groups = folds.findFoldableGroups(editor.state.doc, fileText, findRanges(content));
+            folds.showFoldableGroups(editor, groups, oldFolds);
+            waitingFolds = null;
+        }
         markSelected();
     }
 
@@ -264,7 +296,7 @@
 
     // kept until the next edit, as finding them is slow for a large file
     function findRanges(document: JastriDocument): readonly ValueRange[] {
-        if (foundRanges?.document !== document) {
+        if (foundRanges === undefined || !isSameJson(foundRanges.document, document)) {
             foundRanges = { document, ranges: findValueRanges(document) };
         }
         return foundRanges.ranges;

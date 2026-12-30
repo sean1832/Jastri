@@ -111,6 +111,16 @@
         jsonColumn?.goToMistake();
     }
 
+    /** Collapse every group and list of the JSON, except the root. */
+    export function collapseAll(): void {
+        jsonColumn?.collapseAll();
+    }
+
+    /** Open every group and list of the JSON. */
+    export function expandAll(): void {
+        jsonColumn?.expandAll();
+    }
+
     /** Show the JSON with the cursor at a field or item. */
     async function goToValue(valueId: number): Promise<void> {
         file.showJson();

@@ -68,7 +68,7 @@ export function writeJson(file: JsonFile): string {
  */
 export function findValueRanges(file: JsonFile): ValueRange[] {
     const start = file.before.length;
-    const root: WrittenRange = { valueId: file.root.id, parentIndex: -1, from: start, to: start };
+    const root: WrittenRange = { valueId: file.root.id, parentIndex: -1, from: start, valueFrom: start, to: start };
     const ranges = [root];
     root.to = start + writeValue(file.root, buildRootPlace(file, ranges)).length;
     return ranges;
@@ -368,7 +368,7 @@ function writeEntries(entries: readonly Entry[], spacing: BracketSpacing | undef
         const indentation = findIndentation(before) ?? inner.indentation;
         const start = textStart + text.length;
         const rangeIndex = ranges?.length ?? 0;
-        ranges?.push({ valueId: entry.value.id, parentIndex: outer.rangeIndex, from, to: start });
+        ranges?.push({ valueId: entry.value.id, parentIndex: outer.rangeIndex, from, valueFrom: start, to: start });
         text += writeValue(entry.value, { ...inner, start, rangeIndex, indentation, isOneLine: isValueOneLine });
         if (ranges !== null) {
             ranges[rangeIndex].to = textStart + text.length;

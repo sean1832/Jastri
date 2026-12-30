@@ -2,6 +2,7 @@ import { RangeSetBuilder, StateEffect, StateField } from "@codemirror/state";
 import type { Extension, Text } from "@codemirror/state";
 import { Decoration, EditorView } from "@codemirror/view";
 import type { DecorationSet } from "@codemirror/view";
+import { buildUnfoldEffects } from "./folding";
 
 /** Part of the text in the editor. */
 export interface TextRange {
@@ -47,11 +48,12 @@ export const selectionMark: Extension = [mark, EditorView.decorations.of(buildMa
  *
  * @param editor - Editor to change.
  * @param range - Field or item to mark. Null for none.
- * @param isRevealed - Whether to scroll to it when it is off screen.
+ * @param isRevealed - Whether to scroll to it when it is off screen, and to open the collapsed groups around it.
  */
 export function markSelection(editor: EditorView, range: TextRange | null, isRevealed: boolean): void {
     const effects: StateEffect<unknown>[] = [moveMark.of(range)];
     if (range !== null && isRevealed) {
+        effects.push(...buildUnfoldEffects(editor.state, range.from));
         effects.push(
             EditorView.scrollIntoView(range.from, { y: isOnScreen(editor, range.from) ? "nearest" : "center" }),
         );

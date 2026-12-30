@@ -72,6 +72,16 @@
         jsonView?.goToValue(valueId);
     }
 
+    /** Collapse every group and list inside the root. */
+    export function collapseAll(): void {
+        jsonView?.collapseAll();
+    }
+
+    /** Open every group and list. */
+    export function expandAll(): void {
+        jsonView?.expandAll();
+    }
+
     function scrollOtherSide(leader: ScrollLeader, page: HTMLElement, textScroller: HTMLElement): void {
         const rows = findLinkedRows(page);
         if (rows.length === 0) {
@@ -138,6 +148,8 @@
         markedId={file.jsonMarkedId}
         onMark={(id) => (file.jsonMarkedId = id)}
         {onSelect}
+        foldedIds={file.jsonFoldedIds}
+        onKeepFolds={(foldedIds) => (file.jsonFoldedIds = foldedIds)}
         topOffset={file.jsonTopOffset}
         onScroll={(topOffset) => (file.jsonTopOffset = topOffset)}
         onType={type}

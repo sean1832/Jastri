@@ -574,6 +574,14 @@ Partly built: the text has no find of its own yet. The form and the JSON view ed
 - `window/scroll-link.ts` holds the rules. `JsonColumn` pairs the rows on screen with their lines.
 - Nothing is linked on the page of a template, or while there is a draft.
 
+### Collapsing
+
+- A group or list on several lines collapses to one, by the arrow beside its line number. Ctrl+Shift+[ collapses the one at the cursor, and Ctrl+Shift+] opens it again.
+- Two buttons in the tab row collapse or open all of them, while the JSON is on screen. The root stays open, so its keys show.
+- `json-view/folding.ts` takes the places from `findValueRanges`. They move with the text while the user types, so collapsing also works in a draft.
+- Collapsed parts are kept by the id of their value, so they outlast an edit in the form and a change of tab. They last until the file closes.
+- The form keeps its own open rows. Selecting a row in it opens the collapsed parts around its value. Scrolling opens nothing.
+
 ### Matching text to rows
 
 `readJson` gives every value a new id. Open rows, the selection, and the settings of items hang on ids, so the new values are matched to the old ones:
@@ -619,7 +627,7 @@ Text that is not JSON yet is a draft. `document/draft.ts` keeps it as the last d
 - Styles of the page end at a shadow root, but theme colours reach into it. The scroll bars have their own file, `controls/scroll-bar.css`, which both use.
 - A new line keeps the indentation, and gets one level more after an opening bracket. A closing bracket on a new line moves back.
 - Tab indents. Escape and then Tab leaves the text.
-- There is no autocomplete and no folding in 0.1.
+- There is no autocomplete in 0.1.
 
 ## Look
 

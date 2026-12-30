@@ -7,6 +7,7 @@ import type { DecorationSet, Tooltip } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import scrollBarStyles from "../controls/scroll-bar.css?inline";
 import { findTextChange } from "../document/text-change";
+import { folding } from "./folding";
 import { jsonIndentation } from "./json-indentation";
 import { jsonLanguage } from "./json-language";
 import { selectionMark } from "./selection-mark";
@@ -60,7 +61,7 @@ const LOOK = EditorView.theme({
         backgroundColor: "var(--color-background)", // the text scrolls below it
         color: "var(--color-muted-foreground)",
     },
-    ".cm-lineNumbers .cm-gutterElement": { minWidth: "44px", padding: "0 12px 0 8px" },
+    ".cm-lineNumbers .cm-gutterElement": { minWidth: "44px", padding: "0 4px 0 8px" },
     "&.cm-focused .cm-matchingBracket": {
         backgroundColor: "var(--color-json-bracket)",
         outline: "1px solid var(--color-border)",
@@ -98,6 +99,7 @@ const mistakeMark = StateField.define<DecorationSet>({
 
 const EXTENSIONS: Extension = [
     lineNumbers(),
+    folding,
     bracketMatching({ brackets: "[]{}", maxScanDistance: BRACKET_DISTANCE_MAX }),
     jsonLanguage,
     jsonIndentation,

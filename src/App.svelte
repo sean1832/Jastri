@@ -576,6 +576,8 @@
             onShow={showTab}
             onClose={closeTab}
             onToggleLock={(file) => file.edit(toggleLock(file.document))}
+            onCollapseAll={() => editor?.collapseAll()}
+            onExpandAll={() => editor?.expandAll()}
         />
     {/if}
     <div class="min-h-0 flex-1 overflow-auto">

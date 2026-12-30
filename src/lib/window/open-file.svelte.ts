@@ -96,6 +96,8 @@ export class OpenFile {
     jsonTopOffset = 0;
     /** Id of the value that was marked last in the JSON. Null when no row was selected. */
     jsonMarkedId: number | null = null;
+    /** Ids of the groups and lists that are collapsed in the JSON. */
+    jsonFoldedIds: ReadonlySet<number> = new Set();
     /** Ids of the groups and lists that are open on screen. */
     readonly openIds = new SvelteSet<number>();
     /** Id of the value in the selected row. Null when no row is selected. */

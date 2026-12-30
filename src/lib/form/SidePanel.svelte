@@ -102,9 +102,9 @@
 >
     <ResizeHandle
         label="Width of the side panel"
-        width={shownWidth}
-        minWidth={MIN_WIDTH_PIXELS}
-        maxWidth={MAX_WIDTH_PIXELS}
+        size={shownWidth}
+        minSize={MIN_WIDTH_PIXELS}
+        maxSize={MAX_WIDTH_PIXELS}
         onDrag={(newWidth) => (draggedWidth = newWidth)}
         onResize={resize}
     />

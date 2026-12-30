@@ -63,6 +63,7 @@
     let sidePanel = $state.raw<PanelView>(FIRST_PANEL_VIEWS["side-panel"]);
     let navigationPanel = $state.raw<PanelView>(FIRST_PANEL_VIEWS["navigation-panel"]);
     let isProblemsPanelOpen = $state(false);
+    let problemsHeight = $state(192); // in pixels
     let isSearchOpen = $state(false);
     let openedSide = $state<SearchSide>("form"); // side that the user was in when the search opened
     let focusedSide: SearchSide = "form"; // last one
@@ -709,10 +710,13 @@
                     file={tabs.shownFile}
                     width={navigationPanel.width}
                     closedParts={navigationPanel.closedParts}
+                    templatesHeight={navigationPanel.templatesHeight}
                     onFindMatches={() => editor?.findMatches()}
                     onGoTo={(place) => void editor?.goToHeading(place)}
                     onResize={(width) => void changeNavigationPanel({ ...navigationPanel, width })}
                     onChangeParts={(closedParts) => void changeNavigationPanel({ ...navigationPanel, closedParts })}
+                    onResizeTemplates={(templatesHeight) =>
+                        void changeNavigationPanel({ ...navigationPanel, templatesHeight })}
                 />
             {/key}
         {/if}
@@ -738,7 +742,8 @@
                         errorMessage={openErrorMessage}
                         onReload={reloadFile}
                         onReloadSidecar={(file) => file.reloadSidecar()}
-                        {isProblemsPanelOpen}
+                        problemsHeight={isProblemsPanelOpen ? problemsHeight : null}
+                        onResizeProblems={(height) => (problemsHeight = height)}
                         searchQuery={isSearchOpen ? searchQuery : null}
                         {searchSide}
                         onSearch={(query) => (searchQuery = query)}

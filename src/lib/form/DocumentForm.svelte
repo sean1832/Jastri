@@ -82,7 +82,10 @@
         onScroll: (scrollTop: number) => void;
         /** Problems of the data. */
         problemList: ProblemList;
-        isProblemsPanelOpen: boolean;
+        /** Height of the problems panel, in pixels. Null while it is closed. */
+        problemsHeight: number | null;
+        /** Receives the new height of the problems panel, in pixels. */
+        onResizeProblems: (height: number) => void;
         /** Null while the search bar is not over the form. */
         searchQuery: SearchQuery | null;
         onSearch: (query: SearchQuery) => void;
@@ -147,7 +150,8 @@
         page = $bindable(),
         onScroll,
         problemList,
-        isProblemsPanelOpen,
+        problemsHeight,
+        onResizeProblems,
         searchQuery,
         onSearch,
         onCloseSearch,
@@ -667,9 +671,11 @@
             {/if}
             {@render json?.()}
         </div>
-        {#if isProblemsPanelOpen}
+        {#if problemsHeight !== null}
             <ProblemsPanel
                 {problemList}
+                height={problemsHeight}
+                onResize={onResizeProblems}
                 onChoose={(problem) => void goToProblem(problem)}
                 onLeave={() => void focusFirst(`row-${selectedId}`, `add-${content.root.id}`)}
             />

@@ -17,6 +17,8 @@
         width: number;
         /** Parts that show their header only. */
         closedParts?: readonly NavigationPart[];
+        /** Height of the templates below an open outline, in pixels. As high as they need by default. */
+        templatesHeight?: number;
         /** Look for values that could follow the template on screen. */
         onFindMatches: () => void;
         /** Receives an object or list of the outline, to show in the form. */
@@ -25,23 +27,41 @@
         onResize: (width: number) => void;
         /** Receives the closed parts after the user opened or closed one. */
         onChangeParts: (closedParts: readonly NavigationPart[]) => void;
+        /** Receives the new height of the templates, in pixels. */
+        onResizeTemplates: (height: number) => void;
     }
 
     const MIN_WIDTH_PIXELS = 160;
     const MAX_WIDTH_PIXELS = 480;
+    const MIN_PART_PIXELS = 90; // header and two lines
+    const CLOSED_PART_PIXELS = 33; // header and the line above it
     const PARTS: readonly NavigationPart[] = ["outline", "templates"];
     const MOTION = "duration-150 ease-out motion-reduce:transition-none"; // as the views of VS Code
 
-    let { file, width, closedParts = [], onFindMatches, onGoTo, onResize, onChangeParts }: Props = $props();
+    let {
+        file,
+        width,
+        closedParts = [],
+        templatesHeight,
+        onFindMatches,
+        onGoTo,
+        onResize,
+        onChangeParts,
+        onResizeTemplates,
+    }: Props = $props();
 
     let draggedWidth = $state<number | null>(null);
     let shownWidth = $state(0); // less than asked for in a narrow window
+    let draggedHeight = $state<number | null>(null);
+    let shownHeight = $state(0); // of the templates, less than asked for in a low window
+    let panelHeight = $state(0);
     let panel: HTMLElement;
     let barlessParts = $state.raw<readonly NavigationPart[]>([]); // moving parts that would flash a scroll bar
 
     const hasDraft = $derived(file.draft !== null);
     const isOutlineOpen = $derived(!closedParts.includes("outline"));
     const isTemplateListOpen = $derived(!closedParts.includes("templates"));
+    const pickedHeight = $derived(draggedHeight ?? templatesHeight); // undefined until the user picks one
 
     async function togglePart(part: NavigationPart): Promise<void> {
         const startHeights = PARTS.map((movingPart) => findBody(movingPart).clientHeight);
@@ -95,6 +115,26 @@
     function resize(newWidth: number): void {
         draggedWidth = null;
         onResize(newWidth);
+    }
+
+    function resizeTemplates(newHeight: number): void {
+        draggedHeight = null;
+        onResizeTemplates(newHeight);
+    }
+
+    // a closed part has a height too, as a motion needs one at both ends
+    function findTemplatesHeight(): string | null {
+        if (pickedHeight === undefined) {
+            return null;
+        }
+        return `${isTemplateListOpen ? pickedHeight : CLOSED_PART_PIXELS}px`;
+    }
+
+    function findTemplatesMaxHeight(): string {
+        if (!isOutlineOpen) {
+            return "100%";
+        }
+        return pickedHeight === undefined ? "40%" : `calc(100% - ${MIN_PART_PIXELS}px)`;
     }
 </script>
 
@@ -152,6 +192,7 @@
     <div class="bg-background rounded-panel h-full overflow-hidden border">
         <div
             bind:this={panel}
+            bind:clientHeight={panelHeight}
             class={["flex h-full flex-col transition-opacity", hasDraft && "opacity-50 delay-800"]}
             inert={hasDraft}
         >
@@ -166,14 +207,30 @@
             </div>
             <!-- takes the room of a closed outline. -->
             <div
+                bind:offsetHeight={shownHeight}
                 class={[
-                    "grid min-h-0 content-start border-t transition-[flex-grow,max-height,grid-template-rows]",
-                    MOTION,
+                    "relative grid min-h-0 content-start border-t",
+                    // at once during a drag, or the line falls behind the pointer
+                    draggedHeight === null && ["transition-[flex-grow,height,max-height,grid-template-rows]", MOTION],
                     isTemplateListOpen ? "grid-rows-[auto_1fr]" : "grid-rows-[auto_0fr]",
                     isTemplateListOpen && !isOutlineOpen ? "grow" : "grow-0",
-                    isOutlineOpen ? "max-h-2/5" : "max-h-full",
                 ]}
+                style:height={findTemplatesHeight()}
+                style:max-height={findTemplatesMaxHeight()}
             >
+                {#if isOutlineOpen && isTemplateListOpen}
+                    <!-- over the line between the two -->
+                    <ResizeHandle
+                        label="Height of the templates"
+                        edge="top"
+                        class="-top-1.25"
+                        size={shownHeight}
+                        minSize={MIN_PART_PIXELS}
+                        maxSize={Math.max(MIN_PART_PIXELS, panelHeight - MIN_PART_PIXELS)}
+                        onDrag={(newHeight) => (draggedHeight = newHeight)}
+                        onResize={resizeTemplates}
+                    />
+                {/if}
                 {@render partContent("templates", "Templates", isTemplateListOpen, templateList)}
             </div>
         </div>
@@ -181,9 +238,9 @@
     <ResizeHandle
         label="Width of the outline and templates"
         edge="right"
-        width={shownWidth}
-        minWidth={MIN_WIDTH_PIXELS}
-        maxWidth={MAX_WIDTH_PIXELS}
+        size={shownWidth}
+        minSize={MIN_WIDTH_PIXELS}
+        maxSize={MAX_WIDTH_PIXELS}
         onDrag={(newWidth) => (draggedWidth = newWidth)}
         onResize={resize}
     />

@@ -82,6 +82,21 @@ export class Tabs {
     }
 
     /**
+     * Move the tab on screen by one place. It stays at either end, and nothing moves on the start screen.
+     *
+     * @param step - 1 for right, -1 for left.
+     */
+    reorderShown(step: 1 | -1): void {
+        if (this.fileOnScreen === null) {
+            return;
+        }
+        const index = this.openFiles.indexOf(this.fileOnScreen) + step;
+        if (index >= 0 && index < this.openFiles.length) {
+            this.reorder(this.fileOnScreen, index);
+        }
+    }
+
+    /**
      * Take a file and its tab away, with any unsaved changes. The tab used before it then shows, as in VS Code.
      *
      * @param file - Open file.

@@ -73,6 +73,13 @@ test.each([false, true])("moves between tabs with Ctrl on any system, on a Mac: 
     expect(findFileCommand({ ...plainPress, key: "Tab" }, isMac)).toBeNull();
 });
 
+test.each([false, true])("moves the tab itself with Shift as well, on a Mac: %s", (isMac) => {
+    const shiftPress = { ...plainPress, ctrlKey: true, shiftKey: true };
+    expect(findFileCommand({ ...shiftPress, key: "PageUp" }, isMac)).toBe("moveTabLeft");
+    expect(findFileCommand({ ...shiftPress, key: "PageDown" }, isMac)).toBe("moveTabRight");
+    expect(findFileCommand({ ...shiftPress, key: "PageDown", ctrlKey: false }, isMac)).toBeNull(); // selects text
+});
+
 test("leaves typing alone", () => {
     expect(findFileCommand(plainPress, false)).toBeNull();
     expect(findFileCommand({ ...plainPress, ctrlKey: true, altKey: true }, false)).toBeNull(); // AltGr

@@ -163,6 +163,21 @@ test("puts a tab in another place, and keeps the file on screen and the order of
     expect(tabs.shownFile?.name).toBe("b.json");
 });
 
+test("moves the tab on screen by one place, and stops at both ends", () => {
+    const tabs = buildThreeTabs();
+    tabs.reorderShown(1);
+    expect(listNames(tabs)).toEqual(["a.json", "b.json", "c.json"]);
+    tabs.reorderShown(-1);
+    expect(listNames(tabs)).toEqual(["a.json", "c.json", "b.json"]);
+    tabs.reorderShown(-1);
+    tabs.reorderShown(-1);
+    expect(listNames(tabs)).toEqual(["c.json", "a.json", "b.json"]);
+
+    tabs.show(null);
+    tabs.reorderShown(1);
+    expect(listNames(tabs)).toEqual(["c.json", "a.json", "b.json"]);
+});
+
 test("leaves the start screen for the tab used last", () => {
     const tabs = buildThreeTabs();
     tabs.show(tabs.files[0]);

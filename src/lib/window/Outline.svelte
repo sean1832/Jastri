@@ -1,6 +1,6 @@
 <script lang="ts">
     import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
-    import { tick } from "svelte";
+    import { tick, untrack } from "svelte";
     import { SvelteMap, SvelteSet } from "svelte/reactivity";
     import { buildTemplatePage } from "../document/template-page";
     import type { ValuePlace } from "../document/value-range";
@@ -11,13 +11,15 @@
     interface Props {
         /** File on screen. */
         file: OpenFile;
+        /** Whether it is on screen. A closed one keeps its opened lines. */
+        isShown: boolean;
         /** Receives the object or list to show in the form. */
         onGoTo: (place: ValuePlace) => void;
     }
 
     const INDENTATION_PIXELS = 12; // per level
 
-    let { file, onGoTo }: Props = $props();
+    let { file, isShown, onGoTo }: Props = $props();
 
     const openIds = new SvelteSet<number>(); // not those of the form, so a look around changes nothing there
     const lineCounts = new SvelteMap<number, number>();
@@ -44,8 +46,10 @@
         return isShown ? focusedId : (currentId ?? valueLines.at(0)?.place.valueId ?? null);
     });
 
+    // a closed outline has no height, so the line waits at its top for the next opening
     $effect(() => {
-        document.getElementById(`outline-${currentId}`)?.scrollIntoView({ block: "nearest" });
+        const block = untrack(() => isShown) ? "nearest" : "start";
+        document.getElementById(`outline-${currentId}`)?.scrollIntoView({ block });
     });
 
     function toggle(id: number): void {
@@ -104,7 +108,6 @@
     }
 </script>
 
-<h2 class="text-muted-foreground px-4 pb-1 text-xs">Outline</h2>
 {#if lines.length === 0}
     <p class="text-muted-foreground px-4 py-1">No objects or lists</p>
 {/if}

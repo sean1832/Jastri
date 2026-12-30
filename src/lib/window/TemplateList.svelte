@@ -133,7 +133,6 @@
     }
 </script>
 
-<h2 class="text-muted-foreground px-4 pb-1 text-xs">Templates</h2>
 <ul>
     {#each templates as { key, name }, index (key)}
         <li>

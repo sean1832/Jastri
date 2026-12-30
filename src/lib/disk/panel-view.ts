@@ -4,11 +4,16 @@ import { readTextFile, writeTextFile } from "./text-file";
 /** A panel at an edge of the window. */
 export type PanelName = "side-panel" | "navigation-panel";
 
+/** A part of the navigation panel that opens and closes on its own. */
+export type NavigationPart = "outline" | "templates";
+
 /** How the user left a panel. */
 export interface PanelView {
     readonly isOpen: boolean;
     /** In pixels. */
     readonly width: number;
+    /** Closed parts of the navigation panel. Undefined while the user never closed one. */
+    readonly closedParts?: readonly NavigationPart[];
 }
 
 /** Panels on the first start of the app. */
@@ -55,6 +60,11 @@ function isPanelView(value: unknown): value is PanelView {
         "isOpen" in value &&
         typeof value.isOpen === "boolean" &&
         "width" in value &&
-        typeof value.width === "number"
+        typeof value.width === "number" &&
+        (!("closedParts" in value) || isPartList(value.closedParts))
     );
+}
+
+function isPartList(value: unknown): value is NavigationPart[] {
+    return Array.isArray(value) && value.every((part) => part === "outline" || part === "templates");
 }

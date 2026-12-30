@@ -688,9 +688,11 @@
                 <NavigationPanel
                     file={tabs.shownFile}
                     width={navigationPanel.width}
+                    closedParts={navigationPanel.closedParts}
                     onFindMatches={() => editor?.findMatches()}
                     onGoTo={(place) => void editor?.goToHeading(place)}
                     onResize={(width) => void changeNavigationPanel({ ...navigationPanel, width })}
+                    onChangeParts={(closedParts) => void changeNavigationPanel({ ...navigationPanel, closedParts })}
                 />
             {/key}
         {/if}

@@ -1,5 +1,9 @@
 <script lang="ts">
+    import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
+    import { tick } from "svelte";
+    import type { Snippet } from "svelte";
     import ResizeHandle from "../controls/ResizeHandle.svelte";
+    import type { NavigationPart } from "../disk/panel-view";
     import type { ValuePlace } from "../document/value-range";
     import { focusFirst } from "../form/focus";
     import type { OpenFile } from "./open-file.svelte";
@@ -11,23 +15,74 @@
         file: OpenFile;
         /** Width in pixels. */
         width: number;
+        /** Parts that show their header only. */
+        closedParts?: readonly NavigationPart[];
         /** Look for values that could follow the template on screen. */
         onFindMatches: () => void;
         /** Receives an object or list of the outline, to show in the form. */
         onGoTo: (place: ValuePlace) => void;
         /** Receives the new width in pixels. */
         onResize: (width: number) => void;
+        /** Receives the closed parts after the user opened or closed one. */
+        onChangeParts: (closedParts: readonly NavigationPart[]) => void;
     }
 
     const MIN_WIDTH_PIXELS = 160;
     const MAX_WIDTH_PIXELS = 480;
+    const PARTS: readonly NavigationPart[] = ["outline", "templates"];
+    const MOTION = "duration-150 ease-out motion-reduce:transition-none"; // as the views of VS Code
 
-    let { file, width, onFindMatches, onGoTo, onResize }: Props = $props();
+    let { file, width, closedParts = [], onFindMatches, onGoTo, onResize, onChangeParts }: Props = $props();
 
     let draggedWidth = $state<number | null>(null);
     let shownWidth = $state(0); // less than asked for in a narrow window
+    let panel: HTMLElement;
+    let barlessParts = $state.raw<readonly NavigationPart[]>([]); // moving parts that would flash a scroll bar
 
     const hasDraft = $derived(file.draft !== null);
+    const isOutlineOpen = $derived(!closedParts.includes("outline"));
+    const isTemplateListOpen = $derived(!closedParts.includes("templates"));
+
+    async function togglePart(part: NavigationPart): Promise<void> {
+        const startHeights = PARTS.map((movingPart) => findBody(movingPart).clientHeight);
+        const isClosed = closedParts.includes(part);
+        onChangeParts(isClosed ? closedParts.filter((closedPart) => closedPart !== part) : [...closedParts, part]);
+        await tick();
+
+        const motions = panel.getAnimations({ subtree: true }); // none when the system asks for less motion
+        const endHeights = measureEndHeights(motions);
+        const newBarlessParts = PARTS.filter((movingPart, index) => {
+            const contentHeight = findBody(movingPart).scrollHeight;
+            const isFitting = contentHeight <= Math.max(startHeights[index], endHeights[index]);
+            return isFitting || barlessParts.includes(movingPart); // turned back on the way
+        });
+        barlessParts = newBarlessParts;
+        await Promise.allSettled(motions.map(({ finished }) => finished));
+        if (barlessParts === newBarlessParts) {
+            barlessParts = []; // else another toggle took over
+        }
+    }
+
+    // a jump to the end and back, before anything is drawn
+    function measureEndHeights(motions: readonly Animation[]): number[] {
+        const currentTimes = motions.map(({ currentTime }) => currentTime);
+        for (const motion of motions) {
+            motion.currentTime = motion.effect?.getComputedTiming().endTime ?? 0;
+        }
+        const heights = PARTS.map((part) => findBody(part).clientHeight);
+        for (const [index, motion] of motions.entries()) {
+            motion.currentTime = currentTimes[index];
+        }
+        return heights;
+    }
+
+    function findBody(part: NavigationPart): HTMLElement {
+        const body = document.getElementById(`navigation-${part}`);
+        if (body === null) {
+            throw new Error("Every part must be on the page.");
+        }
+        return body;
+    }
 
     function runKey(event: KeyboardEvent): void {
         if (event.key !== "Escape") {
@@ -43,6 +98,48 @@
     }
 </script>
 
+{#snippet partContent(part: NavigationPart, label: string, isOpen: boolean, content: Snippet)}
+    <h2>
+        <button
+            type="button"
+            class="text-muted-foreground hover:text-foreground focus:bg-muted flex h-8 w-full cursor-pointer items-center px-2 text-xs"
+            aria-expanded={isOpen}
+            aria-controls={`navigation-${part}`}
+            onclick={() => void togglePart(part)}
+        >
+            <span class="grid w-5 shrink-0 place-items-center">
+                <ChevronRightIcon
+                    class={["size-4 transition-transform data-[open=true]:rotate-90", MOTION]}
+                    data-open={isOpen}
+                />
+            </span>
+            <span class="truncate">{label}</span>
+        </button>
+    </h2>
+    <!-- invisible, not removed, so that it keeps its opened lines. Turns invisible once the motion ends -->
+    <div
+        id={`navigation-${part}`}
+        class={[
+            "min-h-0 transition-[visibility]",
+            MOTION,
+            barlessParts.includes(part) ? "overflow-hidden" : "overflow-auto",
+            !isOpen && "invisible",
+        ]}
+    >
+        <div class="pb-2">
+            {@render content()}
+        </div>
+    </div>
+{/snippet}
+
+{#snippet outline()}
+    <Outline {file} isShown={isOutlineOpen} {onGoTo} />
+{/snippet}
+
+{#snippet templateList()}
+    <TemplateList {file} {onFindMatches} />
+{/snippet}
+
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <aside
     id="navigation"
@@ -52,12 +149,31 @@
     bind:offsetWidth={shownWidth}
     onkeydown={runKey}
 >
-    <div class={["flex h-full flex-col transition-opacity", hasDraft && "opacity-50 delay-800"]} inert={hasDraft}>
-        <div class="min-h-0 flex-1 overflow-auto py-2">
-            <Outline {file} {onGoTo} />
+    <div
+        bind:this={panel}
+        class={["flex h-full flex-col transition-opacity", hasDraft && "opacity-50 delay-800"]}
+        inert={hasDraft}
+    >
+        <div
+            class={[
+                "grid min-h-8 shrink-0 basis-8 grid-rows-[auto_1fr] transition-[flex-grow]",
+                MOTION,
+                isOutlineOpen ? "grow" : "grow-0",
+            ]}
+        >
+            {@render partContent("outline", "Outline", isOutlineOpen, outline)}
         </div>
-        <div class="border-sidebar-border max-h-2/5 shrink-0 overflow-auto border-t py-2">
-            <TemplateList {file} {onFindMatches} />
+        <!-- takes the room of a closed outline. -->
+        <div
+            class={[
+                "border-sidebar-border grid min-h-0 content-start border-t transition-[flex-grow,max-height,grid-template-rows]",
+                MOTION,
+                isTemplateListOpen ? "grid-rows-[auto_1fr]" : "grid-rows-[auto_0fr]",
+                isTemplateListOpen && !isOutlineOpen ? "grow" : "grow-0",
+                isOutlineOpen ? "max-h-2/5" : "max-h-full",
+            ]}
+        >
+            {@render partContent("templates", "Templates", isTemplateListOpen, templateList)}
         </div>
     </div>
     <ResizeHandle

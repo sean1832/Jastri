@@ -50,10 +50,19 @@ test("reads back the view it stored for each panel", async () => {
     expect(await readPanelView("navigation-panel")).toEqual({ isOpen: true, width: 200 });
 });
 
-test.each(["not JSON", "[]", '{ "isOpen": true }', '{ "isOpen": "yes", "width": 300 }'])(
-    "starts afresh when the stored view is damaged: %s",
-    async (text) => {
-        mockSettingsFolder(text);
-        expect(await readPanelView("side-panel")).toEqual(FIRST_PANEL_VIEWS["side-panel"]);
-    },
-);
+test("reads back the closed parts of the navigation panel", async () => {
+    mockSettingsFolder();
+    await writePanelView("navigation-panel", { isOpen: true, width: 200, closedParts: ["templates"] });
+    expect(await readPanelView("navigation-panel")).toEqual({ isOpen: true, width: 200, closedParts: ["templates"] });
+});
+
+test.each([
+    "not JSON",
+    "[]",
+    '{ "isOpen": true }',
+    '{ "isOpen": "yes", "width": 300 }',
+    '{ "isOpen": true, "width": 300, "closedParts": ["files"] }',
+])("starts afresh when the stored view is damaged: %s", async (text) => {
+    mockSettingsFolder(text);
+    expect(await readPanelView("side-panel")).toEqual(FIRST_PANEL_VIEWS["side-panel"]);
+});

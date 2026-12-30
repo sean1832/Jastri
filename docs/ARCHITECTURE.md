@@ -57,7 +57,7 @@ Rust reads and writes text. It never parses the JSON.
 - The window asks for the stamp when it regains focus. Version 0.1 has no file watcher.
 - Open and save dialogs come from the official Tauri dialog plugin.
 - The clipboard plugin reads text for "Paste" in the row menu, as a web page would ask the user first. Ctrl+C, Ctrl+X, and Ctrl+V use the events of the page.
-- The recent file list, and the width and open state of the side panel, are text files in the settings folder of the app. `disk/` reads and writes them with the same commands.
+- The recent file list, and the width and open state of the side panel and the template panel, are text files in the settings folder of the app. `disk/` reads and writes them with the same commands.
 
 ### Encoding
 
@@ -198,7 +198,7 @@ Jastri draws its own title bar, as VS Code does.
 - A user makes a template from any group or list. The data does not change.
 - "Make template..." in the menu of a group or list asks for a name. The group or list then follows the template. For an item of a list of groups or of lists, the whole list does.
 - A template starts blank: texts and lists are empty, numbers are 0, and booleans are false. It remembers the item type of each list in it, unless the items it was made from differ there.
-- Every menu of item types offers the templates, and every Add menu does too.
+- Every menu of item types offers the templates, and every Add menu does too. They are under one entry, "Templates", so the menu stays short with many of them.
 - A list that takes a template as its item type keeps its data. An item of another kind that cannot be converted starts as a copy of the template, after a question.
 - A list whose item type is a template follows it, with all its items. A field and an item of a mixed list follow a template on their own. Settings and checks come from the template and reach everything that follows it.
 - A new item is a copy of the template, with its default values. A field with no default starts blank.
@@ -228,7 +228,7 @@ Jastri draws its own title bar, as VS Code does.
 
 A template opens on a page of its own, in the tab of its file.
 
-- A click on the tag of a template opens it. So do "Edit Dish" in the menu of a row that follows it, or whose items do, and "Edit template" in the last Add menu of the data.
+- A click on the tag of a template opens it. So does "Edit Dish" in the menu of a row that follows it, or whose items do. The template panel opens any template, also one that nothing follows.
 - The page is the same form with the default values of the template. `buildTemplatePage` shows a template as a document, and `editTemplatePage` writes an edit of it back. No edit needs to know about pages.
 - A list in a template starts empty in a new copy, so the page has no Add button for items.
 - `OpenFile` keeps the selected row and the scroll position of each page. An undo that removes the template on screen goes back to the data.
@@ -238,12 +238,11 @@ A template opens on a page of its own, in the tab of its file.
 
 ### Template panel
 
-Planned, not built yet. A panel at the left lists every template of the file on screen. The left side shows what the file has, and the right side shows the settings of the selected field.
+A panel at the left lists every template of the file on screen. The left side shows what the file has, and the right side shows the settings of the selected field.
 
 - A click on a template opens its page, as a click on its tag does. The template on screen is marked. With only the JSON on screen, the form comes back beside it.
-- "New template" asks for a name, and then opens the page of the new template. It starts as an empty group, and fields are added there as in the data. The data does not change.
-- A right-click offers Rename, Find matches, and Delete. They do the same as on the page of the template.
-- "Edit template" leaves the Add menu, as the panel does the same.
+- "New template" turns into a box for the name, as a new file does in VS Code. Enter opens the page of the new template. Escape, or leaving the box, makes none. It starts as an empty group, and fields are added there as in the data. The data does not change.
+- A right-click offers Rename (F2), Find matches, and Delete (Del). Rename goes to the name box on the page of the template, and Find matches opens its dialog over that page. Delete does the same as on the page, and undo takes it back.
 - While the structure is locked, the list shows but nothing in it can be opened or changed.
 - A button in the title bar and Ctrl+B open and close the panel, as in VS Code. Its width and open state are kept like those of the side panel.
 - The panel belongs to `window/` and gets its place from `App.svelte`, not from `DocumentForm`. The file tree of 0.2 goes in the same place, and panels that can move need all places at that level.

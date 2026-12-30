@@ -292,6 +292,11 @@
         }
     }
 
+    /** Look for values that could follow the template on screen. */
+    export function findMatches(): void {
+        isFindingMatches = true;
+    }
+
     // clear of the search bar, which covers the top of the page
     function scrollToRow(row: HTMLElement): void {
         const { top, bottom } = row.getBoundingClientRect();
@@ -543,7 +548,7 @@
                             onBack={() => onShowTemplate(null)}
                             onRename={(name, visit) =>
                                 editContent((page) => renameTemplate(page, template.key, name), visit)}
-                            onFindMatches={() => (isFindingMatches = true)}
+                            onFindMatches={findMatches}
                             onDelete={() => onEdit((current) => deleteTemplate(current, template.key))}
                         />
                     {/key}

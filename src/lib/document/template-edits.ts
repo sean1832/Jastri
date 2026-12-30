@@ -10,6 +10,7 @@ import type { ShapeHome } from "./shape-home";
 import { copyBlank, findItemTemplate, findOwnTemplate } from "./template";
 import type { Template } from "./template";
 import { findMissingNames } from "./template-match";
+import { buildId } from "./value";
 import type { JsonValue } from "./value";
 
 /**
@@ -46,6 +47,24 @@ export function makeTemplate(document: JastriDocument, valueId: number, name: st
     }
     const hasTemplate = findOwnTemplate(schema.templates, readHomeShape(schema, home), value) !== undefined;
     return hasTemplate || isTemplateItem(home) ? added : writeHomeShape(added, home, linkShape(schema, home, template));
+}
+
+/**
+ * Document with a new template that is an empty group. Nothing follows it yet.
+ *
+ * @param document - Document to edit.
+ * @param name - Name of the template.
+ * @returns New document. The new template is the last one.
+ */
+export function addTemplate(document: JastriDocument, name: string): JastriDocument {
+    const { schema } = document;
+    const template: Template = {
+        key: buildTemplateKey(schema, name),
+        name,
+        value: { kind: "group", id: buildId(), fields: [] },
+        shape: EMPTY_SHAPE,
+    };
+    return { ...document, schema: { ...schema, templates: [...schema.templates, template] } };
 }
 
 // a field that follows a template keeps its description and the like

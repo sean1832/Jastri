@@ -140,6 +140,12 @@ export class OpenFile {
         return isDraft(present) ? present.document : present;
     }
 
+    /** Group, list, or primitive value at the top of the page on screen: that of the template, or else of the data. */
+    get pageRoot(): JsonValue {
+        const { root, schema } = this.document;
+        return schema.templates.find(({ key }) => key === this.templateKey)?.value ?? root;
+    }
+
     /** Text that is not JSON yet. Null when the text can be read. */
     get draft(): Draft | null {
         const { present } = this.history;

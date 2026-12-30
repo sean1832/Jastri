@@ -124,6 +124,6 @@
             />
         </ValidationMessage>
         <Button id="template-matches" class="ml-auto shrink-0" onclick={onFindMatches}>Find matches</Button>
-        <Button class="shrink-0" onclick={onDelete}>Delete template</Button>
+        <Button variant="destructive" class="shrink-0" aria-label="Delete template" onclick={onDelete}>Delete</Button>
     </div>
 </div>

@@ -62,7 +62,8 @@ export function buildTypeItems(
  * @param templates - Templates of the file.
  * @param isShared - Whether other lists share its settings, as in a list of one type.
  * @param onPick - Receives the picked item type.
- * @returns One entry for every other item type, with a warning where the change loses data.
+ * @returns One entry for every other item type, with a warning where the change loses data. One entry holds the
+ * templates.
  */
 export function buildItemTypeItems(
     value: JsonValue,
@@ -88,7 +89,7 @@ export function buildItemTypeItems(
  * @param lastShape - Settings of the last item of a list. Not used for a group.
  * @param lastTemplate - Template that the last item of a mixed list follows. Undefined for none.
  * @param onAdd - Receives the picked type or template.
- * @returns Entries for every type and template, in groups. The item type of the list, or the type of the last item of a
+ * @returns Entries for every type, in groups, and one that holds the templates. The item type of the list, or the type of the last item of a
  * mixed list, comes first.
  */
 export function buildAddItems(
@@ -110,7 +111,7 @@ export function buildAddItems(
         const itemTypes = buildItemTypeEntries(undefined, templates, (itemType, look) => {
             return { ...look, onSelect: () => onAdd("list", itemType) };
         });
-        return dropEmptyGroups([buildEntries(undefined, buildItem, itemTypes), templateItems]);
+        return dropEmptyGroups([buildEntries(undefined, buildItem, itemTypes), buildTemplateEntry(templateItems)]);
     }
 
     const itemType = getItemType(container, shape, templates);
@@ -126,7 +127,7 @@ export function buildAddItems(
             icon: ShapesIcon,
             groups: dropEmptyGroups([
                 buildEntries(isTemplate ? itemType.value.kind : itemType, buildOtherItem),
-                otherTemplates.map((item) => ({ ...item, hint: MIXED_HINT })),
+                buildTemplateEntry(otherTemplates.map((item) => ({ ...item, hint: MIXED_HINT }))),
             ]),
         };
         return [[{ label: look.label, icon: look.icon, onSelect: () => onAdd(itemType) }], [otherTypes]];
@@ -134,22 +135,27 @@ export function buildAddItems(
 
     const lastValue = container.items.at(-1)?.value;
     if (lastValue === undefined) {
-        return dropEmptyGroups([buildEntries(undefined, buildItem), templateItems]);
+        return dropEmptyGroups([buildEntries(undefined, buildItem), buildTemplateEntry(templateItems)]);
     }
     if (lastTemplate !== undefined) {
         const lastTemplateItem = { ...templateItems[templates.indexOf(lastTemplate)], hint: SAME_HINT };
         const otherTemplates = templateItems.filter((_, index) => templates[index] !== lastTemplate);
-        return dropEmptyGroups([[lastTemplateItem], buildEntries(undefined, buildItem), otherTemplates]);
+        return dropEmptyGroups([
+            [lastTemplateItem],
+            buildEntries(undefined, buildItem),
+            buildTemplateEntry(otherTemplates),
+        ]);
     }
     const lastType = getFieldType(lastValue, lastShape);
     const lastItem = { ...buildItem(getFieldTypeLook(lastType)), hint: SAME_HINT };
     if (getFieldTypeLook(lastType).textType !== undefined) {
-        return dropEmptyGroups([[lastItem], buildEntries(lastType, buildItem), templateItems]);
+        return dropEmptyGroups([[lastItem], buildEntries(lastType, buildItem), buildTemplateEntry(templateItems)]);
     }
     const entries = buildEntries(undefined, buildItem);
     const isLast = ({ label }: TypeEntry): boolean => label === lastItem.label;
     const lastEntries = entries.filter(isLast).map((entry) => ({ ...entry, hint: lastItem.hint }));
-    return dropEmptyGroups([lastEntries, entries.filter((entry) => !isLast(entry)), templateItems]);
+    const otherEntries = entries.filter((entry) => !isLast(entry));
+    return dropEmptyGroups([lastEntries, otherEntries, buildTemplateEntry(templateItems)]);
 }
 
 /**
@@ -185,6 +191,14 @@ function getTemplateLook({ name }: Template): EntryLook {
     return { label: name, icon: LayoutTemplateIcon };
 }
 
+// one entry however many templates there are, so the menu stays short. None without templates
+function buildTemplateEntry(templateItems: readonly MenuItem[]): Submenu[] {
+    if (templateItems.length === 0) {
+        return [];
+    }
+    return [{ label: "Templates", icon: LayoutTemplateIcon, groups: [templateItems] }];
+}
+
 // a menu draws a line around each group
 function dropEmptyGroups(groups: MenuGroups): MenuGroups {
     return groups.filter((entries) => entries.length > 0);
@@ -206,7 +220,7 @@ function buildItemTypeEntries(
     );
     const otherTemplates = templates.filter((template) => template !== currentType);
     const templateItems = otherTemplates.map((template) => buildItem(template, getTemplateLook(template)));
-    return dropEmptyGroups([mixedItems, typeEntries, templateItems]);
+    return dropEmptyGroups([mixedItems, typeEntries, buildTemplateEntry(templateItems)]);
 }
 
 // one entry per kind of JSON. The text types lie under Text, the item types under List

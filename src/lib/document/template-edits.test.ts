@@ -17,10 +17,11 @@ import {
     retypeValue,
 } from "./edits";
 import { readJson, writeJson } from "./json";
-import { readSchema } from "./schema";
+import { readSchema, writeSchema } from "./schema";
 import { EVERY_ITEM, findShape } from "./shape";
 import { makeMixedList } from "./shape-home";
 import {
+    addTemplate,
     attachToTemplate,
     deleteTemplate,
     detachFromTemplate,
@@ -47,6 +48,28 @@ test("makes a template from an item, has the list follow it, and leaves the data
     expect(writeJson(addItem(edited, dishes.id, 2, copyValue(template.value)))).toBe(
         DISHES.replace('"Tea"}', '"Tea"},\n    {"name": "", "price": 0}'),
     );
+});
+
+test("adds an empty template, leaves the data alone, and keeps it in the sidecar", () => {
+    const menu = readDocument(DISHES);
+    const added = addTemplate(addTemplate(menu, "Dish"), "Drink");
+    expect(added.root).toBe(menu.root);
+    expect(added.schema.rootShape).toBe(menu.schema.rootShape);
+
+    const saved = readSchema(writeSchema({ ...added.schema, items: [] }));
+    for (const { templates } of [added.schema, saved]) {
+        expect(templates.map(({ key, name }) => [key, name])).toEqual([
+            ["Dish", "Dish"],
+            ["Drink", "Drink"],
+        ]);
+        expect(templates[0].value).toMatchObject({ kind: "group", fields: [] });
+    }
+});
+
+test("adds a template under a new key when a renamed one has the key already", () => {
+    const renamed = renameTemplate(addTemplate(readDocument(DISHES), "Dish"), "Dish", "Meal");
+    const [, template] = addTemplate(renamed, "Dish").schema.templates;
+    expect(template).toMatchObject({ key: "Dish_2", name: "Dish" });
 });
 
 test("renames a template and keeps its key, so the list still follows it", () => {

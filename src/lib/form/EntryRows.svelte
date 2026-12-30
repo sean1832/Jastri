@@ -740,7 +740,6 @@
         lastShape={entries.length === 0 ? EMPTY_SHAPE : resolveEntryShape(holder, entries[entries.length - 1])}
         {isLocked}
         itemTypes={rootItemTypes}
-        onOpenTemplate={isRoot && !isDefault && !isLocked ? onOpenTemplate : undefined}
         onAdd={add}
         onPaste={(clip) => void paste(entries.length, clip)}
         onAskForJson={clipboard.onAskForJson}

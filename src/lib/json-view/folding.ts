@@ -129,14 +129,28 @@ export function showFoldableGroups(
     if (foldedIds.size === 0) {
         return;
     }
-    const oldIds = readFoldedIds(editor.state);
+    const groupsByStart = new Map(groups.map((group) => [group.from, group]));
+    const keptIds = new Set<number>();
+    const effects: StateEffect<unknown>[] = [];
+    for (const cursor = foldedRanges(editor.state).iter(); cursor.value !== null; cursor.next()) {
+        const { from, to } = cursor;
+        const group = groupsByStart.get(from);
+        if (group?.to === to) {
+            keptIds.add(group.valueId);
+        } else {
+            effects.push(unfoldEffect.of({ from, to })); // the rest of one whose text was replaced
+        }
+    }
     const { head } = editor.state.selection.main;
     const newGroups = groups.filter(({ valueId, from, to }) => {
         const holdsCursor = editor.hasFocus && from < head && head < to;
-        return foldedIds.has(valueId) && !oldIds.has(valueId) && !holdsCursor;
+        return foldedIds.has(valueId) && !keptIds.has(valueId) && !holdsCursor;
     });
-    if (newGroups.length > 0) {
-        editor.dispatch({ effects: newGroups.map(({ from, to }) => foldEffect.of({ from, to })) });
+    for (const { from, to } of newGroups) {
+        effects.push(foldEffect.of({ from, to }));
+    }
+    if (effects.length > 0) {
+        editor.dispatch({ effects });
     }
 }
 

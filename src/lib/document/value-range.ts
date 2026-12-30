@@ -43,6 +43,32 @@ export function findValueAt(ranges: readonly ValueRange[], offset: number): Valu
     return { valueId: ranges[index].valueId, containerIds };
 }
 
+/**
+ * Offset of the same place after the file was laid out anew.
+ *
+ * @param oldRanges - Ranges before.
+ * @param newRanges - Ranges of the same values after.
+ * @param offset - Offset before.
+ * @returns Offset at the same letter of a key or value. Beside them, the closest place in the value above.
+ */
+export function findSameOffset(
+    oldRanges: readonly ValueRange[],
+    newRanges: readonly ValueRange[],
+    offset: number,
+): number {
+    const index = findLastStart(oldRanges, offset);
+    const oldRange = oldRanges.at(Math.max(index, 0));
+    const newRange = newRanges.at(Math.max(index, 0));
+    if (index === -1 || oldRange === undefined || newRange === undefined) {
+        return 0;
+    }
+    if (offset < oldRange.valueFrom) {
+        return Math.min(newRange.from + offset - oldRange.from, newRange.valueFrom);
+    }
+    const nextStart = newRanges.at(index + 1)?.from ?? Infinity;
+    return Math.min(newRange.valueFrom + offset - oldRange.valueFrom, newRange.to, nextStart);
+}
+
 // binary search for the last range that starts at or before the offset, -1 for none
 function findLastStart(ranges: readonly ValueRange[], offset: number): number {
     let low = 0;

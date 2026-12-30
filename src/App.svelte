@@ -16,6 +16,7 @@
     import type { Draft } from "./lib/document/draft";
     import { toggleLock } from "./lib/document/lock";
     import type { SearchQuery } from "./lib/document/search";
+    import { applyIndentation, hasComments, minify } from "./lib/document/spacing";
     import { focusFirst } from "./lib/form/focus";
     import EditorScreen from "./lib/window/EditorScreen.svelte";
     import { findSearchSide } from "./lib/window/search-side";
@@ -226,6 +227,20 @@
                 },
             };
         });
+    }
+
+    async function minifyFile(file: OpenFile): Promise<void> {
+        if (hasComments(file.document)) {
+            const answer = await ask({
+                title: `Minify ${file.name}?`,
+                text: "This removes all of its comments.",
+                choices: [{ label: "Minify", answer: "minify", variant: "destructive" }],
+            });
+            if (answer !== "minify") {
+                return;
+            }
+        }
+        file.edit(minify(file.document));
     }
 
     // ============ save ============
@@ -608,6 +623,8 @@
             onToggleLock={(file) => file.edit(toggleLock(file.document))}
             onCollapseAll={() => editor?.collapseAll()}
             onExpandAll={() => editor?.expandAll()}
+            onIndent={(file, indentation) => file.edit(applyIndentation(file.document, indentation))}
+            onMinify={minifyFile}
         />
     {/if}
     <div class="min-h-0 flex-1 overflow-auto">

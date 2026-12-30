@@ -7,7 +7,7 @@ import type { DecorationSet, Tooltip } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import scrollBarStyles from "../controls/scroll-bar.css?inline";
 import { findTextChange } from "../document/text-change";
-import { jsonIndentation } from "./json-indentation";
+import { buildJsonIndentation } from "./json-indentation";
 import { jsonLanguage } from "./json-language";
 import { buildUnfoldEffects, folding } from "./folding";
 import { isOnScreen, selectionMark } from "./selection-mark";
@@ -26,7 +26,7 @@ export interface Mistake {
 export interface TextEditorOptions {
     /** Name for screen readers. */
     readonly label: string;
-    /** Spaces or tabs of one level. */
+    /** Spaces or tabs of one level, empty for none. */
     readonly indentation: string;
     /** Offset in the text of the first line to show. */
     readonly topOffset: number;
@@ -86,6 +86,7 @@ const LOOK = EditorView.theme({
 });
 
 const readOnly = new Compartment();
+const indentation = new Compartment();
 const moveMistake = StateEffect.define<Mistake | null>();
 
 const mistakeMark = StateField.define<DecorationSet>({
@@ -107,7 +108,6 @@ const EXTENSIONS: Extension = [
     folding,
     bracketMatching({ brackets: "[]{}", maxScanDistance: BRACKET_DISTANCE_MAX }),
     jsonLanguage,
-    jsonIndentation,
     indentOnInput(),
     syntaxHighlighting(COLORS),
     selectionMark,
@@ -139,7 +139,7 @@ export function buildTextEditor(host: HTMLElement, text: string, options: TextEd
         doc: text,
         extensions: [
             EXTENSIONS,
-            indentUnit.of(/^(?: +|\t+)$/.test(options.indentation) ? options.indentation : "  "), // a mix is refused
+            indentation.of(buildIndentation(options.indentation)),
             readOnly.of(EditorState.readOnly.of(false)),
             EditorView.contentAttributes.of({ "aria-label": options.label }),
             followTyping(options.onType),
@@ -179,6 +179,48 @@ export function showText(editor: EditorView, text: string): void {
         scrollIntoView: isInText,
         annotations: Transaction.remote.of(true), // not typed by the user
     });
+}
+
+/** Where the user is in the text. */
+export interface TextPosition {
+    readonly cursor: number;
+    /** Offset of the first line on screen. */
+    readonly top: number;
+    /** Whether the cursor goes to the middle of the screen, in place of the first line to the top. */
+    readonly isAtCursor: boolean;
+}
+
+/**
+ * Change the text to the same data with other spaces and line breaks.
+ *
+ * @param editor - Editor to change.
+ * @param text - New text, with `\n` as line ending.
+ * @param position - Where the user is in the new text.
+ */
+export function showNewLayout(editor: EditorView, text: string, { cursor, top, isAtCursor }: TextPosition): void {
+    const change = findTextChange(editor.state.doc.toString(), text);
+    if (change === null) {
+        return;
+    }
+    const topLine = text.lastIndexOf("\n", top - 1) + 1;
+    editor.dispatch({
+        changes: change,
+        selection: { anchor: cursor },
+        effects: isAtCursor
+            ? EditorView.scrollIntoView(cursor, { y: "center" })
+            : EditorView.scrollIntoView(topLine, { y: "start", yMargin: 0 }),
+        annotations: Transaction.remote.of(true), // not typed by the user
+    });
+}
+
+/**
+ * Change what Tab and a new line put in.
+ *
+ * @param editor - Editor to change.
+ * @param level - Spaces or tabs of one level, empty for none.
+ */
+export function setIndentation(editor: EditorView, level: string): void {
+    editor.dispatch({ effects: indentation.reconfigure(buildIndentation(level)) });
 }
 
 /**
@@ -243,6 +285,11 @@ export function replaceText(editor: EditorView, ranges: readonly TextRange[], in
         selection,
         userEvent: "input.replace",
     });
+}
+
+function buildIndentation(level: string): Extension {
+    const unit = /^(?: +|\t+)$/.test(level) ? level : "  "; // CodeMirror refuses a mix, and none at all
+    return [indentUnit.of(unit), buildJsonIndentation(level !== "")];
 }
 
 function followTyping(onType: (isNewStep: boolean) => void): Extension {

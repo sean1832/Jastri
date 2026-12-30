@@ -2,7 +2,8 @@ import { expect, test } from "vitest";
 import { findValueRanges, readJson, writeJson } from "./json";
 import type { JsonFile } from "./json";
 import type { JsonValue } from "./value";
-import { findValueAt } from "./value-range";
+import { minify } from "./spacing";
+import { findSameOffset, findValueAt } from "./value-range";
 
 const TEXT = `// ports
 {
@@ -72,4 +73,16 @@ test("finds nothing outside the data", () => {
     const ranges = findValueRanges(readJson(TEXT));
     expect(findValueAt(ranges, 0)).toBeUndefined();
     expect(findValueAt(ranges, TEXT.length)).toBeUndefined();
+});
+
+test("finds the same letter after the file was laid out anew", () => {
+    const file = readJson(TEXT);
+    const minified = minify(file);
+    const oldText = writeJson(file);
+    const newText = writeJson(minified);
+    for (const part of ['ame"', 'eb"', "443", "[1]", "{}"]) {
+        const offset = findSameOffset(findValueRanges(file), findValueRanges(minified), oldText.indexOf(part));
+        expect(newText.slice(offset, offset + part.length)).toBe(part);
+    }
+    expect(findSameOffset(findValueRanges(file), findValueRanges(minified), 3)).toBe(0); // above the data
 });

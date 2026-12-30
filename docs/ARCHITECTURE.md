@@ -585,6 +585,17 @@ The form and the JSON view edit the same document. Neither writes to the disk be
 - Collapsed parts are kept by the id of their value, so they outlast an edit in the form and a change of tab. They last until the file closes.
 - The form keeps its own open rows. Selecting a row in it opens the collapsed parts around its value. Scrolling opens nothing.
 
+### Indentation
+
+- A button in the tab row, only while the JSON shows, sets the indentation of the file: 2 spaces, 4 spaces, or none. A check mark shows the current one.
+- It changes only the space at the start of the lines. Line breaks, comments, short lists on one line, numbers, and the order of keys stay. A file on one line has no lines to follow, so every field and item gets its own.
+- "Minify" puts the data on one line, without comments, trailing commas, or spaces. When the file has comments, a red note in the menu says so, and Jastri asks first.
+- Both are one undo step of the file, not a preference. Saving an opened file never changes its indentation by itself.
+- Tabs are read but not offered, as every program shows them with another width.
+- Both work while the structure is locked, as no key or value changes. They are off while there is a draft.
+- Every value keeps its id, so the settings, the selected row, and the collapsed parts stay. Only Minify opens those, as one line has nothing to collapse. The cursor stays in the same value, and so does the first line on screen.
+- `document/spacing.ts` changes the spacing. `findSameOffset` in `document/value-range.ts` gives the new places. For a file of 5 MB this takes 0.3 to 0.5 s.
+
 ### Find and replace in the text
 
 - The form and the JSON share one search bar with one searched text. Side by side, the bar opens over the side used last.
@@ -678,7 +689,7 @@ Tauri draws with the browser of each system: Edge on Windows, WebKit on macOS an
 | Preferences | `preferences.json` in the settings folder of the app, read before the window shows, and a preferences screen |
 | Own shortcuts | One list of commands with their keys. Today the keys are in `file-shortcuts.ts` and `row-shortcuts.ts`, and again as text in menus and tooltips |
 | Own theme colours | Values from `preferences.json` for the CSS variables in `app.css`, and for the window colour in `window_start.rs` |
-| Format file | A writer that lays out the whole file again and keeps comments and number text. `writeJson` keeps the spacing of the file |
+| Format file | A rule for which short lists stay on one line. `applyIndentation` already gives every entry of a file on one line its own |
 | Batch edit across files | A folder, and one undo step that covers several open files |
 | File watcher | A Rust watcher that reports a changed path. The stamp still guards each write |
 | File association | An entry in the Tauri settings, and a path taken at launch |

@@ -28,3 +28,8 @@ test("finds the indentation of the last line, before any comment on it", () => {
 test("finds no indentation without a line break", () => {
     expect(findIndentation("  ")).toBeUndefined();
 });
+
+test("reads no indentation when the fields start at the left edge", () => {
+    expect(readIndentation('{\n"title": "Menu",\n"sizes": [\n1\n]\n}')).toBe("");
+    expect(readIndentation('// menu\n{"title": "Menu"}\n')).toBe("  ");
+});

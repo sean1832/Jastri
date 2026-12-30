@@ -48,6 +48,14 @@ _Avoid_: Child, member
 The spaces, line breaks, and comments around an **Entry** or inside a pair of brackets, exactly as the file has them.
 _Avoid_: Trivia, whitespace
 
+**Indentation**:
+The spaces or tabs at the start of a line, one level for every pair of brackets around it. Part of the **Spacing**.
+_Avoid_: Tab size, padding
+
+**Minify**:
+To put the data of a file on one line, without **Spacing**. This removes its comments.
+_Avoid_: Compress, compact
+
 **Blank**:
 Said of a **Field** with nothing filled in.
 _Avoid_: Empty, unset

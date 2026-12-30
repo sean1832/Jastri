@@ -434,8 +434,13 @@ function resolveBeforeClosing(
     return outer.lineEnding + outer.indentation;
 }
 
-// whether a group or list spans several lines
-function hasLineBreak(value: JsonValue): boolean {
+/**
+ * Whether a group or list spans several lines.
+ *
+ * @param value - Value to look at.
+ * @returns True when a field or item inside is on a line of its own. False for a primitive value.
+ */
+export function hasLineBreak(value: JsonValue): boolean {
     let entries: readonly Entry[] = [];
     if (value.kind === "group") {
         entries = value.fields;

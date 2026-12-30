@@ -7,7 +7,8 @@
     import { findValueRanges, isSameJson } from "../document/json";
     import { findTextPlaces } from "../document/search";
     import type { SearchDirection, SearchQuery } from "../document/search";
-    import { findValueAt } from "../document/value-range";
+    import { isOnOneLine } from "../document/spacing";
+    import { findSameOffset, findValueAt } from "../document/value-range";
     import type { ValuePlace, ValueRange } from "../document/value-range";
     import { findEntryColumn } from "./cursor-column";
     import * as folds from "./folding";
@@ -18,10 +19,13 @@
         goToOffset,
         replaceText,
         selectText,
+        setIndentation,
         setReadOnly,
         showMistake,
+        showNewLayout,
         showText,
     } from "./text-editor";
+    import type { TextPosition } from "./text-editor";
     import { findNextPlace, findSelectedNumber, highlightText } from "./text-search";
     import type { TextResults } from "./text-search";
 
@@ -95,6 +99,7 @@
     let shownContent: JastriDocument | Draft | undefined;
     let fileText = ""; // with the line endings of the file, without typing that was not read yet
     let hasTyping = false; // that was not read yet
+    let shownIndentation = "";
     let cursorTimer: ReturnType<typeof setTimeout> | undefined;
     let selectedAt = -Infinity; // when the cursor last selected a row
     let isCursorInSearch = false; // moved by a search, while the focus is in the search bar
@@ -103,16 +108,17 @@
     let placesTimer: ReturnType<typeof setTimeout> | undefined;
     let shownSearchSpace = 0;
     let waitingFolds: ReadonlySet<number> | null = null; // until a document shows, as a draft has no places for them
+    let foldableDocument: JastriDocument | undefined; // whose groups and lists can be collapsed now
     let foundStarts: { readonly document: JastriDocument; readonly starts: ReadonlyMap<number, number> } | undefined;
     let foundRanges: { readonly document: JastriDocument; readonly ranges: readonly ValueRange[] } | undefined;
 
     onMount(() => {
-        const { indentation } = findDocument();
+        shownIndentation = findDocument().indentation;
         waitingFolds = foldedIds;
         fileText = onReadText();
         editor = buildTextEditor(host, writeEditorText(fileText), {
             label,
-            indentation,
+            indentation: shownIndentation,
             topOffset,
             onScroll,
             onType: (isNewStep) => {
@@ -354,16 +360,50 @@
         const oldFolds = waitingFolds ?? folds.readFoldedIds(editor.state);
         const newText = onReadText();
         if (newText !== fileText) {
+            const position = findNewPosition(editor, newText);
             fileText = newText;
-            showText(editor, writeEditorText(newText));
+            if (position === null) {
+                showText(editor, writeEditorText(newText));
+            } else {
+                showNewLayout(editor, writeEditorText(newText), position);
+            }
+        }
+        const { indentation } = findDocument();
+        if (indentation !== shownIndentation) {
+            setIndentation(editor, indentation);
+            shownIndentation = indentation;
         }
         shownContent = content;
-        if (!isDraft(content) && (foundRanges === undefined || !isSameJson(foundRanges.document, content))) {
+        if (!isDraft(content) && (foldableDocument === undefined || !isSameJson(foldableDocument, content))) {
             const groups = folds.findFoldableGroups(editor.state.doc, fileText, findRanges(content));
             folds.showFoldableGroups(editor, groups, oldFolds);
+            foldableDocument = content;
             waitingFolds = null;
         }
         markSelected();
+    }
+
+    // after a change of the indentation. Null after any other edit
+    function findNewPosition(shownEditor: EditorView, newText: string): TextPosition | null {
+        if (shownContent === undefined || isDraft(shownContent) || isDraft(content)) {
+            return null;
+        }
+        const wasOnOneLine = isOnOneLine(shownContent);
+        if (shownContent.indentation === content.indentation && wasOnOneLine === isOnOneLine(content)) {
+            return null;
+        }
+        const oldRanges = findRanges(shownContent);
+        const newRanges = findRanges(content);
+        const findNewOffset = (offset: number): number => {
+            return findEditorOffset(newText, findSameOffset(oldRanges, newRanges, findFileOffset(fileText, offset)));
+        };
+        const { doc, selection } = shownEditor.state;
+        const topLine = doc.lineAt(shownEditor.lineBlockAtHeight(shownEditor.scrollDOM.scrollTop).from);
+        return {
+            cursor: findNewOffset(selection.main.head),
+            top: findNewOffset(topLine.from + topLine.text.search(/\S|$/)),
+            isAtCursor: wasOnOneLine, // the first line says nothing then
+        };
     }
 
     function markSelected(): void {

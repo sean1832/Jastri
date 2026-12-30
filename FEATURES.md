@@ -138,6 +138,8 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] Colours for keys, texts, numbers, `true`, `false`, `null`, and comments.
 - [x] Mark matching brackets.
 - [x] Find and replace in the text.
+- [x] Change the indentation to 2 spaces, 4 spaces, or none.
+- [x] Minify, with a question first when that removes comments.
 
 ### 10. Platform
 
@@ -165,7 +167,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 
 ### Formatting
 
-- "Format file" lays out the whole file again, as one undo step, with a choice of indentation. Comments, numbers, and the order of keys stay.
+- "Format file" lays out the whole file again, line breaks included, as one undo step. Comments, numbers, and the order of keys stay.
 
 ### Preferences
 
@@ -174,7 +176,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - Theme: as the system, light, or dark.
 - Change single colours of the theme, as in VS Code.
 - Text size.
-- Indentation and line ending of a new file: 2 spaces, 4 spaces, or tabs. An opened file keeps its own.
+- Indentation and line ending of a new file: 2 spaces, 4 spaces, or none. An opened file keeps its own.
 - Format on save, off by default. It uses the indentation of the file.
 - View that a file opens with: the form, the JSON, or both.
 - Where field settings go: a sidecar, `.jastri/`, or not at all.

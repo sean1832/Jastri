@@ -12,3 +12,20 @@ export interface MenuPoint {
 export function buildMenuPoint({ clientX, clientY }: MouseEvent): MenuPoint {
     return { getBoundingClientRect: () => new DOMRect(clientX, clientY) };
 }
+
+const WINDOW_EDGE_PIXELS = 8;
+
+/**
+ * Where a menu starts along one side of the window. It goes to the other side of the pointer when it does not fit.
+ *
+ * @param pointer - Place of the pointer, in pixels.
+ * @param length - Length of the menu, in pixels.
+ * @param windowLength - Length of the window, in pixels.
+ * @returns Start of the menu, in pixels.
+ */
+export function findMenuStart(pointer: number, length: number, windowLength: number): number {
+    if (pointer + length + WINDOW_EDGE_PIXELS <= windowLength) {
+        return pointer;
+    }
+    return Math.max(WINDOW_EDGE_PIXELS, pointer - length);
+}

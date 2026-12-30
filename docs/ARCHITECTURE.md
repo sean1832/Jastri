@@ -56,7 +56,7 @@ Rust reads and writes text. It never parses the JSON.
 - A write takes the stamp from the last read. When the file on disk differs, the write is refused and the user decides.
 - The window asks for the stamp when it regains focus. Version 0.1 has no file watcher.
 - Open and save dialogs come from the official Tauri dialog plugin.
-- The clipboard plugin reads text for "Paste" in the row menu, as a web page would ask the user first. Ctrl+C, Ctrl+X, and Ctrl+V use the events of the page.
+- The clipboard plugin reads text for "Paste" in the menus, as a web page would ask the user first. Ctrl+C, Ctrl+X, and Ctrl+V use the events of the page.
 - The recent file list, and the width and open state of the side panel and the template panel, are text files in the settings folder of the app. `disk/` reads and writes them with the same commands.
 
 ### Encoding
@@ -176,7 +176,9 @@ Jastri draws its own title bar, as VS Code does.
 - Closing a menu puts the focus back where it was, then runs the picked item.
 - `MenuBar` and `Menu` draw their entries with `MenuEntries`.
 - A submenu opens on the right, or on the left when the right has no room. Its own submenus open on the side it ended on, away from the menu.
-- The menu of the web view, with Back and Reload, is off outside boxes for text.
+- The menu of the web view, with Back and Reload, never shows. `TextMenu` has Undo, Redo, Cut, Copy, Paste, and Select all for every box for text and for the JSON.
+- `TextMenu` leaves the focus in the box, which no menu of Bits UI does. Without the focus, a box would take a half-typed name, close its popover, and hide the selected text.
+- Undo and Redo of `TextMenu` send the key press of the shortcut, so each box keeps its own rule for undo.
 - The GitHub page opens in the browser. It is the only address that `capabilities/default.json` allows.
 
 ### Tabs
@@ -522,7 +524,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - Every field and item shows the icon of its type. A click on it opens the list of types.
 - A null shows as plain text. Enter or the right arrow on its row opens the same list.
 - The rows of an object or list share one row menu and one menu of types, so a long list stays quick to draw.
-- A right-click on a row, or on its drag handle, selects the row and opens the row menu at the pointer. A box the user is typing in keeps the menu for its text. A box without the focus gives the row menu, as the name and value boxes fill most of a row.
+- A right-click on a row, or on its drag handle, selects the row and opens the row menu at the pointer. A box the user is typing in has the menu for its text. A box without the focus gives the row menu, as the name and value boxes fill most of a row.
 - A list puts its template or item type first in its Add menu, and the other types and templates under "Other type". A mixed list puts the type of its last item first.
 - The heading of a list names its template. Every object or list that follows one shows its name in a tag. The tooltip of its type icon names its item type.
 - A list whose template holds only primitive values shows as a table.

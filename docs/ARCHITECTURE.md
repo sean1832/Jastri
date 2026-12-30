@@ -15,7 +15,7 @@ Jastri is a desktop app that edits a JSON file through a form. Terms are defined
 ```
 src/lib/disk/       calls to Rust
 src/lib/document/   data, edits, undo, templates, schema, checks
-src/lib/form/       rows, tables, boxes, add menu
+src/lib/form/       rows, boxes, add menu
 src/lib/json-view/  the file as text
 src/lib/window/     title bar, tab bar, outline, panel, search, start screen
 src/lib/controls/   button, menu, dialog, and other plain controls
@@ -351,7 +351,6 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 | Unique | `x-unique: true` |
 | Multiline, Date and time, Colour, Choice | `x-input: multiline`, `x-input: date-time`, `x-input: color`, `x-input: choice` |
 | Item title | `x-title: true` |
-| One heading per item | `x-layout: items` |
 | Lock | `x-locked: true` |
 
 - The `default` of a template tells which fields an item has, their types, and their order. A definition without one is from another tool, and is kept and not used.
@@ -533,7 +532,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - A right-click on a row, or on its drag handle, selects the row and opens the row menu at the pointer. A box the user is typing in has the menu for its text. A box without the focus gives the row menu, as the name and value boxes fill most of a row.
 - A list puts its template or item type first in its Add menu, and the other types and templates under "Other type". A mixed list puts the type of its last item first.
 - The heading of a list names its template. Every object or list that follows one shows its name in a tag. The tooltip of its type icon names its item type.
-- A list whose template holds only primitive values shows as a table.
+- A list always shows its items as rows below each other, whatever they hold. A table for some lists would show the same kind of data in two ways.
 - A long list scrolls in its own area, with its Add button below.
 - Only the first part of a very long list is drawn, until the user asks for more. Going to a hidden row, or moving a row to a hidden place, draws about 100 rows around it, with a "Show more" button in each gap.
 - Going to a problem opens the objects and lists around it. Its box gets the focus, or else its row. A missing field without a row leads to its object.
@@ -790,7 +789,7 @@ Tauri draws with the browser of each system: Edge on Windows, WebKit on macOS an
 | Older encodings | A choice of encoding when opening |
 | Web previews | Web access as a setting, off by default |
 
-- A form component takes a value and its shape, and never assumes where on the page it is drawn. Tables and custom layouts reuse it.
+- A form component takes a value and its shape, and never assumes where on the page it is drawn. A folder as a table and a custom layout reuse it.
 - A batch edit is a list of ordinary edits saved as one undo step.
 - Long text is never drawn in full in a one-line box, so a Base64 value cannot slow the form.
 - Save As to another folder breaks relative paths. Jastri must say so and offer to update them once media fields exist.

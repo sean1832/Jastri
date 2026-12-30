@@ -86,7 +86,6 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] Whole file on one page, with objects and lists that open in place.
 - [x] Right-click a field or item for its menu.
 - [x] Pinned headings that show where the user is.
-- [ ] Table for a list whose items hold primitive values.
 - [ ] Own scroll area for a long list.
 
 ### 5. Templates
@@ -112,7 +111,6 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] Description of a field, shown by a question mark beside its name.
 - [x] Required field, with a message while it is blank.
 - [x] Unique field, with a message where items of a list repeat a value.
-- [ ] Layout.
 - [x] Message beside the field, and a list of all problems.
 - [x] Lock structure.
 - [x] Leave out a blank value that a template remembers.

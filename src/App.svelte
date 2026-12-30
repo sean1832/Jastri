@@ -404,6 +404,7 @@
                 tabs.shownFile?.redo();
                 break;
             case "find":
+            case "replace":
             case "findNext":
             case "findPrevious":
                 void runSearchCommand(command);
@@ -498,9 +499,13 @@
         await openReplace();
     }
 
-    async function runSearchCommand(command: "find" | "findNext" | "findPrevious"): Promise<void> {
+    async function runSearchCommand(command: "find" | "replace" | "findNext" | "findPrevious"): Promise<void> {
         if (document.querySelector("[aria-modal=true]") !== null) {
             return; // a dialog keeps the focus
+        }
+        if (command === "replace") {
+            await openReplace();
+            return;
         }
         if (command === "find" || !isSearchOpen) {
             await openSearch();

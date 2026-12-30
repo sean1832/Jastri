@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 import { buildDocument } from "./document";
 import type { JastriDocument } from "./document";
-import { changeSettings } from "./edits";
+import { changeSettings, resolveShape } from "./edits";
 import { isIdentifier } from "./identifier-text";
-import { fillIdentifiers, renewIdentifiers } from "./identifiers";
+import { changeIdentifierStyle, fillIdentifiers, renewIdentifiers } from "./identifiers";
 import { readJson, writeJson } from "./json";
 import { linkCopy, makeTemplate } from "./template-edits";
 
@@ -63,6 +63,47 @@ test("fills an item of a mixed list by its own settings, and an ID on its own", 
     expect(fillIdentifiers(typed, second.id)).toBe(typed);
     expect(fillIdentifiers(typed, -1)).toBe(typed);
 });
+
+const UUID = "0b9d3c5e-7a41-4f26-9c8d-2e6f1a3b5c70";
+const DISHES = `[{ "id": "${UUID}" }, { "id": "user-1" }, { "id": "" }, { "id": "${UUID}" }]`;
+
+test("changes the IDs of a field with its format, and the texts that link to them", () => {
+    const { document, id } = readDishes();
+    const restyled = changeIdentifierStyle(document, id, { identifierFormat: "ulid" });
+    const { dishes, favorite, note } = JSON.parse(writeJson(restyled.document));
+    expect(isIdentifier(dishes[0].id, { identifierFormat: "ulid" })).toBe(true);
+    expect(dishes.map((dish: { id: string }) => dish.id)).toEqual([dishes[0].id, "user-1", "", dishes[0].id]);
+    expect(favorite).toBe(dishes[0].id);
+    expect(note).toBe(`See ${UUID}`);
+    expect(restyled).toMatchObject({ changedCount: 2, linkCount: 1 });
+    expect(resolveShape(restyled.document, id)).toMatchObject({ textType: "identifier", identifierFormat: "ulid" });
+});
+
+test("changes the IDs in the data from the page of their template", () => {
+    const { document, id } = readDishes();
+    const [dishes] = findEntryValues(document.root);
+    const made = makeTemplate(document, findEntryValues(dishes)[0].id, "Dish");
+    const [template] = made.schema.templates;
+    const [idOnPage] = findEntryValues(template.value);
+    const { document: restyled } = changeIdentifierStyle(made, idOnPage.id, { isCompact: true }, template.key);
+    const compact = UUID.replaceAll("-", "");
+    expect(JSON.parse(writeJson(restyled))).toMatchObject({ dishes: [{ id: compact }, {}, {}, {}], favorite: compact });
+    expect(resolveShape(restyled, id).isCompact).toBe(true);
+    expect(restyled.schema.templates[0].value).toBe(template.value);
+});
+
+test("changes nothing for the style that a field has, or for an unknown id", () => {
+    const { document, id } = readDishes();
+    expect(changeIdentifierStyle(document, id, {}).document).toBe(document);
+    expect(changeIdentifierStyle(document, -1, { isCompact: true }).document).toBe(document);
+});
+
+function readDishes(): { document: JastriDocument; id: number } {
+    const text = `{ "dishes": ${DISHES}, "favorite": "${UUID}", "note": "See ${UUID}" }`;
+    const document = buildDocument(readJson(text));
+    const [{ id }] = findEntryValues(findEntryValues(findEntryValues(document.root)[0])[0]);
+    return { document: changeSettings(document, id, { textType: "identifier" }), id };
+}
 
 // the "id" of each dish and of each of its parts is an ID
 function readMenu(text: string, listKey?: string): JastriDocument {

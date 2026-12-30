@@ -441,12 +441,6 @@ A Choice holds one of its options, each a text:
 - A text that is none of the options is kept as it is. A message says so. A blank text is no problem.
 - An `enum` of texts without an `x-input` is a Choice too, as another tool may have written it. One that holds anything else is kept and not used.
 
-### Commands
-
-- A command has a label, an optional shortcut, a test for when it is allowed, and an action.
-- Buttons, menus, and shortcuts run the same command.
-- Row commands live in `form/`. File commands live in `window/`.
-
 An ID names the object that it is in, such as one item of a list. Its format is picked in the side panel:
 
 | Format | Example | Order |
@@ -456,10 +450,11 @@ An ID names the object that it is in, such as one item of a list. Its format is 
 | ULID | `01ARZ3NDEKTSV4RRFFQ69G5FAV` | By time |
 | Nano ID | `V1StGXR8_Z5jdHi6B-myT` | Random |
 
-- A UUID, also called a GUID, has a "Hyphens" checkbox, on by default. Most programs compare IDs as text, so the ones in the other style are marked.
+- A UUID, also called a GUID, has a "Hyphens" checkbox, on by default. Most programs compare IDs as text, so one typed in the other style is marked.
 - A text that becomes an ID sets the format and the hyphens, when it is one. In a list, the first ID counts.
-- A change of the format keeps the IDs that are there, as other data may hold them. The ones that do not fit are marked.
-
+- Another setting of "Hyphens" rewrites the IDs in the field, which stay the same IDs. Another format gives each one a new ID. Between UUID v7 and ULID the new one keeps the time of the old one, so the order stays.
+- Every text of the file that holds one of the old IDs gets the new one, so a link between two objects stays. Keys stay, and so do other files. A message tells how many texts changed, and it is one undo step.
+- A text that is no ID, such as `user-1`, stays and is marked.
 - A blank ID is filled in when its value is added or changes its type: a new field or item, a new copy of a template, or a list that becomes a List of ID.
 - A duplicate gets new IDs, as it is another object. A pasted value keeps its IDs, so nothing changes on cut and paste.
 - An ID in a template stays blank, or every copy would start with the same one. Its box says so.
@@ -471,7 +466,7 @@ An ID names the object that it is in, such as one item of a list. Its format is 
 - Any other text stays as typed. A message names the format, with an example. A blank ID is no problem.
 - A field that holds the ID of another object is a Text. As an ID, it would get a new one in each new item and duplicate.
 - A `format` of `uuid` without an `x-input` is an ID too, as another tool may have written it. Any other `format` is kept and not used.
-- `document/identifier-text.ts` makes and checks the text. `document/identifiers.ts` fills in and renews the IDs of a value.
+- `document/identifier-text.ts` makes and checks the text. `document/identifiers.ts` fills in, renews, and rewrites the IDs of a document.
 
 A text or number field of an item can be "Unique", off by default, beside "Required":
 
@@ -479,6 +474,12 @@ A text or number field of an item can be "Unique", off by default, beside "Requi
 - Only a field directly in the items of a list of one type has it, and one directly in a template. In a mixed list it has no effect, as the items share no fields.
 - A template that several lists follow makes the field unique in each list, not in the whole file.
 - Texts must be the same letter by letter, so uppercase and lowercase differ. Numbers are compared by value, so `1.0` repeats `1`.
+
+### Commands
+
+- A command has a label, an optional shortcut, a test for when it is allowed, and an action.
+- Buttons, menus, and shortcuts run the same command.
+- Row commands live in `form/`. File commands live in `window/`.
 
 ### Settings and checks
 

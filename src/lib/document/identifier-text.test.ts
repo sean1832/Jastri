@@ -6,6 +6,7 @@ import {
     findIdentifierStyle,
     isIdentifier,
     isIdentifierStart,
+    rewriteIdentifier,
 } from "./identifier-text";
 import type { IdentifierStyle } from "./identifier-text";
 
@@ -110,6 +111,38 @@ test.each(STYLES)("finds the style of a text written in %j", (style) => {
 
 test.each(["", "user-1", "chocolate-cake-recipe"])("finds no style for %j", (text) => {
     expect(findIdentifierStyle(text)).toBeNull();
+});
+
+const UUID_V4 = "0b9d3c5e-7a41-4f26-9c8d-2e6f1a3b5c70";
+
+test("keeps a UUID when only its hyphens change", () => {
+    const compact = UUID_V4.replaceAll("-", "");
+    expect(rewriteIdentifier(UUID_V4, {}, { isCompact: true })).toBe(compact);
+    expect(rewriteIdentifier(compact, { isCompact: true }, {})).toBe(UUID_V4);
+    const uuidV7 = buildIdentifier({ identifierFormat: "uuidV7" });
+    expect(rewriteIdentifier(uuidV7, {}, { isCompact: true })).toBe(uuidV7.replaceAll("-", ""));
+});
+
+test.each(STYLES)("rewrites an ID to %j", (style) => {
+    for (const oldStyle of STYLES) {
+        const rewritten = rewriteIdentifier(buildIdentifier(oldStyle), oldStyle, style);
+        expect(findIdentifierStyle(rewritten)).toEqual(findIdentifierStyle(buildIdentifier(style)));
+    }
+});
+
+test("keeps the time between a UUID v7 and a ULID", () => {
+    const uuidV7: IdentifierStyle = { identifierFormat: "uuidV7" };
+    const ulid = rewriteIdentifier("01890a5d-ac96-774b-bcce-b302099a8057", uuidV7, ULID);
+    expect(ulid.slice(0, 10)).toBe("01H455VB4P"); // the same 48 bits in base 32
+    expect(rewriteIdentifier(ulid, ULID, uuidV7).slice(0, 13)).toBe("01890a5d-ac96");
+});
+
+test.each(["", "user-1"])("keeps %j, which is no ID", (text) => {
+    expect(rewriteIdentifier(text, {}, ULID)).toBe(text);
+});
+
+test("keeps an ID that has the new format already", () => {
+    expect(rewriteIdentifier("01ARZ3NDEKTSV4RRFFQ69G5FAV", {}, ULID)).toBe("01ARZ3NDEKTSV4RRFFQ69G5FAV");
 });
 
 test("describes a style with an example that fits it", () => {

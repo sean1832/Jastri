@@ -53,22 +53,50 @@ const NANO_ID_LENGTH = 21;
  * New ID.
  *
  * @param style - How to write it.
+ * @param time - Time that a UUID v7 or a ULID starts with, in milliseconds since 1970. Now by default.
  * @returns Text such as `0b9d3c5e-7a41-4f26-9c8d-2e6f1a3b5c70`. The letters of a UUID are lowercase, those of a ULID
  * uppercase.
  */
-export function buildIdentifier({ identifierFormat = "uuidV4", isCompact }: IdentifierStyle): string {
+export function buildIdentifier(
+    { identifierFormat = "uuidV4", isCompact }: IdentifierStyle,
+    time: number = Date.now(),
+): string {
     switch (identifierFormat) {
         case "uuidV4":
-            return buildUuid(4, isCompact);
+            return buildUuid(4, time, isCompact);
         case "uuidV7":
-            return buildUuid(7, isCompact);
+            return buildUuid(7, time, isCompact);
         case "ulid":
-            return buildUlid();
+            return buildUlid(time);
         case "nanoId":
             return buildRandomText(NANO_ID_CHARACTERS, NANO_ID_LENGTH);
         default:
             return identifierFormat satisfies never;
     }
+}
+
+/**
+ * ID for a field whose style changed.
+ *
+ * @param text - Text in the field.
+ * @param oldStyle - Style that the field had.
+ * @param newStyle - Style that the field gets.
+ * @returns The same ID when only its hyphens change, else a new one, with the time of the old one if both formats hold
+ * it. The same text for one that is no ID.
+ */
+export function rewriteIdentifier(text: string, oldStyle: IdentifierStyle, newStyle: IdentifierStyle): string {
+    const style = findIdentifierStyle(text) ?? (isIdentifier(text, oldStyle) ? oldStyle : null);
+    if (style === null) {
+        return text;
+    }
+    const { identifierFormat: format = "uuidV4" } = style;
+    const { identifierFormat: oldFormat = "uuidV4" } = oldStyle;
+    const { identifierFormat: newFormat = "uuidV4" } = newStyle;
+    const isKept = isUuidFormat(format) && newFormat === oldFormat; // a field takes UUIDs of any version
+    if (format !== newFormat && !isKept) {
+        return buildIdentifier(newStyle, findTime(text, format));
+    }
+    return isUuidFormat(newFormat) ? writeUuid(text.replaceAll("-", ""), newStyle.isCompact) : text;
 }
 
 /**
@@ -150,30 +178,48 @@ function getLook({ identifierFormat = "uuidV4", isCompact }: IdentifierStyle): I
 }
 
 // https://www.rfc-editor.org/rfc/rfc9562. crypto.randomUUID only exists in a secure context, and has no version 7
-function buildUuid(version: 4 | 7, isCompact = false): string {
+function buildUuid(version: 4 | 7, time: number, isCompact?: boolean): string {
     const bytes = crypto.getRandomValues(new Uint8Array(16));
     if (version === 7) {
         // 48 bits, the milliseconds since 1970
-        const time = new DataView(bytes.buffer);
-        const now = Date.now();
-        time.setUint16(0, Math.floor(now / 2 ** 32));
-        time.setUint32(2, now % 2 ** 32);
+        const view = new DataView(bytes.buffer);
+        view.setUint16(0, Math.floor(time / 2 ** 32));
+        view.setUint32(2, time % 2 ** 32);
     }
     bytes[6] = (bytes[6] & 0x0f) | (version << 4);
     bytes[8] = (bytes[8] & 0x3f) | 0x80; // variant
     const digits = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+    return writeUuid(digits, isCompact);
+}
+
+function writeUuid(digits: string, isCompact = false): string {
     return isCompact ? digits : digits.replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-");
 }
 
 // https://github.com/ulid/spec
-function buildUlid(): string {
-    let time = Date.now();
+function buildUlid(time: number): string {
     let timeText = "";
+    let rest = time;
     for (let i = 0; i < ULID_TIME_LENGTH; i++) {
-        timeText = ULID_DIGITS[time % 32] + timeText;
-        time = Math.floor(time / 32);
+        timeText = ULID_DIGITS[rest % 32] + timeText;
+        rest = Math.floor(rest / 32);
     }
     return timeText + buildRandomText(ULID_DIGITS, ULID_RANDOM_LENGTH);
+}
+
+// milliseconds since 1970, undefined for a format without the time
+function findTime(text: string, format: IdentifierFormat): number | undefined {
+    if (format === "uuidV7") {
+        return parseInt(text.replaceAll("-", "").slice(0, 12), 16);
+    }
+    if (format !== "ulid") {
+        return undefined;
+    }
+    let time = 0;
+    for (const digit of text.slice(0, ULID_TIME_LENGTH).toUpperCase()) {
+        time = time * 32 + ULID_DIGITS.indexOf(digit);
+    }
+    return time;
 }
 
 // every character is as likely, as 256 is a multiple of 32 and of 64

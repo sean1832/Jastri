@@ -1,6 +1,7 @@
 <script lang="ts">
     import ResizeHandle from "../controls/ResizeHandle.svelte";
     import type { Edit } from "../document/edits";
+    import type { IdentifierStyle } from "../document/identifier-text";
     import type { Content } from "../document/shape-home";
     import type { Template } from "../document/template";
     import type { JsonValue } from "../document/value";
@@ -26,6 +27,8 @@
         width: number;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
+        /** Receives the id of a value in an ID field, and the new style of the field. */
+        onChangeIdentifierStyle: (valueId: number, style: IdentifierStyle) => void;
         /** Receives the new width in pixels. */
         onResize: (width: number) => void;
     }
@@ -33,7 +36,8 @@
     const MIN_WIDTH_PIXELS = 220;
     const MAX_WIDTH_PIXELS = 480;
 
-    let { content, template, selectedId, isDisabled, width, onEdit, onResize }: Props = $props();
+    let { content, template, selectedId, isDisabled, width, onEdit, onChangeIdentifierStyle, onResize }: Props =
+        $props();
 
     let draggedWidth = $state<number | null>(null);
     let shownWidth = $state(0); // less than asked for in a narrow window
@@ -128,7 +132,13 @@
                                 {onEdit}
                             />
                         {/if}
-                        <SettingsForm valueId={selected.value.id} {type} shape={selected.shape} {onEdit} />
+                        <SettingsForm
+                            valueId={selected.value.id}
+                            {type}
+                            shape={selected.shape}
+                            {onEdit}
+                            onChangeIdentifierStyle={(style) => onChangeIdentifierStyle(selected.value.id, style)}
+                        />
                         {#if !hasSettings}
                             <p class="text-muted-foreground">No settings for this type.</p>
                         {:else if selected.reach !== undefined}

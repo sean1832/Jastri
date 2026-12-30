@@ -68,7 +68,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
   - [x] Colour, stored as hex or RGB text.
   - [x] Choice, from a list of options.
   - [x] ID that new items, new copies, and duplicates get by themselves.
-  - [x] Format of an ID: UUID v4, UUID v7, ULID, or Nano ID. A UUID with or without hyphens.
+  - [x] Format of an ID: UUID v4, UUID v7, ULID, or Nano ID. A UUID with or without hyphens. The IDs change with it, and so do the texts that link to them.
 - [x] Number, with min and max.
   - [x] Integers only, turned on in the settings form.
   - [x] Slider for a number with both a min and a max, turned on in the settings form.

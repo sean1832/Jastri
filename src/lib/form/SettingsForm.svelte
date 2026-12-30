@@ -5,7 +5,7 @@
     import { changeSettings } from "../document/edits";
     import type { Edit } from "../document/edits";
     import { IDENTIFIER_FORMATS, isUuidFormat } from "../document/identifier-text";
-    import type { IdentifierFormat } from "../document/identifier-text";
+    import type { IdentifierFormat, IdentifierStyle } from "../document/identifier-text";
     import type { Settings, Shape } from "../document/shape";
     import { getFieldTypeLook } from "./field-types";
     import type { FieldType, SettingName } from "./field-types";
@@ -21,6 +21,8 @@
         shape: Shape;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
+        /** Receives the new style of an ID. The IDs in the field change with it. */
+        onChangeIdentifierStyle: (style: IdentifierStyle) => void;
     }
 
     const LABELS: Readonly<Record<SettingName, string>> = {
@@ -44,7 +46,7 @@
         return { value: format, label: FORMAT_LABELS[format] };
     });
 
-    let { valueId, type, shape, onEdit }: Props = $props();
+    let { valueId, type, shape, onEdit, onChangeIdentifierStyle }: Props = $props();
 
     let visit = 0;
 
@@ -77,9 +79,16 @@
 
     function pickFormat(picked: string): void {
         const format = IDENTIFIER_FORMATS.find((known) => known === picked);
-        change({
+        onChangeIdentifierStyle({
             identifierFormat: format === "uuidV4" ? undefined : format, // the default
             isCompact: isUuidFormat(format) ? shape.isCompact : undefined,
+        });
+    }
+
+    function setHyphens(hasHyphens: boolean): void {
+        onChangeIdentifierStyle({
+            identifierFormat: shape.identifierFormat,
+            isCompact: hasHyphens ? undefined : true,
         });
     }
 
@@ -143,7 +152,7 @@
                     <Checkbox
                         id={`settings-${valueId}-${name}`}
                         checked={!shape.isCompact}
-                        onchange={(event) => change({ isCompact: event.currentTarget.checked ? undefined : true })}
+                        onchange={(event) => setHyphens(event.currentTarget.checked)}
                     />
                     {LABELS[name]}
                 </label>

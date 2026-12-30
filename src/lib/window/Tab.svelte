@@ -10,13 +10,16 @@
         folderHint: string;
         /** Whether the file is on screen. */
         isShown: boolean;
+        isDragged: boolean;
+        /** Press on the tab, not on its close button. It can become a click or a drag. */
+        onPress: (event: PointerEvent) => void;
         onShow: () => void;
         onClose: () => void;
     }
 
     const MIDDLE_BUTTON = 1;
 
-    let { file, folderHint, isShown, onShow, onClose }: Props = $props();
+    let { file, folderHint, isShown, isDragged, onPress, onShow, onClose }: Props = $props();
 
     let tab: HTMLElement;
 
@@ -43,8 +46,10 @@
 <div
     bind:this={tab}
     role="presentation"
-    class="group border-sidebar-border text-muted-foreground hover:bg-background data-[shown=true]:bg-background data-[shown=true]:text-accent-foreground relative flex max-w-60 shrink-0 border-r shadow-[inset_0_-1px_var(--color-sidebar-border)] first:border-l data-[shown=true]:shadow-[inset_0_1px_var(--color-primary)]"
+    class="group border-sidebar-border text-muted-foreground hover:bg-background data-[shown=true]:bg-background data-[shown=true]:text-accent-foreground relative flex max-w-60 shrink-0 border-r shadow-[inset_0_-1px_var(--color-sidebar-border)] first:border-l data-[dragged=true]:opacity-50 data-[shown=true]:shadow-[inset_0_1px_var(--color-primary)]"
+    data-tab
     data-shown={isShown}
+    data-dragged={isDragged}
     onmousedown={stopMiddleScroll}
     onauxclick={closeOnMiddleClick}
 >
@@ -53,6 +58,7 @@
         class="flex min-w-0 cursor-pointer items-center gap-1.5 pr-8 pl-3.5 focus-visible:-outline-offset-1"
         data-tooltip={file.place?.path}
         aria-current={isShown ? "page" : undefined}
+        onpointerdown={onPress}
         onclick={onShow}
     >
         <span class="truncate">{file.name}</span>

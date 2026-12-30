@@ -212,9 +212,9 @@ test("refuses text that is not JSON", () => {
 });
 
 test.each([
-    ["[]", "Schema must be a group."],
-    ['{ "properties": [] }', '"properties" must be a group.'],
-    ['{ "properties": { "a": false } }', 'Schema of "a" must be a group.'],
+    ["[]", "Schema must be an object."],
+    ['{ "properties": [] }', '"properties" must be an object.'],
+    ['{ "properties": { "a": false } }', 'Schema of "a" must be an object.'],
 ])("refuses %s, which is not a schema it can keep", (text, message) => {
     expect(() => readRootShape(text)).toThrow(new SchemaError(message));
 });

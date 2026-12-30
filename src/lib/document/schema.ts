@@ -415,7 +415,7 @@ function readPointerPart(encoded: string): string | undefined {
 
 function readFields(value: JsonValue, subject: string): readonly Field[] {
     if (value.kind !== "group") {
-        throw new SchemaError(`${subject} must be a group.`);
+        throw new SchemaError(`${subject} must be an object.`);
     }
     return value.fields;
 }

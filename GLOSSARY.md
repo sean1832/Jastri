@@ -14,13 +14,13 @@ _Avoid_: Single value, simple value, scalar
 _Reference_: https://www.rfc-editor.org/rfc/rfc8259#section-1
 
 **Structured value**:
-A **Group** or a **List**. It holds other **Values**.
+An **Object** or a **List**. It holds other **Values**.
 _Avoid_: Compound value, container
 _Reference_: https://www.rfc-editor.org/rfc/rfc8259#section-1
 
-**Group**:
+**Object**:
 A JSON object. It holds **Fields** in file order.
-_Avoid_: Object, dictionary, map
+_Avoid_: Group, dictionary, map
 _Reference_: https://www.rfc-editor.org/rfc/rfc8259#section-4
 
 **List**:
@@ -29,7 +29,7 @@ _Avoid_: Array, collection
 _Reference_: https://www.rfc-editor.org/rfc/rfc8259#section-5
 
 **Field**:
-A **Key** and its **Value**, inside a **Group**.
+A **Key** and its **Value**, inside an **Object**.
 _Avoid_: Property, member, attribute
 
 **Key**:
@@ -41,7 +41,7 @@ One **Value** inside a **List**.
 _Avoid_: Element, row
 
 **Entry**:
-A **Field** of a **Group** or an **Item** of a **List**.
+A **Field** of an **Object** or an **Item** of a **List**.
 _Avoid_: Child, member
 
 **Spacing**:
@@ -97,11 +97,11 @@ A **List** whose **Items** may each have another type, such as `["apple", { "nam
 _Avoid_: Heterogeneous list, any list
 
 **Template**:
-A named **Group** or **List**, copied to make new **Items**.
+A named **Object** or **List**, copied to make new **Items**.
 _Avoid_: Preset, model
 
 **Copy**:
-A **Group** or **List** that follows a **Template**, such as an **Item** of a **List of** it.
+An **Object** or **List** that follows a **Template**, such as an **Item** of a **List of** it.
 _Avoid_: Instance, follower
 
 **Clip**:
@@ -151,7 +151,7 @@ The text of the file, which can be edited beside the form or in its place.
 _Avoid_: Source view, raw view, code view
 
 **Collapse**:
-To close a **Group** or **List** in the form or in the **JSON view**, so that it takes one row or line. To **expand** opens it again. The code calls a collapsed part of the text a fold.
+To close an **Object** or **List** in the form or in the **JSON view**, so that it takes one row or line. To **expand** opens it again. The code calls a collapsed part of the text a fold.
 _Reference_: https://codemirror.net/6/docs/ref/#language.codeFolding
 
 **Draft**:

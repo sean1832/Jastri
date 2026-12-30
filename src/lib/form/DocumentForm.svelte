@@ -283,7 +283,7 @@
             openIds.add(id);
         }
         if (isCutShort) {
-            toast("The form is too large to expand completely. Some groups stay closed.", { id: "expand" });
+            toast("The form is too large to expand completely. Some objects and lists stay closed.", { id: "expand" });
         }
         await tick();
         const row = window.document.getElementById(`row-${selectedId}`);

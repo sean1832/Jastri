@@ -51,7 +51,7 @@ export const FIELD_TYPES: readonly FieldTypeLook[] = [
         settings: ["minimum", "maximum", "isInteger", "isSlider", "step"],
     },
     { type: "boolean", label: "Boolean", icon: ToggleLeftIcon, kind: "boolean" },
-    { type: "group", label: "Group", icon: BracesIcon, kind: "group" },
+    { type: "group", label: "Object", icon: BracesIcon, kind: "group" },
     { type: "list", label: "List", icon: BracketsIcon, kind: "list" },
     { type: "null", label: "Null", icon: CircleSlashIcon, kind: "null" },
 ];

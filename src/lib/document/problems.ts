@@ -76,7 +76,7 @@ function addProblems(
     for (const field of container.fields) {
         const { key, value } = field;
         const label = buildKeyLabel(key);
-        const repeat = repeatedIds.has(value.id) ? { message: `${label} must be unique in its group.` } : null;
+        const repeat = repeatedIds.has(value.id) ? { message: `${label} must be unique in its object.` } : null;
         addFound(problems, repeat, { valueId: value.id, isKeyProblem: true, containerIds });
         keys.add(key);
         const fieldHome = findHome(field);

@@ -49,8 +49,8 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] Add a field or item from a menu of types.
 - [x] Add another of the same type with Enter.
 - [x] Rename, retype, duplicate, move, and remove.
-- [ ] Drag a field or item to any place in the file, also into another group or list.
-- [ ] Move a field or item to the top or the bottom of its group or list.
+- [ ] Drag a field or item to any place in the file, also into another object or list.
+- [ ] Move a field or item to the top or the bottom of its object or list.
 - [x] Paste JSON as a field or item.
 - [x] Cut, copy, and paste any row, between open files too. It goes directly below the selected row.
 - [x] Paste a piece of a JSON file, such as `"port": 80, "host": "x"`, as several fields.
@@ -72,7 +72,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
   - [x] Slider for a number with both a min and a max, turned on in the settings form.
 - [x] Boolean.
 - [x] Null.
-- [x] Group.
+- [x] Object.
 - [x] List, lists of lists included:
   - [x] List of one type, whose items share their settings.
   - [x] Mixed list, with items of any type.
@@ -81,14 +81,14 @@ Before `1.0.0`, a minor version may also change the format of these files.
 
 ### 4. Form
 
-- [x] Whole file on one page, with groups and lists that open in place.
+- [x] Whole file on one page, with objects and lists that open in place.
 - [ ] Pinned headings that show where the user is.
 - [ ] Table for a list whose items hold primitive values.
 - [ ] Own scroll area for a long list.
 
 ### 5. Templates
 
-- [x] Make a template from a group or list.
+- [x] Make a template from an object or list.
 - [x] Make a template from scratch.
 - [x] Panel at the left with every template of the file, to open, add, rename, and delete them.
 - [x] Set a template as the item type of a list.
@@ -97,7 +97,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] Offer fields that an item lacks, and mark extra ones.
 - [x] Add extra fields to the template from an item.
 - [x] Keep a copy linked to its template, or detach it.
-- [x] Attach a group or list to a template that it matches.
+- [x] Attach an object or list to a template that it matches.
 - [x] Find everything in the file that matches a template, and attach it at once.
 - [x] Edit one field in every copy, and fill in the copies that lack it.
 
@@ -123,8 +123,8 @@ Before `1.0.0`, a minor version may also change the format of these files.
 
 ### 8. Finding things
 
-- [ ] Outline of groups and lists.
-- [x] Search by name or value, in closed groups and lists too.
+- [ ] Outline of objects and lists.
+- [x] Search by name or value, in closed objects and lists too.
 - [x] Match case, match whole word, and search only keys or only values.
 - [x] Highlight the searched text in keys, and the boxes of values that hold it.
 - [x] Replace in one search result, or in all of them as one undo step. The settings of a renamed field go with it.
@@ -136,7 +136,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] Switch between the form, the JSON, and both side by side.
 - [x] Mark the selected field in the JSON, and select the field at the cursor.
 - [x] Scroll the form and the JSON together.
-- [x] Collapse groups and lists in the JSON one by one, and those in the form and the JSON all at once.
+- [x] Collapse objects and lists in the JSON one by one, and those in the form and the JSON all at once.
 - [x] One undo history for the form and the JSON.
 - [x] Name the line to fix while the text is not JSON.
 - [x] Colours for keys, texts, numbers, `true`, `false`, `null`, and comments.
@@ -223,7 +223,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 1. Clean app: starter code removed, permissions set, Tailwind theme, builds and tests on all three systems.
 2. Document: JSON reader and writer, edits, undo.
 3. Files: open, save, encodings, recent files, start screen.
-4. Form: rows, groups, lists, add menu, long lists.
+4. Form: rows, objects, lists, add menu, long lists.
 5. Sidecar.
 6. Tabs, each with a close button.
 7. Settings form and templates.

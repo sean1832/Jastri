@@ -1,7 +1,7 @@
 import type { Field, GroupValue } from "../document/value";
 
 /** Message for a name that another field of the group has. */
-export const REPEATED_NAME_MESSAGE = "Name must be unique in its group.";
+export const REPEATED_NAME_MESSAGE = "Name must be unique in its object.";
 
 /**
  * Reason a field cannot have a name.

@@ -18,7 +18,7 @@ test("offers every other type, and marks the ones that lose data", () => {
     expect(entries.map(({ label, warning }) => [label, warning])).toEqual([
         ["Text", undefined],
         ["Boolean", "Loses data"],
-        ["Group", "Loses data"],
+        ["Object", "Loses data"],
         ["List", undefined],
         ["Null", "Loses data"],
     ]);
@@ -83,7 +83,7 @@ test("puts the item type of a list first, and says which other types make it mix
         ["Text", "Makes a mixed list"],
         ["Number", "Makes a mixed list"],
         ["Boolean", "Makes a mixed list"],
-        ["Group", "Makes a mixed list"],
+        ["Object", "Makes a mixed list"],
         ["List", "Makes a mixed list"],
         ["Null", undefined],
     ]);
@@ -111,7 +111,7 @@ test("lists the item types under List, and makes a mixed list on a click", () =>
             ? buildAddItems(root, EMPTY_SHAPE, [], EMPTY_SHAPE, undefined, (...picked) => added.push(picked))
             : [];
     const list = findEntry(entries, "List");
-    expect("groups" in list && findLabels(list)).toEqual(["Mixed", "Text", "Number", "Boolean", "Group", "List"]);
+    expect("groups" in list && findLabels(list)).toEqual(["Mixed", "Text", "Number", "Boolean", "Object", "List"]);
     list.onSelect?.();
     findItemType(entries, "Number").onSelect?.();
     findTextTypes("groups" in list ? list.groups[1] : [])
@@ -161,7 +161,7 @@ test("puts the type of the last item first in the Add menu of a mixed list", () 
     const groups = buildListAddItems('["red", 1]', EMPTY_SHAPE);
     expect(groups.map((entries) => entries.map(({ label }) => label))).toEqual([
         ["Number"],
-        ["Text", "Boolean", "Group", "List", "Null"],
+        ["Text", "Boolean", "Object", "List", "Null"],
     ]);
 });
 
@@ -200,7 +200,7 @@ test("puts the template of the last item first in a mixed list", () => {
     const { root } = readJson("[1, {}]");
     const groups = root.kind === "list" ? buildAddItems(root, EMPTY_SHAPE, TEMPLATES, EMPTY_SHAPE, DISH, () => {}) : [];
     expect(groups[0]).toMatchObject([{ label: "Dish", hint: "Same as last" }]);
-    expect(groups[1].map(({ label }) => label)).toContain("Group");
+    expect(groups[1].map(({ label }) => label)).toContain("Object");
     expect(findTemplates(groups[2]).map(({ label }) => label)).toEqual(["Names"]);
 });
 
@@ -218,7 +218,7 @@ test("offers the templates as item types, but not the one that a list follows", 
         "List",
     );
     const itemTypes = "groups" in following ? following.groups.flat() : [];
-    expect(findEntry(itemTypes, "Group")).toBeDefined();
+    expect(findEntry(itemTypes, "Object")).toBeDefined();
     expect(findTemplates(itemTypes).map(({ label }) => label)).toEqual(["Names"]);
 });
 

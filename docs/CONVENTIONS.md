@@ -69,7 +69,7 @@ One verb has one meaning:
 
 ## Messages
 
-- An error reads `<subject> must <constraint>`: "Name must be unique in its group."
+- An error reads `<subject> must <constraint>`: "Name must be unique in its object."
 - A range reads as an interval: "Posts per page must be in [1, 50]."
 - Text for the user sits beside the behaviour it describes.
 - News that the user may miss is a toast, which goes by itself: "note was added to Dish." What the user has to handle is a bar at the top or a dialog, which stays.
@@ -81,7 +81,7 @@ One verb has one meaning:
 - Data is `readonly` interfaces and plain functions. A class only holds state that changes, such as `OpenFile`.
 - Branch on `kind` with a `switch`. The `default` fails to compile when a case is missing.
 - Return early. Nest two levels at most.
-- Every exported symbol has a doc comment that says what it is, not what it does: `Group or list that directly holds a value.`
+- Every exported symbol has a doc comment that says what it is, not what it does: `Object or list that directly holds a value.`
 - The doc comment of a function also covers every parameter and the return value.
 - A comment says what in a few words. Code or values from elsewhere name their URL.
 - Code that is not for the release, such as a timer, sits behind `import.meta.env.MODE !== "production"`. The release build drops it.

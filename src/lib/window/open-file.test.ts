@@ -216,7 +216,7 @@ test("opens a file without a sidecar and says nothing", async () => {
 
 test.each([
     ["{", "menu.json.jastri must be valid JSON. Line 1 "],
-    ["[]", "menu.json.jastri must be a schema file. Schema must be a group."],
+    ["[]", "menu.json.jastri must be a schema file. Schema must be an object."],
 ])("opens the data when the sidecar holds %s, and says why", async (sidecarText, message) => {
     const disk = new PretendDisk("[1]");
     disk.sidecarText = sidecarText;

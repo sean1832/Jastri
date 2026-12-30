@@ -28,7 +28,7 @@ test("refuses an empty name", () => {
 });
 
 test("refuses the name of another field", () => {
-    expect(findNameProblem("price", NAME_FIELD, GROUP)).toBe("Name must be unique in its group.");
+    expect(findNameProblem("price", NAME_FIELD, GROUP)).toBe("Name must be unique in its object.");
 });
 
 test("numbers a new name when it is taken", () => {

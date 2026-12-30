@@ -160,7 +160,7 @@ const ITEM_KIND_NAMES: Readonly<Record<ItemKind, string>> = {
     text: "a text",
     number: "a number",
     boolean: "a boolean",
-    group: "a group",
+    group: "an object",
     list: "a list",
 };
 

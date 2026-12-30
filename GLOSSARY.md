@@ -146,6 +146,10 @@ _Avoid_: Source view, raw view, code view
 Text in the **JSON view** that is not JSON yet, such as `{ "port": `.
 _Avoid_: Invalid text, broken text
 
+**Search result**:
+A **Field** or **Item** whose **Key** or **Primitive value** contains the searched text.
+_Avoid_: Match, hit
+
 **Side panel**:
 The settings of the selected **Field** or **Item**, at the right of the window. It follows the selection.
 _Avoid_: Inspector, drawer, sidebar

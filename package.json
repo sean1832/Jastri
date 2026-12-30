@@ -12,6 +12,7 @@
     "check:watch": "svelte-check --tsconfig ./tsconfig.json --config ./vite.config.js --watch",
     "test": "vitest run",
     "test:watch": "vitest",
+    "licenses": "node licenses/collect.mjs",
     "tauri": "tauri"
   },
   "license": "GPL-3.0-or-later",

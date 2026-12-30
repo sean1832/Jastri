@@ -1,0 +1,6 @@
+Copyright (c) Microsoft Corporation
+
+The icons are licensed under the Creative Commons Attribution 4.0 International
+License. The full text is at https://creativecommons.org/licenses/by/4.0/legalcode
+
+Changed for Jastri: each icon is drawn by a component of its own.

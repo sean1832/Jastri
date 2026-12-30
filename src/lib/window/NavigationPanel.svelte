@@ -1,5 +1,6 @@
 <script lang="ts">
     import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
+    import { tick } from "svelte";
     import type { Snippet } from "svelte";
     import ResizeHandle from "../controls/ResizeHandle.svelte";
     import type { NavigationPart } from "../disk/panel-view";
@@ -28,24 +29,59 @@
 
     const MIN_WIDTH_PIXELS = 160;
     const MAX_WIDTH_PIXELS = 480;
+    const PARTS: readonly NavigationPart[] = ["outline", "templates"];
     const MOTION = "duration-150 ease-out motion-reduce:transition-none"; // as the views of VS Code
 
     let { file, width, closedParts = [], onFindMatches, onGoTo, onResize, onChangeParts }: Props = $props();
 
     let draggedWidth = $state<number | null>(null);
     let shownWidth = $state(0); // less than asked for in a narrow window
-    let isTemplateListMoving = $state(false);
+    let panel: HTMLElement;
+    let barlessParts = $state.raw<readonly NavigationPart[]>([]); // moving parts that would flash a scroll bar
 
     const hasDraft = $derived(file.draft !== null);
     const isOutlineOpen = $derived(!closedParts.includes("outline"));
     const isTemplateListOpen = $derived(!closedParts.includes("templates"));
 
-    function togglePart(part: NavigationPart): void {
-        if (closedParts.includes(part)) {
-            onChangeParts(closedParts.filter((closedPart) => closedPart !== part));
-            return;
+    async function togglePart(part: NavigationPart): Promise<void> {
+        const startHeights = PARTS.map((movingPart) => findBody(movingPart).clientHeight);
+        const isClosed = closedParts.includes(part);
+        onChangeParts(isClosed ? closedParts.filter((closedPart) => closedPart !== part) : [...closedParts, part]);
+        await tick();
+
+        const motions = panel.getAnimations({ subtree: true }); // none when the system asks for less motion
+        const endHeights = measureEndHeights(motions);
+        const newBarlessParts = PARTS.filter((movingPart, index) => {
+            const contentHeight = findBody(movingPart).scrollHeight;
+            const isFitting = contentHeight <= Math.max(startHeights[index], endHeights[index]);
+            return isFitting || barlessParts.includes(movingPart); // turned back on the way
+        });
+        barlessParts = newBarlessParts;
+        await Promise.allSettled(motions.map(({ finished }) => finished));
+        if (barlessParts === newBarlessParts) {
+            barlessParts = []; // else another toggle took over
         }
-        onChangeParts([...closedParts, part]);
+    }
+
+    // a jump to the end and back, before anything is drawn
+    function measureEndHeights(motions: readonly Animation[]): number[] {
+        const currentTimes = motions.map(({ currentTime }) => currentTime);
+        for (const motion of motions) {
+            motion.currentTime = motion.effect?.getComputedTiming().endTime ?? 0;
+        }
+        const heights = PARTS.map((part) => findBody(part).clientHeight);
+        for (const [index, motion] of motions.entries()) {
+            motion.currentTime = currentTimes[index];
+        }
+        return heights;
+    }
+
+    function findBody(part: NavigationPart): HTMLElement {
+        const body = document.getElementById(`navigation-${part}`);
+        if (body === null) {
+            throw new Error("Every part must be on the page.");
+        }
+        return body;
     }
 
     function runKey(event: KeyboardEvent): void {
@@ -69,7 +105,7 @@
             class="text-muted-foreground hover:text-foreground focus:bg-muted flex h-8 w-full cursor-pointer items-center px-2 text-xs"
             aria-expanded={isOpen}
             aria-controls={`navigation-${part}`}
-            onclick={() => togglePart(part)}
+            onclick={() => void togglePart(part)}
         >
             <span class="grid w-5 shrink-0 place-items-center">
                 <ChevronRightIcon
@@ -86,7 +122,7 @@
         class={[
             "min-h-0 transition-[visibility]",
             MOTION,
-            part === "templates" && isTemplateListMoving ? "overflow-hidden" : "overflow-auto",
+            barlessParts.includes(part) ? "overflow-hidden" : "overflow-auto",
             !isOpen && "invisible",
         ]}
     >
@@ -113,7 +149,11 @@
     bind:offsetWidth={shownWidth}
     onkeydown={runKey}
 >
-    <div class={["flex h-full flex-col transition-opacity", hasDraft && "opacity-50 delay-800"]} inert={hasDraft}>
+    <div
+        bind:this={panel}
+        class={["flex h-full flex-col transition-opacity", hasDraft && "opacity-50 delay-800"]}
+        inert={hasDraft}
+    >
         <div
             class={[
                 "grid min-h-8 shrink-0 basis-8 grid-rows-[auto_1fr] transition-[flex-grow]",
@@ -123,7 +163,7 @@
         >
             {@render partContent("outline", "Outline", isOutlineOpen, outline)}
         </div>
-        <!-- takes the room of a closed outline. Its scroll bar would flash while it is lower than its lines -->
+        <!-- takes the room of a closed outline. -->
         <div
             class={[
                 "border-sidebar-border grid min-h-0 content-start border-t transition-[flex-grow,max-height,grid-template-rows]",
@@ -132,9 +172,6 @@
                 isTemplateListOpen && !isOutlineOpen ? "grow" : "grow-0",
                 isOutlineOpen ? "max-h-2/5" : "max-h-full",
             ]}
-            ontransitionrun={() => (isTemplateListMoving = true)}
-            ontransitionend={() => (isTemplateListMoving = false)}
-            ontransitioncancel={() => (isTemplateListMoving = false)}
         >
             {@render partContent("templates", "Templates", isTemplateListOpen, templateList)}
         </div>

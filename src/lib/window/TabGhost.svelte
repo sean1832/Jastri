@@ -1,4 +1,5 @@
 <script lang="ts">
+    import FileIcon from "@lucide/svelte/icons/file-braces";
     import LockIcon from "@lucide/svelte/icons/lock";
     import XIcon from "@lucide/svelte/icons/x";
     import type { OpenFile } from "./open-file.svelte";
@@ -32,7 +33,8 @@
     aria-hidden="true"
     data-tab-ghost
 >
-    <div class="bg-background flex min-w-0 flex-1 items-center gap-1.5 rounded-md border pr-1.5 pl-2.5 shadow-md">
+    <div class="bg-background flex min-w-0 flex-1 items-center gap-1.5 rounded-md border pr-1.5 pl-2 shadow-md">
+        <FileIcon class="text-muted-foreground size-4 shrink-0" />
         <span class="truncate">{file.name}</span>
         {#if folderHint !== ""}
             <span class="text-muted-foreground min-w-8 truncate text-xs">{folderHint}</span>

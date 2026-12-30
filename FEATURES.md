@@ -130,7 +130,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] Edit the JSON as text. The form follows, and nothing is written until Save.
 - [x] Keep open rows, the selection, and settings through an edit of the text.
 - [x] Switch between the form, the JSON, and both side by side.
-- [ ] Mark the selected field in the JSON, and select the field at the cursor.
+- [x] Mark the selected field in the JSON, and select the field at the cursor.
 - [x] One undo history for the form and the JSON.
 - [x] Name the line to fix while the text is not JSON.
 - [x] Colours for keys, texts, numbers, `true`, `false`, `null`, and comments.

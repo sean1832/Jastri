@@ -1,5 +1,6 @@
 <script lang="ts">
     import ResizeHandle from "../controls/ResizeHandle.svelte";
+    import type { ValuePlace } from "../document/value-range";
     import { showLockMessage } from "../form/lock-message";
     import { buildVisit } from "../form/visit";
     import JsonView from "../json-view/JsonView.svelte";
@@ -11,13 +12,15 @@
         widthFraction: number;
         /** Receives the new part of the width. */
         onResize: (widthFraction: number) => void;
+        /** Receives the value at the cursor when the user moves it. Null for one without a row. */
+        onSelect: (place: ValuePlace | null) => void;
     }
 
     // the smallest window has room for both and the side panel
     const MIN_WIDTH_PIXELS = 180;
     const FORM_MIN_WIDTH_PIXELS = 240;
 
-    let { file, widthFraction, onResize }: Props = $props();
+    let { file, widthFraction, onResize, onSelect }: Props = $props();
 
     let column = $state.raw<HTMLElement>();
     let draggedFraction = $state<number | null>(null);
@@ -44,6 +47,15 @@
     /** Put the cursor where the draft must be fixed. Does nothing without a draft. */
     export function goToMistake(): void {
         jsonView?.goToMistake();
+    }
+
+    /**
+     * Put the cursor at a field or item, and select it. Does nothing while there is a draft.
+     *
+     * @param valueId - Id of the value.
+     */
+    export function goToValue(valueId: number): void {
+        jsonView?.goToValue(valueId);
     }
 
     function type(readText: () => string, isNewStep: boolean): void {
@@ -83,6 +95,10 @@
         onReadText={() => file.text}
         isChecked={file.isChecked}
         isReadOnly={file.isLocked}
+        selectedId={file.selectedId}
+        markedId={file.jsonMarkedId}
+        onMark={(id) => (file.jsonMarkedId = id)}
+        {onSelect}
         topOffset={file.jsonTopOffset}
         onScroll={(topOffset) => (file.jsonTopOffset = topOffset)}
         onType={type}

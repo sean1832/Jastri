@@ -1,10 +1,15 @@
 <script lang="ts">
     import type { EditorView } from "@codemirror/view";
-    import { onMount, tick } from "svelte";
+    import { onMount, tick, untrack } from "svelte";
     import type { JastriDocument } from "../document/document";
     import { isDraft } from "../document/draft";
     import type { Draft } from "../document/draft";
-    import { findEditorOffset, readEditorText, writeEditorText } from "./line-breaks";
+    import { findValueRanges } from "../document/json";
+    import { findValueAt } from "../document/value-range";
+    import type { ValuePlace, ValueRange } from "../document/value-range";
+    import { findEntryColumn } from "./cursor-column";
+    import { findEditorOffset, findFileOffset, readEditorText, writeEditorText } from "./line-breaks";
+    import { markSelection } from "./selection-mark";
     import { buildTextEditor, goToOffset, setReadOnly, showMistake, showText } from "./text-editor";
 
     interface Props {
@@ -16,6 +21,14 @@
         /** Whether the problems are those of the content. A draft that is still typed keeps the old mark until then. */
         isChecked: boolean;
         isReadOnly: boolean;
+        /** Id of the value in the selected row. Null when no row is selected. */
+        selectedId: number | null;
+        /** Id of the value that was marked last, before this view was on screen. It is not scrolled to again. */
+        markedId: number | null;
+        /** Receives the id of the value that is marked now. */
+        onMark: (id: number | null) => void;
+        /** Receives the value at the cursor when the user moves it. Null outside the data, and in the root itself. */
+        onSelect: (place: ValuePlace | null) => void;
         /** Offset in the editor of the first line to show at the start. */
         topOffset: number;
         /** Receives the offset in the editor of the first line on screen. */
@@ -29,6 +42,7 @@
     }
 
     const UPDATE_PAUSE_MILLISECONDS = 120;
+    const SELECT_INTERVAL_MILLISECONDS = 100; // a held arrow key passes many rows
 
     let {
         label,
@@ -36,6 +50,10 @@
         onReadText,
         isChecked,
         isReadOnly,
+        selectedId,
+        markedId,
+        onMark,
+        onSelect,
         topOffset,
         onScroll,
         onType,
@@ -47,6 +65,10 @@
     let editor: EditorView | undefined;
     let shownContent: JastriDocument | Draft | undefined;
     let fileText = ""; // with the line endings of the file, without typing that was not read yet
+    let hasTyping = false; // that was not read yet
+    let cursorTimer: ReturnType<typeof setTimeout> | undefined;
+    let selectedAt = -Infinity; // when the cursor last selected a row
+    let foundRanges: { readonly document: JastriDocument; readonly ranges: readonly ValueRange[] } | undefined;
 
     onMount(() => {
         const { indentation } = findDocument();
@@ -56,11 +78,16 @@
             indentation,
             topOffset,
             onScroll,
-            onType: (isNewStep) => onType(readTyped, isNewStep),
+            onType: (isNewStep) => {
+                hasTyping = true;
+                onType(readTyped, isNewStep);
+            },
             onBlockedType,
+            onMoveCursor: followCursor,
         });
         show();
         return () => {
+            clearTimeout(cursorTimer);
             onLeave(); // reads the last typing while the editor is still there
             editor?.destroy();
             editor = undefined;
@@ -73,11 +100,20 @@
             return;
         }
         if (editor?.hasFocus) {
-            show(); // an undo, or what the user typed here
+            // an undo, or what the user typed here
+            untrack(() => {
+                show();
+                followCursor();
+            });
             return;
         }
         const timer = setTimeout(show, UPDATE_PAUSE_MILLISECONDS);
         return () => clearTimeout(timer);
+    });
+
+    $effect(() => {
+        void selectedId;
+        untrack(markSelected);
     });
 
     $effect(() => {
@@ -108,6 +144,20 @@
         }
     }
 
+    /**
+     * Put the cursor at a field or item, and select it. Does nothing while there is a draft, as its places are unknown.
+     *
+     * @param valueId - Id of the value.
+     */
+    export function goToValue(valueId: number): void {
+        show();
+        const range = findRange(valueId);
+        if (editor !== undefined && range !== undefined) {
+            goToOffset(editor, findEditorOffset(fileText, range.from));
+            followCursor();
+        }
+    }
+
     function showNewContent(): void {
         if (content !== shownContent) {
             show();
@@ -124,14 +174,76 @@
             showText(editor, writeEditorText(newText));
         }
         shownContent = content;
+        markSelected();
+    }
+
+    function markSelected(): void {
+        if (editor === undefined || content !== shownContent) {
+            return; // the new content is shown soon, and then this runs again
+        }
+        const isNew = selectedId !== markedId;
+        if (isDraft(content) && !isNew) {
+            return; // the mark moves with the text
+        }
+        const range = selectedId === null ? undefined : findRange(selectedId);
+        if (range === undefined) {
+            markSelection(editor, null, false);
+        } else {
+            const from = findEditorOffset(fileText, range.from);
+            const to = findEditorOffset(fileText, range.to);
+            markSelection(editor, { from, to }, isNew && !editor.hasFocus);
+        }
+        if (isNew) {
+            onMark(selectedId);
+        }
+    }
+
+    // at once after a single move, and at intervals while the cursor keeps moving
+    function followCursor(): void {
+        clearTimeout(cursorTimer);
+        const pause = selectedAt + SELECT_INTERVAL_MILLISECONDS - performance.now();
+        if (pause <= 0) {
+            selectAtCursor();
+            return;
+        }
+        cursorTimer = setTimeout(selectAtCursor, pause);
+    }
+
+    function selectAtCursor(): void {
+        const isOld = hasTyping || content !== shownContent; // this runs again when the content is shown
+        if (editor === undefined || !editor.hasFocus || isOld || isDraft(content)) {
+            return;
+        }
+        selectedAt = performance.now();
+        const { head } = editor.state.selection.main;
+        const line = editor.state.doc.lineAt(head);
+        const offset = findFileOffset(fileText, line.from + findEntryColumn(line.text, head - line.from));
+        const place = findValueAt(findRanges(content), offset);
+        onSelect(place === undefined || place.containerIds.length === 0 ? null : place);
+    }
+
+    function findRange(valueId: number): ValueRange | undefined {
+        return isDraft(content) ? undefined : findRanges(content).find((range) => range.valueId === valueId);
+    }
+
+    // kept until the next edit, as finding them is slow for a large file
+    function findRanges(document: JastriDocument): readonly ValueRange[] {
+        if (foundRanges?.document !== document) {
+            foundRanges = { document, ranges: findValueRanges(document) };
+        }
+        return foundRanges.ranges;
     }
 
     function readTyped(): string {
         if (editor !== undefined) {
+            hasTyping = false;
             fileText = readEditorText(fileText, editor.state.doc.toString(), findDocument().lineEnding);
             shownContent = undefined;
             // an undo right after the typing leads back to the same content, which no effect would notice
-            void tick().then(showNewContent);
+            void tick().then(() => {
+                showNewContent();
+                followCursor();
+            });
         }
         return fileText;
     }
@@ -148,5 +260,6 @@
     role="presentation"
     class="h-full"
     onfocusin={showNewContent}
+    onclick={followCursor}
     onfocusout={onLeave}
 ></div>

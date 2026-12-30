@@ -11,10 +11,11 @@
     import { JsonError } from "../document/json";
     import type { FoundProblem } from "../document/problems";
     import type { Schema } from "../document/schema";
-    import type { SearchQuery, SearchResult } from "../document/search";
+    import type { SearchQuery } from "../document/search";
     import { makeMixedList } from "../document/shape-home";
     import type { Template } from "../document/template";
     import type { JsonValue } from "../document/value";
+    import type { ValuePlace } from "../document/value-range";
     import type { Conversion, TypedList } from "./conversion";
     import { buildSummary } from "./entry-labels";
     import EntryRows from "./EntryRows.svelte";
@@ -138,11 +139,11 @@
     }
 
     /**
-     * Open the groups and lists around a search result. Neither the focus nor the selection changes.
+     * Open the groups and lists around a value. Neither the focus nor the selection changes.
      *
-     * @param result - Result to show.
+     * @param place - Value to show.
      */
-    export async function showResult({ containerIds, valueId }: SearchResult): Promise<void> {
+    export async function showValue({ containerIds, valueId }: ValuePlace): Promise<void> {
         await openAround(containerIds, valueId);
         await tick(); // its row is on screen now
     }

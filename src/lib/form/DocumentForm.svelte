@@ -26,6 +26,7 @@
     import type { SearchDirection, SearchQuery, SearchResult } from "../document/search";
     import { deleteTemplate, renameTemplate } from "../document/template-edits";
     import { buildTemplatePage, editTemplatePage } from "../document/template-page";
+    import type { ValuePlace } from "../document/value-range";
     import CopiesDialog from "./CopiesDialog.svelte";
     import { focusFirst } from "./focus";
     import Form from "./Form.svelte";
@@ -55,6 +56,8 @@
         hasDraft: boolean;
         /** Go to the line of the draft that must be fixed. */
         onGoToMistake: () => void;
+        /** Go to a field or item in the JSON, by the id of its value. */
+        onGoToValue: (valueId: number) => void;
         /** Id of the value in the selected row. Null when no row is selected. */
         selectedId: number | null;
         /** Receives null when the focus goes to an Add button, which is not a row. */
@@ -130,6 +133,7 @@
         json,
         hasDraft,
         onGoToMistake,
+        onGoToValue,
         selectedId,
         onSelect,
         onEdit,
@@ -229,8 +233,7 @@
         if (result === undefined) {
             return;
         }
-        await form?.showResult(result);
-        const row = window.document.getElementById(`row-${result.valueId}`);
+        const row = await showRow(result);
         if (row === null) {
             return; // the root is a primitive value, always on screen
         }
@@ -239,7 +242,21 @@
         if (window.document.activeElement?.closest("[role=search]") == null) {
             row.focus({ preventScroll: true });
         }
-        scrollToRow(row);
+    }
+
+    /**
+     * Bring a row on screen, and open the groups and lists around it. Neither the focus nor the selection changes.
+     *
+     * @param place - Value of the row.
+     * @returns Row, null for a value without one.
+     */
+    export async function showRow(place: ValuePlace): Promise<HTMLElement | null> {
+        await form?.showValue(place);
+        const row = window.document.getElementById(`row-${place.valueId}`);
+        if (row !== null) {
+            scrollToRow(row);
+        }
+        return row;
     }
 
     // clear of the search bar, which covers the top of the page
@@ -300,10 +317,15 @@
             onGoToMistake();
             return;
         }
-        onShowForm();
         if (templateKey !== null) {
             onShowTemplate(null); // the problems are in the data
         }
+        const valueId = problem.valueId ?? problem.containerIds.at(-1); // a missing field is not in the JSON
+        if (!isFormShown && !hasDraft && valueId !== undefined) {
+            onGoToValue(valueId);
+            return;
+        }
+        onShowForm(); // the places in a draft are unknown
         await tick();
         await form?.goToProblem(problem);
     }

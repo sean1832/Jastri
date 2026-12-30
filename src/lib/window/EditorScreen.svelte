@@ -5,6 +5,7 @@
     import DocumentForm from "../form/DocumentForm.svelte";
     import type { Edit } from "../document/edits";
     import type { SearchDirection, SearchQuery } from "../document/search";
+    import type { ValuePlace } from "../document/value-range";
     import JsonColumn from "./JsonColumn.svelte";
     import type { OpenFile } from "./open-file.svelte";
     import { startTimer } from "./profile";
@@ -60,6 +61,7 @@
     let page = $state.raw<HTMLElement>();
     let form = $state<DocumentForm>();
     let jsonColumn = $state<JsonColumn>();
+    let hiddenPlace: ValuePlace | null = null; // selected in the text while the form was not on screen
 
     const isFormShown = $derived(file.view !== "json");
 
@@ -75,6 +77,10 @@
             const { scrollTop } = file;
             document.getElementById(`row-${file.selectedId}`)?.focus({ preventScroll: true });
             page?.scrollTo({ top: scrollTop });
+            if (isFormShown && hiddenPlace?.valueId === file.selectedId) {
+                void form?.showRow(hiddenPlace);
+            }
+            hiddenPlace = null;
         });
     });
 
@@ -105,6 +111,30 @@
         jsonColumn?.goToMistake();
     }
 
+    /** Show the JSON with the cursor at a field or item. */
+    async function goToValue(valueId: number): Promise<void> {
+        file.showJson();
+        await tick();
+        jsonColumn?.goToValue(valueId);
+    }
+
+    // follows the cursor in the text, which keeps the focus
+    function selectPlace(place: ValuePlace | null): void {
+        const valueId = place?.valueId ?? null;
+        if (file.templateKey !== null || valueId === file.selectedId) {
+            return; // the text is that of the data, not of a template
+        }
+        file.selectedId = valueId;
+        if (place === null) {
+            return;
+        }
+        if (isFormShown) {
+            void form?.showRow(place);
+        } else {
+            hiddenPlace = place;
+        }
+    }
+
     function runEdit(edit: Edit, visit?: number): void {
         file.takeTyping();
         const stop = import.meta.env.MODE !== "production" ? startTimer("edit document") : null;
@@ -114,7 +144,13 @@
 </script>
 
 {#snippet json()}
-    <JsonColumn bind:this={jsonColumn} {file} widthFraction={jsonWidthFraction} onResize={onResizeJson} />
+    <JsonColumn
+        bind:this={jsonColumn}
+        {file}
+        widthFraction={jsonWidthFraction}
+        onResize={onResizeJson}
+        onSelect={selectPlace}
+    />
 {/snippet}
 
 <!-- a press may run an edit, which must see what was typed before it -->
@@ -190,6 +226,7 @@
         json={file.view === "form" ? undefined : json}
         hasDraft={file.draft !== null}
         onGoToMistake={() => void goToMistake()}
+        onGoToValue={(valueId) => void goToValue(valueId)}
         selectedId={file.selectedId}
         problemList={file.problemList}
         {isProblemsPanelOpen}

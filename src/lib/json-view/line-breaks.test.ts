@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { findEditorOffset, readEditorText, writeEditorText } from "./line-breaks";
+import { findEditorOffset, findFileOffset, readEditorText, writeEditorText } from "./line-breaks";
 
 const MIXED = "{\r\n  1\n  2\r\n}\r\n";
 
@@ -15,4 +15,10 @@ test("keeps every line break that is not edited, and gives new lines the one of 
 test("finds a place of the file in the editor", () => {
     expect(findEditorOffset(MIXED, MIXED.indexOf("2"))).toBe(writeEditorText(MIXED).indexOf("2"));
     expect(findEditorOffset(MIXED, MIXED.length)).toBe(writeEditorText(MIXED).length);
+    expect(findEditorOffset("\r1\r\n2", 5)).toBe(4);
+});
+
+test("finds a place of the editor in the file", () => {
+    expect(findFileOffset(MIXED, writeEditorText(MIXED).indexOf("2"))).toBe(MIXED.indexOf("2"));
+    expect(findFileOffset(MIXED, writeEditorText(MIXED).length)).toBe(MIXED.length);
 });

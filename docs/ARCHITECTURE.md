@@ -540,11 +540,11 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 
 ## JSON view
 
-Partly built: the selection does not link the two sides yet, and the text has no find of its own. The form and the JSON view edit the same document. Neither writes to the disk before a save.
+Partly built: the text has no find of its own yet. The form and the JSON view edit the same document. Neither writes to the disk before a save.
 
 - Three buttons beside the lock pick what a tab shows: the form, both side by side, or the JSON. A file opens with the form, and the choice lasts until its tab closes.
 - `OpenFile.view` holds the choice. The JSON sits in the same row as the form, so the side panel and the problems panel stay in every view.
-- A search or a chosen problem brings the form back beside the JSON.
+- A search brings the form back beside the JSON. A chosen problem does not, as the cursor goes to its value in the text.
 - `isForRows` and `runKey` in `Form.svelte` skip keys and the clipboard in the JSON. Else Delete in the text would remove the selected row.
 - The document stays the source of both, since it holds the ids and the settings. The text comes from `writeJson`, so it is what a save writes.
 - The JSON view always shows the data of the file, never a template or the sidecar.
@@ -553,8 +553,17 @@ Partly built: the selection does not link the two sides yet, and the text has no
 - An edit in the form changes only the part of the text that differs. The cursor and the scroll position then stay.
 - The text keeps its line endings. The editor holds every line break as `\n`.
 - An edit above or below the data, such as in a comment, makes the file unsaved too.
-- Selecting a row marks its lines in the JSON. Moving the cursor selects the row of the value at the cursor. Neither takes the focus.
 - The JSON is read-only while the structure is locked, as an edit of the text can change anything. Typing shows the same message as in the form.
+
+### Linking the selection
+
+- Selecting a row marks its lines in the JSON, and scrolls to them when they are off screen. A value that shares its lines with others, such as in `[1, 2]`, is marked alone.
+- Moving the cursor selects the row of the innermost value at the cursor at once. While the cursor keeps moving, as with a held arrow key, it selects a row every 100 ms. The groups and lists around it open.
+- Neither side takes the focus from the other, and the text does not scroll while the cursor is in it.
+- Beside a comma or in the indentation, the cursor counts as in the entry on that line. The root and text outside the data have no row, so nothing is selected there.
+- `findValueRanges` in `document/json.ts` gives the place of every value. It runs the writer that makes the text, so the ids and the places always agree. The result is kept until the next edit.
+- While there is a draft the places are unknown. The mark then moves with the text, and the cursor selects nothing.
+- On the page of a template nothing is linked, as the text is that of the data.
 
 ### Matching text to rows
 

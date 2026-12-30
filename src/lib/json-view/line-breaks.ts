@@ -38,11 +38,23 @@ export function readEditorText(text: string, editorText: string, lineEnding: str
  * @returns Offset in the text of the editor.
  */
 export function findEditorOffset(text: string, offset: number): number {
-    return writeEditorText(text.slice(0, offset)).length;
+    let editorOffset = offset;
+    let lineBreak = text.indexOf("\r\n");
+    while (lineBreak !== -1 && lineBreak + 2 <= offset) {
+        editorOffset -= 1;
+        lineBreak = text.indexOf("\r\n", lineBreak + 2);
+    }
+    return editorOffset;
 }
 
-// a \r\n takes two places in the file and one in the editor
-function findFileOffset(text: string, editorOffset: number): number {
+/**
+ * Place in the file of a place in the editor. A `\r\n` takes two characters there and one here.
+ *
+ * @param text - Text of the file.
+ * @param editorOffset - Offset in the text of the editor.
+ * @returns Offset in the file.
+ */
+export function findFileOffset(text: string, editorOffset: number): number {
     let offset = editorOffset;
     let lineBreak = text.indexOf("\r\n");
     while (lineBreak !== -1 && lineBreak < offset) {

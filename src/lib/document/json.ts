@@ -1,6 +1,7 @@
 import { findIndentation, readIndentation } from "./indentation";
 import { buildId } from "./value";
 import type { BracketSpacing, Entry, EntrySpacing, Field, JsonValue } from "./value";
+import type { ValueRange } from "./value-range";
 
 const DEPTH_MAX = 500;
 const VALUE_RULE = "must have a value: text in double quotes, a number, true, false, null, { or [";
@@ -56,13 +57,21 @@ export function readJson(text: string): JsonFile {
  * @returns Whole text of the file, without a byte order mark.
  */
 export function writeJson(file: JsonFile): string {
-    const place: Place = {
-        lineEnding: file.lineEnding,
-        indentationUnit: file.indentation,
-        indentation: "",
-        isOneLine: false,
-    };
-    return file.before + writeValue(file.root, place) + file.after;
+    return file.before + writeValue(file.root, buildRootPlace(file)) + file.after;
+}
+
+/**
+ * Where every value is in the text that `writeJson` gives. Takes about as long.
+ *
+ * @param file - File to look through.
+ * @returns Ranges in file order, that of the root first.
+ */
+export function findValueRanges(file: JsonFile): ValueRange[] {
+    const start = file.before.length;
+    const root: WrittenRange = { valueId: file.root.id, parentIndex: -1, from: start, to: start };
+    const ranges = [root];
+    root.to = start + writeValue(file.root, buildRootPlace(file, ranges)).length;
+    return ranges;
 }
 
 /**
@@ -295,10 +304,28 @@ function findRestOfLine(gap: string): string {
 
 // where a value is written
 interface Place {
+    readonly start: number; // offset in the file
+    readonly rangeIndex: number; // index of its own range
+    readonly ranges: WrittenRange[] | null; // null when nobody needs them
     readonly lineEnding: string;
     readonly indentationUnit: string; // one level
     readonly indentation: string; // of the current line
     readonly isOneLine: boolean;
+}
+
+// the end is known only after the values inside
+type WrittenRange = Omit<ValueRange, "to"> & { to: number };
+
+function buildRootPlace(file: JsonFile, ranges: WrittenRange[] | null = null): Place {
+    return {
+        start: file.before.length,
+        rangeIndex: 0,
+        ranges,
+        lineEnding: file.lineEnding,
+        indentationUnit: file.indentation,
+        indentation: "",
+        isOneLine: false,
+    };
 }
 
 function writeValue(value: JsonValue, place: Place): string {
@@ -325,18 +352,27 @@ function writeEntries(entries: readonly Entry[], spacing: BracketSpacing | undef
     const inner = resolveInnerPlace(entries, outer);
     // [{ may open on one line while the group itself spans several
     const isValueOneLine = inner.isOneLine && !entries.some((entry) => hasLineBreak(entry.value));
+    const { ranges } = outer;
+    const textStart = outer.start + 1; // after the bracket
     let text = "";
     let restOfLine = spacing?.afterOpening ?? "";
 
     for (const [index, entry] of entries.entries()) {
         const before = entry.spacing?.before ?? buildBefore(entries, index, inner);
         text += endLine(restOfLine, before, outer.lineEnding) + before;
+        const from = textStart + text.length;
         if ("key" in entry) {
             text += entry.keySource ?? JSON.stringify(entry.key);
             text += entry.colon ?? buildColon(entries);
         }
         const indentation = findIndentation(before) ?? inner.indentation;
-        text += writeValue(entry.value, { ...inner, indentation, isOneLine: isValueOneLine });
+        const start = textStart + text.length;
+        const rangeIndex = ranges?.length ?? 0;
+        ranges?.push({ valueId: entry.value.id, parentIndex: outer.rangeIndex, from, to: start });
+        text += writeValue(entry.value, { ...inner, start, rangeIndex, indentation, isOneLine: isValueOneLine });
+        if (ranges !== null) {
+            ranges[rangeIndex].to = textStart + text.length;
+        }
         text += entry.spacing?.beforeComma ?? "";
         if (index < entries.length - 1 || spacing?.hasTrailingComma) {
             text += ",";

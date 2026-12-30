@@ -9,6 +9,7 @@ import scrollBarStyles from "../controls/scroll-bar.css?inline";
 import { findTextChange } from "../document/text-change";
 import { jsonIndentation } from "./json-indentation";
 import { jsonLanguage } from "./json-language";
+import { selectionMark } from "./selection-mark";
 
 /** What keeps a text from being JSON. */
 export interface Mistake {
@@ -32,6 +33,8 @@ export interface TextEditorOptions {
     readonly onType: (isNewStep: boolean) => void;
     /** The user tried to type in a read-only text. */
     readonly onBlockedType: () => void;
+    /** The user moved the cursor, other than by typing. */
+    readonly onMoveCursor: () => void;
 }
 
 const BRACKET_DISTANCE_MAX = 100_000; // characters, a longer search makes the cursor slow
@@ -100,6 +103,7 @@ const EXTENSIONS: Extension = [
     jsonIndentation,
     indentOnInput(),
     syntaxHighlighting(COLORS),
+    selectionMark,
     mistakeMark,
     keymap.of([...defaultKeymap, indentWithTab]), // Escape and then Tab leaves the text
     scrollPastEnd(),
@@ -132,6 +136,7 @@ export function buildTextEditor(host: HTMLElement, text: string, options: TextEd
             EditorView.contentAttributes.of({ "aria-label": options.label }),
             followTyping(options.onType),
             guardInput(options.onBlockedType),
+            followCursor(options.onMoveCursor),
         ],
         parent,
         scrollTo: EditorView.scrollIntoView(top, { y: "start", yMargin: 0 }),
@@ -208,6 +213,14 @@ function followTyping(onType: (isNewStep: boolean) => void): Extension {
         onType(isMoved || now - typedAt > STEP_PAUSE_MILLISECONDS);
         typedAt = now;
         typedHead = state.selection.main.head;
+    });
+}
+
+function followCursor(onMoveCursor: () => void): Extension {
+    return EditorView.updateListener.of(({ docChanged, selectionSet, view }) => {
+        if (selectionSet && !docChanged && view.hasFocus) {
+            onMoveCursor();
+        }
     });
 }
 

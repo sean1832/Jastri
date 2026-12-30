@@ -1,0 +1,57 @@
+/** Where a field or item is in the text of its file. */
+export interface ValueRange {
+    /** Id of the value. */
+    readonly valueId: number;
+    /** Index of the range of the group or list around it. -1 for the root. */
+    readonly parentIndex: number;
+    /** Offset of the key, or of the value when it has none. */
+    readonly from: number;
+    /** Offset after the value. */
+    readonly to: number;
+}
+
+/** A value, and the groups and lists around it. */
+export interface ValuePlace {
+    readonly valueId: number;
+    /** Ids of the groups and lists around it, the root first. Empty for the root itself. */
+    readonly containerIds: readonly number[];
+}
+
+/**
+ * Innermost value at an offset.
+ *
+ * @param ranges - Ranges of all values, in file order.
+ * @param offset - Offset in the text of the file. The end of a value still belongs to it.
+ * @returns Value, undefined for an offset outside the data.
+ */
+export function findValueAt(ranges: readonly ValueRange[], offset: number): ValuePlace | undefined {
+    let index = findLastStart(ranges, offset);
+    while (index !== -1 && ranges[index].to < offset) {
+        index = ranges[index].parentIndex;
+    }
+    if (index === -1) {
+        return undefined;
+    }
+    const containerIds: number[] = [];
+    let parentIndex = ranges[index].parentIndex;
+    while (parentIndex !== -1) {
+        containerIds.unshift(ranges[parentIndex].valueId);
+        parentIndex = ranges[parentIndex].parentIndex;
+    }
+    return { valueId: ranges[index].valueId, containerIds };
+}
+
+// binary search for the last range that starts at or before the offset, -1 for none
+function findLastStart(ranges: readonly ValueRange[], offset: number): number {
+    let low = 0;
+    let high = ranges.length;
+    while (low < high) {
+        const middle = (low + high) >> 1;
+        if (ranges[middle].from <= offset) {
+            low = middle + 1;
+        } else {
+            high = middle;
+        }
+    }
+    return low - 1;
+}

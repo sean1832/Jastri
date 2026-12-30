@@ -140,6 +140,9 @@ Before `1.0.0`, a minor version may also change the format of these files.
 ### 10. Platform
 
 - [ ] Windows, macOS, and Linux.
+- [ ] macOS: Cmd+Q asks about unsaved changes.
+- [ ] macOS: Cmd+W closes the tab, not the window.
+- [ ] macOS: Cmd+Z undoes the last edit in Jastri, and the system Edit menu does not take it.
 - [x] Own title bar with the window buttons. macOS keeps its system buttons.
 - [x] File, Edit, and Help menus in the title bar.
 - [ ] Light and dark theme.

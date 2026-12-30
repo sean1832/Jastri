@@ -15,7 +15,7 @@ function findPaths(json: string, text: string, options: Partial<SearchQuery> = {
         // slice drops the root, which has no step of its own
         for (const id of [...containerIds, valueId].slice(1)) {
             const entries: readonly Entry[] =
-                value.kind === "group" ? value.fields : value.kind === "list" ? value.items : [];
+                value.kind === "object" ? value.fields : value.kind === "list" ? value.items : [];
             const index = entries.findIndex((entry) => entry.value.id === id);
             const entry = entries[index];
             steps.push("key" in entry ? entry.key : String(index));
@@ -74,11 +74,11 @@ test("finds nothing for an empty text", () => {
     expect(findPaths('{ "a": "" }', "")).toEqual([]);
 });
 
-// key of the result after or before a field of the root, or of the group in it
+// key of the result after or before a field of the root, or of the object in it
 function findNextKey(startKey: string | null, direction: SearchDirection, text = "soup"): string | undefined {
     const { root } = readJson('{ "a": 1, "soup": 2, "b": { "soups": 3, "c": 4 }, "last soup": 5, "d": 6 }');
-    if (root.kind !== "group" || root.fields[2].value.kind !== "group") {
-        throw new Error("The root must hold a group.");
+    if (root.kind !== "object" || root.fields[2].value.kind !== "object") {
+        throw new Error("The root must hold an object.");
     }
     const fields = [...root.fields, ...root.fields[2].value.fields];
     const startId = fields.find(({ key }) => key === startKey)?.value.id ?? null;
@@ -152,13 +152,13 @@ test("marks nothing without a search", () => {
 
 test("tells a value that has the text from one whose key has it", () => {
     const { root } = readJson('{ "port": 80, "name": "Port" }');
-    if (root.kind !== "group") {
-        throw new Error("The root must be a group.");
+    if (root.kind !== "object") {
+        throw new Error("The root must be an object.");
     }
     const findKeys = (scope: SearchScope): string[] => {
         const query = { ...ANY_MATCH, text: "port", scope };
         const found = root.fields.filter(({ value }) => {
-            return value.kind !== "group" && value.kind !== "list" && isValueFound(value, query);
+            return value.kind !== "object" && value.kind !== "list" && isValueFound(value, query);
         });
         return found.map(({ key }) => key);
     };

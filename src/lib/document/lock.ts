@@ -24,7 +24,7 @@ export function toggleLock(document: JastriDocument): JastriDocument {
  * @param list - List to look at.
  * @param listShape - Settings of the list.
  * @param templates - Templates of the file.
- * @returns True for a list of primitive values, of a template, or of lists with an item type. A new group would stay
+ * @returns True for a list of primitive values, of a template, or of lists with an item type. A new object would stay
  * empty, and a new item of a mixed list has no type to start with.
  */
 export function canStartItem(list: ListValue, listShape: Shape, templates: readonly Template[]): boolean {
@@ -33,7 +33,7 @@ export function canStartItem(list: ListValue, listShape: Shape, templates: reado
     }
     switch (resolveItemKind(list, listShape, templates)) {
         case "mixed":
-        case "group":
+        case "object":
             return false;
         case "list":
             return listShape.items !== undefined && hasItemType(listShape.items, templates);

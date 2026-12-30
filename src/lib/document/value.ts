@@ -32,8 +32,8 @@ export interface NullValue {
 export type PrimitiveValue = TextValue | NumberValue | BooleanValue | NullValue;
 
 /** A JSON object, with its fields in file order. */
-export interface GroupValue {
-    readonly kind: "group";
+export interface ObjectValue {
+    readonly kind: "object";
     readonly id: number;
     readonly fields: readonly Field[];
     readonly spacing?: BracketSpacing;
@@ -53,7 +53,7 @@ export interface Item {
     readonly spacing?: EntrySpacing;
 }
 
-/** A field of a group or an item of a list. */
+/** A field of an object or an item of a list. */
 export type Entry = Field | Item;
 
 /** The original spaces, line breaks, and comments around a field or item. */
@@ -71,9 +71,9 @@ export interface BracketSpacing {
 }
 
 /** One piece of JSON. */
-export type JsonValue = TextValue | NumberValue | BooleanValue | NullValue | GroupValue | ListValue;
+export type JsonValue = TextValue | NumberValue | BooleanValue | NullValue | ObjectValue | ListValue;
 
-/** A key and its value, inside a group. */
+/** A key and its value, inside an object. */
 export interface Field {
     readonly key: string;
     readonly keySource?: string; // original quoted key, when its escapes are unusual
@@ -91,7 +91,7 @@ let lastId = 0;
  * @returns True for a text, a number, a boolean, and a null.
  */
 export function isPrimitive(value: JsonValue): value is PrimitiveValue {
-    return value.kind !== "group" && value.kind !== "list";
+    return value.kind !== "object" && value.kind !== "list";
 }
 
 /**
@@ -121,9 +121,9 @@ export function copyValue(value: JsonValue): JsonValue {
         case "boolean":
         case "null":
             return { ...value, id };
-        case "group": {
+        case "object": {
             if (!isOneLine(value.fields, value.spacing)) {
-                return { kind: "group", id, fields: value.fields.map((field) => copyField(field)) };
+                return { kind: "object", id, fields: value.fields.map((field) => copyField(field)) };
             }
             const fields = value.fields.map((field) => copyField(field, field.spacing));
             return { ...value, id, fields };
@@ -158,23 +158,23 @@ function isOneLine(entries: readonly Entry[], spacing: BracketSpacing | undefine
 }
 
 /**
- * Group laid out one level deeper, ready to become an item where it stands.
+ * Object laid out one level deeper, ready to become an item where it stands.
  *
- * @param group - Group to indent.
- * @returns Same data, ids, and comments. The same group when it is on one line.
+ * @param object - Object to indent.
+ * @returns Same data, ids, and comments. The same object when it is on one line.
  */
-export function indentGroup(group: GroupValue): JsonValue {
-    const unit = findIndentationUnit(group);
+export function indentObject(object: ObjectValue): JsonValue {
+    const unit = findIndentationUnit(object);
     if (unit === undefined) {
-        return group;
+        return object;
     }
-    return indentLines(group, unit);
+    return indentLines(object, unit);
 }
 
 // how much deeper the fields are than the closing bracket
-function findIndentationUnit(group: GroupValue): string | undefined {
-    const outer = findIndentation(group.spacing?.beforeClosing ?? "");
-    const firstOnOwnLine = group.fields.find((field) => findIndentation(field.spacing?.before ?? "") !== undefined);
+function findIndentationUnit(object: ObjectValue): string | undefined {
+    const outer = findIndentation(object.spacing?.beforeClosing ?? "");
+    const firstOnOwnLine = object.fields.find((field) => findIndentation(field.spacing?.before ?? "") !== undefined);
     const inner = findIndentation(firstOnOwnLine?.spacing?.before ?? "");
     if (outer === undefined || !inner?.startsWith(outer)) {
         return undefined;
@@ -189,7 +189,7 @@ function indentLines(value: JsonValue, unit: string): JsonValue {
         case "boolean":
         case "null":
             return value;
-        case "group": {
+        case "object": {
             const fields = value.fields.map((field) => ({
                 ...field,
                 colon: field.colon && indentText(field.colon, unit),

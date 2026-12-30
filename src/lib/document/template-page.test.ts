@@ -93,8 +93,8 @@ function getDish({ root }: JastriDocument, index: number): JsonValue {
     return findValue(root, id) ?? root;
 }
 
-function findField(group: JsonValue, key: string): JsonValue {
-    const field = group.kind === "group" ? group.fields.find((other) => other.key === key) : undefined;
+function findField(object: JsonValue, key: string): JsonValue {
+    const field = object.kind === "object" ? object.fields.find((other) => other.key === key) : undefined;
     if (field === undefined) {
         throw new Error(`The value must have ${key}.`);
     }

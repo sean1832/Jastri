@@ -122,12 +122,12 @@
         return jsonView?.getSelectedText() ?? "";
     }
 
-    /** Collapse every group and list inside the root. */
+    /** Collapse every object and list inside the root. */
     export function collapseAll(): void {
         jsonView?.collapseAll();
     }
 
-    /** Open every group and list. */
+    /** Open every object and list. */
     export function expandAll(): void {
         jsonView?.expandAll();
     }

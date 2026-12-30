@@ -75,7 +75,7 @@ function findAt(root: JsonValue, ...steps: (string | number)[]): JsonValue {
         const next =
             value.kind === "list"
                 ? value.items[Number(step)]
-                : value.kind === "group" && value.fields.find(({ key }) => key === step);
+                : value.kind === "object" && value.fields.find(({ key }) => key === step);
         if (!next) {
             throw new Error(`The value must have ${step}.`);
         }
@@ -86,7 +86,7 @@ function findAt(root: JsonValue, ...steps: (string | number)[]): JsonValue {
 
 // in file order
 function findValuesWithSettings(value: JsonValue, itemShapes: JastriDocument["schema"]["itemShapes"]): unknown[] {
-    const list = value.kind === "group" ? value.fields[0].value : value;
+    const list = value.kind === "object" ? value.fields[0].value : value;
     const items = list.kind === "list" ? list.items : [];
     return items
         .filter(({ value: item }) => itemShapes.has(item.id))

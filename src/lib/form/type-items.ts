@@ -5,7 +5,7 @@ import type { MenuGroups, MenuItem, Submenu } from "../controls/MenuEntries.svel
 import { canStartItem } from "../document/lock";
 import type { Shape } from "../document/shape";
 import type { Template } from "../document/template";
-import type { GroupValue, JsonValue, ListValue } from "../document/value";
+import type { JsonValue, ListValue, ObjectValue } from "../document/value";
 import { FIELD_TYPES, convertValue, getFieldType, getFieldTypeLook, needsTypeSettings } from "./field-types";
 import type { FieldType, FieldTypeLook } from "./field-types";
 import { convertToList, getItemType } from "./item-type";
@@ -81,19 +81,19 @@ export function buildItemTypeItems(
 }
 
 /**
- * Menu entries that add a value to a group or list.
+ * Menu entries that add a value to an object or list.
  *
- * @param container - Group or list to add to.
- * @param shape - Settings of the group or list.
+ * @param container - Object or list to add to.
+ * @param shape - Settings of the object or list.
  * @param templates - Templates of the file.
- * @param lastShape - Settings of the last item of a list. Not used for a group.
+ * @param lastShape - Settings of the last item of a list. Not used for an object.
  * @param lastTemplate - Template that the last item of a mixed list follows. Undefined for none.
  * @param onAdd - Receives the picked type or template.
  * @returns Entries for every type, in groups, and one that holds the templates. The item type of the list, or the type of the last item of a
  * mixed list, comes first.
  */
 export function buildAddItems(
-    container: GroupValue | ListValue,
+    container: ObjectValue | ListValue,
     shape: Shape,
     templates: readonly Template[],
     lastShape: Shape,
@@ -101,13 +101,13 @@ export function buildAddItems(
     onAdd: (type: FieldType | Template, itemType?: ItemType) => void,
 ): MenuGroups {
     const buildItem = ({ type, label, icon }: FieldTypeLook): MenuItem => {
-        const itemType = container.kind === "group" && type === "list" ? "mixed" : undefined;
+        const itemType = container.kind === "object" && type === "list" ? "mixed" : undefined;
         return { label, icon, onSelect: () => onAdd(type, itemType) };
     };
     const templateItems = templates.map((template): MenuItem => {
         return { ...getTemplateLook(template), onSelect: () => onAdd(template) };
     });
-    if (container.kind === "group") {
+    if (container.kind === "object") {
         const itemTypes = buildItemTypeEntries(undefined, templates, (itemType, look) => {
             return { ...look, onSelect: () => onAdd("list", itemType) };
         });
@@ -161,19 +161,19 @@ export function buildAddItems(
 /**
  * Menu entries that add a value while the structure is locked.
  *
- * @param container - Group or list to add to.
- * @param shape - Settings of the group or list.
+ * @param container - Object or list to add to.
+ * @param shape - Settings of the object or list.
  * @param templates - Templates of the file.
  * @param onAdd - Receives the item type of the list.
- * @returns One entry for the item type of the list. None where a new item could not be filled in, and for a group.
+ * @returns One entry for the item type of the list. None where a new item could not be filled in, and for an object.
  */
 export function buildLockedAddItems(
-    container: GroupValue | ListValue,
+    container: ObjectValue | ListValue,
     shape: Shape,
     templates: readonly Template[],
     onAdd: (type: FieldType | Template) => void,
 ): MenuGroups {
-    if (container.kind === "group" || !canStartItem(container, shape, templates)) {
+    if (container.kind === "object" || !canStartItem(container, shape, templates)) {
         return [];
     }
     const itemType = getItemType(container, shape, templates);

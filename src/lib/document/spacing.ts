@@ -10,7 +10,7 @@ const GAP_PART = /\/\*[^]*?\*\/|\/\/[^\r\n]*|(\r\n|\r|\n)([ \t]*)/g;
 // a line of a block comment that is not empty
 const COMMENT_LINE = /(\r\n|\r|\n)([ \t]*)(?![ \t\r\n])/g;
 
-/** Text around the entries of one group or list. */
+/** Text around the entries of one object or list. */
 interface Lines {
     /** Spaces of one level. */
     readonly unit: string;
@@ -81,7 +81,7 @@ function indentValue(value: JsonValue, line: string, lines: Lines): JsonValue {
         case "boolean":
         case "null":
             return value;
-        case "group": {
+        case "object": {
             const fields = indentEntries(value.fields, line, lines);
             const spacing = indentBrackets(value.spacing, value.fields.length, line, lines);
             return fields === value.fields && spacing === value.spacing ? value : { ...value, fields, spacing };
@@ -199,7 +199,7 @@ function minifyValue(value: JsonValue): JsonValue {
         case "boolean":
         case "null":
             return value;
-        case "group": {
+        case "object": {
             const fields = minifyEntries(value.fields);
             const spacing = minifyBrackets(value.spacing);
             return fields === value.fields && spacing === value.spacing ? value : { ...value, fields, spacing };
@@ -255,7 +255,7 @@ function keepSame<Part extends Entry>(entries: readonly Part[], newEntries: read
 
 function findEntries(value: JsonValue): readonly Entry[] {
     switch (value.kind) {
-        case "group":
+        case "object":
             return value.fields;
         case "list":
             return value.items;
@@ -270,7 +270,7 @@ function findEntries(value: JsonValue): readonly Entry[] {
 }
 
 function hasInnerComments(value: JsonValue): boolean {
-    if (value.kind !== "group" && value.kind !== "list") {
+    if (value.kind !== "object" && value.kind !== "list") {
         return false;
     }
     if (isComment(value.spacing?.afterOpening ?? "") || isComment(value.spacing?.beforeClosing ?? "")) {

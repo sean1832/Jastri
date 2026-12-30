@@ -8,7 +8,7 @@ import type { FieldType } from "./field-types";
 import { buildAddItems, buildLockedAddItems, buildTypeItems } from "./type-items";
 
 const MULTILINE: Shape = { textType: "multiline" };
-const DISH: Template = { key: "Dish", name: "Dish", value: { kind: "group", id: 0, fields: [] }, shape: {} };
+const DISH: Template = { key: "Dish", name: "Dish", value: { kind: "object", id: 0, fields: [] }, shape: {} };
 const NAMES: Template = { key: "Names", name: "Names", value: { kind: "list", id: 0, items: [] }, shape: {} };
 const TEMPLATES = [DISH, NAMES];
 const DISHES: Shape = { itemTemplateKey: "Dish" };
@@ -107,7 +107,7 @@ test("lists the item types under List, and makes a mixed list on a click", () =>
     const added: unknown[] = [];
     const { root } = readJson("{}");
     const [entries] =
-        root.kind === "group"
+        root.kind === "object"
             ? buildAddItems(root, EMPTY_SHAPE, [], EMPTY_SHAPE, undefined, (...picked) => added.push(picked))
             : [];
     const list = findEntry(entries, "List");
@@ -150,10 +150,10 @@ test("offers the type of the last item with its own settings first in a mixed li
     expect(findEntry(groups[1], "Text").hint).toBeUndefined();
 });
 
-test("marks nothing when adding to a group", () => {
+test("marks nothing when adding to an object", () => {
     const { root } = readJson("{}");
     const [entries] =
-        root.kind === "group" ? buildAddItems(root, EMPTY_SHAPE, [], EMPTY_SHAPE, undefined, () => {}) : [];
+        root.kind === "object" ? buildAddItems(root, EMPTY_SHAPE, [], EMPTY_SHAPE, undefined, () => {}) : [];
     expect([...entries, ...findTextTypes(entries)].filter(({ hint }) => hint !== undefined)).toEqual([]);
 });
 
@@ -188,7 +188,7 @@ test.each([
     ['["red"]', 1],
 ])("offers the templates under one entry in the Add menu of %s", (text, index) => {
     const { root } = readJson(text);
-    const isContainer = root.kind === "group" || root.kind === "list";
+    const isContainer = root.kind === "object" || root.kind === "list";
     const groups = isContainer ? buildAddItems(root, EMPTY_SHAPE, TEMPLATES, EMPTY_SHAPE, undefined, () => {}) : [];
     const [entry] = groups[index];
     const shown = entry.label === "Other type" && "groups" in entry ? entry.groups[1] : groups[index];
@@ -257,8 +257,8 @@ function findLabels(submenu: Submenu): readonly string[] {
 test("offers only the item type of a list while the structure is locked", () => {
     const readLabels = (json: string, shape: Shape): string[] => {
         const { root } = readJson(json);
-        if (root.kind !== "group" && root.kind !== "list") {
-            throw new Error("The JSON must be a group or list.");
+        if (root.kind !== "object" && root.kind !== "list") {
+            throw new Error("The JSON must be an object or list.");
         }
         return buildLockedAddItems(root, shape, TEMPLATES, () => {}).flatMap((group) =>
             group.map(({ label }) => label),

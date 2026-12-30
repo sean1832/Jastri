@@ -22,8 +22,8 @@ function readDocument(json: string, rootShape: Shape = {}, templates: readonly T
 }
 
 function buildDish(): Template {
-    if (dishValue.kind !== "group") {
-        throw new Error("The template must be a group.");
+    if (dishValue.kind !== "object") {
+        throw new Error("The template must be an object.");
     }
     return { key: "Dish", name: "Dish", value: dishValue, shape: DISH_SHAPE };
 }
@@ -38,7 +38,7 @@ function findSteps({ root }: JastriDocument, { containerIds, valueId, missingKey
     let value: JsonValue = root;
     for (const id of [...containerIds.slice(1), ...(valueId === undefined ? [] : [valueId])]) {
         const entries: readonly Entry[] =
-            value.kind === "group" ? value.fields : value.kind === "list" ? value.items : [];
+            value.kind === "object" ? value.fields : value.kind === "list" ? value.items : [];
         const index = entries.findIndex((entry) => entry.value.id === id);
         const entry = entries[index];
         steps.push("key" in entry ? entry.key : String(index));
@@ -70,9 +70,9 @@ test("finds the problems of a template in every copy, in file order", () => {
     ]);
 });
 
-test("finds a required field that a group without a template lacks", () => {
+test("finds a required field that an object without a template lacks", () => {
     const itemShape: Shape = { fields: new Map([["port", { isRequired: true }]]) };
-    const rootShape: Shape = { fields: new Map([["servers", { itemKind: "group", items: itemShape }]]) };
+    const rootShape: Shape = { fields: new Map([["servers", { itemKind: "object", items: itemShape }]]) };
     const document = readDocument('{ "servers": [{ "port": 80 }, { "host": "x" }] }', rootShape);
     const problems = findProblems(document);
     expect(problems.map((problem) => findSteps(document, problem))).toEqual(["servers > 1 > port?"]);

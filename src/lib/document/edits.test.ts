@@ -61,8 +61,8 @@ test("renames a field and keeps its place and comments", () => {
 test("renames a field back to the exact key of the file", () => {
     const text = '{ "caf\\u00e9": 1 }';
     const cafe = readDocument(text);
-    if (cafe.root.kind !== "group") {
-        throw new Error("Text must hold a group.");
+    if (cafe.root.kind !== "object") {
+        throw new Error("Text must hold an object.");
     }
     const { key, keySource, value } = cafe.root.fields[0];
     const renamed = renameField(cafe, value.id, "bar");
@@ -142,7 +142,7 @@ test.each([
     expect(editFile("[1, 2, 3]", edit)).toBe(expected);
 });
 
-test("closes up a group once its last field is removed", () => {
+test("closes up an object once its last field is removed", () => {
     expect(editFile('{\n  "a": 1\n}\n', (document) => removeEntry(document, findValue(document.root, "a").id))).toBe(
         "{}\n",
     );
@@ -159,7 +159,7 @@ test("returns the same document when there is nothing to change", () => {
     expect(copyShape(shop, priceId, findValue(shop.root, "stock").id)).toBe(shop);
 });
 
-test("finds the group or list that holds a value", () => {
+test("finds the object or list that holds a value", () => {
     const { root } = readJson(SHOP);
     const tags = findValue(root, "tags");
     expect(findParent(root, findItem(tags, 1).id)).toBe(tags);
@@ -210,7 +210,7 @@ test("keeps the settings while a value is typed or moved", () => {
     expect(moveEntry(event, id, 2).schema.rootShape).toBe(event.schema.rootShape);
 });
 
-test("renames a group with the settings of its fields", () => {
+test("renames an object with the settings of its fields", () => {
     const event = readDatedEvent();
     const edited = renameField(event, findValue(event.root, "venue").id, "place");
     expect(edited.schema.rootShape).toEqual({
@@ -229,7 +229,7 @@ test("removes a field with its settings", () => {
 
 test("keeps the settings of a repeated key until the last field with it is removed", () => {
     const repeated = readDocument('{ "day": "a", "day": "b" }');
-    const [first, second] = repeated.root.kind === "group" ? repeated.root.fields : [];
+    const [first, second] = repeated.root.kind === "object" ? repeated.root.fields : [];
     const dated = changeSettings(repeated, first.value.id, { textType: "dateTime" });
     const once = removeEntry(dated, first.value.id);
     expect(once.schema.rootShape).toEqual({ fields: new Map([["day", DATE]]) });
@@ -378,29 +378,29 @@ const MIXED = '{"tags": ["#fff", "b", {"at": "x", "sub": ["c", 1]}]}';
 test("gives an item of a mixed list settings of its own", () => {
     const document = readDocument(MIXED);
     const tags = findValue(document.root, "tags");
-    const [first, second, group] = [0, 1, 2].map((index) => findItem(tags, index));
+    const [first, second, object] = [0, 1, 2].map((index) => findItem(tags, index));
     const colored = changeSettings(document, first.id, { textType: "color" });
     expect(resolveShape(colored, first.id)).toEqual({ textType: "color" });
     expect(resolveShape(colored, second.id)).toEqual({});
     expect(colored.schema.rootShape.fields?.get("tags")).toEqual({ itemKind: "mixed" });
 
-    const dated = changeSettings(colored, findValue(group, "at").id, { textType: "dateTime" });
-    expect(dated.schema.itemShapes.get(group.id)?.fields).toEqual(new Map([["at", DATE]]));
+    const dated = changeSettings(colored, findValue(object, "at").id, { textType: "dateTime" });
+    expect(dated.schema.itemShapes.get(object.id)?.fields).toEqual(new Map([["at", DATE]]));
     expect(changeSettings(dated, first.id, { textType: undefined }).schema.itemShapes.has(first.id)).toBe(false);
 });
 
 test("moves, duplicates, and removes an item with its own settings", () => {
     const document = readDocument(MIXED);
     const tags = findValue(document.root, "tags");
-    const group = findItem(tags, 2);
-    const sub = findItem(findValue(group, "sub"), 0);
+    const object = findItem(tags, 2);
+    const sub = findItem(findValue(object, "sub"), 0);
     const colored = changeSettings(document, sub.id, { textType: "color" });
-    expect(resolveShape(moveEntry(colored, group.id, 0), sub.id)).toEqual({ textType: "color" });
+    expect(resolveShape(moveEntry(colored, object.id, 0), sub.id)).toEqual({ textType: "color" });
 
-    const copy = copyValue(group);
-    const added = copyShape(addItem(colored, tags.id, 3, copy), group.id, copy.id);
+    const copy = copyValue(object);
+    const added = copyShape(addItem(colored, tags.id, 3, copy), object.id, copy.id);
     expect(resolveShape(added, findItem(findValue(copy, "sub"), 0).id)).toEqual({ textType: "color" });
-    expect(removeEntry(colored, group.id).schema.itemShapes.size).toBe(0);
+    expect(removeEntry(colored, object.id).schema.itemShapes.size).toBe(0);
 });
 
 test("copies shared settings to every item once their list becomes mixed, and to its like in other items", () => {
@@ -470,15 +470,15 @@ function editFile(text: string, edit: Edit): string {
     return writeJson(edit(readDocument(text)));
 }
 
-function findValue(group: JsonValue, key: string): JsonValue {
-    if (group.kind === "group") {
-        for (const field of group.fields) {
+function findValue(object: JsonValue, key: string): JsonValue {
+    if (object.kind === "object") {
+        for (const field of object.fields) {
             if (field.key === key) {
                 return field.value;
             }
         }
     }
-    throw new Error(`The group must have the key ${key}.`);
+    throw new Error(`The object must have the key ${key}.`);
 }
 
 function findItem(list: JsonValue, index: number): JsonValue {

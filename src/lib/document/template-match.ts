@@ -40,8 +40,8 @@ export function findMissingNames(
     if (!fitsTemplate(value, template, [], templates, missingNames)) {
         return null;
     }
-    const isEmptyGroup = value.kind === "group" && value.fields.length === 0;
-    return isEmptyGroup && missingNames.size > 0 ? null : [...missingNames];
+    const isEmptyObject = value.kind === "object" && value.fields.length === 0;
+    return isEmptyObject && missingNames.size > 0 ? null : [...missingNames];
 }
 
 function fitsTemplate(
@@ -84,7 +84,7 @@ function fitsAt(
             return fitsTemplate(item.value, itemTemplate, keys, templates, missingNames);
         });
     }
-    if (value.kind !== "group" || templateValue.kind !== "group") {
+    if (value.kind !== "object" || templateValue.kind !== "object") {
         return true;
     }
     const templateFields = new Map(templateValue.fields.map((field) => [field.key, field.value]));

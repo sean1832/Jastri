@@ -1,19 +1,19 @@
 import { expect, test } from "vitest";
 import { readJson } from "../document/json";
-import type { Entry, GroupValue, ListValue } from "../document/value";
+import type { Entry, ListValue, ObjectValue } from "../document/value";
 import { buildLabel, buildSummary } from "./entry-labels";
 
-function readContainer(text: string): GroupValue | ListValue {
+function readContainer(text: string): ObjectValue | ListValue {
     const { root } = readJson(text);
-    if (root.kind !== "group" && root.kind !== "list") {
-        throw new Error("test data must be a group or list");
+    if (root.kind !== "object" && root.kind !== "list") {
+        throw new Error("test data must be an object or list");
     }
     return root;
 }
 
 function readLabels(text: string): readonly string[] {
     const container = readContainer(text);
-    const entries: readonly Entry[] = container.kind === "group" ? container.fields : container.items;
+    const entries: readonly Entry[] = container.kind === "object" ? container.fields : container.items;
     return entries.map((entry, index) => buildLabel(entry, index));
 }
 
@@ -35,7 +35,7 @@ test("names the template that a list follows", () => {
     expect(buildSummary(readContainer("[1, 2]"), false, "Dish")).toBe("2 items, Dish");
 });
 
-test("counts the fields and items of a group or list", () => {
+test("counts the fields and items of an object or list", () => {
     expect(buildSummary(readContainer('{"a": 1}'), false)).toBe("1 field");
     expect(buildSummary(readContainer("[1, 2]"), false)).toBe("2 items");
     expect(buildSummary(readContainer("[]"), true)).toBe("0 items");

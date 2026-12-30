@@ -92,7 +92,7 @@ test("keeps the shared settings when the results are replaced one after another"
     expect(shop.schema.rootShape.items?.fields).toEqual(new Map([["cost", { minimum: "1" }]]));
 });
 
-test("moves the settings of a renamed group with those of renamed fields in it", () => {
+test("moves the settings of a renamed object with those of renamed fields in it", () => {
     const text = '{"port_box": {"port": "a", "day": "b"}, "note": "c"}';
     const port = withSettings(text, ["port_box", "port"], DATE);
     const dated = changeSettings(port, findValueAt(port.root, ["note"]).id, DATE);
@@ -226,7 +226,7 @@ function findValueAt(root: JsonValue, steps: readonly (string | number)[]): Json
     let value = root;
     for (const step of steps) {
         const entries: readonly Entry[] =
-            value.kind === "group" ? value.fields : value.kind === "list" ? value.items : [];
+            value.kind === "object" ? value.fields : value.kind === "list" ? value.items : [];
         const entry = entries.find((other, index) => ("key" in other ? other.key === step : index === step));
         if (entry === undefined) {
             throw new Error(`There must be a value at ${step}.`);

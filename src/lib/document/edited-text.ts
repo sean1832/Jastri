@@ -5,7 +5,7 @@ import { buildRenamedSchema } from "./renamed-schema";
 import { isEmptySchema } from "./schema";
 import type { Schema } from "./schema";
 import { isPrimitive } from "./value";
-import type { BracketSpacing, Entry, EntrySpacing, Field, GroupValue, Item, JsonValue, ListValue } from "./value";
+import type { BracketSpacing, Entry, EntrySpacing, Field, Item, JsonValue, ListValue, ObjectValue } from "./value";
 import { hashValue } from "./value-hash";
 
 /**
@@ -44,7 +44,7 @@ function resolveSchema(start: JastriDocument, root: JsonValue): Schema {
     return newKeys.size === 0 ? start.schema : buildRenamedSchema(start, newKeys);
 }
 
-// a value never keeps its id in another group or list, so only entries of the same one are compared
+// a value never keeps its id in another object or list, so only entries of the same one are compared
 function addNewKeys(oldValue: JsonValue, newValue: JsonValue, newKeys: Map<number, string>): void {
     if (oldValue === newValue || oldValue.id !== newValue.id || isPrimitive(oldValue) || isPrimitive(newValue)) {
         return;
@@ -62,15 +62,15 @@ function addNewKeys(oldValue: JsonValue, newValue: JsonValue, newKeys: Map<numbe
     }
 }
 
-function getEntries(value: GroupValue | ListValue): readonly Entry[] {
-    return value.kind === "group" ? value.fields : value.items;
+function getEntries(value: ObjectValue | ListValue): readonly Entry[] {
+    return value.kind === "object" ? value.fields : value.items;
 }
 
 // ============ matching ============
 
 // the new value with the ids of the old one, or the old value itself when nothing changed
 function matchValue(oldValue: JsonValue, newValue: JsonValue): JsonValue {
-    if (oldValue.kind === "group" && newValue.kind === "group") {
+    if (oldValue.kind === "object" && newValue.kind === "object") {
         const fields = matchEntries(oldValue.fields, newValue.fields, pairFields(oldValue.fields, newValue.fields));
         const isSame = fields === oldValue.fields && isSameBrackets(oldValue.spacing, newValue.spacing);
         return isSame ? oldValue : { ...newValue, id: oldValue.id, fields };
@@ -225,7 +225,7 @@ function pairMovedItems(oldRest: Set<Item>, newRest: Set<Item>, pairs: Map<Item,
 
 // whatever the spaces and comments
 function isSameData(value: JsonValue, other: JsonValue): boolean {
-    if (value.kind === "group" && other.kind === "group") {
+    if (value.kind === "object" && other.kind === "object") {
         const { fields } = other;
         return (
             value.fields.length === fields.length &&

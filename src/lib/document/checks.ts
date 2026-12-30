@@ -4,7 +4,7 @@ import { fitsItemKind } from "./item-kind";
 import type { FieldSettings, ItemKind, Settings, Shape } from "./shape";
 import { findItemTemplate } from "./template";
 import type { Template } from "./template";
-import type { GroupValue, JsonValue, ListValue } from "./value";
+import type { JsonValue, ListValue, ObjectValue } from "./value";
 
 /** What is wrong with a value. */
 export interface Problem {
@@ -38,10 +38,10 @@ export function checkValue(value: JsonValue, shape: Shape, label: string): Probl
 /**
  * Problem of a required field that is blank.
  *
- * @param value - Value of the field. Undefined when the group lacks it.
+ * @param value - Value of the field. Undefined when the object lacks it.
  * @param settings - Settings of the field.
  * @param label - Name of the field, for the message.
- * @returns Problem, null for a field that is filled in or not required. False, 0, and an empty group or list are not
+ * @returns Problem, null for a field that is filled in or not required. False, 0, and an empty object or list are not
  * blank.
  */
 export function checkRequired(
@@ -54,15 +54,15 @@ export function checkRequired(
 }
 
 /**
- * Fields whose key an earlier field of the group has. JSON allows them, but most programs read only one of the values.
+ * Fields whose key an earlier field of the object has. JSON allows them, but most programs read only one of the values.
  *
- * @param container - Group to check.
+ * @param container - Object to check.
  * @returns Ids of the values in those fields. Empty for a list.
  */
-export function findRepeatedIds(container: GroupValue | ListValue): ReadonlySet<number> {
+export function findRepeatedIds(container: ObjectValue | ListValue): ReadonlySet<number> {
     const repeatedIds = new Set<number>();
     const keys = new Set<string>();
-    for (const { key, value } of container.kind === "group" ? container.fields : []) {
+    for (const { key, value } of container.kind === "object" ? container.fields : []) {
         if (keys.has(key)) {
             repeatedIds.add(value.id);
         }
@@ -160,7 +160,7 @@ const ITEM_KIND_NAMES: Readonly<Record<ItemKind, string>> = {
     text: "a text",
     number: "a number",
     boolean: "a boolean",
-    group: "an object",
+    object: "an object",
     list: "a list",
 };
 

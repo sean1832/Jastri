@@ -9,13 +9,13 @@ import type { Shape } from "./shape";
 import type { Template } from "./template";
 import type { JsonValue, ListValue } from "./value";
 
-const DISH: Template = { key: "Dish", name: "Dish", value: readGroup('{ "name": "", "price": 0 }'), shape: {} };
+const DISH: Template = { key: "Dish", name: "Dish", value: readObject('{ "name": "", "price": 0 }'), shape: {} };
 const DISHES: Shape = { itemTemplateKey: "Dish" };
 
-function readGroup(json: string): Template["value"] {
+function readObject(json: string): Template["value"] {
     const { root } = readJson(json);
-    if (root.kind !== "group") {
-        throw new Error("The JSON must be a group.");
+    if (root.kind !== "object") {
+        throw new Error("The JSON must be an object.");
     }
     return root;
 }
@@ -53,7 +53,7 @@ test.each<[string, string, Shape, boolean]>([
     ["lists of numbers", "[[1]]", { itemKind: "list", items: { itemKind: "number" } }, true],
     ["lists without an item type", "[[1]]", {}, false],
     ["lists of any type", "[[1]]", { itemKind: "list", items: { itemKind: "mixed" } }, false],
-    ["groups", '[{ "a": 1 }]', {}, false],
+    ["objects", '[{ "a": 1 }]', {}, false],
     ["items that differ", '["red", 1]', {}, false],
     ["nothing at all", "[]", {}, false],
 ])("tells whether a new item could be filled in, in a list of %s", (_name, json, shape, isPossible) => {
@@ -64,7 +64,7 @@ test.each<[string, string, string, Shape, boolean]>([
     ["a text", '"blue"', '["red"]', {}, true],
     ["a null", "null", '["red"]', {}, true],
     ["a number among texts", "5", '["red"]', {}, false],
-    ["a group among groups", '{ "b": 2 }', '[{ "a": 1 }]', {}, true],
+    ["an object among objects", '{ "b": 2 }', '[{ "a": 1 }]', {}, true],
     ["a text in a mixed list", '"blue"', '["red", 1]', {}, false],
     ["a copy", '{ "name": "Pie", "price": 5 }', "[]", DISHES, true],
     ["a copy that lacks a field", '{ "name": "Pie" }', "[]", DISHES, true],

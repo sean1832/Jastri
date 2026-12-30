@@ -7,8 +7,8 @@ import { findMatchingTemplates, findMissingNames } from "./template-match";
 
 function buildTemplate(name: string, json: string, shape: Shape = EMPTY_SHAPE): Template {
     const { root } = readJson(json);
-    if (root.kind !== "group" && root.kind !== "list") {
-        throw new Error("The template must be a group or list.");
+    if (root.kind !== "object" && root.kind !== "list") {
+        throw new Error("The template must be an object or list.");
     }
     return { key: name, name, value: root, shape };
 }
@@ -45,7 +45,7 @@ test("compares the items of a list with its item type", () => {
     expect(findNames("[]")).toEqual(["Tags", "Menu"]);
 });
 
-test("compares a group inside with the template that it follows", () => {
+test("compares an object inside with the template that it follows", () => {
     const size = buildTemplate("Size", '{ "cm": 0, "unit": "" }');
     const shape = { fields: new Map([["size", { templateKey: "Size" }]]) };
     const meal = buildTemplate("Meal", '{ "size": { "cm": 0 } }', shape); // made before Size got a unit

@@ -48,7 +48,7 @@ export const selectionMark: Extension = [mark, EditorView.decorations.of(buildMa
  *
  * @param editor - Editor to change.
  * @param range - Field or item to mark. Null for none.
- * @param isRevealed - Whether to scroll to it when it is off screen, and to open the collapsed groups around it.
+ * @param isRevealed - Whether to scroll to it when it is off screen, and to open the collapsed objects around it.
  */
 export function markSelection(editor: EditorView, range: TextRange | null, isRevealed: boolean): void {
     const effects: StateEffect<unknown>[] = [moveMark.of(range)];
@@ -88,7 +88,7 @@ export function isOnScreen(editor: EditorView, offset: number): boolean {
     return top >= scrollTop && bottom + searchSpace <= scrollTop + clientHeight;
 }
 
-// only for the lines on screen, as a group can have very many
+// only for the lines on screen, as an object can have very many
 function buildMarks(editor: EditorView): DecorationSet {
     const { state, visibleRanges } = editor;
     const selected = state.field(mark);

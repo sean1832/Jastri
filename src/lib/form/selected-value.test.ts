@@ -16,7 +16,7 @@ function openJson(json: string): JastriDocument {
 function findAt(value: JsonValue, ...path: (string | number)[]): JsonValue {
     let found: JsonValue | undefined = value;
     for (const step of path) {
-        if (found?.kind === "group") {
+        if (found?.kind === "object") {
             found = found.fields.find(({ key }) => key === step)?.value;
         } else if (found?.kind === "list") {
             found = found.items[Number(step)]?.value;

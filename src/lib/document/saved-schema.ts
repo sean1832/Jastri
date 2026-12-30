@@ -33,9 +33,9 @@ function addSavedItems(
     itemShapes: ReadonlyMap<number, Shape>,
     savedItems: SavedItem[],
 ): void {
-    if (value.kind === "group") {
+    if (value.kind === "object") {
         for (const field of value.fields) {
-            if (field.value.kind === "group" || field.value.kind === "list") {
+            if (field.value.kind === "object" || field.value.kind === "list") {
                 addSavedItems(field.value, [...steps, field.key], itemShapes, savedItems);
             }
         }
@@ -49,7 +49,7 @@ function addSavedItems(
         if (shape !== undefined) {
             savedItems.push({ path: writePointer([...steps, index]), hash: hashValue(item), shape });
         }
-        if (item.kind === "group" || item.kind === "list") {
+        if (item.kind === "object" || item.kind === "list") {
             addSavedItems(item, [...steps, index], itemShapes, savedItems);
         }
     }
@@ -98,7 +98,7 @@ function findItemAt(root: JsonValue, path: string): JsonValue | undefined {
     let isItem = false;
     for (const step of readPointer(path) ?? []) {
         isItem = value?.kind === "list";
-        if (value?.kind === "group") {
+        if (value?.kind === "object") {
             value = value.fields.find(({ key }) => key === step)?.value;
             continue;
         }
@@ -117,7 +117,7 @@ function findItemsLike(root: JsonValue, path: string): readonly JsonValue[] {
             if (value.kind === "list") {
                 return isNumber ? value.items.map((item) => item.value) : [];
             }
-            const fields = value.kind === "group" ? value.fields : [];
+            const fields = value.kind === "object" ? value.fields : [];
             return fields.filter(({ key }) => key === step).map((field) => field.value);
         });
     }

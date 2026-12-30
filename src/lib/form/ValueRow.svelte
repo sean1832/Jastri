@@ -23,7 +23,7 @@
         isMissing?: boolean;
         /** Whether the template of the item does not have the field. */
         isExtra?: boolean;
-        /** Whether an earlier field of the group has the same name. The name box shows it by itself. */
+        /** Whether an earlier field of the object has the same name. The name box shows it by itself. */
         isRepeated?: boolean;
         /** Whether the structure is locked, so the value keeps its type and its settings. */
         isLocked: boolean;

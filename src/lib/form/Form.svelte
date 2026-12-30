@@ -50,11 +50,11 @@
         indentation: string;
         /** Template that the values belong to. Undefined for the data. */
         template?: Template;
-        /** Ids of the open groups and lists. */
+        /** Ids of the open objects and lists. */
         openIds: SvelteSet<number>;
         /** Id of the value in the selected row. Null when no row is selected. */
         selectedId: number | null;
-        /** Ids of the groups and lists with a problem inside. */
+        /** Ids of the objects and lists with a problem inside. */
         problemHolderIds: ReadonlySet<number>;
         /** Text to mark in the keys and values. Null marks nothing. */
         searchQuery: SearchQuery | null;
@@ -124,22 +124,22 @@
     };
 
     /**
-     * Open the groups and lists around a problem, and focus the box or row that has it.
+     * Open the objects and lists around a problem, and focus the box or row that has it.
      *
-     * @param problem - Problem to go to. Without a row for a missing field, its group gets the focus.
+     * @param problem - Problem to go to. Without a row for a missing field, its object gets the focus.
      */
     export async function goToProblem(problem: FoundProblem): Promise<void> {
         const { containerIds, valueId, isKeyProblem, missingKey } = problem;
         await openAround(containerIds, valueId);
-        const groupId = containerIds.at(-1) ?? root.id;
-        const missingId = missingKey && clipboard.openRows.get(groupId)?.findMissingId(missingKey);
-        const id = valueId ?? missingId ?? groupId;
+        const objectId = containerIds.at(-1) ?? root.id;
+        const missingId = missingKey && clipboard.openRows.get(objectId)?.findMissingId(missingKey);
+        const id = valueId ?? missingId ?? objectId;
         const nameIds = isKeyProblem ? [`name-${id}`] : [];
         await focusFirst(...nameIds, `value-${id}`, `heading-${id}`, `row-${id}`, `add-${id}`);
     }
 
     /**
-     * Open the groups and lists around a value. Neither the focus nor the selection changes.
+     * Open the objects and lists around a value. Neither the focus nor the selection changes.
      *
      * @param place - Value to show.
      */
@@ -228,7 +228,7 @@
             replace(conversion, newValue);
             return;
         }
-        const isContainer = value.kind === "group" || value.kind === "list";
+        const isContainer = value.kind === "object" || value.kind === "list";
         const loss = isContainer ? `everything in it (${buildSummary(value, false)})` : "its current value";
         const newName = itemType === undefined ? getFieldTypeLook(type).label : buildListName(itemType);
         askToLoseData({
@@ -258,7 +258,7 @@
     function replace(conversion: Conversion, newValue: JsonValue): void {
         const { value, type, itemType, list } = conversion;
         const { id } = value;
-        if (newValue.kind === "group" || newValue.kind === "list") {
+        if (newValue.kind === "object" || newValue.kind === "list") {
             openIds.add(id);
         }
         onEdit((document) => {
@@ -290,7 +290,7 @@
     }
 
     function isFixedField(id: number): boolean {
-        return isLocked && findParent(root, id)?.kind === "group";
+        return isLocked && findParent(root, id)?.kind === "object";
     }
 
     async function copyRow(id: number, command: "cut" | "copy" | "copyValue"): Promise<void> {
@@ -393,7 +393,7 @@
         paste(event.clipboardData?.getData("text/plain") ?? "", findPlace(event.target), selectedId);
     }
 
-    // below the selected row. Without one, at the end of the group or list of an Add button, or of the root
+    // below the selected row. Without one, at the end of the object or list of an Add button, or of the root
     function findPlace(target: EventTarget | null): PastePlace | undefined {
         const button = target instanceof Element ? target.closest("[data-container]") : null;
         const end = button ?? document.querySelector(`#row-${selectedId}[data-container]`);
@@ -402,7 +402,7 @@
         }
         const containerId = Number(end?.getAttribute("data-container") ?? root.id);
         const container = findValue(root, containerId);
-        return container?.kind === "group" || container?.kind === "list" ? findPlaceAtEnd(container) : undefined;
+        return container?.kind === "object" || container?.kind === "list" ? findPlaceAtEnd(container) : undefined;
     }
 
     // a stop is what the arrow keys move between: a row, or a button at the end of rows
@@ -472,7 +472,7 @@
     class="@container mx-auto max-w-[900px] px-9.5 pt-6 pb-[45vh]"
     onfocusin={clearSelection}
 >
-    {#if root.kind === "group" || root.kind === "list"}
+    {#if root.kind === "object" || root.kind === "list"}
         <!-- another root is another file, start at its first rows -->
         {#key root.id}
             <EntryRows
@@ -497,7 +497,7 @@
                 {onOpenTemplate}
                 {onFieldsSettled}
                 isDefault={template !== undefined}
-                templateGroup={template !== undefined && root.kind === "group" ? root : undefined}
+                templateObject={template !== undefined && root.kind === "object" ? root : undefined}
                 templateName={template?.name}
             />
         {/key}

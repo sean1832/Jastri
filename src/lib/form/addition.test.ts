@@ -5,15 +5,15 @@ import type { JastriDocument } from "../document/document";
 import { changeSettings, resolveShape } from "../document/edits";
 import { readJson, writeJson } from "../document/json";
 import { makeTemplate } from "../document/template-edits";
-import type { GroupValue, ListValue } from "../document/value";
+import type { ListValue, ObjectValue } from "../document/value";
 import { applyAddition, buildAddition, buildDuplicate, buildPasted } from "./addition";
 import type { Addition } from "./addition";
 import type { EntryHolder } from "./entry-settings";
 import { getItemType } from "./item-type";
 
-function getRoot({ root }: JastriDocument): GroupValue | ListValue {
-    if (root.kind !== "group" && root.kind !== "list") {
-        throw new Error("The root must be a group or list.");
+function getRoot({ root }: JastriDocument): ObjectValue | ListValue {
+    if (root.kind !== "object" && root.kind !== "list") {
+        throw new Error("The root must be an object or list.");
     }
     return root;
 }
@@ -33,7 +33,7 @@ function readRows(document: JastriDocument): unknown {
     return JSON.parse(writeJson(document));
 }
 
-test("adds a blank value with a free name to a group", () => {
+test("adds a blank value with a free name to an object", () => {
     const document = buildDocument(readJson('{ "new_field": 1 }'));
     const added = add(document, 1, buildAddition(buildHolder(document), "text"));
     expect(Object.values(readRows(added) as object)).toEqual([1, ""]);
@@ -64,7 +64,7 @@ test("makes a list of one type mixed with an item of another type", () => {
 test("adds a copy of a template that stays linked to it", () => {
     const document = buildDocument(readJson('{ "best": { "name": "Pie" } }'));
     const root = getRoot(document);
-    const bestId = root.kind === "group" ? root.fields[0].value.id : 0;
+    const bestId = root.kind === "object" ? root.fields[0].value.id : 0;
     const made = makeTemplate(document, bestId, "Dish");
     const [template] = made.schema.templates;
 
@@ -76,7 +76,7 @@ test("adds a copy of a template that stays linked to it", () => {
 test("duplicates a field under another name, with its settings", () => {
     const document = buildDocument(readJson('{ "port": 80 }'));
     const root = getRoot(document);
-    const [entry] = root.kind === "group" ? root.fields : root.items;
+    const [entry] = root.kind === "object" ? root.fields : root.items;
     const limited = changeSettings(document, entry.value.id, { maximum: "90" });
 
     const addition = buildDuplicate(getRoot(limited), entry);
@@ -86,9 +86,9 @@ test("duplicates a field under another name, with its settings", () => {
 });
 
 test("pastes the pieces of a file in order, at a place", () => {
-    const group = buildDocument(readJson('{ "a": 1, "z": 9 }'));
-    const fields = splitClip(readClip('"a": 2, "b": 3'), "group");
-    const pasted = readRows(add(group, 1, buildPasted(getRoot(group), fields))) as object;
+    const object = buildDocument(readJson('{ "a": 1, "z": 9 }'));
+    const fields = splitClip(readClip('"a": 2, "b": 3'), "object");
+    const pasted = readRows(add(object, 1, buildPasted(getRoot(object), fields))) as object;
     expect(Object.values(pasted)).toEqual([1, 2, 3, 9]);
     expect(Object.keys(pasted)).toHaveLength(4);
 

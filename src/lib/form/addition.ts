@@ -7,7 +7,7 @@ import { makeMixedList } from "../document/shape-home";
 import type { Template } from "../document/template";
 import { linkCopy } from "../document/template-edits";
 import { copyValue } from "../document/value";
-import type { Entry, Field, GroupValue, JsonValue, ListValue } from "../document/value";
+import type { Entry, Field, JsonValue, ListValue, ObjectValue } from "../document/value";
 import { findEntryTemplate, findEntryType, isOtherItemType } from "./entry-settings";
 import type { EntryHolder } from "./entry-settings";
 import { buildNewName, buildNewNames } from "./field-name";
@@ -16,7 +16,7 @@ import type { FieldType } from "./field-types";
 import { setItemType } from "./item-type";
 import type { ItemType } from "./item-type";
 
-/** Values to add to a group or list, with their settings. */
+/** Values to add to an object or list, with their settings. */
 export interface Addition {
     /** At least one. The keys have no meaning in a list. */
     readonly fields: readonly Field[];
@@ -27,7 +27,7 @@ export interface Addition {
 /**
  * New value to fill in.
  *
- * @param holder - Group or list to add to.
+ * @param holder - Object or list to add to.
  * @param type - Type of the value, or the template to copy.
  * @param itemType - Item type of a new list. Undefined for one that takes it from its place.
  * @returns Addition of one value. In a mixed list it gets the settings of the last item when that has the same type.
@@ -57,13 +57,13 @@ export function buildAddition(holder: EntryHolder, type: FieldType | Template, i
 }
 
 /**
- * Copy of an entry, for the same group or list.
+ * Copy of an entry, for the same object or list.
  *
- * @param container - Group or list that holds the entry.
+ * @param container - Object or list that holds the entry.
  * @param entry - Entry to copy.
  * @returns Addition of one value with the settings of the entry. Its key has a number, as no two fields share one.
  */
-export function buildDuplicate(container: GroupValue | ListValue, entry: Entry): Addition {
+export function buildDuplicate(container: ObjectValue | ListValue, entry: Entry): Addition {
     const value = copyValue(entry.value);
     const key = "key" in entry ? entry.key : undefined;
     return makeAddition(container, value, key, (document) => copyShape(document, entry.value.id, value.id));
@@ -72,13 +72,13 @@ export function buildDuplicate(container: GroupValue | ListValue, entry: Entry):
 /**
  * Values of some clips.
  *
- * @param container - Group or list to paste into.
+ * @param container - Object or list to paste into.
  * @param clips - Clips to paste, in order.
  * @returns Addition of one value for each clip.
  */
-export function buildPasted(container: GroupValue | ListValue, clips: readonly Clip[]): Addition {
+export function buildPasted(container: ObjectValue | ListValue, clips: readonly Clip[]): Addition {
     const keys = clips.map(({ key }) => key ?? "new_field");
-    const names = container.kind === "group" ? buildNewNames(container, keys) : keys;
+    const names = container.kind === "object" ? buildNewNames(container, keys) : keys;
     const fields = clips.map(({ value }, index): Field => ({ key: names[index], value: copyValue(value) }));
     const setSettings = (document: JastriDocument): JastriDocument => {
         return fields.reduce((edited, { value }, index) => applyClipSettings(edited, value.id, clips[index]), document);
@@ -87,21 +87,21 @@ export function buildPasted(container: GroupValue | ListValue, clips: readonly C
 }
 
 /**
- * Document with an addition put into a group or list.
+ * Document with an addition put into an object or list.
  *
  * @param document - Document to edit.
- * @param container - Group or list to add to.
+ * @param container - Object or list to add to.
  * @param index - Place of the first value, from 0.
  * @param addition - Values to add.
  * @returns New document.
  */
 export function applyAddition(
     document: JastriDocument,
-    container: GroupValue | ListValue,
+    container: ObjectValue | ListValue,
     index: number,
     { fields, setSettings }: Addition,
 ): JastriDocument {
-    if (container.kind === "group") {
+    if (container.kind === "object") {
         return setSettings(addFields(document, container.id, index, fields));
     }
     const values = fields.map(({ value }) => value);
@@ -109,11 +109,11 @@ export function applyAddition(
 }
 
 function makeAddition(
-    container: GroupValue | ListValue,
+    container: ObjectValue | ListValue,
     value: JsonValue,
     wantedKey: string | undefined,
     setSettings: Edit,
 ): Addition {
-    const key = container.kind === "group" ? buildNewName(container, wantedKey) : "";
+    const key = container.kind === "object" ? buildNewName(container, wantedKey) : "";
     return { fields: [{ key, value }], setSettings };
 }

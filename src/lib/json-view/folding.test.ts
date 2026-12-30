@@ -7,15 +7,15 @@ import { findValueRanges, readJson, writeJson } from "../document/json";
 import type { JsonFile } from "../document/json";
 import { applyIndentation } from "../document/spacing";
 import { findTextChange } from "../document/text-change";
-import { collapseAll, findFoldableGroups, folding, readFoldedIds, showFoldableGroups } from "./folding";
+import { collapseAll, findFoldableValues, folding, readFoldedIds, showFoldableValues } from "./folding";
 import { writeEditorText } from "./line-breaks";
 
-// text that would be hidden in each group
+// text that would be hidden in each value
 function findHidden(fileText: string): string[] {
     const editorText = writeEditorText(fileText);
     const text = Text.of(editorText.split("\n"));
-    const groups = findFoldableGroups(text, fileText, findValueRanges(readJson(fileText)));
-    return groups.map(({ from, to }) => editorText.slice(from, to));
+    const values = findFoldableValues(text, fileText, findValueRanges(readJson(fileText)));
+    return values.map(({ from, to }) => editorText.slice(from, to));
 }
 
 // the part of an editor that folding needs, as there is no page to draw it on
@@ -30,9 +30,9 @@ function buildEditor(text: string): EditorView {
     return editor as unknown as EditorView;
 }
 
-function showGroups(editor: EditorView, file: JsonFile, foldedIds: ReadonlySet<number>): void {
-    const groups = findFoldableGroups(editor.state.doc, writeJson(file), findValueRanges(file));
-    showFoldableGroups(editor, groups, foldedIds);
+function showValues(editor: EditorView, file: JsonFile, foldedIds: ReadonlySet<number>): void {
+    const values = findFoldableValues(editor.state.doc, writeJson(file), findValueRanges(file));
+    showFoldableValues(editor, values, foldedIds);
 }
 
 function readHiddenTexts(state: EditorState): string[] {
@@ -43,14 +43,14 @@ function readHiddenTexts(state: EditorState): string[] {
     return texts;
 }
 
-test("collapses groups and lists on several lines, and no others", () => {
+test("collapses objects and lists on several lines, and no others", () => {
     const text = '{\n  "ports": [80, 443],\n  "server": {\n    "host": "{ [" // }\n  },\n  "empty": {}\n}\n';
     expect(findHidden(text)).toEqual([text.slice(1, text.lastIndexOf("}")), '\n    "host": "{ [" // }\n  ']);
     expect(findHidden('{"a": [1, {"b": 2}]}')).toEqual([]);
     expect(findHidden('"[\\n]"')).toEqual([]);
 });
 
-test("finds the same groups in a file with \\r\\n line breaks", () => {
+test("finds the same values in a file with \\r\\n line breaks", () => {
     const text = '{\n  "a": [\n    1,\n    {\n      "b": 2\n    }\n  ]\n}\n';
     expect(findHidden(text.replaceAll("\n", "\r\n"))).toEqual(findHidden(text));
     expect(findHidden(text)).toHaveLength(3);
@@ -59,7 +59,7 @@ test("finds the same groups in a file with \\r\\n line breaks", () => {
 test("keeps the same parts collapsed after most of the text was replaced", () => {
     const file = readJson('{\n  "a": [\n    1,\n    {\n      "b": 2\n    }]\n}\n');
     const editor = buildEditor(writeJson(file));
-    showGroups(editor, file, new Set());
+    showValues(editor, file, new Set());
     collapseAll(editor);
     const foldedIds = readFoldedIds(editor.state);
     expect(foldedIds.size).toBe(2);
@@ -67,7 +67,7 @@ test("keeps the same parts collapsed after most of the text was replaced", () =>
     const newFile = applyIndentation(file, "    ");
     const change = findTextChange(writeJson(file), writeJson(newFile));
     editor.dispatch({ changes: change ?? undefined });
-    showGroups(editor, newFile, foldedIds);
+    showValues(editor, newFile, foldedIds);
     expect(readHiddenTexts(editor.state)).toEqual([
         '\n        1,\n        {\n            "b": 2\n        }',
         '\n            "b": 2\n        ',

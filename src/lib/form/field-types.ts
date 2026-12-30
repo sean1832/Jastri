@@ -13,7 +13,7 @@ import type { JastriDocument } from "../document/document";
 import { changeSettings, findSharingValues, resolveShape } from "../document/edits";
 import { isNumberText } from "../document/json";
 import type { Settings, Shape, TextType } from "../document/shape";
-import { buildId, indentGroup } from "../document/value";
+import { buildId, indentObject } from "../document/value";
 import type { JsonValue } from "../document/value";
 import { readOptions } from "./options-text";
 
@@ -51,7 +51,7 @@ export const FIELD_TYPES: readonly FieldTypeLook[] = [
         settings: ["minimum", "maximum", "isInteger", "isSlider", "step"],
     },
     { type: "boolean", label: "Boolean", icon: ToggleLeftIcon, kind: "boolean" },
-    { type: "group", label: "Object", icon: BracesIcon, kind: "group" },
+    { type: "object", label: "Object", icon: BracesIcon, kind: "object" },
     { type: "list", label: "List", icon: BracketsIcon, kind: "list" },
     { type: "null", label: "Null", icon: CircleSlashIcon, kind: "null" },
 ];
@@ -107,8 +107,8 @@ export function buildFirstValue(type: FieldType): JsonValue {
             return { kind: "boolean", id, isTrue: false };
         case "null":
             return { kind: "null", id };
-        case "group":
-            return { kind: "group", id, fields: [] };
+        case "object":
+            return { kind: "object", id, fields: [] };
         case "list":
             return { kind: "list", id, items: [] };
         default:
@@ -184,8 +184,8 @@ export function convertValue(value: JsonValue, type: FieldType): JsonValue | nul
     if (kind === "list" && text !== null && text !== "") {
         return { kind: "list", id: buildId(), items: [{ value: { ...value, id: buildId() } }] };
     }
-    if (kind === "list" && value.kind === "group" && value.fields.length > 0) {
-        return { kind: "list", id: buildId(), items: [{ value: { ...indentGroup(value), id: buildId() } }] };
+    if (kind === "list" && value.kind === "object" && value.fields.length > 0) {
+        return { kind: "list", id: buildId(), items: [{ value: { ...indentObject(value), id: buildId() } }] };
     }
     return isUnfilled(value) ? buildFirstValue(type) : null;
 }
@@ -199,7 +199,7 @@ function readAsText(value: JsonValue): string | null {
         case "boolean":
             return String(value.isTrue);
         case "null":
-        case "group":
+        case "object":
         case "list":
             return null;
         default:
@@ -218,7 +218,7 @@ function isUnfilled(value: JsonValue): boolean {
             return !value.isTrue;
         case "null":
             return true;
-        case "group":
+        case "object":
             return value.fields.length === 0;
         case "list":
             return value.items.length === 0;

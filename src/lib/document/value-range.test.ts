@@ -46,7 +46,7 @@ test("gives the place of new values, which have no text of their own yet", () =>
         id: -1,
         items: [{ value: { kind: "null", id: -2 } }, { value: { kind: "text", id: -3, text: "x" } }],
     };
-    const root = { kind: "group", id: -4, fields: [{ key: "a", value: list }] } as const;
+    const root = { kind: "object", id: -4, fields: [{ key: "a", value: list }] } as const;
     expect(readParts({ ...file, root }).slice(2)).toEqual(["null", '"x"']);
 });
 
@@ -60,7 +60,7 @@ test("finds the innermost value at an offset", () => {
     expect(findPart(file, TEXT.indexOf("public"))).toBe(TEXT.slice(TEXT.indexOf("{"), TEXT.lastIndexOf("}") + 1));
 });
 
-test("gives the groups and lists around a value, the root first", () => {
+test("gives the objects and lists around a value, the root first", () => {
     const file = readJson(TEXT);
     const ranges = findValueRanges(file);
     const place = findValueAt(ranges, TEXT.indexOf("1]"));

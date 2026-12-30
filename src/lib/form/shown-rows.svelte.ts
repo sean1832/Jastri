@@ -1,4 +1,4 @@
-/** Number of rows that a group or list shows at first, and adds with each "Show more". More make the page slow. */
+/** Number of rows that an object or list shows at first, and adds with each "Show more". More make the page slow. */
 export const ROWS_STEP = 200;
 const ROWS_AROUND = 50; // on each side of a row that the user goes to
 
@@ -9,7 +9,9 @@ export interface RowRange {
     readonly end: number;
 }
 
-/** Which rows of a long group or list are on screen: some at the start, some around a row, and the new ones at the end. */
+/**
+ * Which rows of a long object or list are on screen: some at the start, some around a row, and the new ones at the end.
+ */
 export class ShownRows {
     /** Number of rows at the start. */
     startCount = $state(ROWS_STEP);
@@ -45,7 +47,7 @@ export class ShownRows {
      * Place among all rows.
      *
      * @param place - Place on screen, from 0.
-     * @returns Index in the group or list.
+     * @returns Index in the object or list.
      */
     toIndex(place: number): number {
         let shownCount = 0;

@@ -96,9 +96,9 @@ export class OpenFile {
     jsonTopOffset = 0;
     /** Id of the value that was marked last in the JSON. Null when no row was selected. */
     jsonMarkedId: number | null = null;
-    /** Ids of the groups and lists that are collapsed in the JSON. */
+    /** Ids of the objects and lists that are collapsed in the JSON. */
     jsonFoldedIds: ReadonlySet<number> = new Set();
-    /** Ids of the groups and lists that are open on screen. */
+    /** Ids of the objects and lists that are open on screen. */
     readonly openIds = new SvelteSet<number>();
     /** Id of the value in the selected row. Null when no row is selected. */
     selectedId: number | null = $state(null);
@@ -140,7 +140,7 @@ export class OpenFile {
         return isDraft(present) ? present.document : present;
     }
 
-    /** Group, list, or primitive value at the top of the page on screen: that of the template, or else of the data. */
+    /** Object, list, or primitive value at the top of the page on screen: that of the template, or else of the data. */
     get pageRoot(): JsonValue {
         const { root, schema } = this.document;
         return schema.templates.find(({ key }) => key === this.templateKey)?.value ?? root;
@@ -554,13 +554,13 @@ export class OpenFile {
 
     // the first look shows the values of a small file, without a wall of rows for a large one
     private openTopRows(root: JsonValue): void {
-        if (root.kind !== "group") {
+        if (root.kind !== "object") {
             return;
         }
         for (const { value } of root.fields) {
-            const isShortGroup = value.kind === "group" && value.fields.length <= OPEN_ENTRIES_MAX;
+            const isShortObject = value.kind === "object" && value.fields.length <= OPEN_ENTRIES_MAX;
             const isShortList = value.kind === "list" && value.items.length <= OPEN_ENTRIES_MAX;
-            if (isShortGroup || isShortList) {
+            if (isShortObject || isShortList) {
                 this.openIds.add(value.id);
             }
         }
@@ -595,7 +595,7 @@ export class OpenFile {
 }
 
 /**
- * New file that holds an empty group. Its name has the lowest free number, as in VS Code.
+ * New file that holds an empty object. Its name has the lowest free number, as in VS Code.
  *
  * @param openNames - Names of the open files.
  * @returns File with no place on disk.

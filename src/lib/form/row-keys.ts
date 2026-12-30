@@ -1,9 +1,9 @@
 import type { JsonValue } from "../document/value";
 import { findRowCommand } from "./row-shortcuts";
 
-/** Row of a field that its group lacks. It has a box, and nothing to rename, move, or remove. */
+/** Row of a field that its object lacks. It has a box, and nothing to rename, move, or remove. */
 export interface MissingKeyRow {
-    /** Whether no row follows in its group. */
+    /** Whether no row follows in its object. */
     readonly isLast: boolean;
     /** Go into the box of the value. */
     readonly onFocusValue: () => void;
@@ -25,16 +25,16 @@ export interface KeyRow extends MissingKeyRow {
     /** Receives -1 for up, 1 for down. */
     readonly onMove: (step: -1 | 1) => void;
     readonly onRemove: () => void;
-    /** Show the rows of a group or list. */
+    /** Show the rows of an object or list. */
     readonly onOpen: () => void;
-    /** Show or hide the rows of a group or list. */
+    /** Show or hide the rows of an object or list. */
     readonly onToggle: () => void;
     /** Take back the new item. */
     readonly onCancelItem: () => void;
 }
 
 /**
- * Run a key press in the row of a field that its group lacks.
+ * Run a key press in the row of a field that its object lacks.
  *
  * @param event - Key press, handled by the element of the row.
  * @param row - Row that has the focus.
@@ -118,7 +118,7 @@ function runPlainKey(event: KeyboardEvent, row: KeyRow): void {
     if (isOnRow && key === "Delete" && !hasModifier(event)) {
         event.preventDefault();
         if (!event.repeat) {
-            row.onRemove(); // a held key would clear the whole group
+            row.onRemove(); // a held key would clear the whole object
         }
         return;
     }
@@ -185,7 +185,7 @@ function enterValue(row: KeyRow): void {
 }
 
 function isContainer({ value }: KeyRow): boolean {
-    return value.kind === "group" || value.kind === "list";
+    return value.kind === "object" || value.kind === "list";
 }
 
 function hasModifier(event: KeyboardEvent): boolean {

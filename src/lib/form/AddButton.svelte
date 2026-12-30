@@ -7,20 +7,20 @@
     import type { Clip } from "../document/clip";
     import type { Shape } from "../document/shape";
     import type { Template } from "../document/template";
-    import type { GroupValue, ListValue } from "../document/value";
+    import type { ListValue, ObjectValue } from "../document/value";
     import type { FieldType } from "./field-types";
     import type { ItemType } from "./item-type";
     import type { PasteRequest } from "./row-clipboard";
     import { buildAddItems, buildLockedAddItems } from "./type-items";
 
     interface Props {
-        /** Group or list to add to. */
-        container: GroupValue | ListValue;
-        /** Settings of the group or list. */
+        /** Object or list to add to. */
+        container: ObjectValue | ListValue;
+        /** Settings of the object or list. */
         shape: Shape;
         /** Templates of the file. */
         templates: readonly Template[];
-        /** Settings of the last item of a list. Not used for a group. */
+        /** Settings of the last item of a list. Not used for an object. */
         lastShape: Shape;
         /** Template that the last item of a list follows. Undefined for none. */
         lastTemplate?: Template;

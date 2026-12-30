@@ -5,24 +5,24 @@ import { EMPTY_SHAPE, pickFieldSettings } from "../document/shape";
 import type { FieldSettings, Shape } from "../document/shape";
 import { findItemTemplate, findOwnTemplate, resolveItemShape } from "../document/template";
 import type { Template } from "../document/template";
-import type { Entry, GroupValue, ListValue } from "../document/value";
+import type { Entry, ListValue, ObjectValue } from "../document/value";
 import { getFieldType } from "./field-types";
 import type { FieldType } from "./field-types";
 import { buildListName, getItemType } from "./item-type";
 import type { ItemType } from "./item-type";
 
-/** A group or list, with all that tells the settings and templates of its entries. */
+/** An object or list, with all that tells the settings and templates of its entries. */
 export interface EntryHolder {
-    readonly container: GroupValue | ListValue;
-    /** Settings of the group or list. */
+    readonly container: ObjectValue | ListValue;
+    /** Settings of the object or list. */
     readonly shape: Shape;
-    /** Type of the items of a list. Undefined for a group. */
+    /** Type of the items of a list. Undefined for an object. */
     readonly listType?: ItemType;
-    /** Template that the items of a list follow. Undefined for none and for a group. */
+    /** Template that the items of a list follow. Undefined for none and for an object. */
     readonly itemTemplate?: Template;
-    /** Group of a template that stands for the group. Undefined for one that follows none and for a list. */
-    readonly templateGroup?: GroupValue;
-    /** Name of the template that holds that group. */
+    /** Object of a template that stands for the object. Undefined for one that follows none and for a list. */
+    readonly templateObject?: ObjectValue;
+    /** Name of the template that holds that object. */
     readonly templateName?: string;
     /** Templates of the file. */
     readonly templates: readonly Template[];
@@ -33,7 +33,7 @@ export interface EntryHolder {
 /**
  * Settings of an entry. Those of a value that follows a template are in the template.
  *
- * @param holder - Group or list that holds the entry.
+ * @param holder - Object or list that holds the entry.
  * @param entry - Entry to look at.
  * @returns Shape, empty without settings.
  */
@@ -45,7 +45,7 @@ export function resolveEntryShape(holder: EntryHolder, entry: Entry): Shape {
 /**
  * Field type of the value in an entry.
  *
- * @param holder - Group or list that holds the entry.
+ * @param holder - Object or list that holds the entry.
  * @param entry - Entry to look at.
  * @returns Type, number for a cleared number with a limit.
  */
@@ -56,9 +56,9 @@ export function findEntryType(holder: EntryHolder, entry: Entry): FieldType {
 /**
  * Whether an item of some type makes a list of one type mixed.
  *
- * @param holder - Group or list to look at.
+ * @param holder - Object or list to look at.
  * @param type - Type of the item.
- * @returns False for the item type of the list and for null. Always false for a group and for a mixed list.
+ * @returns False for the item type of the list and for null. Always false for an object and for a mixed list.
  */
 export function isOtherItemType({ listType, itemTemplate }: EntryHolder, type: FieldType): boolean {
     if (listType === undefined || listType === "mixed" || type === "null") {
@@ -70,7 +70,7 @@ export function isOtherItemType({ listType, itemTemplate }: EntryHolder, type: F
 /**
  * Settings of a field itself, such as its description. They belong to the field, also when its value follows a template.
  *
- * @param holder - Group or list that holds the entry.
+ * @param holder - Object or list that holds the entry.
  * @param entry - Entry to look at.
  * @returns Settings of the field, none for an item.
  */
@@ -81,7 +81,7 @@ export function findFieldSettings(holder: EntryHolder, entry: Entry): FieldSetti
 /**
  * Template that an entry follows, on its own or through its list.
  *
- * @param holder - Group or list that holds the entry.
+ * @param holder - Object or list that holds the entry.
  * @param entry - Entry to look at.
  * @returns Template, undefined for none.
  */
@@ -102,43 +102,43 @@ function getOwnShape({ shape, listType, templates, itemShapes }: EntryHolder, en
 }
 
 /**
- * Whether the template of a group does not have a field.
+ * Whether the template of an object does not have a field.
  *
- * @param holder - Group that holds the field, or a list.
+ * @param holder - Object that holds the field, or a list.
  * @param entry - Field to look at.
- * @returns True for an extra field. False for an item, and in a group that follows no template.
+ * @returns True for an extra field. False for an item, and in an object that follows no template.
  */
-export function isExtraField({ templateGroup }: EntryHolder, entry: Entry): boolean {
-    return "key" in entry && templateGroup?.fields.every((field) => field.key !== entry.key) === true;
+export function isExtraField({ templateObject }: EntryHolder, entry: Entry): boolean {
+    return "key" in entry && templateObject?.fields.every((field) => field.key !== entry.key) === true;
 }
 
 /**
- * Group of a template that stands for the value of an entry.
+ * Object of a template that stands for the value of an entry.
  *
- * @param holder - Group or list that holds the entry.
+ * @param holder - Object or list that holds the entry.
  * @param entry - Entry to look at.
- * @returns Group, undefined for one that follows no template and for any other value.
+ * @returns Object, undefined for one that follows no template and for any other value.
  */
-export function findEntryTemplateGroup(holder: EntryHolder, entry: Entry): GroupValue | undefined {
+export function findEntryTemplateObject(holder: EntryHolder, entry: Entry): ObjectValue | undefined {
     const value = findEntryTemplate(holder, entry)?.value ?? findTemplateField(holder, entry)?.value;
-    return value?.kind === "group" ? value : undefined;
+    return value?.kind === "object" ? value : undefined;
 }
 
-function findTemplateField({ templateGroup }: EntryHolder, entry: Entry): Entry | undefined {
-    return "key" in entry ? templateGroup?.fields.find((field) => field.key === entry.key) : undefined;
+function findTemplateField({ templateObject }: EntryHolder, entry: Entry): Entry | undefined {
+    return "key" in entry ? templateObject?.fields.find((field) => field.key === entry.key) : undefined;
 }
 
 /**
- * Name of the button that adds the extra fields of a group to its template.
+ * Name of the button that adds the extra fields of an object to its template.
  *
- * @param holder - Group or list that holds the entry.
+ * @param holder - Object or list that holds the entry.
  * @param entry - Entry to look at.
  * @returns Name such as "Update Dish", undefined without extra fields.
  */
 export function findUpdateLabel(holder: EntryHolder, entry: Entry): string | undefined {
     const { value } = entry;
     const template = findEntryTemplate(holder, entry);
-    if (value.kind !== "group" || template === undefined) {
+    if (value.kind !== "object" || template === undefined) {
         return undefined;
     }
     return findExtraFields(value, template, holder.templates).length === 0 ? undefined : `Update ${template.name}`;
@@ -147,7 +147,7 @@ export function findUpdateLabel(holder: EntryHolder, entry: Entry): string | und
 /**
  * Name of the menu entry that edits a field in every copy of its template.
  *
- * @param holder - Group that holds the field, or a list.
+ * @param holder - Object that holds the field, or a list.
  * @param entry - Field to look at.
  * @returns Name such as "Edit in every Dish...", undefined for a field that one box cannot hold and outside a template.
  */
@@ -162,7 +162,7 @@ export function findCopiesLabel(holder: EntryHolder, entry: Entry): string | und
 /**
  * Template that the menu of an entry opens.
  *
- * @param holder - Group or list that holds the entry.
+ * @param holder - Object or list that holds the entry.
  * @param entry - Entry to look at.
  * @returns Template that the value follows, else the one that its items follow. Undefined for none.
  */
@@ -174,7 +174,7 @@ export function findLinkedTemplate(holder: EntryHolder, entry: Entry): Template 
 /**
  * Name of the type of a list, with the one of its items.
  *
- * @param holder - Group or list that holds the entry.
+ * @param holder - Object or list that holds the entry.
  * @param entry - Entry to look at.
  * @returns Name such as "List of Text", undefined for anything but a list.
  */
@@ -189,9 +189,9 @@ export function findTypeName(holder: EntryHolder, entry: Entry): string | undefi
 /**
  * What is wrong with the type of an item.
  *
- * @param holder - Group or list that holds the entry.
+ * @param holder - Object or list that holds the entry.
  * @param entry - Entry to look at.
- * @param index - Place in the group or list, from 0.
+ * @param index - Place in the object or list, from 0.
  * @returns Message, null for an item that fits and for a field.
  */
 export function findTypeProblem(

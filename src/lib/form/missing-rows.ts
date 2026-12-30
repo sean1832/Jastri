@@ -1,10 +1,10 @@
 import { findMissingFields } from "../document/missing-fields";
 import { copyBlank } from "../document/template";
 import { copyValue } from "../document/value";
-import type { Entry, Field, GroupValue, JsonValue } from "../document/value";
+import type { Entry, Field, JsonValue, ObjectValue } from "../document/value";
 
-/** Rows of a group, those for the fields that it lacks included. */
-export interface GroupRows {
+/** Rows of an object, those for the fields that it lacks included. */
+export interface ObjectRows {
     /** Fields in the order on screen. */
     readonly entries: readonly Entry[];
     /** Ids of the values that are not in the document. */
@@ -12,20 +12,24 @@ export interface GroupRows {
 }
 
 /**
- * Rows of a group that follows a template.
+ * Rows of an object that follows a template.
  *
- * @param group - Group to show.
- * @param templateGroup - Group of the template that stands for it.
+ * @param object - Object to show.
+ * @param templateObject - Object of the template that stands for it.
  * @param drafts - Fields built before, by the field of the template. A row then keeps its box while the user fills it.
  * New ones are added.
  * @returns Rows. A missing field stands where it would be added.
  */
-export function buildGroupRows(group: GroupValue, templateGroup: GroupValue, drafts: WeakMap<Field, Field>): GroupRows {
-    const usedIds = new Set(group.fields.map(({ value }) => value.id));
+export function buildObjectRows(
+    object: ObjectValue,
+    templateObject: ObjectValue,
+    drafts: WeakMap<Field, Field>,
+): ObjectRows {
+    const usedIds = new Set(object.fields.map(({ value }) => value.id));
     const entries: Entry[] = [];
     const missingIds = new Set<number>();
-    const missingFields = findMissingFields(group, templateGroup);
-    for (let index = 0; index <= group.fields.length; index++) {
+    const missingFields = findMissingFields(object, templateObject);
+    for (let index = 0; index <= object.fields.length; index++) {
         for (const { templateField, index: missingIndex } of missingFields) {
             if (missingIndex !== index) {
                 continue;
@@ -38,8 +42,8 @@ export function buildGroupRows(group: GroupValue, templateGroup: GroupValue, dra
             entries.push(draft);
             missingIds.add(draft.value.id);
         }
-        if (index < group.fields.length) {
-            entries.push(group.fields[index]);
+        if (index < object.fields.length) {
+            entries.push(object.fields[index]);
         }
     }
     return { entries, missingIds };
@@ -49,13 +53,13 @@ export function buildGroupRows(group: GroupValue, templateGroup: GroupValue, dra
  * Whether a missing value is added with a button. The others have a box to type into.
  *
  * @param value - Value of the missing field.
- * @returns True for a group, a list, and a null.
+ * @returns True for an object, a list, and a null.
  */
 export function isOffered(value: JsonValue): boolean {
-    return value.kind === "group" || value.kind === "list" || value.kind === "null";
+    return value.kind === "object" || value.kind === "list" || value.kind === "null";
 }
 
-// a box starts empty, a group or list as a new item would have it
+// a box starts empty, an object or list as a new item would have it
 function buildDraft({ key, value }: Field): Field {
     return { key, value: isOffered(value) ? copyValue(value) : copyBlank(value) };
 }

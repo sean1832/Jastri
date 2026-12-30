@@ -7,7 +7,7 @@
     import { splitKey } from "../document/search";
     import type { SearchQuery } from "../document/search";
     import { EMPTY_SHAPE } from "../document/shape";
-    import type { Field, GroupValue } from "../document/value";
+    import type { Field, ObjectValue } from "../document/value";
     import { findNameProblem, REPEATED_NAME_MESSAGE } from "./field-name";
     import MarkedKey from "./MarkedKey.svelte";
     import { buildVisit } from "./visit";
@@ -15,9 +15,9 @@
     interface Props {
         /** Field to rename. */
         field: Field;
-        /** Group that holds the field. */
-        group: GroupValue;
-        /** Whether an earlier field of the group has the same name. */
+        /** Object that holds the field. */
+        object: ObjectValue;
+        /** Whether an earlier field of the object has the same name. */
         isRepeated: boolean;
         /** Text to mark in the name while it is not edited. Null marks nothing. */
         searchQuery: SearchQuery | null;
@@ -39,7 +39,7 @@
         readonly problem: string | null;
     }
 
-    let { field, group, isRepeated, searchQuery, onEdit, addVisit, onDone, onCancel, onLeave }: Props = $props();
+    let { field, object, isRepeated, searchQuery, onEdit, addVisit, onDone, onCancel, onLeave }: Props = $props();
 
     let visit = 0;
     let start: Field | null = null; // as it was when the visit started
@@ -78,7 +78,7 @@
 
     function update(typed: string): void {
         const key = typed.trim();
-        const newProblem = findNameProblem(key, field, group);
+        const newProblem = findNameProblem(key, field, object);
         if (newProblem !== null) {
             draft = { typed, key: field.key, problem: newProblem };
             return;

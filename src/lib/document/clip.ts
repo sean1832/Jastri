@@ -87,15 +87,15 @@ function readItems(text: string): JsonValue | undefined {
  *
  * @param clip - Clip to split.
  * @param containerKind - Kind of the value that they are pasted into.
- * @returns One for each field in a group and for each item in a list. The clip alone when it is no piece, or a piece of
- * the other kind, which then keeps its brackets.
+ * @returns One for each field in an object and for each item in a list. The clip alone when it is no piece, or a piece
+ * of the other kind, which then keeps its brackets.
  */
-export function splitClip(clip: Clip, containerKind: "group" | "list"): readonly Clip[] {
+export function splitClip(clip: Clip, containerKind: "object" | "list"): readonly Clip[] {
     const { value, isPiece, schema } = clip;
     if (!isPiece || value.kind !== containerKind) {
         return [clip];
     }
-    if (value.kind === "group") {
+    if (value.kind === "object") {
         return value.fields.map((field) => ({ value: field.value, key: field.key, schema }));
     }
     return value.items.map((item) => ({ value: item.value, schema }));
@@ -106,7 +106,7 @@ export function splitClip(clip: Clip, containerKind: "group" | "list"): readonly
  *
  * @param clip - Clip to write.
  * @param indentation - Text of one level.
- * @returns JSON of the value without its comments. With a key, it reads as in a group: `"port": 80`.
+ * @returns JSON of the value without its comments. With a key, it reads as in an object: `"port": 80`.
  */
 export function writeClip({ value, key }: Clip, indentation: string): string {
     const before = key === undefined ? "" : `${JSON.stringify(key)}: `;
@@ -149,7 +149,7 @@ export function applyClipSettings(document: JastriDocument, valueId: number, cli
 // undefined for an item and for the root
 function findKey(root: JsonValue, valueId: number): string | undefined {
     const parent = findParent(root, valueId);
-    return parent?.kind === "group" ? parent.fields.find(({ value }) => value.id === valueId)?.key : undefined;
+    return parent?.kind === "object" ? parent.fields.find(({ value }) => value.id === valueId)?.key : undefined;
 }
 
 function dropForeignTemplates(document: JastriDocument, { value, schema }: Clip): Schema {

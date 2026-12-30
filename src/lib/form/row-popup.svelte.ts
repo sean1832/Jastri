@@ -49,7 +49,7 @@ export class RowPopup {
     }
 }
 
-/** Menus and forms of the rows of one group or list. */
+/** Menus and forms of the rows of one object or list. */
 export interface RowPopupSet {
     /** Menu of the "..." button. */
     readonly menu: RowPopup;
@@ -60,7 +60,7 @@ export interface RowPopupSet {
 }
 
 /**
- * Menus and forms of the rows of one group or list, all closed.
+ * Menus and forms of the rows of one object or list, all closed.
  *
  * @returns Closed menus and forms.
  */

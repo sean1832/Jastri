@@ -6,7 +6,7 @@ import { findOwnTemplate } from "./template";
 import type { Template } from "./template";
 import { attachItems } from "./template-edits";
 import { findMissingNames } from "./template-match";
-import type { Entry, GroupValue, ListValue } from "./value";
+import type { Entry, ListValue, ObjectValue } from "./value";
 
 /** Values that could follow a template. They share one place for settings, so they attach together. */
 export interface TemplateMatch {
@@ -20,7 +20,7 @@ export interface TemplateMatch {
     readonly missingNames: readonly string[];
 }
 
-/** A group or list that fits the template. */
+/** An object or list that fits the template. */
 interface FittingValue {
     readonly id: number;
     readonly missingNames: readonly string[];
@@ -42,7 +42,7 @@ interface FoundMatch extends TemplateMatch {
 }
 
 /**
- * Groups and lists that fit a template and follow none, in the whole file. The root and the values inside a match are
+ * Objects and lists that fit a template and follow none, in the whole file. The root and the values inside a match are
  * not looked at.
  *
  * @param content - Values and settings.
@@ -98,7 +98,7 @@ export function* attachMatches(
 }
 
 function findMatches({ root, schema }: Content, template: Template): FoundMatch[] {
-    if (root.kind !== "group" && root.kind !== "list") {
+    if (root.kind !== "object" && root.kind !== "list") {
         return [];
     }
     const places = new Map<string, SearchedPlace>();
@@ -125,14 +125,14 @@ function findMatches({ root, schema }: Content, template: Template): FoundMatch[
 }
 
 function addPlaces(
-    container: GroupValue | ListValue,
+    container: ObjectValue | ListValue,
     home: ShapeHome,
     schema: Content["schema"],
     template: Template,
     places: Map<string, SearchedPlace>,
 ): void {
-    const entries: readonly Entry[] = container.kind === "group" ? container.fields : container.items;
-    if (entries.every(({ value }) => value.kind !== "group" && value.kind !== "list")) {
+    const entries: readonly Entry[] = container.kind === "object" ? container.fields : container.items;
+    if (entries.every(({ value }) => value.kind !== "object" && value.kind !== "list")) {
         return;
     }
     const contentHome = findContentHome(schema, home, container);
@@ -140,7 +140,7 @@ function addPlaces(
     const list = container.kind === "list" ? { id: container.id, homeKey: buildHomeKey(contentHome) } : undefined;
     for (const entry of entries) {
         const { value } = entry;
-        const isContainer = value.kind === "group" || value.kind === "list";
+        const isContainer = value.kind === "object" || value.kind === "list";
         if (!isContainer && (list === undefined || value.kind === "null")) {
             continue;
         }

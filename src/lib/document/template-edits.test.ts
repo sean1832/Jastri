@@ -62,7 +62,7 @@ test("adds an empty template, leaves the data alone, and keeps it in the sidecar
             ["Dish", "Dish"],
             ["Drink", "Drink"],
         ]);
-        expect(templates[0].value).toMatchObject({ kind: "group", fields: [] });
+        expect(templates[0].value).toMatchObject({ kind: "object", fields: [] });
     }
 });
 
@@ -97,7 +97,7 @@ test("deletes a template and leaves its settings with all that followed it", () 
     for (const holder of [pie, special, mixed]) {
         expect(resolveShape(deleted, findValue(holder, "price").id)).toEqual({ maximum: "50" });
     }
-    expect(deleted.schema.rootShape.fields?.get("dishes")).toMatchObject({ itemKind: "group" });
+    expect(deleted.schema.rootShape.fields?.get("dishes")).toMatchObject({ itemKind: "object" });
     expect(deleteTemplate(deleted, "Dish")).toBe(deleted);
 });
 
@@ -107,7 +107,7 @@ test("deletes a template that other templates and it itself use", () => {
     const dish: Template = {
         key: "Dish",
         name: "Dish",
-        value: { kind: "group", id: buildId(), fields: [] },
+        value: { kind: "object", id: buildId(), fields: [] },
         shape: {},
     };
     const templates = [
@@ -124,7 +124,7 @@ test("deletes a template that other templates and it itself use", () => {
     ];
     const deleted = deleteTemplate({ ...json, schema: { ...schema, templates } }, "Dish");
     const kept = { fields: new Map([["cm", { minimum: "1" }]]) };
-    expect(deleted.schema.templates[0].shape.fields?.get("all")).toEqual({ itemKind: "group", items: kept });
+    expect(deleted.schema.templates[0].shape.fields?.get("all")).toEqual({ itemKind: "object", items: kept });
 });
 
 test("makes a template from a field or an item of a mixed list, which alone follows it", () => {
@@ -146,20 +146,20 @@ test("makes a template from a field or an item of a mixed list, which alone foll
 
 test("shares a setting between everything that follows a template, in a list or not", () => {
     const { document, template } = readWithTemplate('{ "looks": [{ "color": "a" }], "mixed": [1], "seo": {} }');
-    const inGroup = copyValue(template.value);
+    const inObject = copyValue(template.value);
     const inList = copyValue(template.value);
     const inItem = copyValue(template.value);
     let page = retypeItems(document, findValue(document.root, "looks").id, template, (value) => value);
-    page = linkCopy(addField(page, page.root.id, 3, "special", inGroup), inGroup.id, template);
+    page = linkCopy(addField(page, page.root.id, 3, "special", inObject), inObject.id, template);
     page = linkCopy(addItem(page, findValue(document.root, "mixed").id, 1, inList), inList.id, template);
     page = linkCopy(addField(page, findValue(document.root, "seo").id, 0, "look", inItem), inItem.id, template);
 
     const limited = changeSettings(page, findValue(inList, "color").id, { textType: "multiline" });
     const looks = findItem(findValue(document.root, "looks"), 0);
-    for (const holder of [looks, inGroup, inList, inItem]) {
+    for (const holder of [looks, inObject, inList, inItem]) {
         expect(resolveShape(limited, findValue(holder, "color").id)).toEqual({ textType: "multiline" });
     }
-    expect(findSharingValues(limited, inGroup.id)).toHaveLength(4);
+    expect(findSharingValues(limited, inObject.id)).toHaveLength(4);
 });
 
 test("keeps the link on a rename, copies it with a duplicate, and drops it with the field or its type", () => {
@@ -178,7 +178,7 @@ test("keeps the link on a rename, copies it with a duplicate, and drops it with 
     }
 });
 
-test("has a list made of a linked group follow the template", () => {
+test("has a list made of a linked object follow the template", () => {
     const { page, copy } = addSpecial();
     const wrapped = retypeValue(page, copy.id, { kind: "list", id: buildId(), items: [{ value: copyValue(copy) }] });
     expect(resolveShape(wrapped, copy.id)).toEqual({ itemTemplateKey: "Look" });
@@ -332,9 +332,9 @@ test("leaves the other lists alone when one stops following a template, and keep
     const dinner = findValue(menus.root, "dinner");
     const limited = changeItemSettings(menus, findValue(findItem(dinner, 0), "tags").id, { textType: "color" });
     const { fields } = limited.schema.templates[0].shape;
-    const loose = retypeItems(limited, dinner.id, "group", (value) => value);
+    const loose = retypeItems(limited, dinner.id, "object", (value) => value);
     expect(loose.root).toBe(menus.root);
-    expect(resolveShape(loose, dinner.id)).toMatchObject({ itemKind: "group", items: { fields } });
+    expect(resolveShape(loose, dinner.id)).toMatchObject({ itemKind: "object", items: { fields } });
     expect(resolveShape(loose, dinner.id).itemTemplateKey).toBeUndefined();
     expect(resolveShape(loose, findValue(menus.root, "lunch").id).itemTemplateKey).toBe("Dish");
 });
@@ -352,11 +352,11 @@ test("makes a list mixed when an item of another kind joins those of a template,
     expect(resolveShape(added, findValue(item, "price").id)).toEqual({ maximum: "50" });
 });
 
-test("has a copy in a group follow the template, but not where other items have settings", () => {
+test("has a copy in an object follow the template, but not where other items have settings", () => {
     const { document, template } = readWithTemplate('{ "looks": [{}, {}] }');
-    const inGroup = copyValue(template.value);
-    const added = linkCopy(addField(document, document.root.id, 1, "seo", inGroup), inGroup.id, template);
-    expect(resolveShape(added, inGroup.id)).toEqual(template.shape);
+    const inObject = copyValue(template.value);
+    const added = linkCopy(addField(document, document.root.id, 1, "seo", inObject), inObject.id, template);
+    expect(resolveShape(added, inObject.id)).toEqual(template.shape);
 
     const [first, second] = [0, 1].map((index) => findItem(findValue(document.root, "looks"), index));
     const taken = addField(document, first.id, 0, "x", { kind: "number", id: buildId(), text: "1" });
@@ -415,10 +415,10 @@ function readDocument(text: string): JastriDocument {
     return buildDocument(readJson(text));
 }
 
-function findValue(group: JsonValue, key: string): JsonValue {
-    const field = group.kind === "group" ? group.fields.find((candidate) => candidate.key === key) : undefined;
+function findValue(object: JsonValue, key: string): JsonValue {
+    const field = object.kind === "object" ? object.fields.find((candidate) => candidate.key === key) : undefined;
     if (field === undefined) {
-        throw new Error(`The group must have the key ${key}.`);
+        throw new Error(`The object must have the key ${key}.`);
     }
     return field.value;
 }

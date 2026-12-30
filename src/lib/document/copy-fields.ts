@@ -10,7 +10,7 @@ import type { Template } from "./template";
 import { buildId, copyValue } from "./value";
 import type { JsonValue } from "./value";
 
-/** One field of a template, whether at its top or in a group inside it. */
+/** One field of a template, whether at its top or in an object inside it. */
 export interface TemplateField {
     readonly templateKey: string;
     /** Keys that lead from the template to the field, at least one. */
@@ -70,11 +70,11 @@ export function isFillable(value: JsonValue): boolean {
 }
 
 /**
- * Fields of a template that one box can hold, those in the groups inside it included.
+ * Fields of a template that one box can hold, those in the objects inside it included.
  *
  * @param template - Template to look at.
  * @param templates - Templates of the file.
- * @returns Fields in template order. Those of a group that follows another template are not listed.
+ * @returns Fields in template order. Those of an object that follows another template are not listed.
  */
 export function findFillableFields(template: Template, templates: readonly Template[]): TemplateField[] {
     return findFillableAt(template.value, [], template, templates);
@@ -91,7 +91,7 @@ function findFillableAt(
     }
     const isLinked =
         keys.length > 0 && findOwnTemplate(templates, findShape(template.shape, keys) ?? EMPTY_SHAPE, value);
-    if (value.kind !== "group" || isLinked) {
+    if (value.kind !== "object" || isLinked) {
         return [];
     }
     return value.fields.flatMap((field) => findFillableAt(field.value, [...keys, field.key], template, templates));
@@ -127,7 +127,7 @@ export function resolveFieldShape(templates: readonly Template[], field: Templat
  * @param content - Values and settings.
  * @param field - Field to look up.
  * @returns One entry for every copy that can have the field. A copy is left out when it holds something other than a
- * group on the way to the field.
+ * object on the way to the field.
  */
 export function findCopyFields(content: Content, field: TemplateField): CopyField[] {
     const copies = findHomeValues(content, { templateKey: field.templateKey, place: [] });
@@ -141,7 +141,7 @@ export function findCopyFields(content: Content, field: TemplateField): CopyFiel
 
 /**
  * Document with one field set in one copy of its template. A field that the copy lacks is added at its place, and so are
- * the groups around it, which then hold nothing else.
+ * the objects around it, which then hold nothing else.
  *
  * @param document - Document to edit.
  * @param copyId - Id of the copy.
@@ -155,21 +155,21 @@ export function setCopyField(
     { templateKey, keys }: TemplateField,
     value: JsonValue,
 ): JastriDocument {
-    let group = findValue(document.root, copyId);
-    let templateGroup: JsonValue | undefined = document.schema.templates.find(({ key }) => key === templateKey)?.value;
+    let object = findValue(document.root, copyId);
+    let templateObject: JsonValue | undefined = document.schema.templates.find(({ key }) => key === templateKey)?.value;
     for (const [index, key] of keys.entries()) {
-        if (group?.kind !== "group" || templateGroup?.kind !== "group") {
+        if (object?.kind !== "object" || templateObject?.kind !== "object") {
             return document;
         }
-        const next = findValueAt(group, [key]);
+        const next = findValueAt(object, [key]);
         if (next === undefined) {
             const newField = { key, value: buildAround(value, keys.slice(index + 1)) };
-            return addMissingField(document, group.id, templateGroup, newField);
+            return addMissingField(document, object.id, templateObject, newField);
         }
-        group = next;
-        templateGroup = findValueAt(templateGroup, [key]);
+        object = next;
+        templateObject = findValueAt(templateObject, [key]);
     }
-    return group === undefined ? document : replaceValue(document, group.id, value);
+    return object === undefined ? document : replaceValue(document, object.id, value);
 }
 
 /**
@@ -258,9 +258,9 @@ function canHold(copy: JsonValue, keys: readonly string[]): boolean {
     let value: JsonValue | undefined = copy;
     for (const key of keys) {
         if (value === undefined) {
-            return true; // the group is added with the field
+            return true; // the object is added with the field
         }
-        if (value.kind !== "group") {
+        if (value.kind !== "object") {
             return false;
         }
         value = findValueAt(value, [key]);
@@ -271,16 +271,16 @@ function canHold(copy: JsonValue, keys: readonly string[]): boolean {
 function findValueAt(value: JsonValue, keys: readonly string[]): JsonValue | undefined {
     let found: JsonValue | undefined = value;
     for (const key of keys) {
-        found = found?.kind === "group" ? found.fields.find((field) => field.key === key)?.value : undefined;
+        found = found?.kind === "object" ? found.fields.find((field) => field.key === key)?.value : undefined;
     }
     return found;
 }
 
-// one group for each key, the first key outermost
+// one object for each key, the first key outermost
 function buildAround(value: JsonValue, keys: readonly string[]): JsonValue {
     let outer = value;
     for (const key of keys.toReversed()) {
-        outer = { kind: "group", id: buildId(), fields: [{ key, value: outer }] };
+        outer = { kind: "object", id: buildId(), fields: [{ key, value: outer }] };
     }
     return outer;
 }

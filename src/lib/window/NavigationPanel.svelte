@@ -28,11 +28,13 @@
 
     const MIN_WIDTH_PIXELS = 160;
     const MAX_WIDTH_PIXELS = 480;
+    const MOTION = "duration-150 ease-out motion-reduce:transition-none"; // as the views of VS Code
 
     let { file, width, closedParts = [], onFindMatches, onGoTo, onResize, onChangeParts }: Props = $props();
 
     let draggedWidth = $state<number | null>(null);
     let shownWidth = $state(0); // less than asked for in a narrow window
+    let isTemplateListMoving = $state(false);
 
     const hasDraft = $derived(file.draft !== null);
     const isOutlineOpen = $derived(!closedParts.includes("outline"));
@@ -61,7 +63,7 @@
 </script>
 
 {#snippet partContent(part: NavigationPart, label: string, isOpen: boolean, content: Snippet)}
-    <h2 class="shrink-0">
+    <h2>
         <button
             type="button"
             class="text-muted-foreground hover:text-foreground focus:bg-muted flex h-8 w-full cursor-pointer items-center px-2 text-xs"
@@ -70,14 +72,27 @@
             onclick={() => togglePart(part)}
         >
             <span class="grid w-5 shrink-0 place-items-center">
-                <ChevronRightIcon class="size-4 data-[open=true]:rotate-90" data-open={isOpen} />
+                <ChevronRightIcon
+                    class={["size-4 transition-transform data-[open=true]:rotate-90", MOTION]}
+                    data-open={isOpen}
+                />
             </span>
             <span class="truncate">{label}</span>
         </button>
     </h2>
-    <!-- hidden, not removed, so that it keeps its opened lines -->
-    <div id={`navigation-${part}`} class="min-h-0 overflow-auto pb-2" hidden={!isOpen}>
-        {@render content()}
+    <!-- invisible, not removed, so that it keeps its opened lines. Turns invisible once the motion ends -->
+    <div
+        id={`navigation-${part}`}
+        class={[
+            "min-h-0 transition-[visibility]",
+            MOTION,
+            part === "templates" && isTemplateListMoving ? "overflow-hidden" : "overflow-auto",
+            !isOpen && "invisible",
+        ]}
+    >
+        <div class="pb-2">
+            {@render content()}
+        </div>
     </div>
 {/snippet}
 
@@ -99,15 +114,27 @@
     onkeydown={runKey}
 >
     <div class={["flex h-full flex-col transition-opacity", hasDraft && "opacity-50 delay-800"]} inert={hasDraft}>
-        <div class={["flex flex-col", isOutlineOpen ? "min-h-0 flex-1" : "shrink-0"]}>
-            {@render partContent("outline", "Outline", isOutlineOpen, outline)}
-        </div>
-        <!-- takes the room of a closed outline -->
         <div
             class={[
-                "border-sidebar-border flex flex-col border-t",
-                isTemplateListOpen && !isOutlineOpen ? "min-h-0 flex-1" : "max-h-2/5 shrink-0",
+                "grid min-h-8 shrink-0 basis-8 grid-rows-[auto_1fr] transition-[flex-grow]",
+                MOTION,
+                isOutlineOpen ? "grow" : "grow-0",
             ]}
+        >
+            {@render partContent("outline", "Outline", isOutlineOpen, outline)}
+        </div>
+        <!-- takes the room of a closed outline. Its scroll bar would flash while it is lower than its lines -->
+        <div
+            class={[
+                "border-sidebar-border grid min-h-0 content-start border-t transition-[flex-grow,max-height,grid-template-rows]",
+                MOTION,
+                isTemplateListOpen ? "grid-rows-[auto_1fr]" : "grid-rows-[auto_0fr]",
+                isTemplateListOpen && !isOutlineOpen ? "grow" : "grow-0",
+                isOutlineOpen ? "max-h-2/5" : "max-h-full",
+            ]}
+            ontransitionrun={() => (isTemplateListMoving = true)}
+            ontransitionend={() => (isTemplateListMoving = false)}
+            ontransitioncancel={() => (isTemplateListMoving = false)}
         >
             {@render partContent("templates", "Templates", isTemplateListOpen, templateList)}
         </div>

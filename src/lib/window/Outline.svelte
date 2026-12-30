@@ -1,6 +1,6 @@
 <script lang="ts">
     import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
-    import { tick } from "svelte";
+    import { tick, untrack } from "svelte";
     import { SvelteMap, SvelteSet } from "svelte/reactivity";
     import { buildTemplatePage } from "../document/template-page";
     import type { ValuePlace } from "../document/value-range";
@@ -46,10 +46,10 @@
         return isShown ? focusedId : (currentId ?? valueLines.at(0)?.place.valueId ?? null);
     });
 
+    // a closed outline has no height, so the line waits at its top for the next opening
     $effect(() => {
-        if (isShown) {
-            document.getElementById(`outline-${currentId}`)?.scrollIntoView({ block: "nearest" });
-        }
+        const block = untrack(() => isShown) ? "nearest" : "start";
+        document.getElementById(`outline-${currentId}`)?.scrollIntoView({ block });
     });
 
     function toggle(id: number): void {

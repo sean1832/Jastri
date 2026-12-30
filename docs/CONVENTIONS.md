@@ -12,6 +12,7 @@ src/
   lib/disk/          calls to Rust
   lib/document/      plain TypeScript
   lib/form/          Svelte components
+  lib/json-view/     Svelte components
   lib/window/        Svelte components
   lib/controls/      Svelte components
 src-tauri/src/       Rust

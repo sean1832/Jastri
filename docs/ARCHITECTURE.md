@@ -16,6 +16,7 @@ Jastri is a desktop app that edits a JSON file through a form. Terms are defined
 src/lib/disk/       calls to Rust
 src/lib/document/   data, edits, undo, templates, schema, checks
 src/lib/form/       rows, tables, boxes, add menu
+src/lib/json-view/  the file as text
 src/lib/window/     title bar, tab bar, outline, panel, search, start screen
 src/lib/controls/   button, menu, dialog, and other plain controls
 src-tauri/          files, encodings
@@ -29,6 +30,7 @@ Imports go one way:
 | `disk/` | nothing |
 | `controls/` | nothing |
 | `form/` | `document/`, `controls/` |
+| `json-view/` | `document/`, `controls/` |
 | `window/` | all of the above |
 
 - `document/` is plain TypeScript. It imports no Svelte and no Tauri, so tests need no window.
@@ -495,6 +497,66 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - Inside a list of one type, the panel and the types that change a setting say "Applies to every item". For a template the panel names it, such as "Applies to every Dish". An item of a mixed list has its own settings.
 - "Same as last" in a mixed list also copies the settings of the last item.
 
+### Search
+
+Planned, not built yet.
+
+- Ctrl+F opens a bar at the top right of the form, as in VS Code. It shows the number of results, such as "3 of 12", and has buttons for the next one, the previous one, and match case.
+- It searches the keys and the primitive values, as the file holds them. Closed groups and lists count too, and so do rows that are not drawn.
+- Enter and Shift+Enter go to the next and the previous result. The groups and lists around it open, and its row is selected. The focus stays in the bar. Escape goes to the row.
+- On the page of a template, it searches that template.
+- In the JSON view, Ctrl+F opens the find and replace of the text.
+
+## JSON view
+
+Planned, not built yet. The form and the JSON view edit the same document. Neither writes to the disk before a save.
+
+- Three buttons beside the lock pick what a tab shows: the form, both side by side, or the JSON. A file opens with the form.
+- The document stays the source of both, since it holds the ids and the settings. The text comes from `writeJson`, so it is what a save writes.
+- The JSON view always shows the data of the file, never a template or the sidecar.
+- Typing reaches the document after a pause of 120 ms. A large file waits longer, as all of its text is read again.
+- An edit in the form changes only the part of the text that differs. The cursor and the scroll position then stay.
+- The text keeps its line endings. The editor holds every line break as `\n`.
+- An edit above or below the data, such as in a comment, makes the file unsaved too.
+- Selecting a row marks its lines in the JSON. Moving the cursor selects the row of the value at the cursor. Neither takes the focus.
+- The JSON is read-only while the structure is locked, as an edit of the text can change anything.
+
+### Matching text to rows
+
+`readJson` gives every value a new id. Open rows, the selection, and the settings of items hang on ids, so the new values are matched to the old ones:
+
+1. A value that did not change is the old value itself. The form does not draw it again.
+2. Fields are matched by key. When one key of a group is gone and a new one has its position, the field was renamed, and its settings go with it.
+3. Items are matched from both ends of the list while they are equal. The rest are matched by position.
+4. A matched value of the same kind keeps its id. One of another kind is new.
+
+- The settings of a field that is gone from the text stay, so a cut and paste in the text does not lose them.
+- The matching is a plain function in `document/`.
+
+### Draft
+
+Text that is not JSON yet is a draft. `OpenFile` keeps it beside the document, so it outlasts a change of tab.
+
+- The form shows the last version that could be read, and cannot be edited. An edit there would overwrite the draft.
+- A bar names the line to fix, with a button that goes to it and one that discards the draft. The place in the text has a red underline.
+- A draft counts as unsaved. Save does not write it, but goes to the line, as Jastri could not open that file again.
+
+### Undo in the text
+
+- The form and the JSON view share the history of the document.
+- Typing without a pause is one undo step.
+- While there is a draft, undo takes back the typing of the draft first.
+
+### Text editor
+
+- CodeMirror 6 draws the text. It draws only the lines on screen, so a large file stays usable. Only `json-view/` imports it.
+- Highlighting is a small reader of our own. The JSON package of CodeMirror marks comments and trailing commas as errors, and Jastri allows both.
+- Keys, texts, numbers, `true`, `false`, `null`, and comments have a colour. Brackets, colons, and commas have the colour of plain text.
+- The colours are theme colours in `app.css`, from the VS Code default themes.
+- The bracket that belongs to the one at the cursor is marked.
+- CodeMirror adds its styles in a `<style>` element, which the content security policy may block. In a shadow root it uses style sheets made in code instead. The policy does not get looser for it.
+- There is no autocomplete and no folding in 0.1.
+
 ## Look
 
 - One tooltip serves the whole app and follows the pointer and the Tab key. In a test, a tooltip around each of 600 buttons took 90 ms to draw, a plain attribute on each took 8 ms.
@@ -528,6 +590,10 @@ Tauri draws with the browser of each system: Edge on Windows, WebKit on macOS an
 | --- | --- |
 | Folder | One shared copy of the templates of a project, a Rust command that lists a folder, a file tree, and settings in `.jastri/` |
 | Folder as a table | A folder, and a table that takes each row from a different file |
+| Preferences | `preferences.json` in the settings folder of the app, read before the window shows, and a preferences screen |
+| Own shortcuts | One list of commands with their keys. Today the keys are in `file-shortcuts.ts` and `row-shortcuts.ts`, and again as text in menus and tooltips |
+| Own theme colours | Values from `preferences.json` for the CSS variables in `app.css`, and for the window colour in `window_start.rs` |
+| Format file | A writer that lays out the whole file again and keeps comments and number text. `writeJson` keeps the spacing of the file |
 | Batch edit across files | A folder, and one undo step that covers several open files |
 | File watcher | A Rust watcher that reports a changed path. The stamp still guards each write |
 | File association | An entry in the Tauri settings, and a path taken at launch |

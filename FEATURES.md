@@ -120,11 +120,22 @@ Before `1.0.0`, a minor version may also change the format of these files.
 ### 8. Finding things
 
 - [ ] Outline of groups and lists.
-- [ ] Search by name or value.
-- [ ] JSON view beside the form, marking the selected field.
-- [ ] Replace in all search results, with a preview of each change and one undo step.
+- [ ] Search by name or value, in closed groups and lists too.
+- [ ] Replace in all search results, with a preview of each change and one undo step. Decide after the JSON view, which has its own find and replace.
 
-### 9. Platform
+### 9. JSON view
+
+- [ ] Edit the JSON as text. The form follows, and nothing is written until Save.
+- [ ] Keep open rows, the selection, and settings through an edit of the text.
+- [ ] Switch between the form, the JSON, and both side by side.
+- [ ] Mark the selected field in the JSON, and select the field at the cursor.
+- [ ] One undo history for the form and the JSON.
+- [ ] Name the line to fix while the text is not JSON.
+- [ ] Colours for keys, texts, numbers, `true`, `false`, `null`, and comments.
+- [ ] Mark matching brackets.
+- [ ] Find and replace in the text.
+
+### 10. Platform
 
 - [ ] Windows, macOS, and Linux.
 - [x] Own title bar with the window buttons. macOS keeps its system buttons.
@@ -132,7 +143,9 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [ ] Light and dark theme.
 - [ ] No web access.
 
-## 0.2: folders
+## 0.2: folders and preferences
+
+### Folders
 
 - Open a folder as a workspace, with a file tree.
 - Keep the settings of a folder in `.jastri/`, and offer to move its sidecars there.
@@ -143,13 +156,30 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - Watch open files for changes made outside the app.
 - Open with Jastri from the file manager. Jastri does not take over `.json` files.
 
+### Formatting
+
+- "Format file" lays out the whole file again, as one undo step, with a choice of indentation. Comments, numbers, and the order of keys stay.
+
+### Preferences
+
+- Preferences screen, opened from the File menu and with Ctrl+comma, as in VS Code.
+- Change the shortcut of any command. A shortcut that is already taken is pointed out.
+- Theme: as the system, light, or dark.
+- Change single colours of the theme, as in VS Code.
+- Text size.
+- Indentation and line ending of a new file: 2 spaces, 4 spaces, or tabs. An opened file keeps its own.
+- Format on save, off by default. It uses the indentation of the file.
+- View that a file opens with: the form, the JSON, or both.
+- Where field settings go: a sidecar, `.jastri/`, or not at all.
+- Reset one preference, or all of them.
+- Keep them in `preferences.json`, in the settings folder of the app.
+
 ## Backlog
 
 - Links between files. The user marks which fields are links.
 - Show what changed since the last Git commit.
 - Compare two files and list missing keys, such as two translations.
 - Custom layout, with the standard form as the default.
-- Settings screen, with a choice of where settings go: a sidecar, `.jastri/`, or not at all.
 - Image, video, and audio fields, stored as a path or link. Preview for local files.
 - Embed an image as Base64.
 - File path field, picked by dialog.
@@ -158,13 +188,13 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - Other formats for dates and times, set in the settings form.
 - Text length and pattern checks.
 - Reorder by dragging.
-- User themes.
+- User themes as files, to share with others.
 - Web previews, with web access off by default.
 - Faster "Find matches" for thousands of separate lists. 5,000 lists, each in an item of a mixed list, take about 9 s to attach. The window stays usable and shows progress. `attachMatches` in `template-search.ts` goes through the whole file once per list, and could do all lists in one pass.
 
 ## Not planned
 
-- Showing or adding comments.
+- Showing or adding comments in the form. The JSON view shows them.
 - Full JSON Schema support.
 - YAML and TOML.
 - Server sync or several users at once.
@@ -180,4 +210,4 @@ Before `1.0.0`, a minor version may also change the format of these files.
 5. Sidecar.
 6. Tabs, each with a close button.
 7. Settings form and templates.
-8. Problems, search and replace, JSON view, and lock.
+8. Problems, lock, search, JSON view, and replace.

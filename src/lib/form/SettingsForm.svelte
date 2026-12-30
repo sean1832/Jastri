@@ -37,13 +37,19 @@
     };
 
     const FORMAT_LABELS: Readonly<Record<IdentifierFormat, string>> = {
-        uuidV4: "UUID v4, random",
-        uuidV7: "UUID v7, sorts by time",
-        ulid: "ULID, sorts by time",
-        nanoId: "Nano ID, short",
+        uuidV4: "UUID v4",
+        uuidV7: "UUID v7",
+        ulid: "ULID",
+        nanoId: "Nano ID",
+    };
+    const FORMAT_DESCRIPTIONS: Readonly<Record<IdentifierFormat, string>> = {
+        uuidV4: "Random. The most common format.",
+        uuidV7: "Sorts by the time an ID was made.",
+        ulid: "Sorts by time like UUID v7, but shorter.",
+        nanoId: "Random, and the shortest with 21 characters.",
     };
     const FORMAT_ITEMS: readonly SelectItem[] = IDENTIFIER_FORMATS.map((format) => {
-        return { value: format, label: FORMAT_LABELS[format] };
+        return { value: format, label: FORMAT_LABELS[format], description: FORMAT_DESCRIPTIONS[format] };
     });
 
     let { valueId, type, shape, onEdit, onChangeIdentifierStyle }: Props = $props();

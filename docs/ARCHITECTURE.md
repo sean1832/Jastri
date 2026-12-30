@@ -577,7 +577,9 @@ Partly built: the text has no find of its own yet. The form and the JSON view ed
 ### Collapsing
 
 - A group or list on several lines collapses to one, by the arrow beside its line number. Ctrl+Shift+[ collapses the one at the cursor, and Ctrl+Shift+] opens it again.
-- Two buttons in the tab row collapse or open all of them, while the JSON is on screen. The root stays open, so its keys show.
+- Two buttons in the tab row collapse or expand everything on screen: the form, the JSON, or both. The root stays open, so its keys show.
+- The JSON draws only the lines on screen, but the form draws every open row. "Expand all" opens the form one level after the other, and stops at 2,000 rows with a message. Drawing them takes about 0.4 s, and 4,000 rows more than 1 s. Rows behind "Show more" stay closed.
+- When "Collapse all" hides the selected row, the field or item of the root around it is selected instead.
 - `json-view/folding.ts` takes the places from `findValueRanges`. They move with the text while the user types, so collapsing also works in a draft.
 - Collapsed parts are kept by the id of their value, so they outlast an edit in the form and a change of tab. They last until the file closes.
 - The form keeps its own open rows. Selecting a row in it opens the collapsed parts around its value. Scrolling opens nothing.

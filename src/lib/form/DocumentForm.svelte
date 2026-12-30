@@ -30,6 +30,7 @@
     import CopiesDialog from "./CopiesDialog.svelte";
     import { focusFirst } from "./focus";
     import Form from "./Form.svelte";
+    import { findGroupsToClose, findGroupsToOpen } from "./open-groups";
     import MatchesDialog from "./MatchesDialog.svelte";
     import ProblemsPanel from "./ProblemsPanel.svelte";
     import { buildReplaceMessage } from "./replace-message";
@@ -117,6 +118,8 @@
         readonly start: VisitStart;
         readonly edit: Edit;
     }
+
+    const EXPANDED_ROWS_MAX = 2000; // take about 0.4 s to draw, and 4000 more than 1 s
 
     // height of the search bar and the gap above it, and what each further line adds
     const SEARCH_SPACE_PIXELS = 48;
@@ -257,6 +260,44 @@
             scrollToRow(row);
         }
         return row;
+    }
+
+    /** Close every group and list on the page. A selected row that goes with them hands its selection to the one it is in. */
+    export async function collapseAll(): Promise<void> {
+        const { ids, holderId } = findGroupsToClose(content.root, selectedId);
+        const hasFocus = page?.contains(window.document.activeElement) === true;
+        toast.dismiss("expand");
+        for (const id of ids) {
+            openIds.delete(id);
+        }
+        if (holderId !== undefined) {
+            onSelect(holderId);
+        }
+        await tick();
+        const row = window.document.getElementById(`row-${holderId ?? selectedId}`);
+        if (row === null) {
+            return;
+        }
+        if (hasFocus && holderId !== undefined) {
+            row.focus({ preventScroll: true });
+        }
+        scrollToRow(row);
+    }
+
+    /** Open every group and list on the page, from the top until there are too many rows. */
+    export async function expandAll(): Promise<void> {
+        const { ids, isCutShort } = findGroupsToOpen(content.root, EXPANDED_ROWS_MAX);
+        for (const id of ids) {
+            openIds.add(id);
+        }
+        if (isCutShort) {
+            toast("The form is too large to expand completely. Some groups stay closed.", { id: "expand" });
+        }
+        await tick();
+        const row = window.document.getElementById(`row-${selectedId}`);
+        if (row !== null) {
+            scrollToRow(row);
+        }
     }
 
     // clear of the search bar, which covers the top of the page

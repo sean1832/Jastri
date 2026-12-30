@@ -143,7 +143,7 @@ The text of the file, which can be edited beside the form or in its place.
 _Avoid_: Source view, raw view, code view
 
 **Collapse**:
-To hide the lines of a **Group** or **List** in the **JSON view**, so that it takes one line. To **expand** shows them again. The code calls a collapsed part a fold.
+To close a **Group** or **List** in the form or in the **JSON view**, so that it takes one row or line. To **expand** opens it again. The code calls a collapsed part of the text a fold.
 _Reference_: https://codemirror.net/6/docs/ref/#language.codeFolding
 
 **Draft**:

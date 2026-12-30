@@ -20,9 +20,9 @@
         /** Close a tab. Not yet confirmed when the file is unsaved. */
         onClose: (file: OpenFile) => void;
         onToggleLock: (file: OpenFile) => void;
-        /** Collapse every group and list in the JSON on screen. */
+        /** Collapse every group and list on screen. */
         onCollapseAll: () => void;
-        /** Open every group and list in the JSON on screen. */
+        /** Open every group and list on screen. */
         onExpandAll: () => void;
     }
 
@@ -109,23 +109,20 @@
     <!-- buttons for the file on screen, as the editor actions of VS Code. A press leaves the focus in the form -->
     {#if shownFile !== null}
         <div class="flex shrink-0 items-center gap-2 px-1.5">
-            <!-- left of the others, which then stay in place when these come and go -->
-            {#if shownFile.view !== "form"}
-                <div class="flex gap-0.5">
-                    {@render button({
-                        label: "Collapse all",
-                        isOn: false,
-                        Icon: CollapseAllIcon,
-                        onclick: onCollapseAll,
-                    })}
-                    {@render button({
-                        label: "Expand all",
-                        isOn: false,
-                        Icon: ExpandAllIcon,
-                        onclick: onExpandAll,
-                    })}
-                </div>
-            {/if}
+            <div class="flex gap-0.5">
+                {@render button({
+                    label: "Collapse all",
+                    isOn: false,
+                    Icon: CollapseAllIcon,
+                    onclick: onCollapseAll,
+                })}
+                {@render button({
+                    label: "Expand all",
+                    isOn: false,
+                    Icon: ExpandAllIcon,
+                    onclick: onExpandAll,
+                })}
+            </div>
             <div role="group" aria-label="View" class="flex gap-0.5">
                 {#each VIEW_BUTTONS as { view, label, Icon } (view)}
                     {@render button({

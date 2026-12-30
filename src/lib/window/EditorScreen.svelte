@@ -111,13 +111,19 @@
         jsonColumn?.goToMistake();
     }
 
-    /** Collapse every group and list of the JSON, except the root. */
+    /** Collapse every group and list in the form and the JSON, whichever are on screen. The root stays open. */
     export function collapseAll(): void {
+        if (isFormShown) {
+            void form?.collapseAll();
+        }
         jsonColumn?.collapseAll();
     }
 
-    /** Open every group and list of the JSON. */
+    /** Open every group and list in the form and the JSON, whichever are on screen. */
     export function expandAll(): void {
+        if (isFormShown) {
+            void form?.expandAll();
+        }
         jsonColumn?.expandAll();
     }
 

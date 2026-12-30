@@ -198,7 +198,7 @@ Jastri draws its own title bar, as VS Code does.
 - A user makes a template from any group or list. The data does not change.
 - "Make template..." in the menu of a group or list asks for a name. The group or list then follows the template. For an item of a list of groups or of lists, the whole list does.
 - A template starts blank: texts and lists are empty, numbers are 0, and booleans are false. It remembers the item type of each list in it, unless the items it was made from differ there.
-- Every menu of item types offers the templates, and every Add menu does too.
+- Every menu of item types offers the templates, and every Add menu does too. They are under one entry, "Templates", so the menu stays short with many of them.
 - A list that takes a template as its item type keeps its data. An item of another kind that cannot be converted starts as a copy of the template, after a question.
 - A list whose item type is a template follows it, with all its items. A field and an item of a mixed list follow a template on their own. Settings and checks come from the template and reach everything that follows it.
 - A new item is a copy of the template, with its default values. A field with no default starts blank.

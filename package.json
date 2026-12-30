@@ -8,8 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "profile": "tauri build --no-bundle --config src-tauri/tauri.profile.conf.json --features tauri/devtools",
-    "check": "svelte-check --tsconfig ./tsconfig.json",
-    "check:watch": "svelte-check --tsconfig ./tsconfig.json --watch",
+    "check": "svelte-check --tsconfig ./tsconfig.json --config ./vite.config.js",
+"check:watch": "svelte-check --tsconfig ./tsconfig.json --config ./vite.config.js --watch",
     "test": "vitest run",
     "test:watch": "vitest",
     "tauri": "tauri"

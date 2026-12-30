@@ -1,6 +1,8 @@
 <script lang="ts">
     import ArrowDownIcon from "@lucide/svelte/icons/arrow-down";
     import ArrowUpIcon from "@lucide/svelte/icons/arrow-up";
+    import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
+    import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
     import CaseSensitiveIcon from "@lucide/svelte/icons/case-sensitive";
     import WholeWordIcon from "@lucide/svelte/icons/whole-word";
     import XIcon from "@lucide/svelte/icons/x";
@@ -9,8 +11,11 @@
     import Select from "../controls/Select.svelte";
     import { IS_MAC } from "../controls/shortcut-key";
     import type { SearchDirection, SearchQuery, SearchScope } from "../document/search";
+    import ReplaceRow from "./ReplaceRow.svelte";
 
-    const TOGGLE_KEYS = IS_MAC ? "Cmd+Alt" : "Alt"; // held for the letters of the toggles, as in VS Code
+    // as in VS Code
+    const TOGGLE_KEYS = IS_MAC ? "Cmd+Alt" : "Alt"; // held for the letters of the toggles
+    const REPLACE_ALL_KEYS = IS_MAC ? "Cmd+Enter" : "Ctrl+Alt+Enter";
 
     // `text` is the short form on the button
     const SCOPES: readonly { value: SearchScope; label: string; text: string }[] = [
@@ -28,9 +33,33 @@
         /** Go to another result. */
         onMove: (direction: SearchDirection) => void;
         onClose: () => void;
+        /** Text to put in. Null while the row to replace is closed. */
+        replaceText: string | null;
+        /** Why nothing may be replaced. Null when it may. */
+        replaceProblem: string | null;
+        onToggleReplace: () => void;
+        onReplaceTextChange: (text: string) => void;
+        /** Replace in the selected result. */
+        onReplace: () => void;
+        onReplaceAll: () => void;
     }
 
-    let { query, resultCount, resultNumber, onSearch, onMove, onClose }: Props = $props();
+    let {
+        query,
+        resultCount,
+        resultNumber,
+        onSearch,
+        onMove,
+        onClose,
+        replaceText,
+        replaceProblem,
+        onToggleReplace,
+        onReplaceTextChange,
+        onReplace,
+        onReplaceAll,
+    }: Props = $props();
+
+    let replaceRow = $state<ReplaceRow>();
 
     const scopeText = $derived(SCOPES.find(({ value }) => value === query.scope)?.text ?? "");
 
@@ -71,13 +100,20 @@
     function runKey(event: KeyboardEvent): void {
         // Escape in the open drop-down list closes that list only
         const isInList =
-            event.target instanceof Element && event.target.closest("[aria-expanded=true], [role=listbox]");
+            event.target instanceof Element &&
+            event.target.closest("[aria-haspopup=listbox][aria-expanded=true], [role=listbox]");
         if (event.isComposing || isInList) {
             return;
         }
         if (event.key === "Escape") {
             event.preventDefault();
             onClose();
+            return;
+        }
+        const isAllHeld = IS_MAC ? event.metaKey : event.ctrlKey && event.altKey;
+        if (event.key === "Enter" && isAllHeld) {
+            event.preventDefault();
+            replaceRow?.replaceAll();
             return;
         }
         const isHeld = event.altKey && !event.ctrlKey && !event.shiftKey && event.metaKey === IS_MAC;
@@ -98,12 +134,13 @@
     }
 
     function runTextKey(event: KeyboardEvent): void {
+        const isHeld = event.ctrlKey || event.metaKey || event.altKey;
         const isUndoKey = ["z", "y"].includes(event.key.toLowerCase());
-        if ((event.ctrlKey || event.metaKey) && isUndoKey) {
+        if (isHeld && isUndoKey) {
             event.stopPropagation(); // undo of the box, not of the file
             return;
         }
-        if (event.key === "Enter" && !event.isComposing) {
+        if (event.key === "Enter" && !isHeld && !event.isComposing) {
             event.preventDefault();
             onMove(event.shiftKey ? "previous" : "next");
         }
@@ -113,12 +150,25 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
     role="search"
-    class="bg-popover text-popover-foreground flex w-112 max-w-full items-center gap-0.5 rounded-lg border p-1 shadow-lg"
+    class="bg-popover text-popover-foreground grid w-116 max-w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-0.5 rounded-lg border p-1 shadow-lg"
     onkeydown={runKey}
 >
+    <Button
+        variant="ghost"
+        class="h-full px-0.5"
+        aria-label="Toggle replace"
+        aria-expanded={replaceText !== null}
+        data-tooltip="Toggle replace"
+        onclick={onToggleReplace}
+    >
+        {#if replaceText === null}
+            <ChevronRightIcon />
+        {:else}
+            <ChevronDownIcon />
+        {/if}
+    </Button>
     <Input
         id="search-text"
-        class="min-w-0 flex-1"
         aria-label="Search"
         placeholder="Search"
         autocomplete="off"
@@ -161,45 +211,69 @@
             </Button>
         {/snippet}
     </Input>
-    <p
-        role="status"
-        class={[
-            "min-w-20 px-1.5 text-xs whitespace-nowrap tabular-nums",
-            summary === "No results" ? "text-destructive" : "text-muted-foreground",
-        ]}
-    >
-        {summary}
-    </p>
-    <Button
-        variant="ghost"
-        class="px-1"
-        aria-label="Previous result"
-        data-tooltip="Previous result"
-        data-tooltip-keys="Shift+Enter"
-        disabled={resultCount === 0}
-        onclick={() => onMove("previous")}
-    >
-        <ArrowUpIcon />
-    </Button>
-    <Button
-        variant="ghost"
-        class="px-1"
-        aria-label="Next result"
-        data-tooltip="Next result"
-        data-tooltip-keys="Enter"
-        disabled={resultCount === 0}
-        onclick={() => onMove("next")}
-    >
-        <ArrowDownIcon />
-    </Button>
-    <Button
-        variant="ghost"
-        class="px-1"
-        aria-label="Close search"
-        data-tooltip="Close"
-        data-tooltip-keys="Escape"
-        onclick={onClose}
-    >
-        <XIcon />
-    </Button>
+    <div class="flex items-center gap-0.5">
+        <p
+            role="status"
+            class={[
+                "min-w-20 flex-1 px-1.5 text-xs whitespace-nowrap tabular-nums",
+                summary === "No results" ? "text-destructive" : "text-muted-foreground",
+            ]}
+        >
+            {summary}
+        </p>
+        <Button
+            variant="ghost"
+            class="px-1"
+            aria-label="Previous result"
+            data-tooltip="Previous result"
+            data-tooltip-keys="Shift+Enter"
+            disabled={resultCount === 0}
+            onclick={() => onMove("previous")}
+        >
+            <ArrowUpIcon />
+        </Button>
+        <Button
+            variant="ghost"
+            class="px-1"
+            aria-label="Next result"
+            data-tooltip="Next result"
+            data-tooltip-keys="Enter"
+            disabled={resultCount === 0}
+            onclick={() => onMove("next")}
+        >
+            <ArrowDownIcon />
+        </Button>
+        <Button
+            variant="ghost"
+            class="px-1"
+            aria-label="Close search"
+            data-tooltip="Close"
+            data-tooltip-keys="Escape"
+            onclick={onClose}
+        >
+            <XIcon />
+        </Button>
+    </div>
+    {#if replaceText !== null}
+        <!-- under the search box and its buttons, the first column holds the arrow -->
+        <span></span>
+        <ReplaceRow
+            bind:this={replaceRow}
+            text={replaceText}
+            isDisabled={resultCount === 0 || replaceProblem !== null}
+            allKeys={REPLACE_ALL_KEYS}
+            reasonId={replaceProblem === null ? undefined : "replace-problem"}
+            onType={onReplaceTextChange}
+            {onReplace}
+            {onReplaceAll}
+        />
+        {#if replaceProblem !== null}
+            <p
+                id="replace-problem"
+                class="text-destructive col-span-2 col-start-2 h-5 truncate px-1.75 text-xs leading-5"
+            >
+                {replaceProblem}
+            </p>
+        {/if}
+    {/if}
 </div>

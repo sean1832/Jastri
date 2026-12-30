@@ -50,6 +50,8 @@
     let isSearchOpen = $state(false);
     // stays for the next search
     let searchQuery = $state.raw<SearchQuery>({ text: "", isCaseSensitive: false, isWholeWord: false, scope: "all" });
+    let isReplaceOpen = $state(false);
+    let replaceText = $state(""); // stays too
     let editor = $state<EditorScreen>();
 
     onMount(() => {
@@ -475,6 +477,27 @@
         await focusFirst("search-text");
     }
 
+    async function openReplace(): Promise<void> {
+        isReplaceOpen = true;
+        await openSearch();
+        if (searchQuery.text !== "") {
+            await focusFirst("replace-text");
+        }
+    }
+
+    function closeSearch(): void {
+        isSearchOpen = false;
+        isReplaceOpen = false;
+    }
+
+    async function toggleReplace(): Promise<void> {
+        if (isReplaceOpen) {
+            isReplaceOpen = false;
+            return;
+        }
+        await openReplace();
+    }
+
     async function runSearchCommand(command: "find" | "findNext" | "findPrevious"): Promise<void> {
         if (document.querySelector("[aria-modal=true]") !== null) {
             return; // a dialog keeps the focus
@@ -551,7 +574,10 @@
                     {isProblemsPanelOpen}
                     searchQuery={isSearchOpen ? searchQuery : null}
                     onSearch={(query) => (searchQuery = query)}
-                    onCloseSearch={() => (isSearchOpen = false)}
+                    onCloseSearch={closeSearch}
+                    replaceText={isReplaceOpen ? replaceText : null}
+                    onToggleReplace={() => void toggleReplace()}
+                    onReplaceTextChange={(text) => (replaceText = text)}
                     panelWidth={sidePanel.isOpen ? sidePanel.width : null}
                     onOpenPanel={() => void changeSidePanel({ ...sidePanel, isOpen: true })}
                     onResizePanel={(width) => void changeSidePanel({ ...sidePanel, width })}

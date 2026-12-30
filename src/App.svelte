@@ -5,6 +5,7 @@
     import QuestionDialog from "./lib/controls/QuestionDialog.svelte";
     import type { Choice, Question } from "./lib/controls/QuestionDialog.svelte";
     import Toaster from "./lib/controls/Toaster.svelte";
+    import { findTextBox } from "./lib/controls/text-box";
     import { chooseOpenPaths, chooseSavePath } from "./lib/disk/file-dialog";
     import { followFileDrop } from "./lib/disk/file-drop";
     import { addRecentFile, readRecentFiles, writeRecentFiles } from "./lib/disk/recent-files";
@@ -486,6 +487,13 @@
         }
     }
 
+    // the web view offers Back and Reload. Boxes for text keep its menu for Cut, Copy, and Paste
+    function hideWebMenu(event: MouseEvent): void {
+        if (findTextBox(event) === null) {
+            event.preventDefault();
+        }
+    }
+
     // ============ side panel and template panel ============
 
     async function loadPanels(): Promise<void> {
@@ -626,6 +634,7 @@
     onkeydown={runShortcut}
     onkeyup={endTabMoves}
     onblur={() => tabs.show(tabs.shownFile)}
+    oncontextmenu={hideWebMenu}
 />
 
 <div class="flex h-screen flex-col">

@@ -39,7 +39,7 @@
 
     /** Look of the list that holds the entries. */
     export const MENU_LIST_CLASS =
-        "bg-popover text-popover-foreground z-30 max-h-[min(480px,var(--bits-floating-available-height))] overflow-auto rounded-lg border p-1 shadow-menu";
+        "bg-popover text-popover-foreground z-30 max-h-[min(480px,var(--bits-floating-available-height))] overflow-auto rounded-lg border p-1 shadow-menu outline-none";
 </script>
 
 <script lang="ts">
@@ -70,6 +70,14 @@
         return "right";
     }
 
+    // Bits UI only closes a menu for the left button, so two would be open after a right-click elsewhere
+    function closeOnRightPress(event: PointerEvent): void {
+        const isInMenu = event.target instanceof Element && event.target.closest("[role=menu]") !== null;
+        if (event.button === 2 && !isInMenu) {
+            onClose();
+        }
+    }
+
     // the menu turns the right arrow into a click without detail, which opens the items
     function clickSubmenu(event: MouseEvent, { onSelect }: Submenu): void {
         const isOnArrow = event.target instanceof Element && event.target.closest("[data-arrow]") !== null;
@@ -90,6 +98,8 @@
         onClose();
     }
 </script>
+
+<svelte:window onpointerdowncapture={closeOnRightPress} />
 
 {#snippet labelAndNotes(entry: MenuItem | Submenu)}
     <!-- a long note is cut before the label -->

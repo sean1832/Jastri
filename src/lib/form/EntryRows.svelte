@@ -195,6 +195,7 @@
             move: (valueId, index) => void move(findIndex(valueId), index),
             takesDrop: (value) => !isLocked || takesPasted(value) || (isList && findIndex(value.id) !== -1),
             receive: (valueId, index) => void receive(valueId, index),
+            openMenu: (valueId, point) => popups.menu.open(valueId, point),
             reveal: (valueId) => shownRows.reveal(findIndex(valueId)),
             findMissingId: (key) => {
                 const row = objectRows?.entries.find(

@@ -176,6 +176,7 @@ Jastri draws its own title bar, as VS Code does.
 - Closing a menu puts the focus back where it was, then runs the picked item.
 - `MenuBar` and `Menu` draw their entries with `MenuEntries`.
 - A submenu opens on the right, or on the left when the right has no room. Its own submenus open on the side it ended on, away from the menu.
+- The menu of the web view, with Back and Reload, is off outside boxes for text.
 - The GitHub page opens in the browser. It is the only address that `capabilities/default.json` allows.
 
 ### Tabs
@@ -521,6 +522,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - Every field and item shows the icon of its type. A click on it opens the list of types.
 - A null shows as plain text. Enter or the right arrow on its row opens the same list.
 - The rows of an object or list share one row menu and one menu of types, so a long list stays quick to draw.
+- A right-click on a row, or on its drag handle, selects the row and opens the row menu at the pointer. A box the user is typing in keeps the menu for its text. A box without the focus gives the row menu, as the name and value boxes fill most of a row.
 - A list puts its template or item type first in its Add menu, and the other types and templates under "Other type". A mixed list puts the type of its last item first.
 - The heading of a list names its template. Every object or list that follows one shows its name in a tag. The tooltip of its type icon names its item type.
 - A list whose template holds only primitive values shows as a table.

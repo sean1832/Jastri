@@ -84,6 +84,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 ### 4. Form
 
 - [x] Whole file on one page, with objects and lists that open in place.
+- [x] Right-click a field or item for its menu.
 - [ ] Pinned headings that show where the user is.
 - [ ] Table for a list whose items hold primitive values.
 - [ ] Own scroll area for a long list.
@@ -156,8 +157,10 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [ ] macOS: Cmd+Z undoes the last edit in Jastri, and the system Edit menu does not take it.
 - [x] Own title bar with the window buttons. macOS keeps its system buttons.
 - [x] File, Edit, and Help menus in the title bar.
-- [ ] Light and dark theme.
-- [ ] No web access.
+- [ ] Own menu for a right-click in a box for text. The one of the web view never shows.
+- [x] Light and dark theme, as the system.
+- [ ] Choose the theme: as the system, light, or dark.
+- [x] No web access.
 
 ## 0.2: folders and preferences
 
@@ -180,7 +183,6 @@ Before `1.0.0`, a minor version may also change the format of these files.
 
 - Preferences screen, opened from the File menu and with Ctrl+comma, as in VS Code.
 - Change the shortcut of any command. A shortcut that is already taken is pointed out.
-- Theme: as the system, light, or dark.
 - Change single colours of the theme, as in VS Code.
 - Text size.
 - Indentation and line ending of a new file: 2 or 4 spaces. An opened file keeps its own.

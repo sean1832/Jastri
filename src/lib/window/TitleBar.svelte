@@ -134,7 +134,7 @@
                 onmousedown={keepFocus}
                 onclick={() => onRun("toggleProblemsPanel")}
             >
-                <TriangleAlertIcon />
+                <TriangleAlertIcon class={problemCount > 0 ? "text-warning" : ""} />
                 {problemCount}
             </button>
         {/if}

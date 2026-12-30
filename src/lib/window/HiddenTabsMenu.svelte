@@ -1,5 +1,6 @@
 <script lang="ts">
     import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
+    import FileIcon from "@lucide/svelte/icons/file-braces";
     import Menu from "../controls/Menu.svelte";
     import type { MenuItem } from "../controls/MenuEntries.svelte";
     import type { OpenFile } from "./open-file.svelte";
@@ -24,6 +25,7 @@
     function buildItems(files: readonly OpenFile[]): readonly MenuItem[] {
         return files.map((file) => ({
             label: file.name,
+            icon: FileIcon,
             hint: findHint(file),
             tooltip: file.place?.path,
             isUnsaved: file.isUnsaved,

@@ -3,28 +3,48 @@ import type { BarMenu } from "../controls/MenuBar.svelte";
 import type { MenuGroups, MenuItem } from "../controls/MenuEntries.svelte";
 import { IS_MAC, SHORTCUT_KEY } from "../controls/shortcut-key";
 import type { RecentFile } from "../disk/recent-files";
+import type { ThemeChoice } from "../disk/window-theme";
 import type { FileCommand } from "./file-shortcuts";
-import type { OpenFile } from "./open-file.svelte";
+import type { FileView, OpenFile } from "./open-file.svelte";
 import { splitPath } from "./path-parts";
 
 /** What the menus show and do. */
 export interface TitleBarMenuOptions {
     /** File on screen. Null while the start screen shows. */
-    readonly file: Pick<OpenFile, "canUndo" | "canRedo" | "canSave"> | null;
+    readonly file: Pick<OpenFile, "canUndo" | "canRedo" | "canSave" | "view"> | null;
     /** Newest first. */
     readonly recentFiles: readonly RecentFile[];
+    readonly theme: ThemeChoice;
+    readonly isTemplatePanelOpen: boolean;
+    readonly isSidePanelOpen: boolean;
+    readonly isProblemsPanelOpen: boolean;
     readonly onRun: (command: FileCommand) => void;
     /** Receives the path of a recent file. */
     readonly onOpen: (path: string) => void;
+    /** Receives how to show the file on screen. */
+    readonly onChangeView: (view: FileView) => void;
+    readonly onChangeTheme: (theme: ThemeChoice) => void;
     readonly onExit: () => void;
     readonly onShowProjectPage: () => void;
 }
+
+const VIEWS: readonly { readonly label: string; readonly view: FileView }[] = [
+    { label: "Form", view: "form" },
+    { label: "Form and JSON", view: "both" },
+    { label: "JSON", view: "json" },
+];
+
+const THEMES: readonly { readonly label: string; readonly choice: ThemeChoice }[] = [
+    { label: "System", choice: "system" },
+    { label: "Light", choice: "light" },
+    { label: "Dark", choice: "dark" },
+];
 
 /**
  * Menus of the title bar.
  *
  * @param options - What the menus show and do.
- * @returns File, Edit, and Help.
+ * @returns File, Edit, View, and Help.
  */
 export function buildTitleBarMenus(options: TitleBarMenuOptions): BarMenu[] {
     const { file, onRun } = options;
@@ -97,6 +117,14 @@ export function buildTitleBarMenus(options: TitleBarMenuOptions): BarMenu[] {
             ],
         },
         {
+            label: "View",
+            groups: [
+                buildViewItems(options),
+                buildPanelItems(options),
+                [{ label: "Theme", groups: buildThemeGroups(options) }],
+            ],
+        },
+        {
             label: "Help",
             groups: [
                 [{ label: "GitHub page", onSelect: options.onShowProjectPage }],
@@ -104,6 +132,51 @@ export function buildTitleBarMenus(options: TitleBarMenuOptions): BarMenu[] {
             ],
         },
     ];
+}
+
+function buildViewItems({ file, onChangeView }: TitleBarMenuOptions): MenuItem[] {
+    return VIEWS.map(({ label, view }) => ({
+        label,
+        isChecked: file?.view === view,
+        isDisabled: file === null,
+        onSelect: () => onChangeView(view),
+    }));
+}
+
+// the start screen shows no panels, open or not
+function buildPanelItems(options: TitleBarMenuOptions): MenuItem[] {
+    const { file, isTemplatePanelOpen, isSidePanelOpen, isProblemsPanelOpen, onRun } = options;
+    const hasNoFile = file === null;
+    return [
+        {
+            label: "Templates",
+            hint: `${SHORTCUT_KEY}+B`,
+            isChecked: !hasNoFile && isTemplatePanelOpen,
+            isDisabled: hasNoFile,
+            onSelect: () => onRun("toggleTemplatePanel"),
+        },
+        {
+            label: "Side panel",
+            hint: `${SHORTCUT_KEY}+Alt+B`,
+            isChecked: !hasNoFile && isSidePanelOpen,
+            isDisabled: hasNoFile,
+            onSelect: () => onRun("toggleSidePanel"),
+        },
+        {
+            label: "Problems",
+            hint: `${SHORTCUT_KEY}+Shift+M`,
+            isChecked: !hasNoFile && isProblemsPanelOpen,
+            isDisabled: hasNoFile,
+            onSelect: () => onRun("toggleProblemsPanel"),
+        },
+    ];
+}
+
+function buildThemeGroups({ theme, onChangeTheme }: TitleBarMenuOptions): MenuGroups {
+    const items = THEMES.map(({ label, choice }): MenuItem => {
+        return { label, isChecked: choice === theme, onSelect: () => onChangeTheme(choice) };
+    });
+    return [items];
 }
 
 function buildRecentGroups({ recentFiles, onOpen }: TitleBarMenuOptions): MenuGroups {

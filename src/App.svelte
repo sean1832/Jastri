@@ -13,8 +13,12 @@
     import type { RecentFile } from "./lib/disk/recent-files";
     import { FIRST_PANEL_VIEWS, readPanelView, writePanelView } from "./lib/disk/panel-view";
     import type { PanelName, PanelView } from "./lib/disk/panel-view";
+    import { FIRST_PREFERENCES, readPreferences, writePreferences } from "./lib/disk/preferences";
+    import type { Preferences } from "./lib/disk/preferences";
     import { FileError } from "./lib/disk/text-file";
     import { guardWindowClose } from "./lib/disk/window-close";
+    import { setWindowTheme } from "./lib/disk/window-theme";
+    import type { ThemeChoice } from "./lib/disk/window-theme";
     import type { Draft } from "./lib/document/draft";
     import { toggleLock } from "./lib/document/lock";
     import type { SearchQuery } from "./lib/document/search";
@@ -53,6 +57,7 @@
     let isFileOver = $state(false);
     let openErrorMessage = $state(""); // of the last file that was not opened
     let question = $state.raw<Question | null>(null);
+    let preferences = $state.raw<Preferences>(FIRST_PREFERENCES);
     let sidePanel = $state.raw<PanelView>(FIRST_PANEL_VIEWS["side-panel"]);
     let templatePanel = $state.raw<PanelView>(FIRST_PANEL_VIEWS["template-panel"]);
     let isProblemsPanelOpen = $state(false);
@@ -71,6 +76,7 @@
     onMount(() => {
         void loadRecentFiles();
         void loadPanels();
+        void loadPreferences();
         const stopFileDrop = followFileDrop({
             onHover: (isOver) => {
                 isFileOver = isOver;
@@ -488,6 +494,23 @@
         }
     }
 
+    // ============ preferences ============
+
+    // the window has its theme already, the menu marks it
+    async function loadPreferences(): Promise<void> {
+        preferences = await readPreferences();
+    }
+
+    async function changeTheme(theme: ThemeChoice): Promise<void> {
+        preferences = { ...preferences, theme };
+        await setWindowTheme(theme);
+        try {
+            await writePreferences(preferences);
+        } catch {
+            toast("Could not save the theme for the next start.");
+        }
+    }
+
     // ============ side panel and template panel ============
 
     async function loadPanels(): Promise<void> {
@@ -634,12 +657,14 @@
     <TitleBar
         shownFile={tabs.shownFile}
         {recentFiles}
+        theme={preferences.theme}
         isSidePanelOpen={sidePanel.isOpen}
         isTemplatePanelOpen={templatePanel.isOpen}
         {isProblemsPanelOpen}
         onShowStart={() => showTab(null)}
         onRun={runCommand}
         onOpen={(path) => openPaths([path])}
+        onChangeTheme={(theme) => void changeTheme(theme)}
     />
     {#if tabs.files.length > 0}
         <TabBar

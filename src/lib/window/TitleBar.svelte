@@ -11,9 +11,10 @@
     import type { RecentFile } from "../disk/recent-files";
     import { openProjectPage } from "../disk/web-page";
     import { closeWindow, followMaximized, minimizeWindow, toggleMaximizedWindow } from "../disk/window-buttons";
+    import type { ThemeChoice } from "../disk/window-theme";
     import { IS_MAC, SHORTCUT_KEY } from "../controls/shortcut-key";
     import type { FileCommand } from "./file-shortcuts";
-    import type { OpenFile } from "./open-file.svelte";
+    import type { FileView, OpenFile } from "./open-file.svelte";
     import { buildTitleBarMenus } from "./title-bar-menus";
 
     interface Props {
@@ -21,6 +22,8 @@
         shownFile: OpenFile | null;
         /** Newest first. */
         recentFiles: readonly RecentFile[];
+        /** Theme that the user picked. */
+        theme: ThemeChoice;
         isSidePanelOpen: boolean;
         isTemplatePanelOpen: boolean;
         isProblemsPanelOpen: boolean;
@@ -30,6 +33,7 @@
         onRun: (command: FileCommand) => void;
         /** Receives the path of a recent file. */
         onOpen: (path: string) => void;
+        onChangeTheme: (theme: ThemeChoice) => void;
     }
 
     const WINDOW_BUTTON_LOOK = "grid w-11.5 place-items-center hover:bg-accent [&_svg]:size-3.5 [&_svg]:stroke-[1.5]";
@@ -40,12 +44,14 @@
     let {
         shownFile,
         recentFiles,
+        theme,
         isSidePanelOpen,
         isTemplatePanelOpen,
         isProblemsPanelOpen,
         onShowStart,
         onRun,
         onOpen,
+        onChangeTheme,
     }: Props = $props();
 
     let isMaximized = $state(false);
@@ -57,8 +63,14 @@
         buildTitleBarMenus({
             file: shownFile,
             recentFiles,
+            theme,
+            isTemplatePanelOpen,
+            isSidePanelOpen,
+            isProblemsPanelOpen,
             onRun,
             onOpen,
+            onChangeView: changeView,
+            onChangeTheme,
             onExit: closeWindow,
             onShowProjectPage: openProjectPage,
         }),
@@ -72,6 +84,12 @@
             void stopFollowing();
         };
     });
+
+    function changeView(view: FileView): void {
+        if (shownFile !== null) {
+            shownFile.view = view;
+        }
+    }
 
     function keepFocus(event: MouseEvent): void {
         event.preventDefault(); // system buttons leave the focus in the box too

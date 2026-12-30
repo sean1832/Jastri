@@ -41,7 +41,7 @@ Imports go one way:
 
 ## Rust backend
 
-Rust reads and writes text. It never parses the JSON.
+Rust reads and writes text. It never parses the JSON of the user.
 
 | Command | Job |
 | --- | --- |
@@ -168,11 +168,12 @@ Jastri draws its own title bar, as VS Code does.
 
 - Windows and Linux: `decorations` is off in `tauri.conf.json`, and `TitleBar` draws the window buttons.
 - macOS: `tauri.macos.conf.json` keeps the system buttons and lays them over the bar. Tauri replaces the whole `windows` list with the one in that file, so a change to the window size goes in both files.
-- The window is created hidden. `window_start.rs` gives it the page colour of the theme, then shows it, as an empty web view is white. The two colours there match `background` in `app.css`.
+- The window is created hidden. `window_start.rs` gives it the theme the user picked and the page colour of that theme, then shows it, as an empty web view is white. The two colours in `window_theme.rs` match `background` in `app.css`.
 - `data-tauri-drag-region` marks what moves the window. It does not reach child elements.
 - The close button takes the same way as Alt+F4, so unsaved files are asked about.
 - A dialog overlay starts below the bar. The window can be moved, minimised, and closed while a question is open.
 - `title-bar-menus.ts` lists what the menus hold. Their items run the same commands as the shortcuts.
+- The View menu holds the form, the JSON, or both, then the three panels, then the theme. A check mark shows what is on. The start screen shows no file and no panels, so only the theme works there.
 - Closing a menu puts the focus back where it was, then runs the picked item.
 - `MenuBar` and `Menu` draw their entries with `MenuEntries`.
 - A submenu opens on the right, or on the left when the right has no room. Its own submenus open on the side it ended on, away from the menu.
@@ -742,6 +743,8 @@ Text that is not JSON yet is a draft. `document/draft.ts` keeps it as the last d
 - Theme colours are CSS variables. A theme or one area can set them again.
 - The full Tailwind palette stays available, such as `bg-blue-500`.
 - A control has a default look and takes a `class` that overrides it.
+- The View menu offers the theme of the system, light, or dark. The choice is in `preferences.json`, in the settings folder of the app. Rust reads it before the window shows, so the window never starts in the other theme.
+- The theme is set on the window, and the web view passes it on to the page. `app.css` only knows light and dark, in `light-dark()`.
 - Colours start from the VS Code default themes, light and dark. `app.css` names the source and licence.
 
 ## Security
@@ -765,9 +768,9 @@ Tauri draws with the browser of each system: Edge on Windows, WebKit on macOS an
 | --- | --- |
 | Folder | One shared copy of the templates of a project, a Rust command that lists a folder, a file tree, and settings in `.jastri/` |
 | Folder as a table | A folder, and a table that takes each row from a different file |
-| Preferences | `preferences.json` in the settings folder of the app, read before the window shows, and a preferences screen |
+| Preferences | More values in `preferences.json`, which holds only the theme today, and a preferences screen |
 | Own shortcuts | One list of commands with their keys. Today the keys are in `file-shortcuts.ts` and `row-shortcuts.ts`, and again as text in menus and tooltips |
-| Own theme colours | Values from `preferences.json` for the CSS variables in `app.css`, and for the window colour in `window_start.rs` |
+| Own theme colours | Values from `preferences.json` for the CSS variables in `app.css`, and for the window colour in `window_theme.rs` |
 | Format file | A rule for which short lists stay on one line. `applyIndentation` already gives every entry of a file on one line its own |
 | Movable panels | The places of all panels at the level of `App.svelte`. The side panel and the problems panel are placed in `DocumentForm.svelte` today. They get their content as props, so only their places change |
 | Batch edit across files | A folder, and one undo step that covers several open files |

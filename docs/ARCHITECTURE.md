@@ -514,6 +514,19 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - While the bar is open, there is space above the first row, so that row can scroll clear of the bar. The rows on screen stay where they are when the bar opens.
 - The bar and its text stay when the user goes to another tab. On the page of a template, it searches that template.
 - `document/search.ts` finds the results. A search of 6 MB takes 10 to 18 ms, so it runs on every key and every edit.
+- Ignoring case keeps the length of a text, so that places in it fit. A capital I with a dot counts as an i.
+
+### Replace
+
+The functions are built, the search bar does not offer them yet.
+
+- `document/replace.ts` changes the matching part of the keys and values of some search results, one or all of them. The scope of the search tells which of the two.
+- A key stays when the new one is blank, or when another field of the group has it. Of two fields that would get the same key, the first one gets it.
+- A number or a boolean changes only when the new text is one too. A `null` never changes. A replace never changes the type of a value.
+- The result counts what changed and what stayed, for a message.
+- `document/renamed-shapes.ts` moves the settings of all renamed fields in one pass. Renaming the fields of a list one by one with `renameField` would lose the settings that they share, and gets slow in a large file.
+- When only some of the fields that share settings are renamed, both keys have the settings. Fields that had the new key before keep theirs.
+- Replacing 30,000 keys in a file of 5 MB takes about 40 ms.
 
 ## JSON view
 

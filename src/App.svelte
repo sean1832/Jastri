@@ -1,5 +1,6 @@
 <script lang="ts">
-    import { onMount } from "svelte";
+    import { onMount, tick } from "svelte";
+    import { toast } from "svelte-sonner";
     import HoverTooltip from "./lib/controls/HoverTooltip.svelte";
     import QuestionDialog from "./lib/controls/QuestionDialog.svelte";
     import type { Choice, Question } from "./lib/controls/QuestionDialog.svelte";
@@ -12,10 +13,14 @@
     import type { SidePanelView } from "./lib/disk/side-panel";
     import { FileError } from "./lib/disk/text-file";
     import { guardWindowClose } from "./lib/disk/window-close";
+    import type { Draft } from "./lib/document/draft";
     import { toggleLock } from "./lib/document/lock";
     import type { SearchQuery } from "./lib/document/search";
+    import { applyIndentation, hasComments, minify } from "./lib/document/spacing";
     import { focusFirst } from "./lib/form/focus";
     import EditorScreen from "./lib/window/EditorScreen.svelte";
+    import { findSearchSide } from "./lib/window/search-side";
+    import type { SearchSide } from "./lib/window/search-side";
     import { buildOpenErrorMessage, buildSaveErrorMessage, buildSidecarErrorMessage } from "./lib/window/file-errors";
     import { findFileCommand } from "./lib/window/file-shortcuts";
     import type { FileCommand } from "./lib/window/file-shortcuts";
@@ -48,11 +53,16 @@
     let sidePanel = $state.raw<SidePanelView>(FIRST_SIDE_PANEL_VIEW);
     let isProblemsPanelOpen = $state(false);
     let isSearchOpen = $state(false);
+    let openedSide = $state<SearchSide>("form"); // side that the user was in when the search opened
+    let focusedSide: SearchSide = "form"; // last one
     // stays for the next search
     let searchQuery = $state.raw<SearchQuery>({ text: "", isCaseSensitive: false, isWholeWord: false, scope: "all" });
     let isReplaceOpen = $state(false);
     let replaceText = $state(""); // stays too
+    let jsonWidthFraction = $state(0.5); // beside the form
     let editor = $state<EditorScreen>();
+
+    const searchSide = $derived(findSearchSide(tabs.shownFile?.view ?? "form", openedSide));
 
     onMount(() => {
         void loadRecentFiles();
@@ -197,7 +207,8 @@
     /** Whether every file is saved. Stops at the first one that is not, with its tab on screen. */
     async function saveAll(files: readonly OpenFile[]): Promise<boolean> {
         for (const file of files) {
-            showTab(file); // a save may ask questions
+            showTab(file); // a save may ask questions, or go to a line to fix
+            await tick();
             await saveFile(file);
             if (file.isUnsaved) {
                 return false; // failed or canceled
@@ -218,10 +229,29 @@
         });
     }
 
+    async function minifyFile(file: OpenFile): Promise<void> {
+        if (hasComments(file.document)) {
+            const answer = await ask({
+                title: `Minify ${file.name}?`,
+                text: "This removes all of its comments.",
+                choices: [{ label: "Minify", answer: "minify", variant: "destructive" }],
+            });
+            if (answer !== "minify") {
+                return;
+            }
+        }
+        file.edit(minify(file.document));
+    }
+
     // ============ save ============
 
     async function saveFile(file: OpenFile): Promise<void> {
+        file.takeTyping();
         if (file.isSaving) {
+            return;
+        }
+        if (file.draft !== null) {
+            await refuseDraft(file, file.draft);
             return;
         }
         if (file.place === null) {
@@ -236,6 +266,12 @@
         if (await saveData(file, path)) {
             await saveSidecar(file, path);
         }
+    }
+
+    // Jastri could not open the file again
+    async function refuseDraft(file: OpenFile, { error }: Draft): Promise<void> {
+        toast(`${file.name} was not saved. ${error.message}`, { id: "draft" });
+        await editor?.goToMistake();
     }
 
     /** Whether the save may go on. Asks once what to do with the settings, when there are any to keep. */
@@ -322,7 +358,12 @@
     }
 
     async function saveFileAs(file: OpenFile): Promise<void> {
+        file.takeTyping();
         if (file.isSaving) {
+            return;
+        }
+        if (file.draft !== null) {
+            await refuseDraft(file, file.draft);
             return;
         }
         const path = await chooseSavePath(file.place?.path ?? `${file.name}.json`);
@@ -470,9 +511,29 @@
 
     // ============ search ============
 
+    // a menu or the title bar is on neither side
+    function noteSide({ target }: FocusEvent): void {
+        if (!(target instanceof Element)) {
+            return;
+        }
+        if (target.closest("[role=search]") !== null) {
+            focusedSide = searchSide;
+        } else if (target.closest("#json-view") !== null) {
+            focusedSide = "json";
+        } else if (target.closest("main") !== null) {
+            focusedSide = "form";
+        }
+    }
+
     async function openSearch(): Promise<void> {
         if (tabs.shownFile === null) {
             return;
+        }
+        openedSide = focusedSide;
+        const isInText = document.activeElement?.closest("#json-view") != null;
+        const selectedText = isInText ? (editor?.getSelectedText() ?? "") : "";
+        if (selectedText !== "") {
+            searchQuery = { ...searchQuery, text: selectedText }; // as in VS Code
         }
         isSearchOpen = true;
         await focusFirst("search-text");
@@ -536,7 +597,12 @@
     }
 </script>
 
-<svelte:window onkeydown={runShortcut} onkeyup={endTabMoves} onblur={() => tabs.show(tabs.shownFile)} />
+<svelte:window
+    onfocusin={noteSide}
+    onkeydown={runShortcut}
+    onkeyup={endTabMoves}
+    onblur={() => tabs.show(tabs.shownFile)}
+/>
 
 <div class="flex h-screen flex-col">
     <TitleBar
@@ -555,6 +621,10 @@
             onShow={showTab}
             onClose={closeTab}
             onToggleLock={(file) => file.edit(toggleLock(file.document))}
+            onCollapseAll={() => editor?.collapseAll()}
+            onExpandAll={() => editor?.expandAll()}
+            onIndent={(file, indentation) => file.edit(applyIndentation(file.document, indentation))}
+            onMinify={minifyFile}
         />
     {/if}
     <div class="min-h-0 flex-1 overflow-auto">
@@ -578,6 +648,7 @@
                     onReloadSidecar={(file) => file.reloadSidecar()}
                     {isProblemsPanelOpen}
                     searchQuery={isSearchOpen ? searchQuery : null}
+                    {searchSide}
                     onSearch={(query) => (searchQuery = query)}
                     onCloseSearch={closeSearch}
                     replaceText={isReplaceOpen ? replaceText : null}
@@ -586,6 +657,8 @@
                     panelWidth={sidePanel.isOpen ? sidePanel.width : null}
                     onOpenPanel={() => void changeSidePanel({ ...sidePanel, isOpen: true })}
                     onResizePanel={(width) => void changeSidePanel({ ...sidePanel, width })}
+                    {jsonWidthFraction}
+                    onResizeJson={(widthFraction) => (jsonWidthFraction = widthFraction)}
                 />
             {/key}
         {/if}

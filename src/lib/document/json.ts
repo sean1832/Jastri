@@ -1,9 +1,12 @@
 import { findIndentation, readIndentation } from "./indentation";
 import { buildId } from "./value";
 import type { BracketSpacing, Entry, EntrySpacing, Field, JsonValue } from "./value";
+import type { ValueRange } from "./value-range";
 
 const DEPTH_MAX = 500;
+const VALUE_RULE = "must have a value: text in double quotes, a number, true, false, null, { or [";
 const WHITESPACE = /[ \t\r\n]*/y;
+const LINE_SPACE = /[ \t]*/y;
 const LINE_COMMENT = /\/\/[^\r\n]*/y;
 const NUMBER = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
 const ONLY_A_NUMBER = new RegExp(`^(?:${NUMBER.source})$`);
@@ -14,7 +17,18 @@ const REST_OF_LINE = /^(?:[ \t]|\/\*(?:[^*\r\n]|\*(?!\/))*\*\/)*(?:\/\/[^\r\n]*)
 const ENDS_IN_LINE_COMMENT = /^(?:[ \t]|\/\*(?:[^*\r\n]|\*(?!\/))*\*\/)*\/\//;
 
 /** Text that is not JSON, with the line to fix in the message. */
-export class JsonError extends Error {}
+export class JsonError extends Error {
+    /**
+     * @param message - Line to fix, and the rule for it.
+     * @param position - Offset of the place to fix, in the text that was read.
+     */
+    constructor(
+        message: string,
+        readonly position: number,
+    ) {
+        super(message);
+    }
+}
 
 /** The content of one JSON file. */
 export interface JsonFile {
@@ -43,13 +57,32 @@ export function readJson(text: string): JsonFile {
  * @returns Whole text of the file, without a byte order mark.
  */
 export function writeJson(file: JsonFile): string {
-    const place: Place = {
-        lineEnding: file.lineEnding,
-        indentationUnit: file.indentation,
-        indentation: "",
-        isOneLine: false,
-    };
-    return file.before + writeValue(file.root, place) + file.after;
+    return file.before + writeValue(file.root, buildRootPlace(file)) + file.after;
+}
+
+/**
+ * Where every value is in the text that `writeJson` gives. Takes about as long.
+ *
+ * @param file - File to look through.
+ * @returns Ranges in file order, that of the root first.
+ */
+export function findValueRanges(file: JsonFile): ValueRange[] {
+    const start = file.before.length;
+    const root: WrittenRange = { valueId: file.root.id, parentIndex: -1, from: start, valueFrom: start, to: start };
+    const ranges = [root];
+    root.to = start + writeValue(file.root, buildRootPlace(file, ranges)).length;
+    return ranges;
+}
+
+/**
+ * Whether two versions of a file have the same text.
+ *
+ * @param file - One version.
+ * @param other - Other version, made from the first one or the other way round.
+ * @returns True when nothing was edited in between.
+ */
+export function isSameJson(file: JsonFile, other: JsonFile): boolean {
+    return file.root === other.root && file.before === other.before && file.after === other.after;
 }
 
 /**
@@ -121,7 +154,7 @@ class JsonReader {
         }
         const numberText = this.takePattern(NUMBER);
         if (numberText === "") {
-            throw this.buildError("must have a value: text in double quotes, a number, true, false, null, { or [");
+            throw this.buildError(VALUE_RULE);
         }
         return { kind: "number", id: buildId(), text: numberText };
     }
@@ -136,7 +169,12 @@ class JsonReader {
         if (!this.take(":")) {
             throw this.buildError("must have a colon after the key");
         }
+        this.takePattern(LINE_SPACE);
+        const valueStart = this.position;
         this.takeGap();
+        if (/^[,\]}]?$/.test(this.text.charAt(this.position))) {
+            throw this.buildError(VALUE_RULE, valueStart); // the next token may be lines below
+        }
         const colon = this.text.slice(colonStart, this.position);
         return { key, keySource, colon, value: this.readValue() };
     }
@@ -250,7 +288,7 @@ class JsonReader {
 
     private buildError(rule: string, position = this.position): JsonError {
         const line = this.text.slice(0, position).split("\n").length;
-        return new JsonError(`Line ${line} ${rule}.`);
+        return new JsonError(`Line ${line} ${rule}.`, position);
     }
 }
 
@@ -266,10 +304,28 @@ function findRestOfLine(gap: string): string {
 
 // where a value is written
 interface Place {
+    readonly start: number; // offset in the file
+    readonly rangeIndex: number; // index of its own range
+    readonly ranges: WrittenRange[] | null; // null when nobody needs them
     readonly lineEnding: string;
     readonly indentationUnit: string; // one level
     readonly indentation: string; // of the current line
     readonly isOneLine: boolean;
+}
+
+// the end is known only after the values inside
+type WrittenRange = Omit<ValueRange, "to"> & { to: number };
+
+function buildRootPlace(file: JsonFile, ranges: WrittenRange[] | null = null): Place {
+    return {
+        start: file.before.length,
+        rangeIndex: 0,
+        ranges,
+        lineEnding: file.lineEnding,
+        indentationUnit: file.indentation,
+        indentation: "",
+        isOneLine: false,
+    };
 }
 
 function writeValue(value: JsonValue, place: Place): string {
@@ -296,18 +352,27 @@ function writeEntries(entries: readonly Entry[], spacing: BracketSpacing | undef
     const inner = resolveInnerPlace(entries, outer);
     // [{ may open on one line while the group itself spans several
     const isValueOneLine = inner.isOneLine && !entries.some((entry) => hasLineBreak(entry.value));
+    const { ranges } = outer;
+    const textStart = outer.start + 1; // after the bracket
     let text = "";
     let restOfLine = spacing?.afterOpening ?? "";
 
     for (const [index, entry] of entries.entries()) {
         const before = entry.spacing?.before ?? buildBefore(entries, index, inner);
         text += endLine(restOfLine, before, outer.lineEnding) + before;
+        const from = textStart + text.length;
         if ("key" in entry) {
             text += entry.keySource ?? JSON.stringify(entry.key);
             text += entry.colon ?? buildColon(entries);
         }
         const indentation = findIndentation(before) ?? inner.indentation;
-        text += writeValue(entry.value, { ...inner, indentation, isOneLine: isValueOneLine });
+        const start = textStart + text.length;
+        const rangeIndex = ranges?.length ?? 0;
+        ranges?.push({ valueId: entry.value.id, parentIndex: outer.rangeIndex, from, valueFrom: start, to: start });
+        text += writeValue(entry.value, { ...inner, start, rangeIndex, indentation, isOneLine: isValueOneLine });
+        if (ranges !== null) {
+            ranges[rangeIndex].to = textStart + text.length;
+        }
         text += entry.spacing?.beforeComma ?? "";
         if (index < entries.length - 1 || spacing?.hasTrailingComma) {
             text += ",";
@@ -369,8 +434,13 @@ function resolveBeforeClosing(
     return outer.lineEnding + outer.indentation;
 }
 
-// whether a group or list spans several lines
-function hasLineBreak(value: JsonValue): boolean {
+/**
+ * Whether a group or list spans several lines.
+ *
+ * @param value - Value to look at.
+ * @returns True when a field or item inside is on a line of its own. False for a primitive value.
+ */
+export function hasLineBreak(value: JsonValue): boolean {
     let entries: readonly Entry[] = [];
     if (value.kind === "group") {
         entries = value.fields;

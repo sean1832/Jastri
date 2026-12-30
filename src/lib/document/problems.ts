@@ -14,6 +14,8 @@ export interface FoundProblem {
     readonly isKeyProblem?: boolean;
     /** Key of the field that the group lacks. Undefined for a value in the file. */
     readonly missingKey?: string;
+    /** Whether the text of the file is not JSON. The problem then belongs to a line of the text, not to a value. */
+    readonly isTextProblem?: boolean;
     /** Ids of the groups and lists around it, the root first. Empty for the root itself. */
     readonly containerIds: readonly number[];
 }
@@ -21,7 +23,7 @@ export interface FoundProblem {
 /** The problems of a document, with the document that they were found in. */
 export interface ProblemList {
     readonly content: Content;
-    /** In file order. */
+    /** In file order. One about the text comes first. */
     readonly problems: readonly FoundProblem[];
 }
 

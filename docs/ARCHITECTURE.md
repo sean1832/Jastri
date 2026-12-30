@@ -540,54 +540,119 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 
 ## JSON view
 
-Planned, not built yet. The form and the JSON view edit the same document. Neither writes to the disk before a save.
+The form and the JSON view edit the same document. Neither writes to the disk before a save.
 
-- Three buttons beside the lock pick what a tab shows: the form, both side by side, or the JSON. A file opens with the form.
+- Three buttons beside the lock pick what a tab shows: the form, both side by side, or the JSON. A file opens with the form, and the choice lasts until its tab closes.
+- `OpenFile.view` holds the choice. The JSON sits in the same row as the form, so the side panel and the problems panel stay in every view.
+- A search never changes the view. With only the JSON open, a search or a chosen problem goes to the place in the text.
+- Choosing the problem of a draft opens the JSON beside the form when only the form shows.
+- `isForRows` and `runKey` in `Form.svelte` skip keys and the clipboard in the JSON. Else Delete in the text would remove the selected row.
 - The document stays the source of both, since it holds the ids and the settings. The text comes from `writeJson`, so it is what a save writes.
 - The JSON view always shows the data of the file, never a template or the sidecar.
-- Typing reaches the document after a pause of 120 ms. A large file waits longer, as all of its text is read again.
+- Typing reaches the document after a pause of 120 ms. A large file waits longer, 1 ms for every 10,000 characters, as all of its text is read again.
+- `OpenFile.typeText` notes typing at once, so the file is unsaved from the first letter. An undo, a save, a press of the pointer, and leaving the text read it without the pause. Nothing then runs on an older document.
 - An edit in the form changes only the part of the text that differs. The cursor and the scroll position then stay.
 - The text keeps its line endings. The editor holds every line break as `\n`.
 - An edit above or below the data, such as in a comment, makes the file unsaved too.
-- Selecting a row marks its lines in the JSON. Moving the cursor selects the row of the value at the cursor. Neither takes the focus.
-- The JSON is read-only while the structure is locked, as an edit of the text can change anything.
+- The JSON is read-only while the structure is locked, as an edit of the text can change anything. Typing shows the same message as in the form.
+
+### Linking the selection
+
+- Selecting a row marks its lines in the JSON, and scrolls to them when they are off screen. A value that shares its lines with others, such as in `[1, 2]`, is marked alone.
+- Moving the cursor selects the row of the innermost value at the cursor at once. While the cursor keeps moving, as with a held arrow key, it selects a row every 100 ms. The groups and lists around it open.
+- Neither side takes the focus from the other, and the text does not scroll while the cursor is in it.
+- Beside a comma or in the indentation, the cursor counts as in the entry on that line. The root and text outside the data have no row, so nothing is selected there.
+- `findValueRanges` in `document/json.ts` gives the place of every value. It runs the writer that makes the text, so the ids and the places always agree. The result is kept until the next edit.
+- While there is a draft the places are unknown. The mark then moves with the text, and the cursor selects nothing.
+- On the page of a template nothing is linked, as the text is that of the data.
+
+### Linking the scrolling
+
+- While the form and the JSON are side by side, scrolling one also scrolls the other. The value at the top of one is then at the top of the other, and between two rows both move evenly.
+- Only the side that the user scrolls leads, with the wheel, a scroll bar, or Page Up and Page Down in the form. Going to a selected row does not count, else the two sides would push each other.
+- Groups stay closed. While the text passes the lines of a closed group, the form waits at its row. When the form leads, the text waits at the first line of a group with more than a screen of lines. Rows behind "Show more" work the same way.
+- Of several rows on one line of the text, only the first one guides the scrolling.
+- `window/scroll-link.ts` holds the rules. `JsonColumn` pairs the rows on screen with their lines.
+- Nothing is linked on the page of a template, or while there is a draft.
+
+### Collapsing
+
+- A group or list on several lines collapses to one, by the arrow beside its line number. Ctrl+Shift+[ collapses the one at the cursor, and Ctrl+Shift+] opens it again.
+- Two buttons in the tab row collapse or expand everything on screen: the form, the JSON, or both. The root stays open, so its keys show.
+- The JSON draws only the lines on screen, but the form draws every open row. "Expand all" opens the form one level after the other, and stops at 2,000 rows with a message. Drawing them takes about 0.4 s, and 4,000 rows more than 1 s. Rows behind "Show more" stay closed.
+- When "Collapse all" hides the selected row, the field or item of the root around it is selected instead.
+- `json-view/folding.ts` takes the places from `findValueRanges`. They move with the text while the user types, so collapsing also works in a draft.
+- Collapsed parts are kept by the id of their value, so they outlast an edit in the form and a change of tab. They last until the file closes.
+- The form keeps its own open rows. Selecting a row in it opens the collapsed parts around its value. Scrolling opens nothing.
+
+### Indentation
+
+- The buttons in the tab row are in three groups with a line between: layout (indentation, collapse, expand), view, and lock.
+- The indentation button shows only while the JSON does. It sets the indentation of the file to 2 or 4 spaces. A check mark shows the current one.
+- It changes only the space at the start of the lines. Line breaks, comments, short lists on one line, numbers, and the order of keys stay. A file on one line has no lines to follow, so every field and item gets its own.
+- "Minify" puts the data on one line, without comments, trailing commas, or spaces. When the file has comments, a red note in the menu says so, and Jastri asks first.
+- Both are one undo step of the file, not a preference. Saving an opened file never changes its indentation by itself.
+- Tabs are read but not offered, as every program shows them with another width. A file without any indentation is read too, and its new fields then start at the left edge like the others.
+- Both work while the structure is locked, as no key or value changes. They are off while there is a draft.
+- Every value keeps its id, so the settings, the selected row, and the collapsed parts stay. Only Minify opens those, as one line has nothing to collapse. The cursor stays in the same value, and so does the first line on screen.
+- `document/spacing.ts` changes the spacing. `findSameOffset` in `document/value-range.ts` gives the new places. For a file of 5 MB this takes 0.3 to 0.5 s.
+
+### Find and replace in the text
+
+- The form and the JSON share one search bar with one searched text. Side by side, the bar opens over the side used last.
+- The search goes through the text as it is written, so it finds comments and brackets too. It has no choice between keys and values.
+- With text selected in the JSON, Ctrl+F searches for that text, as in VS Code.
+- Going to a result opens the collapsed parts around it, and selects its row in the form.
+- "Replace all" is one undo step. A replacement can leave text that is not JSON, which is then a draft like any other.
+- While the structure is locked, nothing can be replaced in the text. The reason shows under the box.
+- `findTextPlaces` in `document/search.ts` finds the places, so match case and whole word mean the same on both sides. The search package of CodeMirror has rules of its own, so it is not used.
+- `json-view/text-search.ts` highlights only the lines on screen. In a file of 5 MB, replacing 40,000 results takes about 0.6 s.
 
 ### Matching text to rows
 
 `readJson` gives every value a new id. Open rows, the selection, and the settings of items hang on ids, so the new values are matched to the old ones:
 
 1. A value that did not change is the old value itself. The form does not draw it again.
-2. Fields are matched by key. When one key of a group is gone and a new one has its position, the field was renamed, and its settings go with it.
-3. Items are matched from both ends of the list while they are equal. The rest are matched by position.
+2. Fields are matched by key, from both ends of the group first. A key that is the same as another one while it is typed then stays apart from it. When keys of a group are gone and as many new ones are below the same field, the fields were renamed, and their settings go with them.
+3. Items are matched from both ends of the list while they are equal. Of the rest, equal ones are matched wherever they moved, and then the others in order.
 4. A matched value of the same kind keeps its id. One of another kind is new.
 
 - The settings of a field that is gone from the text stay, so a cut and paste in the text does not lose them.
-- The matching is a plain function in `document/`.
+- A key is typed letter by letter, so the settings are taken from the document before the first letter, as in the name box.
+- `document/edited-text.ts` does the matching. The document it returns writes exactly the typed text.
+- For a file of 6 MB this takes about 170 ms, of which reading the text takes 115 ms.
 
 ### Draft
 
-Text that is not JSON yet is a draft. `OpenFile` keeps it beside the document, so it outlasts a change of tab.
+Text that is not JSON yet is a draft. `document/draft.ts` keeps it as the last document that could be read, and the part of the text that differs. `OpenFile` holds it, so it outlasts a change of tab.
 
-- The form shows the last version that could be read, and cannot be edited. An edit there would overwrite the draft.
-- A bar names the line to fix, with a button that goes to it and one that discards the draft. The place in the text has a red underline.
-- A draft counts as unsaved. Save does not write it, but goes to the line, as Jastri could not open that file again.
+- The form shows the last version that could be read, and cannot be edited. An edit there would overwrite the draft, so `OpenFile.edit` does nothing then.
+- The line to fix has a wavy red underline, with the message as a tooltip. It is also the first line of the problems panel, and choosing it goes to the place in the text. Both come 300 ms after the last edit, as other problems do.
+- The problems of the last document stay in the list. A click on the form says that the JSON must be fixed first.
+- The lock button is off, as it would edit the document.
+- A draft counts as unsaved. Save does not write it, but says why and goes to the line, as Jastri could not open that file again. `OpenFile` refuses to write one, wherever the save comes from.
 
 ### Undo in the text
 
-- The form and the JSON view share the history of the document.
-- Typing without a pause is one undo step.
+- The form and the JSON view share the history of the document. The text editor has none of its own.
+- A draft is a state of that history like a document. It takes little room, as it holds only what differs.
+- Typing without a pause of 500 ms at one place is one undo step.
+- After an undo in the text, the cursor goes to what changed.
 - While there is a draft, undo takes back the typing of the draft first.
+- When only the form shows, undo and redo pass over drafts, as a draft would take the form out of use.
 
 ### Text editor
 
-- Ctrl+F opens the find and replace of the text.
 - CodeMirror 6 draws the text. It draws only the lines on screen, so a large file stays usable. Only `json-view/` imports it.
 - Highlighting is a small reader of our own. The JSON package of CodeMirror marks comments and trailing commas as errors, and Jastri allows both.
 - Keys, texts, numbers, `true`, `false`, `null`, and comments have a colour. Brackets, colons, and commas have the colour of plain text.
 - The colours are theme colours in `app.css`, from the VS Code default themes.
 - The bracket that belongs to the one at the cursor is marked.
 - CodeMirror adds its styles in a `<style>` element, which the content security policy may block. In a shadow root it uses style sheets made in code instead. The policy does not get looser for it.
-- There is no autocomplete and no folding in 0.1.
+- Styles of the page end at a shadow root, but theme colours reach into it. The scroll bars have their own file, `controls/scroll-bar.css`, which both use.
+- A new line keeps the indentation, and gets one level more after an opening bracket. A closing bracket on a new line moves back.
+- Tab indents. Escape and then Tab leaves the text.
+- There is no autocomplete in 0.1.
 
 ## Look
 
@@ -625,7 +690,7 @@ Tauri draws with the browser of each system: Edge on Windows, WebKit on macOS an
 | Preferences | `preferences.json` in the settings folder of the app, read before the window shows, and a preferences screen |
 | Own shortcuts | One list of commands with their keys. Today the keys are in `file-shortcuts.ts` and `row-shortcuts.ts`, and again as text in menus and tooltips |
 | Own theme colours | Values from `preferences.json` for the CSS variables in `app.css`, and for the window colour in `window_start.rs` |
-| Format file | A writer that lays out the whole file again and keeps comments and number text. `writeJson` keeps the spacing of the file |
+| Format file | A rule for which short lists stay on one line. `applyIndentation` already gives every entry of a file on one line its own |
 | Batch edit across files | A folder, and one undo step that covers several open files |
 | File watcher | A Rust watcher that reports a changed path. The stamp still guards each write |
 | File association | An entry in the Tauri settings, and a path taken at launch |

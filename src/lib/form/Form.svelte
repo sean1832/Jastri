@@ -11,10 +11,11 @@
     import { JsonError } from "../document/json";
     import type { FoundProblem } from "../document/problems";
     import type { Schema } from "../document/schema";
-    import type { SearchQuery, SearchResult } from "../document/search";
+    import type { SearchQuery } from "../document/search";
     import { makeMixedList } from "../document/shape-home";
     import type { Template } from "../document/template";
     import type { JsonValue } from "../document/value";
+    import type { ValuePlace } from "../document/value-range";
     import type { Conversion, TypedList } from "./conversion";
     import { buildSummary } from "./entry-labels";
     import EntryRows from "./EntryRows.svelte";
@@ -84,7 +85,7 @@
         readonly onChange: () => void;
     }
 
-    const OWN_KEYS = "[role=menu], [role=dialog], [role=alertdialog], [role=search], aside, #problems"; // these keep their keys and clipboard
+    const OWN_KEYS = "[role=menu], [role=dialog], [role=alertdialog], [role=search], aside, #problems, #json-view"; // these keep their keys and clipboard
     const ROW_KEYS = ["Enter", " ", "ArrowLeft", "ArrowRight", "Delete"];
 
     let {
@@ -138,11 +139,11 @@
     }
 
     /**
-     * Open the groups and lists around a search result. Neither the focus nor the selection changes.
+     * Open the groups and lists around a value. Neither the focus nor the selection changes.
      *
-     * @param result - Result to show.
+     * @param place - Value to show.
      */
-    export async function showResult({ containerIds, valueId }: SearchResult): Promise<void> {
+    export async function showValue({ containerIds, valueId }: ValuePlace): Promise<void> {
         await openAround(containerIds, valueId);
         await tick(); // its row is on screen now
     }
@@ -355,7 +356,12 @@
     // a box keeps its own cut, copy, and paste
     function isForRows({ defaultPrevented, target }: Event): boolean {
         const taken = `input:not([type=checkbox]), textarea, ${OWN_KEYS}`;
-        return !defaultPrevented && target instanceof Element && target.closest(taken) === null;
+        return !defaultPrevented && !isInert() && target instanceof Element && target.closest(taken) === null;
+    }
+
+    // while the JSON holds a draft
+    function isInert(): boolean {
+        return form.closest("[inert]") !== null;
     }
 
     function runCopy(event: ClipboardEvent): void {
@@ -409,7 +415,7 @@
 
     function runKey(event: KeyboardEvent): void {
         const { target } = event;
-        if (event.defaultPrevented || event.isComposing || !(target instanceof Element)) {
+        if (event.defaultPrevented || event.isComposing || isInert() || !(target instanceof Element)) {
             return;
         }
         if (target.closest(OWN_KEYS) !== null) {

@@ -1,5 +1,6 @@
 <script lang="ts">
     import { onDestroy, tick, untrack } from "svelte";
+    import type { Snippet } from "svelte";
     import type { SvelteSet } from "svelte/reactivity";
     import { toast } from "svelte-sonner";
     import QuestionDialog from "../controls/QuestionDialog.svelte";
@@ -25,14 +26,17 @@
     import type { SearchDirection, SearchQuery, SearchResult } from "../document/search";
     import { deleteTemplate, renameTemplate } from "../document/template-edits";
     import { buildTemplatePage, editTemplatePage } from "../document/template-page";
+    import type { ValuePlace } from "../document/value-range";
     import CopiesDialog from "./CopiesDialog.svelte";
     import { focusFirst } from "./focus";
     import Form from "./Form.svelte";
+    import { findGroupsToClose, findGroupsToOpen } from "./open-groups";
     import MatchesDialog from "./MatchesDialog.svelte";
     import ProblemsPanel from "./ProblemsPanel.svelte";
     import { buildReplaceMessage } from "./replace-message";
     import SearchBar from "./SearchBar.svelte";
     import type { ReplaceProblem } from "./SearchBar.svelte";
+    import { findSearchSpace } from "./search-space";
     import SidePanel from "./SidePanel.svelte";
     import TemplateHeader from "./TemplateHeader.svelte";
     import { buildCopiesQuestion, buildUpdateMessage } from "./update-message";
@@ -45,6 +49,17 @@
         templateKey: string | null;
         /** Ids of the open groups and lists. */
         openIds: SvelteSet<number>;
+        /** Whether the rows are on screen. The JSON can take their place. */
+        isFormShown: boolean;
+        onShowForm: () => void;
+        /** The file as text, right of the rows. */
+        json?: Snippet;
+        /** Whether the JSON holds a draft. The form then shows the last document, and cannot be edited. */
+        hasDraft: boolean;
+        /** Go to the line of the draft that must be fixed. */
+        onGoToMistake: () => void;
+        /** Go to a field or item in the JSON, by the id of its value. */
+        onGoToValue: (valueId: number) => void;
         /** Id of the value in the selected row. Null when no row is selected. */
         selectedId: number | null;
         /** Receives null when the focus goes to an Add button, which is not a row. */
@@ -62,7 +77,7 @@
         /** Problems of the data. */
         problemList: ProblemList;
         isProblemsPanelOpen: boolean;
-        /** Null while the search bar is closed. */
+        /** Null while the search bar is not over the form. */
         searchQuery: SearchQuery | null;
         onSearch: (query: SearchQuery) => void;
         onCloseSearch: () => void;
@@ -105,16 +120,19 @@
         readonly edit: Edit;
     }
 
-    // height of the search bar and the gap above it, and what each further line adds
-    const SEARCH_SPACE_PIXELS = 48;
-    const REPLACE_SPACE_PIXELS = 30;
-    const REPLACE_PROBLEM_SPACE_PIXELS = 22;
+    const EXPANDED_ROWS_MAX = 2000; // take about 0.4 s to draw, and 4000 more than 1 s
 
     let {
         fileName,
         document,
         templateKey,
         openIds,
+        isFormShown,
+        onShowForm,
+        json,
+        hasDraft,
+        onGoToMistake,
+        onGoToValue,
         selectedId,
         onSelect,
         onEdit,
@@ -157,6 +175,9 @@
 
     const hasLockedKeys = $derived(template === undefined && document.schema.isLocked);
     const replaceProblem = $derived.by((): ReplaceProblem | null => {
+        if (hasDraft) {
+            return "draft";
+        }
         if (template !== undefined) {
             return "template";
         }
@@ -170,11 +191,7 @@
         if (searchQuery === null) {
             return 0;
         }
-        if (replaceText === null) {
-            return SEARCH_SPACE_PIXELS;
-        }
-        const problemSpacePixels = replaceProblem === null ? 0 : REPLACE_PROBLEM_SPACE_PIXELS;
-        return SEARCH_SPACE_PIXELS + REPLACE_SPACE_PIXELS + problemSpacePixels;
+        return findSearchSpace(replaceText !== null, replaceProblem !== null);
     });
     let oldSearchSpacePixels = untrack(() => searchSpacePixels);
 
@@ -211,8 +228,7 @@
         if (result === undefined) {
             return;
         }
-        await form?.showResult(result);
-        const row = window.document.getElementById(`row-${result.valueId}`);
+        const row = await showRow(result);
         if (row === null) {
             return; // the root is a primitive value, always on screen
         }
@@ -221,7 +237,59 @@
         if (window.document.activeElement?.closest("[role=search]") == null) {
             row.focus({ preventScroll: true });
         }
+    }
+
+    /**
+     * Bring a row on screen, and open the groups and lists around it. Neither the focus nor the selection changes.
+     *
+     * @param place - Value of the row.
+     * @returns Row, null for a value without one.
+     */
+    export async function showRow(place: ValuePlace): Promise<HTMLElement | null> {
+        await form?.showValue(place);
+        const row = window.document.getElementById(`row-${place.valueId}`);
+        if (row !== null) {
+            scrollToRow(row);
+        }
+        return row;
+    }
+
+    /** Close every group and list on the page. A selected row that goes with them hands its selection to the one it is in. */
+    export async function collapseAll(): Promise<void> {
+        const { ids, holderId } = findGroupsToClose(content.root, selectedId);
+        const hasFocus = page?.contains(window.document.activeElement) === true;
+        toast.dismiss("expand");
+        for (const id of ids) {
+            openIds.delete(id);
+        }
+        if (holderId !== undefined) {
+            onSelect(holderId);
+        }
+        await tick();
+        const row = window.document.getElementById(`row-${holderId ?? selectedId}`);
+        if (row === null) {
+            return;
+        }
+        if (hasFocus && holderId !== undefined) {
+            row.focus({ preventScroll: true });
+        }
         scrollToRow(row);
+    }
+
+    /** Open every group and list on the page, from the top until there are too many rows. */
+    export async function expandAll(): Promise<void> {
+        const { ids, isCutShort } = findGroupsToOpen(content.root, EXPANDED_ROWS_MAX);
+        for (const id of ids) {
+            openIds.add(id);
+        }
+        if (isCutShort) {
+            toast("The form is too large to expand completely. Some groups stay closed.", { id: "expand" });
+        }
+        await tick();
+        const row = window.document.getElementById(`row-${selectedId}`);
+        if (row !== null) {
+            scrollToRow(row);
+        }
     }
 
     // clear of the search bar, which covers the top of the page
@@ -270,11 +338,28 @@
         void focusFirst(`row-${selectedId}`, `add-${id}`, `value-${id}`);
     }
 
+    // the lock says so in the same way
+    function showDraftMessage(): void {
+        if (hasDraft) {
+            toast("Fix the JSON to edit the form.", { id: "draft" });
+        }
+    }
+
     async function goToProblem(problem: FoundProblem): Promise<void> {
+        if (problem.isTextProblem === true) {
+            onGoToMistake();
+            return;
+        }
         if (templateKey !== null) {
             onShowTemplate(null); // the problems are in the data
-            await tick();
         }
+        const valueId = problem.valueId ?? problem.containerIds.at(-1); // a missing field is not in the JSON
+        if (!isFormShown && !hasDraft && valueId !== undefined) {
+            onGoToValue(valueId);
+            return;
+        }
+        onShowForm(); // the places in a draft are unknown
+        await tick();
         await form?.goToProblem(problem);
     }
 
@@ -438,76 +523,96 @@
     }
 </script>
 
-<div class="flex min-h-0 flex-1">
-    <!-- the side panel gives way in a narrow window -->
-    <div class="relative flex min-w-105 flex-1 flex-col">
+{#snippet rows()}
+    <div class={["relative flex flex-1 flex-col", json === undefined ? "min-w-105" : "min-w-60"]}>
         <!-- a row that is scrolled to stays clear of the header of a template -->
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
         <main
             bind:this={page}
             class={["min-h-0 flex-1 overflow-auto", template !== undefined && "scroll-pt-14"]}
             onscroll={(event) => onScroll(event.currentTarget.scrollTop)}
+            onclick={showDraftMessage}
         >
-            {#if template !== undefined}
-                {#key template.key}
-                    <TemplateHeader
-                        {fileName}
-                        {template}
-                        otherTemplates={templates.filter((other) => other !== template)}
-                        onBack={() => onShowTemplate(null)}
-                        onRename={(name, visit) =>
-                            editContent((page) => renameTemplate(page, template.key, name), visit)}
-                        onFindMatches={() => (isFindingMatches = true)}
-                        onDelete={() => onEdit((current) => deleteTemplate(current, template.key))}
-                    />
-                {/key}
-            {/if}
-            {#if searchQuery !== null}
-                <!-- lets the first rows scroll clear of the search bar, as in VS Code -->
-                <div style:height={`${searchSpacePixels}px`}></div>
-            {/if}
-            <Form
-                bind:this={form}
-                root={content.root}
-                schema={content.schema}
-                indentation={document.indentation}
-                {template}
-                {openIds}
-                {selectedId}
-                {problemHolderIds}
-                {searchQuery}
-                {onSelect}
-                onEdit={editContent}
-                onExtendTemplate={extendTemplate}
-                onEditCopies={editCopies}
-                onOpenSettings={(id) => void openSettings(id)}
-                onOpenTemplate={onShowTemplate}
-                onFieldsSettled={settleFields}
-                {onReadClipboard}
-            />
+            <div inert={hasDraft} class={["transition-opacity", hasDraft && "opacity-50 delay-800"]}>
+                {#if template !== undefined}
+                    {#key template.key}
+                        <TemplateHeader
+                            {fileName}
+                            {template}
+                            otherTemplates={templates.filter((other) => other !== template)}
+                            onBack={() => onShowTemplate(null)}
+                            onRename={(name, visit) =>
+                                editContent((page) => renameTemplate(page, template.key, name), visit)}
+                            onFindMatches={() => (isFindingMatches = true)}
+                            onDelete={() => onEdit((current) => deleteTemplate(current, template.key))}
+                        />
+                    {/key}
+                {/if}
+                {#if searchQuery !== null}
+                    <!-- lets the first rows scroll clear of the search bar, as in VS Code -->
+                    <div style:height={`${searchSpacePixels}px`}></div>
+                {/if}
+                <Form
+                    bind:this={form}
+                    root={content.root}
+                    schema={content.schema}
+                    indentation={document.indentation}
+                    {template}
+                    {openIds}
+                    {selectedId}
+                    {problemHolderIds}
+                    {searchQuery}
+                    {onSelect}
+                    onEdit={editContent}
+                    onExtendTemplate={extendTemplate}
+                    onEditCopies={editCopies}
+                    onOpenSettings={(id) => void openSettings(id)}
+                    onOpenTemplate={onShowTemplate}
+                    onFieldsSettled={settleFields}
+                    {onReadClipboard}
+                />
+            </div>
         </main>
         {#if searchQuery !== null}
             <!-- floats, so the rows stay where they are. Below the buttons of a template, beside the scroll bar -->
+            <!-- in a narrow form it runs over the JSON. The rows left of it still take the pointer -->
             <div
-                bind:this={searchBar}
-                class={["absolute right-5 left-5 z-10 ml-auto w-fit", template === undefined ? "top-2" : "top-14"]}
+                class={[
+                    "pointer-events-none absolute right-5 left-5 z-10 flex justify-end-safe",
+                    template === undefined ? "top-2" : "top-14",
+                ]}
             >
-                <SearchBar
-                    query={searchQuery}
-                    resultCount={searchResults.length}
-                    resultNumber={resultIndex === -1 ? null : resultIndex + 1}
-                    {onSearch}
-                    onMove={(direction) => void goToResult(direction)}
-                    onClose={closeSearch}
-                    {replaceText}
-                    {replaceProblem}
-                    {hasLockedKeys}
-                    {onToggleReplace}
-                    {onReplaceTextChange}
-                    onReplace={() => void replaceSelected()}
-                    onReplaceAll={replaceAll}
-                />
+                <div bind:this={searchBar} class="pointer-events-auto">
+                    <SearchBar
+                        query={searchQuery}
+                        resultCount={searchResults.length}
+                        resultNumber={resultIndex === -1 ? null : resultIndex + 1}
+                        {onSearch}
+                        onMove={(direction) => void goToResult(direction)}
+                        onClose={closeSearch}
+                        {replaceText}
+                        {replaceProblem}
+                        {hasLockedKeys}
+                        {onToggleReplace}
+                        {onReplaceTextChange}
+                        onReplace={() => void replaceSelected()}
+                        onReplaceAll={replaceAll}
+                    />
+                </div>
             </div>
         {/if}
+    </div>
+{/snippet}
+
+<div class="flex min-h-0 flex-1">
+    <!-- the side panel gives way in a narrow window -->
+    <div class="flex min-w-105 flex-1 flex-col">
+        <div class="flex min-h-0 flex-1">
+            {#if isFormShown}
+                {@render rows()}
+            {/if}
+            {@render json?.()}
+        </div>
         {#if isProblemsPanelOpen}
             <ProblemsPanel
                 {problemList}
@@ -517,7 +622,15 @@
         {/if}
     </div>
     {#if panelWidth !== null}
-        <SidePanel {content} {template} {selectedId} width={panelWidth} onEdit={editContent} onResize={onResizePanel} />
+        <SidePanel
+            {content}
+            {template}
+            {selectedId}
+            isDisabled={hasDraft}
+            width={panelWidth}
+            onEdit={editContent}
+            onResize={onResizePanel}
+        />
     {/if}
 </div>
 

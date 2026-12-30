@@ -1,4 +1,5 @@
-const ROWS_STEP = 200; // more at once makes the page slow
+/** Number of rows that a group or list shows at first, and adds with each "Show more". More make the page slow. */
+export const ROWS_STEP = 200;
 const ROWS_AROUND = 50; // on each side of a row that the user goes to
 
 /** Neighboring rows, by index. */

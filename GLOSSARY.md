@@ -48,6 +48,14 @@ _Avoid_: Child, member
 The spaces, line breaks, and comments around an **Entry** or inside a pair of brackets, exactly as the file has them.
 _Avoid_: Trivia, whitespace
 
+**Indentation**:
+The spaces or tabs at the start of a line, one level for every pair of brackets around it. Part of the **Spacing**.
+_Avoid_: Tab size, padding
+
+**Minify**:
+To put the data of a file on one line, without **Spacing**. This removes its comments.
+_Avoid_: Compress, compact
+
 **Blank**:
 Said of a **Field** with nothing filled in.
 _Avoid_: Empty, unset
@@ -57,7 +65,7 @@ Said of a **Field** that must not be **Blank**.
 _Avoid_: Mandatory
 
 **Problem**:
-What does not fit the settings of its place, such as a number above its max. It never blocks typing or saving.
+What does not fit the settings of its place, such as a number above its max, or what keeps a **Draft** from being JSON. It never blocks typing. Only a **Draft** blocks saving.
 _Avoid_: Error, violation
 _Reference_: https://code.visualstudio.com/docs/editing/editingevolved#_errors-warnings
 
@@ -142,12 +150,16 @@ _Reference_: https://code.visualstudio.com/docs/editing/editingevolved#_errors-w
 The text of the file, which can be edited beside the form or in its place.
 _Avoid_: Source view, raw view, code view
 
+**Collapse**:
+To close a **Group** or **List** in the form or in the **JSON view**, so that it takes one row or line. To **expand** opens it again. The code calls a collapsed part of the text a fold.
+_Reference_: https://codemirror.net/6/docs/ref/#language.codeFolding
+
 **Draft**:
 Text in the **JSON view** that is not JSON yet, such as `{ "port": `.
 _Avoid_: Invalid text, broken text
 
 **Search result**:
-A **Field** or **Item** whose **Key** or **Primitive value** contains the searched text.
+A **Field** or **Item** whose **Key** or **Primitive value** contains the searched text. In the JSON view, a place in the text that matches it.
 _Avoid_: Match, hit
 
 **Side panel**:

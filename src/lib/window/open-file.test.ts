@@ -778,3 +778,15 @@ test("leaves the page of a template when the file is locked, and opens none", ()
     file.redo();
     expect(file.templateKey).toBeNull();
 });
+
+test("brings the form back beside the JSON, and leaves other views as they are", () => {
+    const file = new OpenFile(readJson("{}"), null);
+    expect(file.view).toBe("form");
+
+    file.showForm();
+    expect(file.view).toBe("form");
+
+    file.view = "json";
+    file.showForm();
+    expect(file.view).toBe("both");
+});

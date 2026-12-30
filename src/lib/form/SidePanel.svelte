@@ -20,6 +20,8 @@
         template?: Template;
         /** Id of the value in the selected row. Null when no row is selected. */
         selectedId: number | null;
+        /** Whether the settings can be changed. */
+        isDisabled: boolean;
         /** Width in pixels. */
         width: number;
         /** Edits with the same visit are one undo step. */
@@ -31,7 +33,7 @@
     const MIN_WIDTH_PIXELS = 220;
     const MAX_WIDTH_PIXELS = 480;
 
-    let { content, template, selectedId, width, onEdit, onResize }: Props = $props();
+    let { content, template, selectedId, isDisabled, width, onEdit, onResize }: Props = $props();
 
     let draggedWidth = $state<number | null>(null);
     let shownWidth = $state(0); // less than asked for in a narrow window
@@ -97,7 +99,7 @@
         onDrag={(newWidth) => (draggedWidth = newWidth)}
         onResize={resize}
     />
-    <div class="h-full overflow-auto px-4 py-3.5">
+    <div class="h-full overflow-auto px-4 py-3.5" inert={isDisabled}>
         {#if shownId === null}
             <p class="text-muted-foreground">Select a field to see its settings.</p>
         {:else if selected === undefined || type === undefined}

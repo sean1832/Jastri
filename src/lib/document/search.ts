@@ -117,26 +117,41 @@ export function splitKey(key: string, query: SearchQuery | null): TextPart[] {
  * @returns Parts in order. Together they are the text.
  */
 export function splitText(text: string, query: SearchQuery): TextPart[] {
-    if (query.text === "") {
-        return [{ text, isMarked: false }];
-    }
-    const searched = query.isCaseSensitive ? query.text : foldCase(query.text);
-    const haystack = query.isCaseSensitive ? text : foldCase(text);
     const parts: TextPart[] = [];
     let end = 0; // of the last part
-    let start = findPlace(haystack, searched, query.isWholeWord, 0);
-    while (start !== -1) {
+    for (const start of findTextPlaces(text, query)) {
         if (start > end) {
             parts.push({ text: text.slice(end, start), isMarked: false });
         }
-        end = start + searched.length;
+        end = start + query.text.length;
         parts.push({ text: text.slice(start, end), isMarked: true });
-        start = findPlace(haystack, searched, query.isWholeWord, end);
     }
-    if (end < text.length) {
+    if (end < text.length || text === "") {
         parts.push({ text: text.slice(end), isMarked: false });
     }
     return parts;
+}
+
+/**
+ * Every place that has the searched text, in any scope. No two of them overlap.
+ *
+ * @param text - Text to search, such as a key or a whole file.
+ * @param query - Text to look for.
+ * @returns Offsets where the places start, in order. Each place is as long as the searched text.
+ */
+export function findTextPlaces(text: string, query: SearchQuery): number[] {
+    if (query.text === "") {
+        return [];
+    }
+    const searched = query.isCaseSensitive ? query.text : foldCase(query.text);
+    const haystack = query.isCaseSensitive ? text : foldCase(text);
+    const places: number[] = [];
+    let start = findPlace(haystack, searched, query.isWholeWord, 0);
+    while (start !== -1) {
+        places.push(start);
+        start = findPlace(haystack, searched, query.isWholeWord, start + searched.length);
+    }
+    return places;
 }
 
 // results above a value in the file, 0 when the value is gone

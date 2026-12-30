@@ -1,6 +1,6 @@
 <script lang="ts" module>
-    /** Why nothing may be replaced: a template is on screen, or the search takes in locked keys. */
-    export type ReplaceProblem = "template" | "lockedKeys";
+    /** Why nothing may be replaced: a template is on screen, or the search takes in locked keys or the whole text. */
+    export type ReplaceProblem = "draft" | "template" | "lockedKeys" | "lockedText";
 </script>
 
 <script lang="ts">
@@ -31,6 +31,8 @@
 
     interface Props {
         query: SearchQuery;
+        /** Whether the search can be limited to keys or values. The JSON as text has no such parts. */
+        hasScopes?: boolean;
         resultCount: number;
         /** Number of the selected result, from 1. Null when the selected row is no result. */
         resultNumber: number | null;
@@ -43,7 +45,7 @@
         /** Null when results may be replaced. */
         replaceProblem: ReplaceProblem | null;
         /** Whether the keys are locked, so that only values may be replaced. */
-        hasLockedKeys: boolean;
+        hasLockedKeys?: boolean;
         onToggleReplace: () => void;
         onReplaceTextChange: (text: string) => void;
         /** Replace in the selected result. */
@@ -53,6 +55,7 @@
 
     let {
         query,
+        hasScopes = true,
         resultCount,
         resultNumber,
         onSearch,
@@ -60,7 +63,7 @@
         onClose,
         replaceText,
         replaceProblem,
-        hasLockedKeys,
+        hasLockedKeys = false,
         onToggleReplace,
         onReplaceTextChange,
         onReplace,
@@ -198,14 +201,16 @@
     >
         {#snippet controls()}
             <!-- before the toggles, which then stay in place when its text gets longer -->
-            <Select
-                label="Search in"
-                text={pickedScope?.text ?? ""}
-                value={query.scope}
-                groups={[scopes]}
-                class={`h-5.5 shrink-0 ${scopeColor}`}
-                onSelect={pickScope}
-            />
+            {#if hasScopes}
+                <Select
+                    label="Search in"
+                    text={pickedScope?.text ?? ""}
+                    value={query.scope}
+                    groups={[scopes]}
+                    class={`h-5.5 shrink-0 ${scopeColor}`}
+                    onSelect={pickScope}
+                />
+            {/if}
             <Button
                 variant="ghost"
                 class="aria-pressed:bg-accent aria-pressed:text-accent-foreground h-5.5 px-1"
@@ -300,6 +305,10 @@
                         Search in values
                     </button>
                     to replace.
+                {:else if replaceProblem === "lockedText"}
+                    Unlock the structure to replace.
+                {:else if replaceProblem === "draft"}
+                    Fix the JSON to replace.
                 {:else}
                     Replace works in the data, not in a template.
                 {/if}

@@ -127,15 +127,19 @@ Before `1.0.0`, a minor version may also change the format of these files.
 
 ### 9. JSON view
 
-- [ ] Edit the JSON as text. The form follows, and nothing is written until Save.
-- [ ] Keep open rows, the selection, and settings through an edit of the text.
-- [ ] Switch between the form, the JSON, and both side by side.
-- [ ] Mark the selected field in the JSON, and select the field at the cursor.
-- [ ] One undo history for the form and the JSON.
-- [ ] Name the line to fix while the text is not JSON.
-- [ ] Colours for keys, texts, numbers, `true`, `false`, `null`, and comments.
-- [ ] Mark matching brackets.
-- [ ] Find and replace in the text.
+- [x] Edit the JSON as text. The form follows, and nothing is written until Save.
+- [x] Keep open rows, the selection, and settings through an edit of the text.
+- [x] Switch between the form, the JSON, and both side by side.
+- [x] Mark the selected field in the JSON, and select the field at the cursor.
+- [x] Scroll the form and the JSON together.
+- [x] Collapse groups and lists in the JSON one by one, and those in the form and the JSON all at once.
+- [x] One undo history for the form and the JSON.
+- [x] Name the line to fix while the text is not JSON.
+- [x] Colours for keys, texts, numbers, `true`, `false`, `null`, and comments.
+- [x] Mark matching brackets.
+- [x] Find and replace in the text.
+- [x] Change the indentation to 2 or 4 spaces.
+- [x] Minify, with a question first when that removes comments.
 
 ### 10. Platform
 
@@ -163,7 +167,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 
 ### Formatting
 
-- "Format file" lays out the whole file again, as one undo step, with a choice of indentation. Comments, numbers, and the order of keys stay.
+- "Format file" lays out the whole file again, line breaks included, as one undo step. Comments, numbers, and the order of keys stay.
 
 ### Preferences
 
@@ -172,7 +176,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - Theme: as the system, light, or dark.
 - Change single colours of the theme, as in VS Code.
 - Text size.
-- Indentation and line ending of a new file: 2 spaces, 4 spaces, or tabs. An opened file keeps its own.
+- Indentation and line ending of a new file: 2 or 4 spaces. An opened file keeps its own.
 - Format on save, off by default. It uses the indentation of the file.
 - View that a file opens with: the form, the JSON, or both.
 - Where field settings go: a sidecar, `.jastri/`, or not at all.

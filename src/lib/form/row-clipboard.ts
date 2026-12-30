@@ -22,6 +22,8 @@ export interface OpenRows {
     readonly openMenu: (id: number, point: MenuPoint) => void;
     /** Bring the row of a value on screen that is hidden in a long object or list. */
     readonly reveal: (id: number) => void;
+    /** Label of the row of a value. Undefined when there is none. */
+    readonly findLabel: (id: number) => string | undefined;
     /** Id of the value in the row of a field that the object lacks. Undefined when no row shows it. */
     readonly findMissingId: (key: string) => number | undefined;
 }

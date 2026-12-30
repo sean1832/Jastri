@@ -498,7 +498,8 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - The whole file is one page. Objects and lists open in place.
 - A box changes the document on every key. A number, date, or time box keeps the last valid value until the typed text is one.
 - One guide line marks each open level. Width lost per level stays small, and no level draws a box.
-- An open heading stays at the top while its content scrolls. It shows its parents once they are out of view.
+- A pinned heading stays at the top while the content of an open object or list scrolls. It names that object or list, after the ones around it. A click on a name goes to its heading, and the arrow collapses the innermost one.
+- `PinnedHeading` is one bar over the rows, as in the sticky scroll of VS Code. The headings themselves stay in place, as dragging, linked scrolling, and going to a row measure them.
 - Nothing that opens under a box moves the rows below it. Pickers and messages float.
 - A box with a problem has a red border. Its message shows while the box has the focus or the pointer is over it.
 - Every Add button opens a menu of field types. The chosen field appears in place, ready to name or fill.
@@ -759,7 +760,7 @@ Text that is not JSON yet is a draft. `document/draft.ts` keeps it as the last d
 Tauri draws with the browser of each system: Edge on Windows, WebKit on macOS and Linux.
 
 - A CSS or browser feature that WebKit lacks may improve the look. It must not carry a function.
-- The path in a pinned heading and boxes that grow with their text are such features.
+- Boxes that grow with their text are such a feature.
 - The build runs on all three systems from the start.
 
 ## Room for later

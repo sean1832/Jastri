@@ -39,6 +39,7 @@
     import { findPlaceAtEnd, findPlaceBelow } from "./paste-place";
     import type { PastePlace } from "./paste-place";
     import PasteDialog from "./PasteDialog.svelte";
+    import PinnedHeading from "./PinnedHeading.svelte";
     import type { ProblemMarks } from "./problem-marks";
     import { buildClipboardText, readClipboardText } from "./row-clipboard";
     import type { PasteRequest, RowClipboard } from "./row-clipboard";
@@ -528,6 +529,13 @@
     oncontextmenu={(event) => void openRowMenu(event)}
 >
     {#if root.kind === "object" || root.kind === "list"}
+        <PinnedHeading
+            {root}
+            {openIds}
+            {page}
+            isBelowHeader={template !== undefined}
+            findLabel={(containerId, valueId) => clipboard.openRows.get(containerId)?.findLabel(valueId)}
+        />
         <!-- another root is another file, start at its first rows -->
         {#key root.id}
             <EntryRows

@@ -188,6 +188,10 @@ _Avoid_: Grip, gripper, mover
 The line that shows where a dragged row will land.
 _Avoid_: Insertion line, placeholder, guide
 
+**Pinned heading**:
+The bar at the top of the form that names the **Object** or **List** the user is in, after the ones around it. It shows once their headings are out of view.
+_Avoid_: Sticky header, breadcrumb, path bar
+
 **Visit**:
 One stay in a box, from entering it to leaving it. All typing in one visit is one undo step.
 _Avoid_: Session, transaction

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import FileIcon from "@lucide/svelte/icons/file-braces";
     import LockIcon from "@lucide/svelte/icons/lock";
     import XIcon from "@lucide/svelte/icons/x";
     import { SHORTCUT_KEY } from "../controls/shortcut-key";
@@ -50,7 +51,7 @@
     bind:this={tab}
     role="presentation"
     class={[
-        "group flex max-w-60 shrink-0 px-0.5 py-1",
+        "group flex max-w-65 shrink-0 px-0.5 py-1",
         shift !== undefined && "transition-[translate] duration-150 ease-out motion-reduce:transition-none",
         isLifted && "opacity-0",
     ]}
@@ -65,12 +66,13 @@
     >
         <button
             type="button"
-            class="flex min-w-0 cursor-pointer items-center gap-1.5 rounded-md pr-7 pl-2.5 focus-visible:-outline-offset-1"
+            class="flex min-w-0 cursor-pointer items-center gap-1.5 rounded-md pr-7 pl-2 focus-visible:-outline-offset-1"
             data-tooltip={file.place?.path}
             aria-current={isShown ? "page" : undefined}
             onpointerdown={(event) => onPress(event, tab)}
             onclick={onShow}
         >
+            <FileIcon class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
             <span class="truncate">{file.name}</span>
             {#if folderHint !== ""}
                 <span class="text-muted-foreground min-w-8 truncate text-xs">{folderHint}</span>

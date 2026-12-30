@@ -577,15 +577,17 @@
         />
     {:else}
         {#snippet typeButton()}
-            <TypeButton
-                id={`type-${root.id}`}
-                type={getFieldType(root, rootShape)}
-                rowLabel="Value"
-                {isLocked}
-                isOpen={typeMenuAnchor !== null}
-                isTabStop
-                onclick={toggleTypeMenu}
-            />
+            <div class="flex h-7 items-center">
+                <TypeButton
+                    id={`type-${root.id}`}
+                    type={getFieldType(root, rootShape)}
+                    rowLabel="Value"
+                    {isLocked}
+                    isOpen={typeMenuAnchor !== null}
+                    isTabStop
+                    onclick={toggleTypeMenu}
+                />
+            </div>
         {/snippet}
         <ValueRow
             label="Value"

@@ -99,6 +99,7 @@
 
     const isMoving = $derived(drag?.isMoving === true);
     const draggedId = $derived(drag?.valueId ?? null);
+    const handleId = $derived(pointed?.valueId ?? null);
     const dragged = $derived.by((): DraggedEntry | undefined => {
         const source = draggedId === null ? undefined : findParent(root, draggedId);
         if (draggedId === null || source === undefined) {
@@ -115,6 +116,17 @@
             pointed = null;
             pointedId = null;
         }
+    });
+
+    // the user can drag a tall text box higher
+    $effect(() => {
+        const row = document.getElementById(`row-${handleId}`);
+        if (handleId === null || row === null) {
+            return;
+        }
+        const observer = new ResizeObserver(() => (pointed = { valueId: handleId, box: measure(row, row) }));
+        observer.observe(row);
+        return () => observer.disconnect();
     });
 
     // also while the pointer rests, as the page scrolls under it
@@ -460,7 +472,7 @@
             <!-- between the guide lines, and next to the row so the pointer never leaves both. Alt+Up and Alt+Down are its keys -->
             <div
                 role="presentation"
-                class="text-muted-foreground hover:text-foreground pointer-events-auto absolute inset-y-0 -left-4 w-4 cursor-grab touch-none active:cursor-grabbing"
+                class="text-muted-foreground hover:text-foreground pointer-events-auto absolute inset-y-0 -left-4 flex w-4 cursor-grab touch-none items-center active:cursor-grabbing"
                 data-tooltip="Drag to move"
                 data-handle-of={pointed.valueId}
                 onpointerdown={startDrag}
@@ -469,10 +481,7 @@
                 onlostpointercapture={cancelDrag}
                 onmousedown={(event) => event.preventDefault()}
             >
-                <!-- as high as a row of one line -->
-                <div class="flex h-9 items-center">
-                    <GripVerticalIcon class="size-3.5" />
-                </div>
+                <GripVerticalIcon class="size-3.5" />
             </div>
             <!-- takes the hover color of the row on to the handle, and behind the row while the pointer is not on it -->
             <div

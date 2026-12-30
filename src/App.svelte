@@ -5,6 +5,8 @@
     import QuestionDialog from "./lib/controls/QuestionDialog.svelte";
     import type { Choice, Question } from "./lib/controls/QuestionDialog.svelte";
     import Toaster from "./lib/controls/Toaster.svelte";
+    import TextMenu from "./lib/controls/TextMenu.svelte";
+    import { readClipboard } from "./lib/disk/clipboard";
     import { chooseOpenPaths, chooseSavePath } from "./lib/disk/file-dialog";
     import { followFileDrop } from "./lib/disk/file-drop";
     import { addRecentFile, readRecentFiles, writeRecentFiles } from "./lib/disk/recent-files";
@@ -706,3 +708,4 @@
 <QuestionDialog {question} />
 <Toaster />
 <HoverTooltip />
+<TextMenu onReadClipboard={readClipboard} />

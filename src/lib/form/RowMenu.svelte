@@ -19,6 +19,7 @@
     import UnlinkIcon from "@lucide/svelte/icons/unlink";
     import Menu from "../controls/Menu.svelte";
     import type { MenuItem, Submenu } from "../controls/MenuEntries.svelte";
+    import type { MenuPoint } from "../controls/menu-point";
     import { SHORTCUT_KEY } from "../controls/shortcut-key";
     import type { Shape } from "../document/shape";
     import type { Template } from "../document/template";
@@ -29,8 +30,8 @@
     import { buildTypeItems } from "./type-items";
 
     interface Props {
-        /** Button the menu hangs from. The menu is open while there is one. */
-        anchor: HTMLElement | null;
+        /** Button the menu hangs from, or the place of a right-click. The menu is open while there is one. */
+        anchor: HTMLElement | MenuPoint | null;
         /** Value of the row. */
         value: JsonValue;
         type: FieldType;
@@ -97,7 +98,7 @@
         const { value, shape, templates, isShared, isAsking, onConvert } = props;
         const rename: MenuItem = { label: "Rename", icon: PencilIcon, hint: "F2", onSelect: props.onRename };
         const changeType: Submenu = {
-            label: "Change type",
+            label: "Types",
             icon: ShapesIcon,
             groups: [buildTypeItems(value, shape, templates, isShared, isAsking, onConvert)],
         };

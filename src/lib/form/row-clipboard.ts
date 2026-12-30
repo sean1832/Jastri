@@ -1,3 +1,4 @@
+import type { MenuPoint } from "../controls/menu-point";
 import { buildClip, readClip, writeClip } from "../document/clip";
 import type { Clip } from "../document/clip";
 import type { Content } from "../document/shape-home";
@@ -17,6 +18,8 @@ export interface OpenRows {
     readonly takesDrop: (value: JsonValue) => boolean;
     /** Move the row of a value from another object or list to an index in this one. */
     readonly receive: (id: number, index: number) => void;
+    /** Open the menu of the row of a value at a place on screen. */
+    readonly openMenu: (id: number, point: MenuPoint) => void;
     /** Bring the row of a value on screen that is hidden in a long object or list. */
     readonly reveal: (id: number) => void;
     /** Id of the value in the row of a field that the object lacks. Undefined when no row shows it. */

@@ -3,8 +3,11 @@
     import type { SvelteSet } from "svelte/reactivity";
     import { toast } from "svelte-sonner";
     import Menu from "../controls/Menu.svelte";
+    import { buildMenuPoint } from "../controls/menu-point";
     import QuestionDialog from "../controls/QuestionDialog.svelte";
     import type { Question } from "../controls/QuestionDialog.svelte";
+    import { IS_MAC } from "../controls/shortcut-key";
+    import { findTextBox } from "../controls/text-box";
     import type { Clip } from "../document/clip";
     import { findItems, findParent, findValue, retypeValue } from "../document/edits";
     import type { Edit } from "../document/edits";
@@ -424,6 +427,37 @@
         return container?.kind === "object" || container?.kind === "list" ? findPlaceAtEnd(container) : undefined;
     }
 
+    // null for a field that its object lacks, which has no menu
+    function findMenuRowId({ target }: Event): number | null {
+        const row = target instanceof Element ? target.closest("[id^=row-], [data-handle-of]") : null;
+        const id = Number(row?.getAttribute("data-handle-of") ?? row?.id.slice("row-".length));
+        return row !== null && findParent(root, id) !== undefined ? id : null;
+    }
+
+    function isTyping(event: Event): boolean {
+        const box = findTextBox(event);
+        return box !== null && box === document.activeElement;
+    }
+
+    // the name and the value fill most of a row, so a right-click must not go into their boxes
+    function keepFocus(event: MouseEvent): void {
+        const isRightClick = event.button === 2 || (IS_MAC && event.ctrlKey);
+        if (isRightClick && !isTyping(event) && findMenuRowId(event) !== null) {
+            event.preventDefault();
+        }
+    }
+
+    async function openRowMenu(event: MouseEvent): Promise<void> {
+        const id = findMenuRowId(event);
+        const parent = id === null ? undefined : findParent(root, id);
+        if (id === null || parent === undefined || isTyping(event)) {
+            return;
+        }
+        event.preventDefault();
+        await focusFirst(`row-${id}`);
+        clipboard.openRows.get(parent.id)?.openMenu(id, buildMenuPoint(event));
+    }
+
     // a stop is what the arrow keys move between: a row, or a button at the end of rows
     function clearSelection(event: FocusEvent): void {
         const isRow = event.target instanceof Element && event.target.closest("[id^=row-]") !== null;
@@ -490,6 +524,8 @@
     role="presentation"
     class="@container relative isolate mx-auto max-w-[900px] px-9.5 pt-6 pb-[45vh]"
     onfocusin={clearSelection}
+    onmousedown={keepFocus}
+    oncontextmenu={(event) => void openRowMenu(event)}
 >
     {#if root.kind === "object" || root.kind === "list"}
         <!-- another root is another file, start at its first rows -->

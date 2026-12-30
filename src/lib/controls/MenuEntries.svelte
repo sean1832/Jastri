@@ -39,7 +39,11 @@
 
     /** Look of the list that holds the entries. */
     export const MENU_LIST_CLASS =
-        "bg-popover text-popover-foreground z-30 max-h-[min(480px,var(--bits-floating-available-height))] overflow-auto rounded-lg border p-1 shadow-menu";
+        "bg-popover text-popover-foreground z-30 max-h-[min(480px,var(--bits-floating-available-height))] overflow-auto rounded-lg border p-1 shadow-menu outline-none";
+
+    /** Look of one entry. `data-highlighted` marks the one that the pointer or the keys are on. */
+    export const MENU_ENTRY_CLASS =
+        "data-highlighted:bg-accent data-highlighted:text-accent-foreground data-[state=open]:bg-accent flex min-h-7 cursor-pointer items-center gap-2.5 rounded-md px-2.5 outline-none data-disabled:cursor-default data-disabled:opacity-50";
 </script>
 
 <script lang="ts">
@@ -55,9 +59,6 @@
         onClose: () => void;
     }
 
-    const ENTRY_CLASS =
-        "data-highlighted:bg-accent data-highlighted:text-accent-foreground data-[state=open]:bg-accent flex min-h-7 cursor-pointer items-center gap-2.5 rounded-md px-2.5 outline-none data-disabled:cursor-default data-disabled:opacity-50";
-
     type SubmenuSide = "left" | "right";
 
     let { groups, onPick, onClose }: Props = $props();
@@ -68,6 +69,14 @@
             return "left";
         }
         return "right";
+    }
+
+    // Bits UI only closes a menu for the left button, so two would be open after a right-click elsewhere
+    function closeOnRightPress(event: PointerEvent): void {
+        const isInMenu = event.target instanceof Element && event.target.closest("[role=menu]") !== null;
+        if (event.button === 2 && !isInMenu) {
+            onClose();
+        }
     }
 
     // the menu turns the right arrow into a click without detail, which opens the items
@@ -91,6 +100,8 @@
     }
 </script>
 
+<svelte:window onpointerdowncapture={closeOnRightPress} />
+
 {#snippet labelAndNotes(entry: MenuItem | Submenu)}
     <!-- a long note is cut before the label -->
     <span class="min-w-0 grow truncate">{entry.label}</span>
@@ -104,7 +115,7 @@
 
 {#snippet choiceEntry(item: MenuItem)}
     <DropdownMenu.CheckboxItem
-        class={ENTRY_CLASS}
+        class={MENU_ENTRY_CLASS}
         checked={item.isChecked}
         disabled={item.isDisabled}
         onSelect={() => onPick(item.onSelect)}
@@ -116,7 +127,7 @@
 
 {#snippet itemEntry(item: MenuItem)}
     <DropdownMenu.Item
-        class={[ENTRY_CLASS, item.isDestructive && "text-destructive data-highlighted:text-destructive"]}
+        class={[MENU_ENTRY_CLASS, item.isDestructive && "text-destructive data-highlighted:text-destructive"]}
         disabled={item.isDisabled}
         onSelect={() => onPick(item.onSelect)}
     >
@@ -130,7 +141,7 @@
 {#snippet submenuEntry(submenu: Submenu, side: SubmenuSide)}
     <DropdownMenu.Sub>
         <DropdownMenu.SubTrigger
-            class={ENTRY_CLASS}
+            class={MENU_ENTRY_CLASS}
             onclick={(event) => clickSubmenu(event, submenu)}
             onkeydown={(event) => pressSubmenu(event, submenu)}
         >

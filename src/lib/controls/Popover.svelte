@@ -2,13 +2,14 @@
     import { Popover } from "bits-ui";
     import type { Snippet } from "svelte";
     import { twMerge } from "tailwind-merge";
+    import type { MenuPoint } from "./menu-point";
 
     interface Props {
         id?: string;
         /** Name of the panel, for screen readers. */
         label: string;
-        /** Element the panel hangs from. The panel is open while it is drawn. */
-        anchor: HTMLElement;
+        /** Element or place that the panel hangs from. The panel is open while it is drawn. */
+        anchor: HTMLElement | MenuPoint;
         /** Side of the anchor that the panel lines up with. */
         align?: "start" | "end";
         class?: string;

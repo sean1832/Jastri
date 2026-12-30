@@ -1,9 +1,11 @@
+import type { MenuPoint } from "../controls/menu-point";
+
 /** A menu or form that opens for one row at a time. */
 export class RowPopup {
     /** Id of the value in the row it was last opened for. Null before that. */
     valueId = $state<number | null>(null);
-    /** Button it hangs from. Null while it is closed. */
-    anchor = $state.raw<HTMLElement | null>(null);
+    /** Button it hangs from, or the place of a right-click. Null while it is closed. */
+    anchor = $state.raw<HTMLElement | MenuPoint | null>(null);
 
     /**
      * @param button - Button of the row it hangs from, "menu" for the "..." button and "type" for the type button.
@@ -24,9 +26,10 @@ export class RowPopup {
      * Open it for a row.
      *
      * @param valueId - Id of the value in the row.
+     * @param point - Place of a right-click. Its button by default.
      */
-    open(valueId: number): void {
-        this.anchor = document.getElementById(`${this.button}-${valueId}`);
+    open(valueId: number, point?: MenuPoint): void {
+        this.anchor = point ?? document.getElementById(`${this.button}-${valueId}`);
         this.valueId = valueId;
     }
 

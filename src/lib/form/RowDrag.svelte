@@ -256,6 +256,14 @@
         }
     }
 
+    // a right-click with the other button still down
+    function blockMenu(event: MouseEvent): void {
+        if (drag !== null) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
+    }
+
     function scrollPage(passedMilliseconds: number): void {
         if (page === undefined || drag === null) {
             return;
@@ -406,7 +414,12 @@
     }
 </script>
 
-<svelte:window onpointermove={followPointer} onpointerout={leaveWindow} onkeydowncapture={runKey} />
+<svelte:window
+    onpointermove={followPointer}
+    onpointerout={leaveWindow}
+    onkeydowncapture={runKey}
+    oncontextmenucapture={blockMenu}
+/>
 
 <!-- one handle for the whole form. One in every row makes a long list slow to draw -->
 <div bind:this={area} class="pointer-events-none absolute inset-0">
@@ -449,6 +462,7 @@
                 role="presentation"
                 class="text-muted-foreground hover:text-foreground pointer-events-auto absolute inset-y-0 -left-4 w-4 cursor-grab touch-none active:cursor-grabbing"
                 data-tooltip="Drag to move"
+                data-handle-of={pointed.valueId}
                 onpointerdown={startDrag}
                 onpointermove={moveDrag}
                 onpointerup={endDrag}

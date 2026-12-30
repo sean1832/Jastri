@@ -5,6 +5,7 @@
     import Checkbox from "../controls/Checkbox.svelte";
     import Select from "../controls/Select.svelte";
     import {
+        clearCopyField,
         fillCopyFields,
         findCopyFields,
         findDefaultValue,
@@ -16,6 +17,7 @@
     import type { CopyField, TemplateField } from "../document/copy-fields";
     import type { Edit } from "../document/edits";
     import { buildIdentifier } from "../document/identifier-text";
+    import type { ClearedField } from "../document/missing-fields";
     import type { Schema } from "../document/schema";
     import { dropFieldSettings } from "../document/shape";
     import { copyBlank } from "../document/template";
@@ -25,7 +27,7 @@
     import { findCopyNames } from "./copy-names";
     import type { CopyName } from "./copy-names";
     import { buildSummary } from "./entry-labels";
-    import { getFieldType } from "./field-types";
+    import { getFieldType, isCleared } from "./field-types";
     import type { FieldType } from "./field-types";
     import { focusFirst } from "./focus";
     import ValueBox from "./ValueBox.svelte";
@@ -63,6 +65,7 @@
     let valueForAll = $state.raw<JsonValue | null>(null); // null until something is typed
     let blankForAll = $state.raw(untrack(() => copyBlank(defaultValue)));
     let drafts = new Map<number, JsonValue>(); // by copy, so a box keeps its id while it is filled
+    let clearedFields = new Map<number, ClearedField>(); // by copy
 
     const fields = $derived(findFillableFields(template, schema.templates));
     const fieldIndex = $derived(fields.findIndex((other) => isSameField(other, field)));
@@ -105,6 +108,7 @@
         valueForAll = null;
         blankForAll = copyBlank(pickedValue);
         drafts = new Map();
+        clearedFields = new Map();
         onPickField(picked);
     }
 
@@ -139,6 +143,17 @@
             }));
         });
         void focusFirst("copies-close"); // the button is gone
+    }
+
+    function changeCopy(copyId: number, value: JsonValue, newValue: JsonValue, visit?: number): void {
+        onEdit((document) => {
+            const clearing = isCleared(newValue, findType(value)) ? clearCopyField(document, copyId, field) : null;
+            if (clearing === null) {
+                return setCopyField(document, copyId, field, newValue, clearedFields.get(copyId));
+            }
+            clearedFields.set(copyId, clearing.clearedField);
+            return clearing.document;
+        }, visit);
     }
 
     function getDraft(copyId: number): JsonValue {
@@ -267,9 +282,8 @@
             type={findType(value)}
             {shape}
             isLocked={schema.isLocked}
-            onChange={(newValue, visit) => {
-                onEdit((document) => setCopyField(document, copyId, field, newValue), visit);
-            }}
+            isRemembered={value.kind === defaultValue.kind}
+            onChange={(newValue, visit) => changeCopy(copyId, value, newValue, visit)}
         />
     {:else}
         <span class="text-muted-foreground flex min-h-7 items-center px-1.75">{buildSummary(value, false)}</span>

@@ -39,6 +39,8 @@
         isMarked?: boolean;
         /** Whether the value keeps its type. A number that would be a null without its text then cannot be cleared. */
         isLocked?: boolean;
+        /** Whether a template remembers the field. A cleared number then leaves the file, and is no null. */
+        isRemembered?: boolean;
         /** Receives the new value, with the same id. Changes with the same visit are one undo step. */
         onChange: (newValue: JsonValue, visit?: number) => void;
         /** Open the settings, where the options of a choice are. A choice does not offer it without. */
@@ -56,6 +58,7 @@
         shape,
         repeatMessage,
         isLocked = false,
+        isRemembered = false,
         addVisit,
         isMarked = false,
         onChange,
@@ -74,7 +77,9 @@
     // a cleared number without limits is null, its box stays until the user leaves
     const isNumber = $derived(type === "number" || (type === "null" && isNumberVisited));
 
-    const canClear = $derived(!isLocked || getFieldType({ kind: "null", id: value.id }, shape) === "number");
+    const canClear = $derived(
+        !isLocked || isRemembered || getFieldType({ kind: "null", id: value.id }, shape) === "number",
+    );
 
     function startVisit(): void {
         visit = addVisit ?? buildVisit();

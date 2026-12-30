@@ -6,13 +6,13 @@
     import { splitClip } from "../document/clip";
     import type { Clip } from "../document/clip";
     import type { JastriDocument } from "../document/document";
-    import { findValue, moveEntry, removeEntry } from "../document/edits";
+    import { findValue, moveEntry, removeEntry, replaceValue } from "../document/edits";
     import type { Edit } from "../document/edits";
     import { moveEntryInto } from "../document/entry-move";
     import { addFieldToTemplate, findExtraFields, updateTemplate } from "../document/extra-fields";
     import { fillIdentifiers } from "../document/identifiers";
     import { keepItemKind, takesPastedItem } from "../document/lock";
-    import { addMissingField } from "../document/missing-fields";
+    import { addMissingField, clearField, isRemembered } from "../document/missing-fields";
     import type { SearchQuery } from "../document/search";
     import { EMPTY_SHAPE, dropFieldSettings } from "../document/shape";
     import type { Shape } from "../document/shape";
@@ -40,13 +40,14 @@
     } from "./entry-settings";
     import EntryRows from "./EntryRows.svelte"; // objects and lists nest
     import { buildNewName } from "./field-name";
+    import { isCleared } from "./field-types";
     import type { FieldType } from "./field-types";
     import { getItemType } from "./item-type";
     import type { ItemType } from "./item-type";
     import { focusFirst, focusNewValue, focusValue } from "./focus";
     import HeadingRow from "./HeadingRow.svelte";
     import { showLockMessage } from "./lock-message";
-    import { buildObjectRows, isOffered } from "./missing-rows";
+    import { MissingRows, isOffered } from "./missing-rows";
     import MissingRow from "./MissingRow.svelte";
     import NameBox from "./NameBox.svelte";
     import type { ProblemMarks } from "./problem-marks";
@@ -173,13 +174,13 @@
 
     const repeatedIds = $derived(findRepeatedIds(container));
 
-    const missingDrafts = new WeakMap<Field, Field>();
+    const missingRows = new MissingRows();
     // a very long object shows the fields it lacks together with its last rows
     const objectRows = $derived.by(() => {
         if (container.kind !== "object" || templateObject === undefined || shownRows.hiddenCount > 0) {
             return undefined;
         }
-        return buildObjectRows(container, templateObject, missingDrafts);
+        return missingRows.build(container, templateObject);
     });
     const rows = $derived(objectRows?.entries ?? shownRows.findShown(entries));
 
@@ -195,6 +196,7 @@
             move: (valueId, index) => void move(findIndex(valueId), index),
             takesDrop: (value) => !isLocked || takesPasted(value) || (isList && findIndex(value.id) !== -1),
             receive: (valueId, index) => void receive(valueId, index),
+            forget: (valueId) => missingRows.forget(valueId),
             openMenu: (valueId, point) => popups.menu.open(valueId, point),
             reveal: (valueId) => shownRows.reveal(findIndex(valueId)),
             findLabel: (valueId) => {
@@ -390,7 +392,37 @@
         if (object === undefined || !("key" in entry)) {
             return;
         }
-        onEdit((document) => edit(addMissingField(document, container.id, object, entry)), visit);
+        const clearedField = missingRows.findCleared(entry.key);
+        onEdit((document) => edit(addMissingField(document, container.id, object, entry, clearedField)), visit);
+    }
+
+    // without a row for a missing field, as in a very long object, the box would be gone
+    function canLeaveObject({ value }: Entry): boolean {
+        if (container.kind !== "object" || templateObject === undefined || objectRows === undefined) {
+            return false;
+        }
+        return isRemembered(container, templateObject, value.id);
+    }
+
+    function changeValue(entry: Entry, newValue: JsonValue, visit?: number): void {
+        const { id } = entry.value;
+        const replace: Edit = (document) => replaceValue(document, id, newValue);
+        if (isMissing(entry)) {
+            fillMissing(entry, replace, visit);
+            return;
+        }
+        if (!canLeaveObject(entry) || !isCleared(newValue, findEntryType(holder, entry))) {
+            onEdit(replace, visit);
+            return;
+        }
+        onEdit((document) => {
+            const clearing = clearField(document, id);
+            if (clearing === null) {
+                return document;
+            }
+            missingRows.keep(clearing.clearedField);
+            return clearing.document;
+        }, visit);
     }
 
     async function addMissing(entry: Entry): Promise<void> {
@@ -726,12 +758,13 @@
                 isExtra={isExtraField(holder, entry)}
                 isRepeated={repeatedIds.has(entry.value.id)}
                 {isLocked}
+                isRemembered={isMissing(entry) || canLeaveObject(entry)}
                 type={findEntryType(holder, entry)}
                 shape={findBoxShape(entry)}
                 repeatMessage={problemMarks.repeatMessages.get(entry.value.id)}
                 isSelected={selectedId === entry.value.id}
                 searchQuery={isMissing(entry) ? null : searchQuery}
-                onEdit={isMissing(entry) ? (edit, visit) => fillMissing(entry, edit, visit) : onEdit}
+                onChange={(newValue, visit) => changeValue(entry, newValue, visit)}
                 onOpenSettings={() => void openEntrySettings(entry)}
                 addVisit={isList && newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
                 nameBox={isList || isMissing(entry) || isLocked ? undefined : nameBox}

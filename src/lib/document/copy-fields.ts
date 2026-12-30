@@ -1,7 +1,8 @@
 import type { JastriDocument } from "./document";
 import { changeValues, findValue, removeEntry, renameField, replaceValue } from "./edits";
 import { moveEntryInto } from "./entry-move";
-import { addMissingField, findMissingFields } from "./missing-fields";
+import { addMissingField, clearField, findMissingFields, isRemembered } from "./missing-fields";
+import type { ClearedField, Clearing } from "./missing-fields";
 import { EMPTY_SHAPE, findShape } from "./shape";
 import type { Shape } from "./shape";
 import { findHomeValues, findOwnHome } from "./shape-home";
@@ -148,6 +149,7 @@ export function findCopyFields(content: Content, field: TemplateField): CopyFiel
  * @param copyId - Id of the copy.
  * @param field - Field to set.
  * @param value - Value to put there. A value that is there already keeps its id.
+ * @param clearedField - The field as it was cleared in this copy before. Undefined for one that was not.
  * @returns New document, or the same document when the copy or the template cannot hold the field.
  */
 export function setCopyField(
@@ -155,6 +157,7 @@ export function setCopyField(
     copyId: number,
     { templateKey, keys }: TemplateField,
     value: JsonValue,
+    clearedField?: ClearedField,
 ): JastriDocument {
     let object = findValue(document.root, copyId);
     let templateObject: JsonValue | undefined = document.schema.templates.find(({ key }) => key === templateKey)?.value;
@@ -165,12 +168,41 @@ export function setCopyField(
         const next = findValueAt(object, [key]);
         if (next === undefined) {
             const newField = { key, value: buildAround(value, keys.slice(index + 1)) };
-            return addMissingField(document, object.id, templateObject, newField);
+            const isField = index === keys.length - 1; // else an object around it is gone too
+            return addMissingField(document, object.id, templateObject, newField, isField ? clearedField : undefined);
         }
         object = next;
         templateObject = findValueAt(templateObject, [key]);
     }
     return object === undefined ? document : replaceValue(document, object.id, value);
+}
+
+/**
+ * Document with one field cleared out of one copy of its template.
+ *
+ * @param document - Document to edit.
+ * @param copyId - Id of the copy.
+ * @param field - Field to clear.
+ * @returns New document, and the field to put back once it is filled again. Null when the copy has to keep the field, as
+ * for a value of another kind than in the template.
+ */
+export function clearCopyField(
+    document: JastriDocument,
+    copyId: number,
+    { templateKey, keys }: TemplateField,
+): Clearing | null {
+    const copy = findValue(document.root, copyId);
+    const template = document.schema.templates.find(({ key }) => key === templateKey);
+    if (copy === undefined || template === undefined) {
+        return null;
+    }
+    const object = findValueAt(copy, keys.slice(0, -1));
+    const templateObject = findValueAt(template.value, keys.slice(0, -1));
+    const value = findValueAt(copy, keys);
+    if (object?.kind !== "object" || templateObject?.kind !== "object" || value === undefined) {
+        return null;
+    }
+    return isRemembered(object, templateObject, value.id) ? clearField(document, value.id) : null;
 }
 
 /**

@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import {
+    clearCopyField,
     fillCopyFields,
     findCopyFields,
     findFillableFields,
@@ -80,6 +81,21 @@ test("adds a missing field at its place in the template, with the object around 
         id: findField(pie, "note").id,
         text: "warm",
     });
+});
+
+test("clears a field out of one copy, inside an object too, and puts it back", () => {
+    const menu = readMenu();
+    const [pie, tea] = findDishes(menu);
+    const clearing = clearCopyField(menu, pie.id, WIDTH);
+    if (clearing === null) {
+        throw new Error("The width must be cleared.");
+    }
+    const { document, clearedField } = clearing;
+    expect(writeDish(document, 0)).toBe('{ "name": "Pie", "note": "hot", "size": {}, "tags": [] }');
+    expect(document.schema).toBe(menu.schema);
+    const filled = setCopyField(document, pie.id, WIDTH, { kind: "number", id: buildId(), text: "7" }, clearedField);
+    expect(writeDish(filled, 0)).toContain('"cm": 7');
+    expect(clearCopyField(menu, tea.id, WIDTH)).toBeNull();
 });
 
 test("fills every copy that lacks the field, and changes no other value", () => {

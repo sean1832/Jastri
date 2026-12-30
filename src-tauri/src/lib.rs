@@ -3,10 +3,12 @@
 mod encoding;
 mod text_file;
 mod window_start;
+mod window_theme;
 
 use std::path::PathBuf;
 
 use encoding::Encoding;
+use tauri::{Manager, WebviewWindow, Window, WindowEvent};
 use text_file::{FileError, Stamp, TextFile};
 
 #[tauri::command(async)]
@@ -29,6 +31,18 @@ fn read_stamp(path: PathBuf) -> Result<Stamp, FileError> {
     text_file::read_stamp(&path)
 }
 
+/// Keep the background of a window in the theme on screen, which the user or the system can change.
+fn follow_theme(window: &Window, event: &WindowEvent) {
+    let WindowEvent::ThemeChanged(theme) = event else {
+        return;
+    };
+    let webview_window: Option<WebviewWindow> = window.get_webview_window(window.label());
+    if let Some(webview_window) = webview_window {
+        // safe to ignore, the page covers the background
+        let _ = window_theme::paint_background(&webview_window, *theme);
+    }
+}
+
 /// Open the window and run the app until it closes.
 ///
 /// ## Panics
@@ -44,6 +58,7 @@ pub fn run() {
             write_text_file,
             read_stamp
         ])
+        .on_window_event(follow_theme)
         .setup(|app| {
             window_start::show(app)?;
             Ok(())

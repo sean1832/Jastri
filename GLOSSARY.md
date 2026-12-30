@@ -141,7 +141,7 @@ _Avoid_: Page, buffer
 _Reference_: https://code.visualstudio.com/docs/getstarted/userinterface
 
 **Menu bar**:
-The File, Edit, and Help menus at the left of the **Title bar**.
+The File, Edit, View, and Help menus at the left of the **Title bar**.
 _Avoid_: Tabs, main menu
 _Reference_: https://www.w3.org/WAI/ARIA/apg/patterns/menubar/
 

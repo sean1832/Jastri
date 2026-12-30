@@ -7,8 +7,10 @@ function findItem(changes: Partial<TitleBarMenuOptions>, menuLabel: string, path
     const options: TitleBarMenuOptions = {
         file: null,
         recentFiles: [],
+        theme: "system",
         onRun: () => {},
         onOpen: () => {},
+        onChangeTheme: () => {},
         onExit: () => {},
         onShowProjectPage: () => {},
         ...changes,
@@ -57,6 +59,17 @@ test("opens a recent file by its path", () => {
 
     expect(item.hint).toBe("D:/sites/cafe");
     expect(openedPaths).toEqual(["D:/sites/cafe/menu.json"]);
+});
+
+test("marks the theme in use, and changes to another one", () => {
+    const pickedThemes: string[] = [];
+    const changes: Partial<TitleBarMenuOptions> = { theme: "dark", onChangeTheme: (theme) => pickedThemes.push(theme) };
+
+    expect(findItem(changes, "View", ["Theme", "Dark"]).isChecked).toBe(true);
+    expect(findItem(changes, "View", ["Theme", "System"]).isChecked).toBe(false);
+    findItem(changes, "View", ["Theme", "Light"]).onSelect();
+
+    expect(pickedThemes).toEqual(["light"]);
 });
 
 test("says when there are no recent files", () => {

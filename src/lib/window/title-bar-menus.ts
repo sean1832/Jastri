@@ -3,6 +3,7 @@ import type { BarMenu } from "../controls/MenuBar.svelte";
 import type { MenuGroups, MenuItem } from "../controls/MenuEntries.svelte";
 import { IS_MAC, SHORTCUT_KEY } from "../controls/shortcut-key";
 import type { RecentFile } from "../disk/recent-files";
+import type { ThemeChoice } from "../disk/window-theme";
 import type { FileCommand } from "./file-shortcuts";
 import type { OpenFile } from "./open-file.svelte";
 import { splitPath } from "./path-parts";
@@ -13,18 +14,26 @@ export interface TitleBarMenuOptions {
     readonly file: Pick<OpenFile, "canUndo" | "canRedo" | "canSave"> | null;
     /** Newest first. */
     readonly recentFiles: readonly RecentFile[];
+    readonly theme: ThemeChoice;
     readonly onRun: (command: FileCommand) => void;
     /** Receives the path of a recent file. */
     readonly onOpen: (path: string) => void;
+    readonly onChangeTheme: (theme: ThemeChoice) => void;
     readonly onExit: () => void;
     readonly onShowProjectPage: () => void;
 }
+
+const THEMES: readonly { readonly label: string; readonly choice: ThemeChoice }[] = [
+    { label: "System", choice: "system" },
+    { label: "Light", choice: "light" },
+    { label: "Dark", choice: "dark" },
+];
 
 /**
  * Menus of the title bar.
  *
  * @param options - What the menus show and do.
- * @returns File, Edit, and Help.
+ * @returns File, Edit, View, and Help.
  */
 export function buildTitleBarMenus(options: TitleBarMenuOptions): BarMenu[] {
     const { file, onRun } = options;
@@ -97,6 +106,10 @@ export function buildTitleBarMenus(options: TitleBarMenuOptions): BarMenu[] {
             ],
         },
         {
+            label: "View",
+            groups: [[{ label: "Theme", groups: buildThemeGroups(options) }]],
+        },
+        {
             label: "Help",
             groups: [
                 [{ label: "GitHub page", onSelect: options.onShowProjectPage }],
@@ -104,6 +117,13 @@ export function buildTitleBarMenus(options: TitleBarMenuOptions): BarMenu[] {
             ],
         },
     ];
+}
+
+function buildThemeGroups({ theme, onChangeTheme }: TitleBarMenuOptions): MenuGroups {
+    const items = THEMES.map(({ label, choice }): MenuItem => {
+        return { label, isChecked: choice === theme, onSelect: () => onChangeTheme(choice) };
+    });
+    return [items];
 }
 
 function buildRecentGroups({ recentFiles, onOpen }: TitleBarMenuOptions): MenuGroups {

@@ -336,6 +336,8 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 | Slider | `x-input: slider` |
 | Step | `x-step` |
 | Required | key in `required` of the object |
+| ID | `format: uuid` |
+| Unique, planned | `x-unique: true` |
 | Multiline, Date and time, Colour, Choice | `x-input: multiline`, `x-input: date-time`, `x-input: color`, `x-input: choice` |
 | Item title | `x-title: true` |
 | One heading per item | `x-layout: items` |
@@ -395,7 +397,7 @@ Three things grow, so each is a plain list with one entry per thing. Everything 
 
 | Values | Kinds | Text types |
 | --- | --- | --- |
-| Primitive | Text | Multiline, Date and time, Colour, Choice |
+| Primitive | Text | Multiline, Date and time, Colour, Choice, ID |
 | Primitive | Number, Boolean, Null | |
 | Structured | Object, List | |
 
@@ -441,6 +443,32 @@ A Choice holds one of its options, each a text:
 - A command has a label, an optional shortcut, a test for when it is allowed, and an action.
 - Buttons, menus, and shortcuts run the same command.
 - Row commands live in `form/`. File commands live in `window/`.
+
+An ID holds a UUID, also called a GUID. It names the object that it is in, such as one item of a list:
+
+- A blank ID is filled in when its value is added or changes its type: a new field or item, a new copy of a template, or a list that becomes a List of ID.
+- A duplicate gets new IDs, as it is another object. A pasted value keeps its IDs, so nothing changes on cut and paste.
+- An ID in a template stays blank, or every copy would start with the same one. Its box says so.
+- "New ID" in the box makes another one, as an undo step of its own.
+- "Edit in every Dish..." gives an ID to each copy that lacks one, in one undo step.
+- After adding a copy of a template, the cursor goes to the first field that is no ID.
+- The heading of an item skips a UUID, so an item with an `id` and a `name` shows its name.
+- A UUID of any version fits, in uppercase or lowercase. New ones are version 4, random and in lowercase.
+- Any other text stays as typed. A message says that it is not a UUID. A blank ID is no problem.
+- A field that holds the ID of another object is a Text. As an ID, it would get a new one in each new item and duplicate.
+- A `format` of `uuid` without an `x-input` is an ID too, as another tool may have written it. Any other `format` is kept and not used.
+- `document/uuid.ts` makes and checks the text. `document/identifiers.ts` fills in and renews the IDs of a value.
+
+Planned, in two steps:
+
+1. Format of an ID, picked in the side panel: UUID v4, UUID v7, ULID, or Nano ID.
+   - A UUID has a "Hyphens" checkbox, on by default. The ones in the other style are marked, as most programs compare IDs as text.
+   - A text that becomes an ID sets the format and the hyphens, when it fits one.
+   - A change of the format keeps the IDs that are there, as other data may hold them. The ones that do not fit are marked.
+   - A UUID with hyphens stays `format: uuid`. The other formats get a keyword of Jastri, as JSON Schema has none.
+2. "Unique" for a text or number field, off by default, beside "Required".
+   - It compares the field in all items of one list. The repeated values are marked and listed as problems, and nothing is blocked. Blank ones do not count.
+   - Only a list of one type has it, and the page of a template. In a mixed list it has no effect, as the items share no fields.
 
 ### Settings and checks
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import type { Snippet } from "svelte";
     import Input from "../controls/Input.svelte";
     import Textarea from "../controls/Textarea.svelte";
 
@@ -9,12 +10,25 @@
         placeholder?: string;
         /** Whether a short text has a tall box too. A text with line breaks always has one. */
         isMultiline?: boolean;
+        /** Whether the words in a short text are checked. */
+        hasSpellCheck?: boolean;
         /** Id of the message that says what is wrong with the text. Undefined when nothing is. */
         messageId?: string;
+        /** Controls inside the box of a short text, after the text. */
+        controls?: Snippet;
         onInput: (text: string) => void;
     }
 
-    let { id, text, placeholder = "Empty", isMultiline = false, messageId, onInput }: Props = $props();
+    let {
+        id,
+        text,
+        placeholder = "Empty",
+        isMultiline = false,
+        hasSpellCheck = true,
+        messageId,
+        controls,
+        onInput,
+    }: Props = $props();
 
     let hadLineBreak = $state(false);
 
@@ -47,6 +61,8 @@
         {placeholder}
         aria-invalid={messageId !== undefined}
         aria-describedby={messageId}
+        spellcheck={hasSpellCheck ? undefined : false}
+        {controls}
         oninput={(event) => onInput(event.currentTarget.value)}
     />
 {/if}

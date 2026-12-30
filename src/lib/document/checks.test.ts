@@ -3,6 +3,7 @@ import {
     checkChoice,
     checkColor,
     checkDateTime,
+    checkIdentifier,
     checkItemKind,
     checkNumber,
     checkRequired,
@@ -99,6 +100,18 @@ test("finds a text that is no color", () => {
 
 test.each(['"#39c"', '"rgb(57 148 188)"', '""', "null"])("takes %s as a color", (text) => {
     expect(checkColor(readJson(text).root, { textType: "color" }, "tint")).toBeNull();
+});
+
+test("takes only a UUID as an ID", () => {
+    const sku: Shape = { textType: "identifier" };
+    const message = "sku must be a UUID, such as 0b9d3c5e-7a41-4f26-9c8d-2e6f1a3b5c70.";
+    expect(checkIdentifier(readJson('"user-1"').root, sku, "sku")).toEqual({ message });
+    expect(checkValue(readJson('"user-1"').root, sku, "sku")).toEqual({ message });
+    expect(checkIdentifier(readJson('"user-1"').root, {}, "sku")).toBeNull();
+});
+
+test.each(['"01890A5D-AC96-774B-BCCE-B302099A8057"', '""', "null", "1"])("takes %s as an ID", (text) => {
+    expect(checkIdentifier(readJson(text).root, { textType: "identifier" }, "sku")).toBeNull();
 });
 
 test("gives one problem for a value, the blank first", () => {

@@ -4,6 +4,7 @@ import { fitsItemKind } from "./item-kind";
 import type { FieldSettings, ItemKind, Settings, Shape } from "./shape";
 import { findItemTemplate } from "./template";
 import type { Template } from "./template";
+import { isUuid } from "./uuid";
 import type { JsonValue, ListValue, ObjectValue } from "./value";
 
 /** What is wrong with a value. */
@@ -31,7 +32,8 @@ export function checkValue(value: JsonValue, shape: Shape, label: string): Probl
         checkNumber(value, shape, label) ??
         checkChoice(value, shape, label) ??
         checkDateTime(value, shape, label) ??
-        checkColor(value, shape, label)
+        checkColor(value, shape, label) ??
+        checkIdentifier(value, shape, label)
     );
 }
 
@@ -153,6 +155,21 @@ export function checkColor(value: JsonValue, shape: Shape, label: string): Probl
         return null;
     }
     return { message: `${label} must be a hex or RGB colour, such as #3994bc or rgb(57, 148, 188).` };
+}
+
+/**
+ * Problem of an ID field whose text is something else.
+ *
+ * @param value - Value to check.
+ * @param shape - Settings of its place.
+ * @param label - Name of the value, for the message.
+ * @returns Problem, null for a UUID, a blank text, and for any other value.
+ */
+export function checkIdentifier(value: JsonValue, shape: Shape, label: string): Problem | null {
+    if (value.kind !== "text" || shape.textType !== "identifier" || value.text === "" || isUuid(value.text)) {
+        return null;
+    }
+    return { message: `${label} must be a UUID, such as 0b9d3c5e-7a41-4f26-9c8d-2e6f1a3b5c70.` };
 }
 
 const ITEM_KIND_NAMES: Readonly<Record<ItemKind, string>> = {

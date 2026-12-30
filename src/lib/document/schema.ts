@@ -23,7 +23,11 @@ const HASH_KEYWORD = "x-hash";
 
 const SLIDER_NAME = "slider";
 
-const TEXT_TYPE_NAMES: Readonly<Record<TextType, string>> = {
+// known to other tools, https://json-schema.org/draft/2020-12/json-schema-validation#name-resource-identifiers
+const FORMAT_KEYWORD = "format";
+const IDENTIFIER_FORMAT = "uuid";
+
+const TEXT_TYPE_NAMES: Readonly<Record<Exclude<TextType, "identifier">, string>> = {
     multiline: "multiline",
     dateTime: "date-time",
     color: "color",
@@ -217,7 +221,9 @@ function readShape(schema: JsonValue, subject: string): Shape {
     let requiredKeys: readonly string[] | undefined;
     const otherKeywords: Field[] = [];
 
-    for (const { key, value } of readFields(schema, subject)) {
+    const keywords = readFields(schema, subject);
+    const hasInput = keywords.some(({ key }) => key === INPUT_KEYWORD);
+    for (const { key, value } of keywords) {
         const numberText = value.kind === "number" ? value.text : undefined;
         let isRead = true; // false for a value that Jastri does not know, such as one from a newer version
         switch (key) {
@@ -236,6 +242,10 @@ function readShape(schema: JsonValue, subject: string): Shape {
                 textType = findTextType(value);
                 isSlider = value.kind === "text" && value.text === SLIDER_NAME ? true : undefined;
                 isRead = textType !== undefined || isSlider !== undefined;
+                break;
+            case FORMAT_KEYWORD:
+                isRead = !hasInput && value.kind === "text" && value.text === IDENTIFIER_FORMAT;
+                textType = isRead ? "identifier" : textType;
                 break;
             case "enum":
                 options = findOptions(value);
@@ -279,7 +289,6 @@ function readShape(schema: JsonValue, subject: string): Shape {
         }
     }
     // from another tool, which knows no "x-input"
-    const hasInput = isSlider === true || otherKeywords.some(({ key }) => key === INPUT_KEYWORD);
     if (options !== undefined && textType === undefined && !hasInput) {
         textType = "choice";
     }
@@ -462,7 +471,7 @@ function findTextType(value: JsonValue): TextType | undefined {
     if (value.kind !== "text") {
         return undefined;
     }
-    return TEXT_TYPES.find((textType) => TEXT_TYPE_NAMES[textType] === value.text);
+    return TEXT_TYPES.find((textType) => textType !== "identifier" && TEXT_TYPE_NAMES[textType] === value.text);
 }
 
 // undefined for a list that Jastri cannot show, the settings form holds one option per line
@@ -527,7 +536,10 @@ function buildSchema({ items, fields, otherKeywords = [], ...shape }: Shape): Ob
     if (isInteger) {
         settings.push({ key: "multipleOf", value: buildNumber("1") });
     }
-    if (textType !== undefined) {
+    if (textType === "identifier") {
+        settings.push({ key: FORMAT_KEYWORD, value: buildText(IDENTIFIER_FORMAT) });
+    }
+    if (textType !== undefined && textType !== "identifier") {
         settings.push({ key: INPUT_KEYWORD, value: buildText(TEXT_TYPE_NAMES[textType]) });
     }
     if (textType === undefined && isSlider) {
@@ -563,7 +575,10 @@ function buildSchema({ items, fields, otherKeywords = [], ...shape }: Shape): Ob
     }
     // a setting replaces a keyword that Jastri could not read, such as one from a newer version
     const written = [...leadingKeywords, ...settings, ...fieldKeywords];
-    const keptKeywords = otherKeywords.filter((keyword) => !written.some(({ key }) => key === keyword.key));
+    const keptKeywords = otherKeywords.filter(({ key }) => {
+        const isOldInput = key === INPUT_KEYWORD && textType === "identifier"; // would hide the format
+        return !isOldInput && !written.some((keyword) => keyword.key === key);
+    });
     return buildObject([...leadingKeywords, ...keptKeywords, ...settings, ...fieldKeywords]);
 }
 

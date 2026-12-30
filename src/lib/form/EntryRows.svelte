@@ -5,9 +5,10 @@
     import { splitClip } from "../document/clip";
     import type { Clip } from "../document/clip";
     import type { JastriDocument } from "../document/document";
-    import { moveEntry, removeEntry } from "../document/edits";
+    import { findValue, moveEntry, removeEntry } from "../document/edits";
     import type { Edit } from "../document/edits";
     import { addFieldToTemplate, findExtraFields, updateTemplate } from "../document/extra-fields";
+    import { fillIdentifiers } from "../document/identifiers";
     import { keepItemKind, takesPastedItem } from "../document/lock";
     import { addMissingField } from "../document/missing-fields";
     import type { SearchQuery } from "../document/search";
@@ -17,7 +18,7 @@
     import type { Template } from "../document/template";
     import type { Entry, Field, JsonValue, ListValue, ObjectValue } from "../document/value";
     import AddButton from "./AddButton.svelte";
-    import { applyAddition, buildAddition, buildDuplicate, buildPasted } from "./addition";
+    import { applyAddition, buildAddition, buildDuplicate, buildPasted, findStartId } from "./addition";
     import type { Addition } from "./addition";
     import type { Conversion } from "./conversion";
     import EmptyNote from "./EmptyNote.svelte";
@@ -109,6 +110,7 @@
     /** A field without its own name yet, or an item the user has not left yet. */
     interface NewEntry {
         readonly value: JsonValue; // as added
+        readonly startId: number; // value that the user fills in first
         readonly isFilled: boolean; // a copy or pasted
         readonly visit: number;
         readonly documentBefore: JastriDocument;
@@ -362,14 +364,22 @@
         const { value } = addition.fields[0];
         shownRows.makeRoom(index);
         onEdit((document) => {
-            newEntry = { value, isFilled, visit, documentBefore: document };
-            return applyAddition(document, container, index, addition);
+            const added = fillNew(applyAddition(document, container, index, addition), value.id);
+            const newValue = findValue(added.root, value.id) ?? value;
+            const startId = isFilled ? value.id : findStartId(added, newValue);
+            newEntry = { value: newValue, startId, isFilled, visit, documentBefore: document };
+            return added;
         }, visit);
         if (isList) {
             void startItem(value);
             return;
         }
         void openName(value.id);
+    }
+
+    // an ID in a template would be the same in every copy
+    function fillNew(document: JastriDocument, id: number): JastriDocument {
+        return isDefault ? document : fillIdentifiers(document, id);
     }
 
     // an edit of a value that is not in the document yet adds it
@@ -384,7 +394,7 @@
     async function addMissing(entry: Entry): Promise<void> {
         const { value } = entry;
         openIds.add(value.id);
-        fillMissing(entry, (document) => document);
+        fillMissing(entry, (document) => fillNew(document, value.id));
         await focusNewValue(value);
     }
 
@@ -502,8 +512,7 @@
             await focusFirst(`add-${container.id}`, `row-${value.id}`); // no Add button in a locked object
             return;
         }
-        const isFromTemplate = value.kind === "object" && newEntry?.value === value && !newEntry.isFilled;
-        await focusValue(isFromTemplate ? value.fields[0].value.id : value.id);
+        await focusValue(newEntry?.value.id === value.id ? newEntry.startId : value.id);
     }
 
     async function focusValue(id: number): Promise<void> {
@@ -573,7 +582,10 @@
         if (!isList || newEntry?.value.id !== value.id || newEntry.isFilled) {
             return false;
         }
-        return value === newEntry.value || value.kind === "null" || (value.kind === "text" && value.text === "");
+        if (value.kind === "text") {
+            return value.text === ""; // a new ID is filled in
+        }
+        return value === newEntry.value || value.kind === "null";
     }
 </script>
 
@@ -712,6 +724,7 @@
                 isItem={isList}
                 value={entry.value}
                 isMissing={isMissing(entry)}
+                {isDefault}
                 isExtra={isExtraField(holder, entry)}
                 isRepeated={repeatedIds.has(entry.value.id)}
                 {isLocked}

@@ -54,6 +54,28 @@ test.each(TEXT_TYPES)("reads back a root that is %s", (textType) => {
     expect(readRootShape(writeRootShape({ textType })).textType).toBe(textType);
 });
 
+test("writes an ID as the format that other tools know", () => {
+    const text = writeRootShape({ textType: "identifier" });
+    expect(text).toBe(`{\n${VERSION_LINE},\n  "format": "uuid"\n}\n`);
+});
+
+test("keeps any other format, and a UUID with an input of its own", () => {
+    const email = readRootShape('{ "format": "email" }');
+    expect(email.textType).toBeUndefined();
+    expect(writeRootShape(email)).toContain('"format": "email"');
+    expect(readRootShape('{ "format": "uuid", "x-input": "multiline" }').textType).toBe("multiline");
+    const rating = readRootShape('{ "format": "uuid", "x-input": "rating" }');
+    expect(rating.textType).toBeUndefined();
+    expect(writeRootShape(rating)).toContain('"format": "uuid"');
+});
+
+test("replaces a format and an input that it does not know once the user picks an ID", () => {
+    const shape = readRootShape('{ "format": "email", "x-input": "rating" }');
+    const text = writeRootShape({ ...shape, textType: "identifier" });
+    expect(text).toBe(`{\n${VERSION_LINE},\n  "format": "uuid"\n}\n`);
+    expect(readRootShape(text).textType).toBe("identifier");
+});
+
 test("reads back keys that need escapes or have a meaning in JavaScript", () => {
     const keys = ['a "quoted" key', "__proto__", "", "10", "2"];
     let shape = EMPTY_SHAPE;

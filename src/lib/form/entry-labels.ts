@@ -1,3 +1,4 @@
+import { isUuid } from "../document/uuid";
 import type { Entry, Field, JsonValue, ListValue, ObjectValue } from "../document/value";
 
 const PREVIEW_FIELDS_MAX = 3;
@@ -27,7 +28,7 @@ export function buildLabel(entry: Entry, index: number, itemName = "Item"): stri
  * @param value - Object or list.
  * @param isItem - Whether it is an item. The first values then tell the items of a list apart.
  * @param templateName - Name of the template that a list follows. Undefined for none.
- * @returns First values, or the number of fields or items.
+ * @returns First values that are no UUID, or the number of fields or items.
  */
 export function buildSummary(value: ObjectValue | ListValue, isItem: boolean, templateName?: string): string {
     if (value.kind === "list") {
@@ -46,9 +47,11 @@ function findTitle(value: ObjectValue | ListValue): string | undefined {
     return titleField && readSingleValue(titleField.value);
 }
 
-// first filled text, most items start with a name
+// first filled text, most items start with a name. A UUID says nothing to a reader
 function findTitleField(object: ObjectValue): Field | undefined {
-    return object.fields.find((field) => field.value.kind === "text" && field.value.text.trim() !== "");
+    return object.fields.find(({ value }) => {
+        return value.kind === "text" && value.text.trim() !== "" && !isUuid(value.text);
+    });
 }
 
 function buildPreview(object: ObjectValue): string {
@@ -56,7 +59,7 @@ function buildPreview(object: ObjectValue): string {
     const parts: string[] = [];
     for (const field of object.fields) {
         const text = readSingleValue(field.value);
-        if (field === titleField || text === undefined || text === "") {
+        if (field === titleField || text === undefined || text === "" || isUuid(text)) {
             continue;
         }
         parts.push(`${field.key}: ${text}`);

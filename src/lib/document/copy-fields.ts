@@ -7,7 +7,7 @@ import { findHomeValues, findOwnHome } from "./shape-home";
 import type { Content } from "./shape-home";
 import { findOwnTemplate } from "./template";
 import type { Template } from "./template";
-import { buildId, copyValue } from "./value";
+import { buildId } from "./value";
 import type { JsonValue } from "./value";
 
 /** One field of a template, whether at its top or in an object inside it. */
@@ -177,15 +177,19 @@ export function setCopyField(
  *
  * @param document - Document to edit.
  * @param field - Field to set.
- * @param value - Value to put there. Each copy gets one of its own.
+ * @param buildValue - Gives the value for one copy, each time with new ids.
  * @returns New document, or the same document when no copy lacks the field.
  */
-export function fillCopyFields(document: JastriDocument, field: TemplateField, value: JsonValue): JastriDocument {
+export function fillCopyFields(
+    document: JastriDocument,
+    field: TemplateField,
+    buildValue: () => JsonValue,
+): JastriDocument {
     const lackingFields = findCopyFields(document, field).filter((copyField) => copyField.value === undefined);
     const copyIds = new Set(lackingFields.map(({ copyId }) => copyId));
     // one pass, a list may hold thousands of copies
     const root = changeValues(document.root, copyIds, (copy) => {
-        return setCopyField({ ...document, root: copy }, copy.id, field, copyValue(value)).root;
+        return setCopyField({ ...document, root: copy }, copy.id, field, buildValue()).root;
     });
     return root === document.root ? document : { ...document, root };
 }

@@ -3,6 +3,7 @@ import BracketsIcon from "@lucide/svelte/icons/brackets";
 import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
 import CircleDotIcon from "@lucide/svelte/icons/circle-dot";
 import CircleSlashIcon from "@lucide/svelte/icons/circle-slash";
+import FingerprintIcon from "@lucide/svelte/icons/fingerprint-pattern";
 import HashIcon from "@lucide/svelte/icons/hash";
 import PaletteIcon from "@lucide/svelte/icons/palette";
 import TextAlignStartIcon from "@lucide/svelte/icons/text-align-start";
@@ -43,6 +44,7 @@ export const FIELD_TYPES: readonly FieldTypeLook[] = [
     { type: "dateTime", label: "Date and time", icon: CalendarClockIcon, kind: "text", textType: "dateTime" },
     { type: "color", label: "Colour", icon: PaletteIcon, kind: "text", textType: "color" },
     { type: "choice", label: "Choice", icon: CircleDotIcon, kind: "text", textType: "choice", settings: ["options"] },
+    { type: "identifier", label: "ID", icon: FingerprintIcon, kind: "text", textType: "identifier" },
     {
         type: "number",
         label: "Number",
@@ -93,7 +95,7 @@ export function getFieldType(value: JsonValue, shape: Shape): FieldType {
  * First value of a new field or item.
  *
  * @param type - Field type to start with.
- * @returns New value with nothing filled in. A number is 0, since a null would not be a number.
+ * @returns New value with nothing filled in, also for an ID. A number is 0, since a null would not be a number.
  */
 export function buildFirstValue(type: FieldType): JsonValue {
     const id = buildId();

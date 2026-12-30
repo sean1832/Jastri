@@ -26,6 +26,13 @@ test("labels an item with its first filled text, or its number", () => {
     expect(readLabels(text)).toEqual(["Flat white", "Item 2", "Item 3", "4"]);
 });
 
+test("leaves a UUID out of the label and the preview of an item", () => {
+    const id = '"id": "0b9d3c5e-7a41-4f26-9c8d-2e6f1a3b5c70"';
+    expect(readLabels(`[{ ${id}, "name": "Pie" }, { ${id} }]`)).toEqual(["Pie", "Item 2"]);
+    expect(buildSummary(readContainer(`{ ${id}, "name": "Pie", "price": 4 }`), true)).toBe("price: 4");
+    expect(buildSummary(readContainer(`{ ${id} }`), true)).toBe("1 field");
+});
+
 test("numbers an item by the name of its template", () => {
     const list = readContainer('[{"price": 0}]');
     expect(list.kind === "list" && buildLabel(list.items[0], 0, "Dish")).toBe("Dish 1");

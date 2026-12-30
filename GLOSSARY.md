@@ -81,8 +81,13 @@ _Avoid_: Whole number, int
 _Reference_: https://json-schema.org/draft/2020-12/json-schema-core
 
 **Text type**:
-A **Field type** derived from Text: Multiline, Date and time, Colour, or Choice. The file holds plain text for each of them.
+A **Field type** derived from Text: Multiline, Date and time, Colour, Choice, or ID. The file holds plain text for each of them.
 _Avoid_: Advanced type, subtype, format
+
+**ID**:
+A text that names one **Object** and no other, such as an **Item** of a **List**. New ones are UUIDs.
+_Avoid_: GUID, key, primary key
+_Reference_: https://www.rfc-editor.org/rfc/rfc9562
 
 **Item type**:
 What the **Items** of a **List** are: mixed, one **Field type**, or one **Template**.

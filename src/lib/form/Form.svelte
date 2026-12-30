@@ -8,6 +8,8 @@
     import type { Clip } from "../document/clip";
     import { findItems, findParent, findValue, retypeValue } from "../document/edits";
     import type { Edit } from "../document/edits";
+    import type { JastriDocument } from "../document/document";
+    import { fillIdentifiers } from "../document/identifiers";
     import { JsonError } from "../document/json";
     import type { FoundProblem } from "../document/problems";
     import type { Schema } from "../document/schema";
@@ -204,7 +206,7 @@
 
     function convertItems(list: TypedList, itemType: ItemType, conversion: Conversion): void {
         const change = (): void => {
-            onEdit((document) => changeItemType(document, list.id, itemType));
+            onEdit((document) => fillNew(changeItemType(document, list.id, itemType), list.id));
             void finish(conversion);
         };
         const lossCount = countItemLosses({ root, schema }, list.id, itemType);
@@ -264,12 +266,15 @@
         onEdit((document) => {
             const mixed = list === undefined ? document : makeMixedList(document, list.id);
             const retyped = newValue === value ? mixed : retypeValue(mixed, id, newValue);
-            if (itemType !== undefined) {
-                return setItemType(retyped, id, itemType);
-            }
-            return setFieldType(retyped, id, type);
+            const isList = itemType !== undefined;
+            return fillNew(isList ? setItemType(retyped, id, itemType) : setFieldType(retyped, id, type), id);
         });
         void finish(conversion);
+    }
+
+    // an ID in a template would be the same in every copy
+    function fillNew(document: JastriDocument, id: number): JastriDocument {
+        return template === undefined ? fillIdentifiers(document, id) : document;
     }
 
     async function finish({ value, type }: Conversion): Promise<void> {
@@ -516,6 +521,7 @@
         <ValueRow
             label="Value"
             isItem={false}
+            isDefault={false}
             value={root}
             type={getFieldType(root, rootShape)}
             shape={rootShape}

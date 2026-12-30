@@ -21,6 +21,8 @@
         value: PrimitiveValue;
         /** Whether the value is not in the file, as for a field that an item lacks. Its box is then empty. */
         isMissing?: boolean;
+        /** Whether the value is a default of a template. */
+        isDefault: boolean;
         /** Whether the template of the item does not have the field. */
         isExtra?: boolean;
         /** Whether an earlier field of the object has the same name. The name box shows it by itself. */
@@ -51,6 +53,7 @@
         isItem,
         value,
         isMissing = false,
+        isDefault,
         isExtra = false,
         isRepeated = false,
         isLocked,
@@ -123,6 +126,7 @@
         subject={isItem ? `Item ${label}` : label}
         {value}
         {isMissing}
+        {isDefault}
         {type}
         {shape}
         {isLocked}

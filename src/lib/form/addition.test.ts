@@ -1,12 +1,13 @@
 import { expect, test } from "vitest";
-import { readClip, splitClip } from "../document/clip";
+import { buildClip, readClip, splitClip } from "../document/clip";
 import { buildDocument } from "../document/document";
 import type { JastriDocument } from "../document/document";
-import { changeSettings, resolveShape } from "../document/edits";
+import { changeSettings, findValue, resolveShape } from "../document/edits";
+import { fillIdentifiers } from "../document/identifiers";
 import { readJson, writeJson } from "../document/json";
 import { makeTemplate } from "../document/template-edits";
 import type { ListValue, ObjectValue } from "../document/value";
-import { applyAddition, buildAddition, buildDuplicate, buildPasted } from "./addition";
+import { applyAddition, buildAddition, buildDuplicate, buildPasted, findStartId } from "./addition";
 import type { Addition } from "./addition";
 import type { EntryHolder } from "./entry-settings";
 import { getItemType } from "./item-type";
@@ -71,6 +72,35 @@ test("adds a copy of a template that stays linked to it", () => {
     const addition = buildAddition(buildHolder(made), template);
     const added = add(made, 1, addition);
     expect(resolveShape(added, addition.fields[0].value.id)).toBe(resolveShape(added, bestId));
+});
+
+test("starts a new copy past its ID", () => {
+    const root = readJson('[{ "id": "", "name": "" }]');
+    const list = buildDocument(root);
+    const dish = list.root.kind === "list" ? list.root.items[0].value : list.root;
+    const [id, name] = dish.kind === "object" ? dish.fields.map(({ value }) => value.id) : [];
+    const typed = changeSettings(list, id, { textType: "identifier" });
+    expect(findStartId(typed, dish)).toBe(name);
+    expect(findStartId(list, dish)).toBe(id);
+    expect(findStartId(typed, findValue(typed.root, name) ?? dish)).toBe(name);
+});
+
+test("gives a duplicate IDs of its own, and a pasted copy the old ones", () => {
+    const list = buildDocument(readJson('[{ "id": "", "name": "Pie" }]'));
+    const holder = getRoot(list);
+    const [entry] = holder.kind === "list" ? holder.items : [];
+    const id = entry.value.kind === "object" ? entry.value.fields[0].value.id : 0;
+    const filled = fillIdentifiers(changeSettings(list, id, { textType: "identifier" }), entry.value.id);
+    const root = getRoot(filled);
+    const [first] = root.kind === "list" ? root.items : [];
+    const duplicated = readRows(add(filled, 1, buildDuplicate(root, first))) as { id: string; name: string }[];
+    expect(duplicated.map(({ name }) => name)).toEqual(["Pie", "Pie"]);
+    expect(new Set(duplicated.map((dish) => dish.id)).size).toBe(2);
+
+    const clip = buildClip(filled, first.value.id);
+    const pasted = readRows(add(filled, 1, buildPasted(root, clip === undefined ? [] : [clip])));
+    const pastedIds = (pasted as { id: string }[]).map((dish) => dish.id);
+    expect(new Set(pastedIds).size).toBe(1);
 });
 
 test("duplicates a field under another name, with its settings", () => {

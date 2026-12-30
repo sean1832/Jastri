@@ -1,3 +1,4 @@
+import type { Template } from "../document/template";
 import type { Entry, JsonValue } from "../document/value";
 import { buildLabel } from "./entry-labels";
 
@@ -13,16 +14,16 @@ export interface CopyName {
  *
  * @param root - Root of the document.
  * @param copyIds - Ids of the copies.
- * @param templateName - Name of the template, for a numbered item. "Item" by default.
+ * @param template - Template that they follow. It names a numbered item. Undefined for values that follow none.
  * @returns Names by the id of the copy.
  */
 export function findCopyNames(
     root: JsonValue,
     copyIds: ReadonlySet<number>,
-    templateName?: string,
+    template?: Template,
 ): ReadonlyMap<number, CopyName> {
     const names = new Map<number, CopyName>();
-    addNames(root, "", copyIds, templateName, names);
+    addNames(root, "", copyIds, template, names);
     return names;
 }
 
@@ -30,7 +31,7 @@ function addNames(
     value: JsonValue,
     location: string,
     copyIds: ReadonlySet<number>,
-    templateName: string | undefined,
+    template: Template | undefined,
     names: Map<number, CopyName>,
 ): void {
     if (value.kind !== "object" && value.kind !== "list") {
@@ -43,10 +44,10 @@ function addNames(
             continue;
         }
         const isCopy = copyIds.has(id);
-        const label = buildLabel(entry, index, isCopy ? templateName : undefined);
+        const label = isCopy ? buildLabel(entry, index, template?.name, template?.shape) : buildLabel(entry, index);
         if (isCopy) {
             names.set(id, { label, location });
         }
-        addNames(entry.value, location === "" ? label : `${location} > ${label}`, copyIds, templateName, names);
+        addNames(entry.value, location === "" ? label : `${location} > ${label}`, copyIds, template, names);
     }
 }

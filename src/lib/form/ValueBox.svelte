@@ -11,6 +11,7 @@
     import { getFieldType } from "./field-types";
     import type { FieldType } from "./field-types";
     import NumberBox from "./NumberBox.svelte";
+    import IdentifierBox from "./IdentifierBox.svelte";
     import { findSliderRange } from "./slider-range";
     import TextBox from "./TextBox.svelte";
     import { buildVisit } from "./visit";
@@ -24,10 +25,14 @@
         value: PrimitiveValue;
         /** Whether the value is not in the file, as for a field that an item lacks. The box is then empty. */
         isMissing?: boolean;
+        /** Whether the value is a default of a template. */
+        isDefault?: boolean;
         /** Number for a cleared number, which is a null. */
         type: FieldType;
         /** Settings of the value. */
         shape: Shape;
+        /** Message for a value that another item of the list has too. Undefined for none. */
+        repeatMessage?: string;
         /** Visit that added the item. Filling it in is then part of the same undo step. */
         addVisit?: number;
         /** Whether the value contains the searched text. */
@@ -46,8 +51,10 @@
         subject = label,
         value,
         isMissing = false,
+        isDefault = false,
         type,
         shape,
+        repeatMessage,
         isLocked = false,
         addVisit,
         isMarked = false,
@@ -60,7 +67,7 @@
 
     const sliderRange = $derived(shape.isSlider ? findSliderRange(shape) : null);
     const problem = $derived(isMissing ? checkRequired(undefined, shape, subject) : checkValue(value, shape, subject));
-    const message = $derived(problem?.message ?? null);
+    const message = $derived(problem?.message ?? repeatMessage ?? null);
     const messageId = $derived(message === null ? undefined : `${boxId}-message`);
     const placeholder = $derived(isMissing ? "Not set" : "Empty");
     const numberText = $derived(value.kind === "number" && !isMissing ? value.text : "");
@@ -146,6 +153,18 @@
             problem={message}
             onInput={replaceText}
             {onOpenSettings}
+        />
+    {:else if value.kind === "text" && type === "identifier"}
+        <!-- an ID in a template would be the same in every copy -->
+        <IdentifierBox
+            id={boxId}
+            {label}
+            text={value.text}
+            identifierStyle={shape}
+            placeholder={isDefault ? "A new one in every copy" : placeholder}
+            hasNewButton={!isDefault}
+            problem={message}
+            onInput={replaceText}
         />
     {:else if value.kind === "text"}
         <ValidationMessage id={`${boxId}-message`} text={message}>

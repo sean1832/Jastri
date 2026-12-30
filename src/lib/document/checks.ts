@@ -1,10 +1,11 @@
 import { isColorText } from "./color-text";
 import { splitDateTime } from "./date-time-text";
+import { describeIdentifier, isIdentifier } from "./identifier-text";
 import { fitsItemKind } from "./item-kind";
 import type { FieldSettings, ItemKind, Settings, Shape } from "./shape";
 import { findItemTemplate } from "./template";
 import type { Template } from "./template";
-import type { JsonValue, ListValue, ObjectValue } from "./value";
+import type { Item, JsonValue, ListValue, ObjectValue } from "./value";
 
 /** What is wrong with a value. */
 export interface Problem {
@@ -31,7 +32,8 @@ export function checkValue(value: JsonValue, shape: Shape, label: string): Probl
         checkNumber(value, shape, label) ??
         checkChoice(value, shape, label) ??
         checkDateTime(value, shape, label) ??
-        checkColor(value, shape, label)
+        checkColor(value, shape, label) ??
+        checkIdentifier(value, shape, label)
     );
 }
 
@@ -69,6 +71,52 @@ export function findRepeatedIds(container: ObjectValue | ListValue): ReadonlySet
         keys.add(key);
     }
     return repeatedIds;
+}
+
+/**
+ * Values that several items of a list have in a unique field. Blank ones do not count.
+ *
+ * @param items - Items of a list of one type.
+ * @param itemShape - Settings that the items share.
+ * @returns Ids of the values, the first one of each repeat included.
+ */
+export function findRepeatedValueIds(items: readonly Item[], itemShape: Shape): ReadonlySet<number> {
+    const repeatedIds = new Set<number>();
+    for (const [uniqueKey, { isUnique }] of itemShape.fields ?? []) {
+        if (!isUnique) {
+            continue;
+        }
+        const firstIds = new Map<string, number>();
+        for (const { value: item } of items) {
+            const value = item.kind === "object" ? item.fields.find(({ key }) => key === uniqueKey)?.value : undefined;
+            const text = value === undefined ? null : buildComparedText(value);
+            if (value === undefined || text === null) {
+                continue;
+            }
+            const firstId = firstIds.get(text);
+            if (firstId === undefined) {
+                firstIds.set(text, value.id);
+                continue;
+            }
+            repeatedIds.add(firstId);
+            repeatedIds.add(value.id);
+        }
+    }
+    return repeatedIds;
+}
+
+// the same for equal values, null for one that is not compared
+function buildComparedText(value: JsonValue): string | null {
+    if (value.kind === "text") {
+        return value.text === "" ? null : JSON.stringify(value.text);
+    }
+    if (value.kind !== "number") {
+        return null;
+    }
+    const number = Number(value.text);
+    // a double would round two long integers to the same one
+    const isRounded = Number.isInteger(number) && !Number.isSafeInteger(number);
+    return isRounded ? value.text : String(number);
 }
 
 /**
@@ -153,6 +201,21 @@ export function checkColor(value: JsonValue, shape: Shape, label: string): Probl
         return null;
     }
     return { message: `${label} must be a hex or RGB colour, such as #3994bc or rgb(57, 148, 188).` };
+}
+
+/**
+ * Problem of an ID field whose text is something else.
+ *
+ * @param value - Value to check.
+ * @param shape - Settings of its place.
+ * @param label - Name of the value, for the message.
+ * @returns Problem, null for an ID in the style of its place, a blank text, and for any other value.
+ */
+export function checkIdentifier(value: JsonValue, shape: Shape, label: string): Problem | null {
+    if (value.kind !== "text" || shape.textType !== "identifier" || value.text === "") {
+        return null;
+    }
+    return isIdentifier(value.text, shape) ? null : { message: `${label} must be ${describeIdentifier(shape)}.` };
 }
 
 const ITEM_KIND_NAMES: Readonly<Record<ItemKind, string>> = {

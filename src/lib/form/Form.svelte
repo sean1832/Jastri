@@ -8,6 +8,8 @@
     import type { Clip } from "../document/clip";
     import { findItems, findParent, findValue, retypeValue } from "../document/edits";
     import type { Edit } from "../document/edits";
+    import type { JastriDocument } from "../document/document";
+    import { fillIdentifiers } from "../document/identifiers";
     import { JsonError } from "../document/json";
     import type { FoundProblem } from "../document/problems";
     import type { Schema } from "../document/schema";
@@ -34,6 +36,7 @@
     import { findPlaceAtEnd, findPlaceBelow } from "./paste-place";
     import type { PastePlace } from "./paste-place";
     import PasteDialog from "./PasteDialog.svelte";
+    import type { ProblemMarks } from "./problem-marks";
     import { buildClipboardText, readClipboardText } from "./row-clipboard";
     import type { PasteRequest, RowClipboard } from "./row-clipboard";
     import { findRowCommand } from "./row-shortcuts";
@@ -54,8 +57,8 @@
         openIds: SvelteSet<number>;
         /** Id of the value in the selected row. Null when no row is selected. */
         selectedId: number | null;
-        /** Ids of the objects and lists with a problem inside. */
-        problemHolderIds: ReadonlySet<number>;
+        /** Problems that the rows show. */
+        problemMarks: ProblemMarks;
         /** Text to mark in the keys and values. Null marks nothing. */
         searchQuery: SearchQuery | null;
         /** Receives null when the focus goes to an Add button, which is not a row. */
@@ -95,7 +98,7 @@
         template,
         openIds,
         selectedId,
-        problemHolderIds,
+        problemMarks,
         searchQuery,
         onSelect,
         onEdit,
@@ -204,7 +207,7 @@
 
     function convertItems(list: TypedList, itemType: ItemType, conversion: Conversion): void {
         const change = (): void => {
-            onEdit((document) => changeItemType(document, list.id, itemType));
+            onEdit((document) => fillNew(changeItemType(document, list.id, itemType), list.id));
             void finish(conversion);
         };
         const lossCount = countItemLosses({ root, schema }, list.id, itemType);
@@ -264,12 +267,15 @@
         onEdit((document) => {
             const mixed = list === undefined ? document : makeMixedList(document, list.id);
             const retyped = newValue === value ? mixed : retypeValue(mixed, id, newValue);
-            if (itemType !== undefined) {
-                return setItemType(retyped, id, itemType);
-            }
-            return setFieldType(retyped, id, type);
+            const isList = itemType !== undefined;
+            return fillNew(isList ? setItemType(retyped, id, itemType) : setFieldType(retyped, id, type), id);
         });
         void finish(conversion);
+    }
+
+    // an ID in a template would be the same in every copy
+    function fillNew(document: JastriDocument, id: number): JastriDocument {
+        return template === undefined ? fillIdentifiers(document, id) : document;
     }
 
     async function finish({ value, type }: Conversion): Promise<void> {
@@ -485,7 +491,7 @@
                 {itemShapes}
                 {openIds}
                 {selectedId}
-                {problemHolderIds}
+                {problemMarks}
                 {searchQuery}
                 {clipboard}
                 {onSelect}
@@ -516,6 +522,7 @@
         <ValueRow
             label="Value"
             isItem={false}
+            isDefault={false}
             value={root}
             type={getFieldType(root, rootShape)}
             shape={rootShape}

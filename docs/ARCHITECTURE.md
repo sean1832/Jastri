@@ -336,6 +336,10 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 | Slider | `x-input: slider` |
 | Step | `x-step` |
 | Required | key in `required` of the object |
+| ID as a UUID with hyphens | `format: uuid` |
+| ID in any other style than UUID v4 with hyphens | `x-id-format`: `uuid-v4`, `uuid-v7`, `ulid`, or `nano-id` |
+| UUID without hyphens | `x-hyphens: false` |
+| Unique | `x-unique: true` |
 | Multiline, Date and time, Colour, Choice | `x-input: multiline`, `x-input: date-time`, `x-input: color`, `x-input: choice` |
 | Item title | `x-title: true` |
 | One heading per item | `x-layout: items` |
@@ -375,6 +379,7 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 - A problem never changes the value by itself. The message of a number that does not fit offers the closest one that does, such as "Set to 50".
 - A problem never blocks typing or saving. The title bar shows how many there are.
 - `checkValue` serves both the box and the list of problems, so the two never disagree.
+- A repeat of a unique value only shows when all items are compared. The list of problems finds it, and the box takes the message from there, so it shows after a pause in typing.
 - A blank field is a problem only when it is required. `false`, 0, and an empty object or list are not blank.
 - The default values of a template are not in the data, so the list leaves them out. A required field may be blank there.
 - A problem names its field by key and shows the path to its object, such as `menu > dishes[4]`. Items are counted from 0 there, as in code. Choosing it opens the field.
@@ -395,7 +400,7 @@ Three things grow, so each is a plain list with one entry per thing. Everything 
 
 | Values | Kinds | Text types |
 | --- | --- | --- |
-| Primitive | Text | Multiline, Date and time, Colour, Choice |
+| Primitive | Text | Multiline, Date and time, Colour, Choice, ID |
 | Primitive | Number, Boolean, Null | |
 | Structured | Object, List | |
 
@@ -435,6 +440,40 @@ A Choice holds one of its options, each a text:
 - A text becomes the first option when its field becomes a Choice. Inside a list, the texts of every item become options. The options go when the field takes another type.
 - A text that is none of the options is kept as it is. A message says so. A blank text is no problem.
 - An `enum` of texts without an `x-input` is a Choice too, as another tool may have written it. One that holds anything else is kept and not used.
+
+An ID names the object that it is in, such as one item of a list. Its format is picked in the side panel:
+
+| Format | Example | Order |
+| --- | --- | --- |
+| UUID v4, the default | `0b9d3c5e-7a41-4f26-9c8d-2e6f1a3b5c70` | Random |
+| UUID v7 | `01890a5d-ac96-774b-bcce-b302099a8057` | By time |
+| ULID | `01ARZ3NDEKTSV4RRFFQ69G5FAV` | By time |
+| Nano ID | `V1StGXR8_Z5jdHi6B-myT` | Random |
+
+- A UUID, also called a GUID, has a "Hyphens" checkbox, on by default. Most programs compare IDs as text, so one typed in the other style is marked.
+- A text that becomes an ID sets the format and the hyphens, when it is one. In a list, the first ID counts.
+- Another setting of "Hyphens" rewrites the IDs in the field, which stay the same IDs. Another format gives each one a new ID. Between UUID v7 and ULID the new one keeps the time of the old one, so the order stays.
+- Every text of the file that holds one of the old IDs gets the new one, so a link between two objects stays. Keys stay, and so do other files. A message tells how many texts changed, and it is one undo step.
+- A text that is no ID, such as `user-1`, stays and is marked.
+- A blank ID is filled in when its value is added or changes its type: a new field or item, a new copy of a template, or a list that becomes a List of ID.
+- A duplicate gets new IDs, as it is another object. A pasted value keeps its IDs, so nothing changes on cut and paste.
+- An ID in a template stays blank, or every copy would start with the same one. Its box says so.
+- "New ID" in the box makes another one, as an undo step of its own.
+- "Edit in every Dish..." gives an ID to each copy that lacks one, in one undo step.
+- After adding a copy of a template, the cursor goes to the first field that is no ID.
+- The heading of an item skips an ID, so an item with an `id` and a `name` shows its name.
+- A UUID of any version fits both UUID formats. UUIDs and ULIDs fit in uppercase and lowercase. New UUIDs are lowercase, and new ULIDs uppercase.
+- Any other text stays as typed. A message names the format, with an example. A blank ID is no problem.
+- A field that holds the ID of another object is a Text. As an ID, it would get a new one in each new item and duplicate.
+- A `format` of `uuid` without an `x-input` is an ID too, as another tool may have written it. Any other `format` is kept and not used.
+- `document/identifier-text.ts` makes and checks the text. `document/identifiers.ts` fills in, renews, and rewrites the IDs of a document.
+
+A text or number field of an item can be "Unique", off by default, beside "Required":
+
+- It compares the field in all items of one list. Every repeated value is marked and listed as a problem, the first one too, and nothing is blocked. Blank ones do not count.
+- Only a field directly in the items of a list of one type has it, and one directly in a template. In a mixed list it has no effect, as the items share no fields.
+- A template that several lists follow makes the field unique in each list, not in the whole file.
+- Texts must be the same letter by letter, so uppercase and lowercase differ. Numbers are compared by value, so `1.0` repeats `1`.
 
 ### Commands
 
@@ -503,7 +542,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - In a narrow window the panel gives way first, so the form stays usable.
 - A field always shows its real key. It has no other name for the screen, as the key is what the file holds and what other programs read. A `title` that another tool gave a field stays in the sidecar and does not show.
 - A field with a description has a question mark beside its name. Pointing at it or reaching it with Tab shows the text in a tooltip. A click keeps the text open until a click elsewhere or Escape. Text in the row would show again in every copy of a template.
-- A description, and whether a field is required, belong to the field, not to its value. They stay when the field gets another type or key, or follows a template. A duplicate gets them too, and so does a pasted field.
+- A description, and whether a field is required or unique, belong to the field, not to its value. They stay when the field gets another type or key, or follows a template. A duplicate gets them too, and so does a pasted field.
 - A setting applies as it is typed. One visit to its box is one undo step.
 - A number can be limited to integers. `5.0` is one, as in JSON Schema, and stays as written.
 - A number with both limits can show a slider beside its box. Without both, the slider hides and its setting stays.

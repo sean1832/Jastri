@@ -1,6 +1,7 @@
 <script lang="ts">
     import ResizeHandle from "../controls/ResizeHandle.svelte";
     import type { Edit } from "../document/edits";
+    import type { IdentifierStyle } from "../document/identifier-text";
     import type { Content } from "../document/shape-home";
     import type { Template } from "../document/template";
     import type { JsonValue } from "../document/value";
@@ -26,6 +27,8 @@
         width: number;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
+        /** Receives the id of a value in an ID field, and the new style of the field. */
+        onChangeIdentifierStyle: (valueId: number, style: IdentifierStyle) => void;
         /** Receives the new width in pixels. */
         onResize: (width: number) => void;
     }
@@ -33,7 +36,8 @@
     const MIN_WIDTH_PIXELS = 220;
     const MAX_WIDTH_PIXELS = 480;
 
-    let { content, template, selectedId, isDisabled, width, onEdit, onResize }: Props = $props();
+    let { content, template, selectedId, isDisabled, width, onEdit, onChangeIdentifierStyle, onResize }: Props =
+        $props();
 
     let draggedWidth = $state<number | null>(null);
     let shownWidth = $state(0); // less than asked for in a narrow window
@@ -67,6 +71,11 @@
     function isClearedNumber({ kind, id }: JsonValue): boolean {
         const focusedId = document.activeElement?.id ?? "";
         return kind === "null" && (focusedId === `value-${id}` || focusedId.startsWith(`settings-${id}-`));
+    }
+
+    // a null is often a cleared number
+    function isComparable({ kind }: JsonValue): boolean {
+        return kind === "text" || kind === "number" || kind === "null";
     }
 
     function resize(newWidth: number): void {
@@ -116,9 +125,20 @@
                 {#key selected.value.id}
                     <div class="mt-4 grid gap-3">
                         {#if selected.field !== undefined}
-                            <FieldSettingsForm valueId={selected.value.id} field={selected.field} {onEdit} />
+                            <FieldSettingsForm
+                                valueId={selected.value.id}
+                                field={selected.field}
+                                takesUnique={selected.isItemField === true && isComparable(selected.value)}
+                                {onEdit}
+                            />
                         {/if}
-                        <SettingsForm valueId={selected.value.id} {type} shape={selected.shape} {onEdit} />
+                        <SettingsForm
+                            valueId={selected.value.id}
+                            {type}
+                            shape={selected.shape}
+                            {onEdit}
+                            onChangeIdentifierStyle={(style) => onChangeIdentifierStyle(selected.value.id, style)}
+                        />
                         {#if !hasSettings}
                             <p class="text-muted-foreground">No settings for this type.</p>
                         {:else if selected.reach !== undefined}

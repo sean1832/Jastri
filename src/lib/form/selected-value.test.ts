@@ -70,6 +70,30 @@ test("tells the template that the settings reach, in a copy and on its own page"
     expect(findSelectedValue(page, priceOnPage, template)?.reach).toBe("Applies to every Dish");
 });
 
+test("tells a field of an item, which can be unique, from any other field", () => {
+    const { root, schema } = openJson(
+        '{ "name": "", "parts": [{ "code": 1, "size": { "width": 2 } }], "mixed": [{ "code": 1 }, 2] }',
+    );
+    const isItemField = (...path: (string | number)[]): boolean | undefined =>
+        findSelectedValue({ root, schema }, findAt(root, ...path).id)?.isItemField;
+
+    expect(isItemField("parts", 0, "code")).toBe(true);
+    expect(isItemField("name")).toBe(false);
+    expect(isItemField("parts", 0, "size", "width")).toBe(false);
+    expect(isItemField("mixed", 0, "code")).toBe(false);
+    expect(isItemField("parts", 0)).toBeUndefined();
+});
+
+test("takes a field of a template as one of an item, in a copy and on its own page", () => {
+    const document = openJson('{ "special": { "code": 4 } }');
+    const made = makeTemplate(document, findAt(document.root, "special").id, "Dish");
+    const [template] = made.schema.templates;
+    const page = buildTemplatePage(made, template);
+
+    expect(findSelectedValue(made, findAt(made.root, "special", "code").id)?.isItemField).toBe(true);
+    expect(findSelectedValue(page, findAt(page.root, "code").id, template)?.isItemField).toBe(true);
+});
+
 test("shows a file that holds a single value", () => {
     const { root, schema } = openJson("5");
 

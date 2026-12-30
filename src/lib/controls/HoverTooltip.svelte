@@ -8,6 +8,7 @@
         readonly anchor: HTMLElement;
         readonly text: string;
         readonly keys?: string;
+        readonly side: "top" | "left";
     }
 
     let shown = $state.raw<ShownTooltip | null>(null);
@@ -23,12 +24,13 @@
     }
 
     function show(anchor: HTMLElement): void {
-        const { tooltip: text = "", tooltipKeys: keys } = anchor.dataset;
+        const { tooltip: text = "", tooltipKeys: keys, tooltipSide } = anchor.dataset;
         if (text === "" || !anchor.isConnected) {
             return;
         }
         if (keys !== undefined || !isReadable(anchor, text)) {
-            shown = { anchor, text, keys };
+            const side = tooltipSide === "left" ? "left" : "top"; // above a choice in a list is another choice
+            shown = { anchor, text, keys, side };
         }
     }
 
@@ -92,5 +94,5 @@
 />
 
 {#if shown !== null}
-    <Tooltip text={shown.text} keys={shown.keys} anchor={shown.anchor} />
+    <Tooltip text={shown.text} keys={shown.keys} anchor={shown.anchor} side={shown.side} />
 {/if}

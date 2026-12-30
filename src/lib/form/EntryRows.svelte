@@ -5,9 +5,10 @@
     import { splitClip } from "../document/clip";
     import type { Clip } from "../document/clip";
     import type { JastriDocument } from "../document/document";
-    import { moveEntry, removeEntry } from "../document/edits";
+    import { findValue, moveEntry, removeEntry } from "../document/edits";
     import type { Edit } from "../document/edits";
     import { addFieldToTemplate, findExtraFields, updateTemplate } from "../document/extra-fields";
+    import { fillIdentifiers } from "../document/identifiers";
     import { keepItemKind, takesPastedItem } from "../document/lock";
     import { addMissingField } from "../document/missing-fields";
     import type { SearchQuery } from "../document/search";
@@ -17,7 +18,7 @@
     import type { Template } from "../document/template";
     import type { Entry, Field, JsonValue, ListValue, ObjectValue } from "../document/value";
     import AddButton from "./AddButton.svelte";
-    import { applyAddition, buildAddition, buildDuplicate, buildPasted } from "./addition";
+    import { applyAddition, buildAddition, buildDuplicate, buildPasted, findStartId } from "./addition";
     import type { Addition } from "./addition";
     import type { Conversion } from "./conversion";
     import EmptyNote from "./EmptyNote.svelte";
@@ -46,6 +47,7 @@
     import { buildObjectRows, isOffered } from "./missing-rows";
     import MissingRow from "./MissingRow.svelte";
     import NameBox from "./NameBox.svelte";
+    import type { ProblemMarks } from "./problem-marks";
     import type { RowClipboard } from "./row-clipboard";
     import { runMissingRowKey, runRowKey } from "./row-keys";
     import { buildRowPopups } from "./row-popup.svelte";
@@ -84,8 +86,8 @@
         openIds: SvelteSet<number>;
         /** Id of the value in the selected row. Null when no row is selected. */
         selectedId: number | null;
-        /** Ids of the objects and lists with a problem inside. */
-        problemHolderIds: ReadonlySet<number>;
+        /** Problems that the rows show. */
+        problemMarks: ProblemMarks;
         /** Text to mark in the keys and values. Null marks nothing. */
         searchQuery: SearchQuery | null;
         /** Cut, copy, and paste for the rows. */
@@ -109,6 +111,7 @@
     /** A field without its own name yet, or an item the user has not left yet. */
     interface NewEntry {
         readonly value: JsonValue; // as added
+        readonly startId: number; // value that the user fills in first
         readonly isFilled: boolean; // a copy or pasted
         readonly visit: number;
         readonly documentBefore: JastriDocument;
@@ -127,7 +130,7 @@
         itemShapes,
         openIds,
         selectedId,
-        problemHolderIds,
+        problemMarks,
         searchQuery,
         clipboard,
         onSelect,
@@ -223,11 +226,12 @@
     }
 
     function getLabel(entry: Entry, index: number): string {
-        return buildLabel(entry, index, itemTemplate?.name);
+        return buildLabel(entry, index, itemTemplate?.name, resolveEntryShape(holder, entry));
     }
 
     function getSummary(entry: Entry, value: ObjectValue | ListValue): string {
-        return buildSummary(value, isList, findItemTemplate(templates, resolveEntryShape(holder, entry))?.name);
+        const entryShape = resolveEntryShape(holder, entry);
+        return buildSummary(value, isList, findItemTemplate(templates, entryShape)?.name, entryShape);
     }
 
     // a blank in a template is for the user to fill in later, so it is no problem there
@@ -362,14 +366,22 @@
         const { value } = addition.fields[0];
         shownRows.makeRoom(index);
         onEdit((document) => {
-            newEntry = { value, isFilled, visit, documentBefore: document };
-            return applyAddition(document, container, index, addition);
+            const added = fillNew(applyAddition(document, container, index, addition), value.id);
+            const newValue = findValue(added.root, value.id) ?? value;
+            const startId = isFilled ? value.id : findStartId(added, newValue);
+            newEntry = { value: newValue, startId, isFilled, visit, documentBefore: document };
+            return added;
         }, visit);
         if (isList) {
             void startItem(value);
             return;
         }
         void openName(value.id);
+    }
+
+    // an ID in a template would be the same in every copy
+    function fillNew(document: JastriDocument, id: number): JastriDocument {
+        return isDefault ? document : fillIdentifiers(document, id);
     }
 
     // an edit of a value that is not in the document yet adds it
@@ -384,7 +396,7 @@
     async function addMissing(entry: Entry): Promise<void> {
         const { value } = entry;
         openIds.add(value.id);
-        fillMissing(entry, (document) => document);
+        fillMissing(entry, (document) => fillNew(document, value.id));
         await focusNewValue(value);
     }
 
@@ -502,8 +514,7 @@
             await focusFirst(`add-${container.id}`, `row-${value.id}`); // no Add button in a locked object
             return;
         }
-        const isFromTemplate = value.kind === "object" && newEntry?.value === value && !newEntry.isFilled;
-        await focusValue(isFromTemplate ? value.fields[0].value.id : value.id);
+        await focusValue(newEntry?.value.id === value.id ? newEntry.startId : value.id);
     }
 
     async function focusValue(id: number): Promise<void> {
@@ -573,7 +584,10 @@
         if (!isList || newEntry?.value.id !== value.id || newEntry.isFilled) {
             return false;
         }
-        return value === newEntry.value || value.kind === "null" || (value.kind === "text" && value.text === "");
+        if (value.kind === "text") {
+            return value.text === ""; // a new ID is filled in
+        }
+        return value === newEntry.value || value.kind === "null";
     }
 </script>
 
@@ -653,7 +667,7 @@
                 isExtra={isExtraField(holder, entry)}
                 isRepeated={repeatedIds.has(entry.value.id)}
                 {isLocked}
-                hasInnerProblem={problemHolderIds.has(entry.value.id)}
+                hasInnerProblem={problemMarks.holderIds.has(entry.value.id)}
                 isOpen={openIds.has(entry.value.id)}
                 isSelected={selectedId === entry.value.id}
                 {searchQuery}
@@ -677,7 +691,7 @@
                         {itemShapes}
                         {openIds}
                         {selectedId}
-                        {problemHolderIds}
+                        {problemMarks}
                         {searchQuery}
                         {clipboard}
                         {onSelect}
@@ -712,11 +726,13 @@
                 isItem={isList}
                 value={entry.value}
                 isMissing={isMissing(entry)}
+                {isDefault}
                 isExtra={isExtraField(holder, entry)}
                 isRepeated={repeatedIds.has(entry.value.id)}
                 {isLocked}
                 type={findEntryType(holder, entry)}
                 shape={findBoxShape(entry)}
+                repeatMessage={problemMarks.repeatMessages.get(entry.value.id)}
                 isSelected={selectedId === entry.value.id}
                 searchQuery={isMissing(entry) ? null : searchQuery}
                 onEdit={isMissing(entry) ? (edit, visit) => fillMissing(entry, edit, visit) : onEdit}

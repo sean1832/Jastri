@@ -83,12 +83,12 @@ test("adds a missing field at its place in the template, with the object around 
 
 test("fills every copy that lacks the field, and changes no other value", () => {
     const menu = readMenu();
-    const filled = fillCopyFields(menu, NOTE, buildText("nuts"));
+    const filled = fillCopyFields(menu, NOTE, () => buildText("nuts"));
     expect(findDishes(filled)[0]).toBe(findDishes(menu)[0]);
     const notes = findCopyFields(filled, NOTE).map(({ value }) => value);
     expect(notes.map((value) => (value?.kind === "text" ? value.text : value))).toEqual(["hot", "nuts", "nuts"]);
     expect(new Set(notes.map((value) => value?.id)).size).toBe(3);
-    expect(fillCopyFields(filled, NOTE, buildText("x"))).toBe(filled);
+    expect(fillCopyFields(filled, NOTE, () => buildText("x"))).toBe(filled);
     expect(filled.schema).toBe(menu.schema);
 });
 
@@ -98,7 +98,7 @@ test("fills a copy that lies inside another copy", () => {
     const [pie] = findDishes(list);
     const menu = makeTemplate(list, pie.id, "Dish");
     const linked = linkCopy(menu, findField(pie, "side").id, menu.schema.templates[0]);
-    const filled = fillCopyFields(linked, NOTE, buildText("x"));
+    const filled = fillCopyFields(linked, NOTE, () => buildText("x"));
     expect(writeDish(filled, 1)).toBe('{ "name": "Tea", "note": "x", "side": { "name": "Milk", "note": "x" } }');
 });
 

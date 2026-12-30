@@ -64,6 +64,10 @@ _Avoid_: Empty, unset
 Said of a **Field** that must not be **Blank**.
 _Avoid_: Mandatory
 
+**Unique**:
+Said of a **Field** whose value no other item of the list may have.
+_Avoid_: Distinct, primary key
+
 **Problem**:
 What does not fit the settings of its place, such as a number above its max, or what keeps a **Draft** from being JSON. It never blocks typing. Only a **Draft** blocks saving.
 _Avoid_: Error, violation
@@ -81,8 +85,13 @@ _Avoid_: Whole number, int
 _Reference_: https://json-schema.org/draft/2020-12/json-schema-core
 
 **Text type**:
-A **Field type** derived from Text: Multiline, Date and time, Colour, or Choice. The file holds plain text for each of them.
+A **Field type** derived from Text: Multiline, Date and time, Colour, Choice, or ID. The file holds plain text for each of them.
 _Avoid_: Advanced type, subtype, format
+
+**ID**:
+A text that names one **Object** and no other, such as an **Item** of a **List**. It is a UUID, a ULID, or a Nano ID.
+_Avoid_: GUID, key, primary key
+_Reference_: https://www.rfc-editor.org/rfc/rfc9562
 
 **Item type**:
 What the **Items** of a **List** are: mixed, one **Field type**, or one **Template**.

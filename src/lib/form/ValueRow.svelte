@@ -21,6 +21,8 @@
         value: PrimitiveValue;
         /** Whether the value is not in the file, as for a field that an item lacks. Its box is then empty. */
         isMissing?: boolean;
+        /** Whether the value is a default of a template. */
+        isDefault: boolean;
         /** Whether the template of the item does not have the field. */
         isExtra?: boolean;
         /** Whether an earlier field of the object has the same name. The name box shows it by itself. */
@@ -31,6 +33,8 @@
         type: FieldType;
         /** Settings of the value. */
         shape: Shape;
+        /** Message for a value that another item of the list has too. Undefined for none. */
+        repeatMessage?: string;
         isSelected: boolean;
         /** Text to mark in the keys and values. Null marks nothing. */
         searchQuery: SearchQuery | null;
@@ -51,11 +55,13 @@
         isItem,
         value,
         isMissing = false,
+        isDefault,
         isExtra = false,
         isRepeated = false,
         isLocked,
         type,
         shape,
+        repeatMessage,
         isSelected,
         searchQuery,
         onEdit,
@@ -123,8 +129,10 @@
         subject={isItem ? `Item ${label}` : label}
         {value}
         {isMissing}
+        {isDefault}
         {type}
         {shape}
+        {repeatMessage}
         {isLocked}
         {addVisit}
         isMarked={isValueFound(value, searchQuery)}

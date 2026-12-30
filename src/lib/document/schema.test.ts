@@ -54,6 +54,49 @@ test.each(TEXT_TYPES)("reads back a root that is %s", (textType) => {
     expect(readRootShape(writeRootShape({ textType })).textType).toBe(textType);
 });
 
+test("writes an ID as the format that other tools know", () => {
+    const text = writeRootShape({ textType: "identifier" });
+    expect(text).toBe(`{\n${VERSION_LINE},\n  "format": "uuid"\n}\n`);
+});
+
+test.each<[Shape, string]>([
+    [{ identifierFormat: "uuidV7" }, '"format": "uuid",\n  "x-id-format": "uuid-v7"'],
+    [{ isCompact: true }, '"x-id-format": "uuid-v4",\n  "x-hyphens": false'],
+    [{ identifierFormat: "uuidV7", isCompact: true }, '"x-id-format": "uuid-v7",\n  "x-hyphens": false'],
+    [{ identifierFormat: "ulid" }, '"x-id-format": "ulid"'],
+    [{ identifierFormat: "nanoId" }, '"x-id-format": "nano-id"'],
+])("reads back an ID with the style %j", (style, keywords) => {
+    const shape: Shape = { ...style, textType: "identifier" };
+    const text = writeRootShape(shape);
+    expect(text).toBe(`{\n${VERSION_LINE},\n  ${keywords}\n}\n`);
+    expect(readRootShape(text)).toMatchObject(shape);
+});
+
+test("keeps a format of an ID that it does not know, and takes a UUID v4 with hyphens as the default", () => {
+    const newer = readRootShape('{ "x-id-format": "uuid-v9" }');
+    expect(newer.textType).toBeUndefined();
+    expect(writeRootShape(newer)).toContain('"x-id-format": "uuid-v9"');
+    const uuid = readRootShape('{ "x-id-format": "uuid-v4", "x-hyphens": true }');
+    expect([uuid.textType, uuid.identifierFormat, uuid.isCompact]).toEqual(["identifier", undefined, undefined]);
+});
+
+test("keeps any other format, and a UUID with an input of its own", () => {
+    const email = readRootShape('{ "format": "email" }');
+    expect(email.textType).toBeUndefined();
+    expect(writeRootShape(email)).toContain('"format": "email"');
+    expect(readRootShape('{ "format": "uuid", "x-input": "multiline" }').textType).toBe("multiline");
+    const rating = readRootShape('{ "format": "uuid", "x-input": "rating" }');
+    expect(rating.textType).toBeUndefined();
+    expect(writeRootShape(rating)).toContain('"format": "uuid"');
+});
+
+test("replaces a format and an input that it does not know once the user picks an ID", () => {
+    const shape = readRootShape('{ "format": "email", "x-input": "rating" }');
+    const text = writeRootShape({ ...shape, textType: "identifier" });
+    expect(text).toBe(`{\n${VERSION_LINE},\n  "format": "uuid"\n}\n`);
+    expect(readRootShape(text).textType).toBe("identifier");
+});
+
 test("reads back keys that need escapes or have a meaning in JavaScript", () => {
     const keys = ['a "quoted" key', "__proto__", "", "10", "2"];
     let shape = EMPTY_SHAPE;
@@ -433,6 +476,14 @@ test("reads required fields, also those without a schema of their own", () => {
     expect(shape.fields?.get("name")).toEqual({ isRequired: true });
     expect(shape.fields?.get("price")).toMatchObject({ isRequired: true, minimum: "1" });
     expect(shape.otherKeywords).toEqual([]);
+});
+
+test("reads and writes a unique field", () => {
+    const shape = readRootShape('{ "properties": { "code": { "x-unique": true }, "name": { "x-unique": false } } }');
+    expect(shape.fields?.get("code")).toMatchObject({ isUnique: true, otherKeywords: [] });
+    expect(shape.fields?.get("name")?.isUnique).toBeUndefined();
+    const written: Shape = { fields: new Map([["code", { isUnique: true }]]) };
+    expect(writeRootShape(written)).toContain('"code": {\n      "x-unique": true\n    }');
 });
 
 test("writes required fields as a list of their object", () => {

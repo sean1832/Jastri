@@ -1,8 +1,9 @@
 import { applyClipSettings } from "../document/clip";
 import type { Clip } from "../document/clip";
 import type { JastriDocument } from "../document/document";
-import { addFields, addItems, copyShape } from "../document/edits";
+import { addFields, addItems, copyShape, resolveShape } from "../document/edits";
 import type { Edit } from "../document/edits";
+import { renewIdentifiers } from "../document/identifiers";
 import { makeMixedList } from "../document/shape-home";
 import type { Template } from "../document/template";
 import { linkCopy } from "../document/template-edits";
@@ -61,12 +62,15 @@ export function buildAddition(holder: EntryHolder, type: FieldType | Template, i
  *
  * @param container - Object or list that holds the entry.
  * @param entry - Entry to copy.
- * @returns Addition of one value with the settings of the entry. Its key has a number, as no two fields share one.
+ * @returns Addition of one value with the settings of the entry. Its key has a number, as no two fields share one. Every
+ * ID in it is new.
  */
 export function buildDuplicate(container: ObjectValue | ListValue, entry: Entry): Addition {
     const value = copyValue(entry.value);
     const key = "key" in entry ? entry.key : undefined;
-    return makeAddition(container, value, key, (document) => copyShape(document, entry.value.id, value.id));
+    return makeAddition(container, value, key, (document) => {
+        return renewIdentifiers(copyShape(document, entry.value.id, value.id), value.id);
+    });
 }
 
 /**
@@ -106,6 +110,22 @@ export function applyAddition(
     }
     const values = fields.map(({ value }) => value);
     return setSettings(addItems(document, container.id, index, values));
+}
+
+/**
+ * Value that the user fills in first after adding one.
+ *
+ * @param document - Document that holds the new value.
+ * @param value - The new value.
+ * @returns Id of its first field that is no ID, since an ID is filled in already. Id of the value itself when it has no
+ * fields.
+ */
+export function findStartId(document: JastriDocument, value: JsonValue): number {
+    if (value.kind !== "object" || value.fields.length === 0) {
+        return value.id;
+    }
+    const ids = value.fields.map((field) => field.value.id);
+    return ids.find((id) => resolveShape(document, id).textType !== "identifier") ?? ids[0];
 }
 
 function makeAddition(

@@ -1,9 +1,16 @@
 import { expect, test } from "vitest";
 import { buildDocument } from "../document/document";
 import type { JastriDocument } from "../document/document";
-import { addField, changeSettings } from "../document/edits";
+import { addField, changeSettings, resolveShape } from "../document/edits";
 import { readJson, writeJson } from "../document/json";
-import { FIELD_TYPES, buildFirstValue, convertValue, getFieldType, setFieldType } from "./field-types";
+import {
+    FIELD_TYPES,
+    buildFirstValue,
+    buildTypeSettings,
+    convertValue,
+    getFieldType,
+    setFieldType,
+} from "./field-types";
 import type { FieldType } from "./field-types";
 
 test("starts every field type with a value of its kind", () => {
@@ -19,12 +26,29 @@ test("starts every field type with a value of its kind", () => {
         '{"a":""}',
         '{"a":""}',
         '{"a":""}',
+        '{"a":""}',
         '{"a":0}',
         '{"a":false}',
         '{"a":{}}',
         '{"a":[]}',
         '{"a":null}',
     ]);
+});
+
+test("takes the style of an ID from the first text that is one, and drops it with another type", () => {
+    const document = buildDocument(readJson('"01ARZ3NDEKTSV4RRFFQ69G5FAV"'));
+    const { id } = document.root;
+    const ulid = setFieldType(document, id, "identifier");
+    expect(resolveShape(ulid, id)).toMatchObject({ textType: "identifier", identifierFormat: "ulid" });
+    expect(ulid.root).toBe(document.root);
+    expect(resolveShape(setFieldType(ulid, id, "text"), id).identifierFormat).toBeUndefined();
+
+    const values = ['"x"', '"0b9d3c5e7a417f269c8d2e6f1a3b5c70"', '"V1StGXR8_Z5jdHi6B-myT"'];
+    const settings = buildTypeSettings(
+        "identifier",
+        values.map((text) => readJson(text).root),
+    );
+    expect(settings).toMatchObject({ identifierFormat: "uuidV7", isCompact: true });
 });
 
 test("starts a choice with its text as the first option, and drops the options with another type", () => {

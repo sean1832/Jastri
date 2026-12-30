@@ -15,11 +15,12 @@
     } from "../document/copy-fields";
     import type { CopyField, TemplateField } from "../document/copy-fields";
     import type { Edit } from "../document/edits";
+    import { buildIdentifier } from "../document/identifier-text";
     import type { Schema } from "../document/schema";
     import { dropFieldSettings } from "../document/shape";
     import { copyBlank } from "../document/template";
     import type { Template } from "../document/template";
-    import { isPrimitive } from "../document/value";
+    import { buildId, copyValue, isPrimitive } from "../document/value";
     import type { JsonValue } from "../document/value";
     import { findCopyNames } from "./copy-names";
     import type { CopyName } from "./copy-names";
@@ -70,6 +71,7 @@
     const shape = $derived(resolveFieldShape(schema.templates, field));
     const copyFields = $derived(findCopyFields({ root, schema }, field));
     const lackingCount = $derived(copyFields.filter(({ value }) => value === undefined).length);
+    const isIdentifier = $derived(getFieldType(defaultValue, shape) === "identifier");
     const shownForAll = $derived(valueForAll ?? blankForAll);
     const rows = $derived.by(() => {
         const ids = filteredIds;
@@ -83,7 +85,7 @@
 
     function findNames(someField: TemplateField): ReadonlyMap<number, CopyName> {
         const ids = findCopyFields({ root, schema }, someField).map(({ copyId }) => copyId);
-        return findCopyNames(root, new Set(ids), template.name);
+        return findCopyNames(root, new Set(ids), template);
     }
 
     // undo may bring back a copy that was not there on opening
@@ -122,8 +124,20 @@
         if (value === null) {
             return;
         }
-        onEdit((document) => fillCopyFields(document, field, value));
+        onEdit((document) => fillCopyFields(document, field, () => copyValue(value)));
         valueForAll = null;
+        void focusFirst("copies-close"); // the button is gone
+    }
+
+    // one ID for all would not tell them apart
+    function fillAllIdentifiers(): void {
+        onEdit((document) => {
+            return fillCopyFields(document, field, () => ({
+                kind: "text",
+                id: buildId(),
+                text: buildIdentifier(shape),
+            }));
+        });
         void focusFirst("copies-close"); // the button is gone
     }
 
@@ -175,7 +189,16 @@
                     Only not set
                 </label>
             </div>
-            {#if lackingCount > 0 && isPrimitive(shownForAll)}
+            {#if lackingCount > 0 && isIdentifier}
+                <div class="flex items-center justify-between gap-2.5 border-y py-3">
+                    <span>
+                        {lackingCount === 1
+                            ? "Give the one without it an ID"
+                            : `Give all ${lackingCount} without it an ID`}
+                    </span>
+                    <Button variant="primary" class="h-7" onclick={fillAllIdentifiers}>Apply</Button>
+                </div>
+            {:else if lackingCount > 0 && isPrimitive(shownForAll)}
                 <form class="grid grid-cols-[200px_minmax(0,1fr)_auto] gap-2.5 border-y py-3" onsubmit={fillAll}>
                     <label for="copies-all" class="flex min-h-7 items-center self-start">
                         {lackingCount === 1 ? "Set the one without it to" : `Set all ${lackingCount} without it to`}

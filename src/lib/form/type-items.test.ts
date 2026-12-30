@@ -120,7 +120,7 @@ test("lists the item types under List, and makes a mixed list on a click", () =>
     expect(added).toEqual([
         ["list", "mixed"],
         ["list", "number"],
-        ["list", "choice"],
+        ["list", "identifier"],
     ]);
 });
 

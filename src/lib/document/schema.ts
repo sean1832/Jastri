@@ -1,3 +1,5 @@
+import { IDENTIFIER_FORMATS, isUuidFormat } from "./identifier-text";
+import type { IdentifierFormat } from "./identifier-text";
 import { readJson, writeJson } from "./json";
 import { escapePointerPart, unescapePointerPart } from "./json-pointer";
 import { EMPTY_SHAPE, TEXT_TYPES, isEmptyShape } from "./shape";
@@ -16,6 +18,9 @@ const REFERENCE_START = `#/${TEMPLATES_KEYWORD}/`;
 // other tools ignore a keyword they do not know
 const INPUT_KEYWORD = "x-input";
 const STEP_KEYWORD = "x-step";
+const IDENTIFIER_KEYWORD = "x-id-format";
+const HYPHENS_KEYWORD = "x-hyphens";
+const UNIQUE_KEYWORD = "x-unique";
 const LOCK_KEYWORD = "x-locked";
 const ITEMS_KEYWORD = "x-items";
 const PATH_KEYWORD = "x-path";
@@ -23,11 +28,22 @@ const HASH_KEYWORD = "x-hash";
 
 const SLIDER_NAME = "slider";
 
-const TEXT_TYPE_NAMES: Readonly<Record<TextType, string>> = {
+// known to other tools, https://json-schema.org/draft/2020-12/json-schema-validation#name-resource-identifiers
+const FORMAT_KEYWORD = "format";
+const UUID_NAME = "uuid"; // with hyphens, of any version
+
+const TEXT_TYPE_NAMES: Readonly<Record<Exclude<TextType, "identifier">, string>> = {
     multiline: "multiline",
     dateTime: "date-time",
     color: "color",
     choice: "choice",
+};
+
+const IDENTIFIER_FORMAT_NAMES: Readonly<Record<IdentifierFormat, string>> = {
+    uuidV4: "uuid-v4",
+    uuidV7: "uuid-v7",
+    ulid: "ulid",
+    nanoId: "nano-id",
 };
 
 const ITEM_KIND_TYPES: Readonly<Record<Exclude<ItemKind, "mixed">, string>> = {
@@ -203,6 +219,8 @@ export function writeSchema({ rootShape, templates, items, isLocked }: SavedSche
 function readShape(schema: JsonValue, subject: string): Shape {
     let description: string | undefined;
     let textType: TextType | undefined;
+    let identifierFormat: IdentifierFormat | undefined;
+    let isCompact: boolean | undefined;
     let options: readonly string[] | undefined;
     let minimum: string | undefined;
     let maximum: string | undefined;
@@ -215,9 +233,12 @@ function readShape(schema: JsonValue, subject: string): Shape {
     let items: Shape | undefined;
     let fields: ReadonlyMap<string, Shape> | undefined;
     let requiredKeys: readonly string[] | undefined;
+    let isUnique: boolean | undefined;
     const otherKeywords: Field[] = [];
 
-    for (const { key, value } of readFields(schema, subject)) {
+    const keywords = readFields(schema, subject);
+    const hasInput = keywords.some(({ key }) => key === INPUT_KEYWORD);
+    for (const { key, value } of keywords) {
         const numberText = value.kind === "number" ? value.text : undefined;
         let isRead = true; // false for a value that Jastri does not know, such as one from a newer version
         switch (key) {
@@ -232,10 +253,27 @@ function readShape(schema: JsonValue, subject: string): Shape {
                 description = findFilledText(value);
                 isRead = description !== undefined;
                 break;
+            case UNIQUE_KEYWORD:
+                isUnique = value.kind === "boolean" && value.isTrue ? true : undefined;
+                isRead = isUnique !== undefined;
+                break;
             case INPUT_KEYWORD:
                 textType = findTextType(value);
                 isSlider = value.kind === "text" && value.text === SLIDER_NAME ? true : undefined;
                 isRead = textType !== undefined || isSlider !== undefined;
+                break;
+            case FORMAT_KEYWORD:
+                isRead = !hasInput && value.kind === "text" && value.text === UUID_NAME;
+                textType = isRead ? "identifier" : textType;
+                break;
+            case IDENTIFIER_KEYWORD:
+                identifierFormat = hasInput ? undefined : findIdentifierFormat(value);
+                isRead = identifierFormat !== undefined;
+                textType = isRead ? "identifier" : textType;
+                break;
+            case HYPHENS_KEYWORD:
+                isCompact = value.kind === "boolean" && !value.isTrue ? true : undefined;
+                isRead = isCompact !== undefined;
                 break;
             case "enum":
                 options = findOptions(value);
@@ -279,13 +317,15 @@ function readShape(schema: JsonValue, subject: string): Shape {
         }
     }
     // from another tool, which knows no "x-input"
-    const hasInput = isSlider === true || otherKeywords.some(({ key }) => key === INPUT_KEYWORD);
     if (options !== undefined && textType === undefined && !hasInput) {
         textType = "choice";
     }
     return {
         description,
+        isUnique,
         textType,
+        identifierFormat: identifierFormat === "uuidV4" ? undefined : identifierFormat, // the default
+        isCompact,
         options,
         minimum,
         maximum,
@@ -462,7 +502,14 @@ function findTextType(value: JsonValue): TextType | undefined {
     if (value.kind !== "text") {
         return undefined;
     }
-    return TEXT_TYPES.find((textType) => TEXT_TYPE_NAMES[textType] === value.text);
+    return TEXT_TYPES.find((textType) => textType !== "identifier" && TEXT_TYPE_NAMES[textType] === value.text);
+}
+
+function findIdentifierFormat(value: JsonValue): IdentifierFormat | undefined {
+    if (value.kind !== "text") {
+        return undefined;
+    }
+    return IDENTIFIER_FORMATS.find((format) => IDENTIFIER_FORMAT_NAMES[format] === value.text);
 }
 
 // undefined for a list that Jastri cannot show, the settings form holds one option per line
@@ -506,7 +553,7 @@ function buildSavedItemSchema({ path, hash, shape }: SavedItem): ObjectValue {
 
 function buildSchema({ items, fields, otherKeywords = [], ...shape }: Shape): ObjectValue {
     const { textType, options, minimum, maximum, isInteger, isSlider, step, itemKind, itemTemplateKey } = shape;
-    const { description, templateKey } = shape;
+    const { description, isUnique, templateKey, identifierFormat, isCompact } = shape;
     const leadingKeywords: Field[] = [];
     const settings: Field[] = [];
     if (templateKey !== undefined) {
@@ -514,6 +561,9 @@ function buildSchema({ items, fields, otherKeywords = [], ...shape }: Shape): Ob
     }
     if (description !== undefined) {
         leadingKeywords.push({ key: "description", value: buildText(description) });
+    }
+    if (isUnique) {
+        settings.push({ key: UNIQUE_KEYWORD, value: { kind: "boolean", id: buildId(), isTrue: true } });
     }
     if (options !== undefined) {
         settings.push({ key: "enum", value: buildTextList(options) });
@@ -527,7 +577,17 @@ function buildSchema({ items, fields, otherKeywords = [], ...shape }: Shape): Ob
     if (isInteger) {
         settings.push({ key: "multipleOf", value: buildNumber("1") });
     }
-    if (textType !== undefined) {
+    if (textType === "identifier" && isUuidFormat(identifierFormat) && !isCompact) {
+        settings.push({ key: FORMAT_KEYWORD, value: buildText(UUID_NAME) });
+    }
+    if (textType === "identifier" && (identifierFormat !== undefined || isCompact)) {
+        const name = IDENTIFIER_FORMAT_NAMES[identifierFormat ?? "uuidV4"];
+        settings.push({ key: IDENTIFIER_KEYWORD, value: buildText(name) });
+    }
+    if (isCompact) {
+        settings.push({ key: HYPHENS_KEYWORD, value: { kind: "boolean", id: buildId(), isTrue: false } });
+    }
+    if (textType !== undefined && textType !== "identifier") {
         settings.push({ key: INPUT_KEYWORD, value: buildText(TEXT_TYPE_NAMES[textType]) });
     }
     if (textType === undefined && isSlider) {
@@ -563,7 +623,11 @@ function buildSchema({ items, fields, otherKeywords = [], ...shape }: Shape): Ob
     }
     // a setting replaces a keyword that Jastri could not read, such as one from a newer version
     const written = [...leadingKeywords, ...settings, ...fieldKeywords];
-    const keptKeywords = otherKeywords.filter((keyword) => !written.some(({ key }) => key === keyword.key));
+    const keptKeywords = otherKeywords.filter(({ key }) => {
+        const isOfOldType = key === INPUT_KEYWORD || key === FORMAT_KEYWORD; // says that it is no ID
+        const isStale = textType === "identifier" && isOfOldType;
+        return !isStale && !written.some((keyword) => keyword.key === key);
+    });
     return buildObject([...leadingKeywords, ...keptKeywords, ...settings, ...fieldKeywords]);
 }
 

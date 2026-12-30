@@ -67,6 +67,8 @@ Before `1.0.0`, a minor version may also change the format of these files.
   - [x] Picker for the time.
   - [x] Colour, stored as hex or RGB text.
   - [x] Choice, from a list of options.
+  - [x] ID that new items, new copies, and duplicates get by themselves.
+  - [x] Format of an ID: UUID v4, UUID v7, ULID, or Nano ID. A UUID with or without hyphens. The IDs change with it, and so do the texts that link to them.
 - [x] Number, with min and max.
   - [x] Integers only, turned on in the settings form.
   - [x] Slider for a number with both a min and a max, turned on in the settings form.
@@ -108,6 +110,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] Options, min, and max.
 - [x] Description of a field, shown by a question mark beside its name.
 - [x] Required field, with a message while it is blank.
+- [x] Unique field, with a message where items of a list repeat a value.
 - [ ] Layout.
 - [x] Message beside the field, and a list of all problems.
 - [x] Lock structure.
@@ -194,6 +197,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 ## Backlog
 
 - Links between files. The user marks which fields are links.
+- Links between items: a field that holds the ID of an item in another list, picked from a list.
 - Show what changed since the last Git commit.
 - Compare two files and list missing keys, such as two translations.
 - Custom layout, with the standard form as the default.
@@ -228,4 +232,4 @@ Before `1.0.0`, a minor version may also change the format of these files.
 6. Tabs, each with a close button.
 7. Settings form and templates.
 8. Problems, lock, search, JSON view, and replace.
-9. Template panel and dragging rows.
+9. Template panel, IDs, and dragging rows.

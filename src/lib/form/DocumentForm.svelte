@@ -26,12 +26,16 @@
     import type { SearchDirection, SearchQuery, SearchResult } from "../document/search";
     import { deleteTemplate, renameTemplate } from "../document/template-edits";
     import { buildTemplatePage, editTemplatePage } from "../document/template-page";
+    import { changeIdentifierStyle } from "../document/identifiers";
+    import type { IdentifierStyle } from "../document/identifier-text";
     import type { ValuePlace } from "../document/value-range";
     import CopiesDialog from "./CopiesDialog.svelte";
     import { focusFirst } from "./focus";
+    import { buildIdentifierMessage } from "./identifier-message";
     import Form from "./Form.svelte";
     import { findRowsToClose, findRowsToOpen } from "./open-rows";
     import MatchesDialog from "./MatchesDialog.svelte";
+    import { buildProblemMarks } from "./problem-marks";
     import ProblemsPanel from "./ProblemsPanel.svelte";
     import { buildReplaceMessage } from "./replace-message";
     import SearchBar from "./SearchBar.svelte";
@@ -168,7 +172,7 @@
     const copiesTemplate = $derived(templates.find(({ key }) => key === copiesView?.field.templateKey));
     const copiesDefault = $derived(copiesView === null ? undefined : findDefaultValue(templates, copiesView.field));
 
-    const problemHolderIds = $derived(new Set(problemList.problems.flatMap(({ containerIds }) => containerIds)));
+    const problemMarks = $derived(buildProblemMarks(problemList.problems));
 
     const searchResults = $derived(searchQuery === null ? [] : findSearchResults(content.root, searchQuery));
     const resultIndex = $derived(searchResults.findIndex(({ valueId }) => valueId === selectedId));
@@ -385,6 +389,14 @@
         editedDocument = document;
     }
 
+    function restyleIdentifiers(valueId: number, style: IdentifierStyle): void {
+        const restyled = changeIdentifierStyle(document, valueId, style, templateKey ?? undefined);
+        onEdit(() => restyled.document);
+        if (restyled.changedCount > 0) {
+            toast(buildIdentifierMessage(restyled), { id: "identifiers" }); // most of them may be off screen
+        }
+    }
+
     // the user asked for the settings, so their first box takes the focus
     async function openSettings(id: number): Promise<void> {
         if (id !== content.root.id) {
@@ -568,7 +580,7 @@
                     {template}
                     {openIds}
                     {selectedId}
-                    {problemHolderIds}
+                    {problemMarks}
                     {searchQuery}
                     {onSelect}
                     onEdit={editContent}
@@ -637,6 +649,7 @@
             isDisabled={hasDraft}
             width={panelWidth}
             onEdit={editContent}
+            onChangeIdentifierStyle={restyleIdentifiers}
             onResize={onResizePanel}
         />
     {/if}

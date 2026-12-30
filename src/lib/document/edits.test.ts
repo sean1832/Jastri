@@ -9,6 +9,7 @@ import {
     changeFieldSettings,
     changeItemSettings,
     copyShape,
+    findFieldShape,
     findParent,
     findSharingValues,
     moveEntry,
@@ -286,7 +287,6 @@ test("keeps shared settings when one item changes its type, loses the field, or 
         (document) => retypeValue(document, day.id, buildNumber("1")),
         (document) => removeEntry(document, day.id),
         (document) => removeEntry(document, item.id),
-        (document) => renameField(document, day.id, "date"),
     ];
     for (const edit of edits) {
         expect(edit(trips).schema).toBe(trips.schema);
@@ -309,6 +309,44 @@ test("moves the settings with the last field that has them, but not over those o
     const both = changeSettings(dated, findValue(findItem(list.root, 1), "date").id, { textType: "color" });
     const renamed = renameField(both, day.id, "date");
     expect(renamed.schema.rootShape.items?.fields).toEqual(new Map([["date", { textType: "color" }]]));
+});
+
+test("keeps the shared settings when the items are renamed one after another", () => {
+    const trips = readTrips();
+    const first = typeName(trips, findValue(findItem(trips.root, 0), "day").id, "day", "date");
+    expect(findShape(first.schema.rootShape, [EVERY_ITEM, "date"])).toEqual(DATE);
+    expect(findShape(first.schema.rootShape, [EVERY_ITEM, "day"])).toEqual(DATE);
+    const both = typeName(first, findValue(findItem(trips.root, 1), "day").id, "day", "date");
+    expect([...(both.schema.rootShape.items?.fields?.keys() ?? [])]).toEqual(["stops", "date"]);
+    expect(findShape(both.schema.rootShape, [EVERY_ITEM, "date"])).toEqual(DATE);
+});
+
+test("takes nothing from a key that is only passed while typing", () => {
+    const list = readDocument('[{ "day": "a", "new": 1 }, { "day": "b", "star": "c" }]');
+    const dated = changeSettings(list, findValue(findItem(list.root, 0), "day").id, { textType: "dateTime" });
+    const star = findValue(findItem(list.root, 1), "star");
+    const both = changeSettings(dated, star.id, { textType: "color" });
+    const color = { textType: "color" };
+
+    const renamed = typeName(both, findValue(findItem(list.root, 0), "day").id, "day", "start");
+    expect(renamed.schema.rootShape.items?.fields).toEqual(
+        new Map<string, unknown>([
+            ["day", DATE],
+            ["star", color],
+            ["start", DATE],
+        ]),
+    );
+    const named = typeName(both, findValue(findItem(list.root, 0), "new").id, "new", "start");
+    expect(named.schema.rootShape.items?.fields?.has("start")).toBe(false);
+});
+
+test("leaves the shared settings alone when a name is typed and put back", () => {
+    const trips = readTrips();
+    const { id } = findValue(findItem(trips.root, 0), "day");
+    const typed = typeName(trips, id, "day", "date");
+    expect(renameField(typed, id, "day", undefined, findFieldShape(trips, id)).schema.rootShape).toEqual(
+        trips.schema.rootShape,
+    );
 });
 
 test("gives the settings of a value to the items of a list made of it", () => {
@@ -405,6 +443,19 @@ function readDatedEvent(): JastriDocument {
     const event = readDocument(EVENT);
     const dated = changeSettings(event, findValue(event.root, "day").id, { textType: "dateTime" });
     return changeSettings(dated, findValue(findValue(event.root, "venue"), "opened").id, { textType: "dateTime" });
+}
+
+// one edit per letter, as the name box does
+function typeName(document: JastriDocument, id: number, oldKey: string, newKey: string): JastriDocument {
+    const shape = findFieldShape(document, id);
+    let typed = document;
+    for (let length = oldKey.length - 1; length > 0; length -= 1) {
+        typed = renameField(typed, id, oldKey.slice(0, length), undefined, shape);
+    }
+    for (let length = 1; length <= newKey.length; length += 1) {
+        typed = renameField(typed, id, newKey.slice(0, length), undefined, shape);
+    }
+    return typed;
 }
 
 function readFileSchema(text: string): Schema {

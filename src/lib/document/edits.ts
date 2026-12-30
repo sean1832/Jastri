@@ -375,12 +375,15 @@ export function addItems(
 
 /**
  * Document with one field renamed. A key that another field already has is not refused.
- * Its settings go with it, unless other fields with the old key share them or fields with the new key have their own.
+ * Its settings go with it. Other fields that share them keep them under the old key, and fields that had the new key
+ * keep their own. A template keeps its settings when a copy renames a field.
  *
  * @param document - Document to edit.
  * @param valueId - Id of the value in the field.
  * @param key - New key.
  * @param keySource - Original quoted key, to go back to the exact text of the file.
+ * @param shape - Settings of the field, from `findFieldShape`. When a key is typed letter by letter, pass those from
+ * before the first letter, as a key on the way may belong to other fields. Defaults to the current ones.
  * @returns New document, or the same document when no field holds the value.
  */
 export function renameField(
@@ -388,6 +391,7 @@ export function renameField(
     valueId: number,
     key: string,
     keySource?: string,
+    shape: Shape = findFieldShape(document, valueId),
 ): JastriDocument {
     const group = findParent(document.root, valueId);
     if (group?.kind !== "group") {
@@ -404,14 +408,26 @@ export function renameField(
 
     const oldHome = findOwnHome(document, valueId);
     const newHome = findOwnHome(renamed, valueId);
-    if (oldHome === undefined || newHome === undefined || isHomeUsed(renamed, oldHome)) {
+    if (oldHome === undefined || newHome === undefined || oldHome.templateKey !== undefined) {
         return renamed;
     }
-    const dropped = writeHomeShape(renamed, oldHome, EMPTY_SHAPE);
+    const dropped = isHomeUsed(renamed, oldHome) ? renamed : writeHomeShape(renamed, oldHome, EMPTY_SHAPE);
     if (findHomeValues(renamed, newHome).length > 1) {
         return dropped;
     }
-    return writeHomeShape(dropped, newHome, readHomeShape(document.schema, oldHome));
+    return writeHomeShape(dropped, newHome, shape);
+}
+
+/**
+ * Settings that go with a field when it is renamed, with the link to a template that its value follows.
+ *
+ * @param content - Values and settings.
+ * @param valueId - Id of the value in the field.
+ * @returns Shape, empty without settings and for an unknown id.
+ */
+export function findFieldShape(content: Content, valueId: number): Shape {
+    const home = findOwnHome(content, valueId);
+    return home === undefined ? EMPTY_SHAPE : readHomeShape(content.schema, home);
 }
 
 /**

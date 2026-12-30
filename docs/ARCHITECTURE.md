@@ -93,7 +93,8 @@ interface Schema {
 - A shape belongs to the keys that lead to its field. A rename moves it, a duplicate copies it, and it goes when the field is removed or changes to another type of JSON. Moving and typing leave it alone.
 - All items of a list of one type share one shape. A setting made in one item, or in a field inside it, reaches every item. No template is needed.
 - An item of a mixed list has a shape of its own, kept by the id of the item. Moving the item changes nothing.
-- A shared shape stays while another item uses it, so removing, renaming, or retyping in one item leaves it alone. The shape of the items themselves stays with the list, even when it is empty.
+- A shared shape stays while another item uses it, so removing, renaming, or retyping in one item leaves it alone. A field renamed in one item takes a copy along, so the last item to be renamed leaves the shape under the new key. The shape of the items themselves stays with the list, even when it is empty.
+- A key is renamed with every letter that is typed. The name box holds the shape from before the first letter, as a key on the way may belong to another item with settings of its own.
 - A component redraws only when the value it received is a different record.
 
 ### Item types
@@ -530,7 +531,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - A key stays when the new one is blank, or when another field of the group has it. Of two fields that would get the same key, the first one gets it.
 - A number or a boolean changes only when the new text is one too. A `null` never changes. A replace never changes the type of a value.
 - The result counts what changed and what stayed, for a message.
-- `document/renamed-schema.ts` moves the settings of all renamed fields in one pass. Renaming the fields of a list one by one with `renameField` would lose the settings that they share, and gets slow in a large file.
+- `document/renamed-schema.ts` moves the settings of all renamed fields in one pass. Renaming the fields of a list one by one with `renameField` gets slow in a large file.
 - When only some of the fields that share settings are renamed, both keys have the settings. Fields that had the new key before keep theirs.
 - A field of a template is renamed once every copy that had it has the new key, also when the results are replaced one after another. Otherwise each copy would have an extra field and lack one. The default value stays.
 - The field of the template stays when no copy has it, or when the template has the new key already.

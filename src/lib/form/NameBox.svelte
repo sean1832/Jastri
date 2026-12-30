@@ -2,10 +2,11 @@
     import { onDestroy } from "svelte";
     import Input from "../controls/Input.svelte";
     import ValidationMessage from "../controls/ValidationMessage.svelte";
-    import { renameField } from "../document/edits";
+    import { findFieldShape, renameField } from "../document/edits";
     import type { Edit } from "../document/edits";
     import { splitKey } from "../document/search";
     import type { SearchQuery } from "../document/search";
+    import { EMPTY_SHAPE } from "../document/shape";
     import type { Field, GroupValue } from "../document/value";
     import { findNameProblem, REPEATED_NAME_MESSAGE } from "./field-name";
     import MarkedKey from "./MarkedKey.svelte";
@@ -42,6 +43,7 @@
 
     let visit = 0;
     let start: Field | null = null; // as it was when the visit started
+    let startShape = EMPTY_SHAPE; // its settings, as a key typed on the way may belong to other fields
     let draft = $state.raw<Draft | null>(null);
 
     // an undo changes the key, the typed text is then out of date
@@ -91,7 +93,13 @@
         }
         const { id } = field.value;
         const keySource = key === start?.key ? start.keySource : undefined;
-        onEdit((document) => renameField(document, id, key, keySource), visit);
+        const isFirst = field.key === start?.key; // again after an undo
+        onEdit((document) => {
+            if (isFirst) {
+                startShape = findFieldShape(document, id);
+            }
+            return renameField(document, id, key, keySource, startShape);
+        }, visit);
     }
 
     function restore(): void {

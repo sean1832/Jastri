@@ -588,11 +588,14 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - A handle of six dots at the left of a row shows while the pointer is on the row, or in the space left of it. The hover colour of the row goes around the handle. Only the handle starts a drag, so text in a box can still be selected with the mouse. A click on it selects the row.
 - In a row with a tall text box, the name, the type, and the row menu are on the first line of the text. The handle is halfway up, as it moves the whole row, and it follows when the user makes the box taller.
 - `RowDrag` draws one handle for the whole form and puts it at the row under the pointer. One in every row would make a long list slow to draw.
-- A line shows where the row will land, and the object or list that takes it is marked. Near the top or bottom edge, the page scrolls. Escape cancels. All other keys wait until the drag ends, as typing or an undo would change the rows under it.
-- The row lands at the edge of a row that is nearest to the pointer. No line shows where the row would stay in its place. Hidden rows behind "Show more" have a place on both sides.
+- A see-through copy of the row follows the pointer. The other rows slide aside and leave a slot where the row will land, and the object or list that takes it is marked. On the drop, the copy slides into the slot. Near the top or bottom edge, the page scrolls. Escape cancels. All other keys wait until the drag ends, as typing or an undo would change the rows under it.
+- The row lands at the edge of a row that is nearest to the pointer, counted from where the rows are without the slot. The slot would otherwise move the edges under the pointer. Hidden rows behind "Show more" have a place on both sides.
 - A row can go to any place in the file, except into itself. Another tab takes it by cut and paste.
-- The line above the Add button of an object or list is its last place, and the one below that button is the place after it. The line starts at the indentation of the place, so the two look different.
-- Holding the row over the middle of a closed object or list for 0.6 seconds opens it. Near its edges it stays closed, as the user then puts the row above or below it. An empty one takes the row above its Add button.
+- The slot above the Add button of an object or list is its last place, and the one below that button is the place after it. The slot starts at the indentation of the place, so the two look different.
+- An open object or list closes while it is dragged, or its slot would push the other rows off the screen. It opens again on the drop.
+- The slides only change how the page looks. Its layout stays as it was until the drop, so nothing is laid out again for each frame. `RowSlide` shifts the rows between the old place and the new one, `findBetween` finds them, and `RowLift` holds the copy.
+- The slides take 150 ms. Without motion in the system settings, the rows change places at once.
+- Holding the row over the middle of a closed object or list for 0.6 seconds opens it. It does not slide away in that time. Near its edges it stays closed, as the user then puts the row above or below it. An empty one takes the row above its Add button.
 - Each frame measures only the rows on the way from the root to the pointer. Measuring every open row would be slow.
 - A drop is never refused for a conflict. The row lands, and the problems panel shows what is wrong.
 - A field keeps its key, even when the object has that key already. Both are then marked as not unique. Pasting gives a number instead, as a copy is a new field.

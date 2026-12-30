@@ -707,8 +707,11 @@
                 onkeydown={(event) => runKey(event, entry)}
             />
             {#if openIds.has(entry.value.id)}
-                <!-- guide line under the chevron, 17px per level -->
-                <div class="@container mb-3 ml-0.5 border-l pl-3.5">
+                <!-- guide line under the chevron, 17px per level. While rows make room for a dragged one, it changes its length -->
+                <div
+                    class="before:bg-border @container relative mb-3 ml-0.5 pl-3.75 before:absolute before:top-(--guide-top,0px) before:bottom-(--guide-bottom,0px) before:left-0 before:w-px before:transition-[top,bottom] before:duration-150 before:ease-out motion-reduce:before:transition-none"
+                    data-guide
+                >
                     <EntryRows
                         container={entry.value}
                         shape={resolveEntryShape(holder, entry)}

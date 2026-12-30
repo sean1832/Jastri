@@ -1,5 +1,6 @@
 <script lang="ts">
     import GripVerticalIcon from "@lucide/svelte/icons/grip-vertical";
+    import { onDestroy, tick } from "svelte";
     import type { SvelteSet } from "svelte/reactivity";
     import { findParent } from "../document/edits";
     import { isPrimitive } from "../document/value";
@@ -8,6 +9,9 @@
     import type { DropPlace, RowBox, RowGroup } from "./drop-place";
     import { findScrollSpeed } from "./edge-scroll";
     import type { PastePlace } from "./paste-place";
+    import { RowLift } from "./row-lift";
+    import { RowSlide } from "./row-slide";
+    import type { PagePlace } from "./rows-between";
 
     interface Props {
         /** Root value of the rows. The element around this component holds them. */
@@ -35,12 +39,17 @@
         readonly box: Box;
     }
 
+    /** Point in the window, in pixels. */
+    interface Point {
+        readonly x: number;
+        readonly y: number;
+    }
+
     interface Drag {
         readonly valueId: number;
-        /** Distance of the press from the top of the window, in pixels. */
-        readonly startY: number;
-        /** Distance of the pointer from the top of the window, in pixels. */
-        readonly pointerY: number;
+        /** Where the handle was pressed. */
+        readonly start: Point;
+        readonly pointer: Point;
         /** False for a press that has not moved yet, which can still be a click. */
         readonly isMoving: boolean;
     }
@@ -55,18 +64,27 @@
 
     /** What a drag shows. */
     interface DragView {
-        /** The dragged row, with everything that is open inside it. */
-        readonly source: Box;
-        /** Null where the row would stay in place. */
-        readonly target: DropTarget | null;
-    }
-
-    /** Where the row would land. */
-    interface DropTarget {
-        readonly place: PastePlace;
-        readonly indicator: Omit<Box, "height">;
+        /** Edge where the row lands. */
+        readonly edge: DropPlace;
+        /** Place of the row after the drop. Null where it would stay in place. */
+        readonly place: PastePlace | null;
+        /** Room between the other rows. */
+        readonly slot: Box;
         /** The object or list that takes the row. Undefined for the one that holds it, and for the root. */
         readonly container?: Box;
+    }
+
+    /** The rows on the way to the pointer. */
+    interface PointedRows {
+        readonly groups: readonly RowGroup[];
+        /** Closed object or list that the pointer is on. */
+        readonly held?: HeldRow;
+    }
+
+    interface HeldRow {
+        readonly valueId: number;
+        readonly containerId: number;
+        readonly index: number;
     }
 
     /** An object or list on screen, with the element around its rows. */
@@ -94,7 +112,11 @@
     let drag = $state.raw<Drag | null>(null);
     let view = $state.raw<DragView | null>(null);
     let hold: Hold | null = null;
+    let lift: RowLift | null = null;
+    let isLanding = false;
 
+    const slide = new RowSlide();
+    const openContainers = new Map<number, OpenContainer>(); // on the way to the pointer
     const indexMaps = new WeakMap<ObjectValue | ListValue, ReadonlyMap<number, number>>(); // for every frame of a drag
 
     const isMoving = $derived(drag?.isMoving === true);
@@ -128,6 +150,8 @@
         observer.observe(row);
         return () => observer.disconnect();
     });
+
+    onDestroy(() => lift?.remove());
 
     // also while the pointer rests, as the page scrolls under it
     $effect(() => {
@@ -218,19 +242,34 @@
     }
 
     function startDrag(event: PointerEvent & { currentTarget: HTMLElement }): void {
-        if (event.button !== 0 || pointed === null) {
+        if (event.button !== 0 || pointed === null || isLanding) {
             return;
         }
         event.currentTarget.setPointerCapture(event.pointerId);
-        drag = { valueId: pointed.valueId, startY: event.clientY, pointerY: event.clientY, isMoving: false };
+        const start = { x: event.clientX, y: event.clientY };
+        drag = { valueId: pointed.valueId, start, pointer: start, isMoving: false };
     }
 
-    function moveDrag({ clientY }: PointerEvent): void {
+    function moveDrag({ clientX, clientY, currentTarget }: PointerEvent & { currentTarget: HTMLElement }): void {
         if (drag === null) {
             return;
         }
-        const hasMoved = Math.abs(clientY - drag.startY) >= DRAG_START_PIXELS;
-        drag = { ...drag, pointerY: clientY, isMoving: drag.isMoving || hasMoved };
+        const { valueId, start } = drag;
+        const hasMoved = Math.abs(clientY - start.y) >= DRAG_START_PIXELS;
+        if (hasMoved && lift === null) {
+            lift = pickUp(valueId, currentTarget);
+        }
+        drag = { ...drag, pointer: { x: clientX, y: clientY }, isMoving: drag.isMoving || hasMoved };
+        lift?.follow(clientX - start.x, clientY - start.y);
+    }
+
+    function pickUp(valueId: number, handle: HTMLElement): RowLift | null {
+        const row = document.getElementById(`row-${valueId}`);
+        const form = area.parentElement;
+        if (row === null || form === null) {
+            return null;
+        }
+        return new RowLift(form, row, findBlock(row), handle);
     }
 
     // a click only selects the row
@@ -242,18 +281,45 @@
         if (isMoving) {
             updateView(); // the pointer may have moved since the last frame
         }
-        const place = view?.target?.place;
-        cancelDrag();
-        document.getElementById(`row-${valueId}`)?.focus({ preventScroll: true });
-        if (place !== undefined) {
-            onDrop(valueId, place);
+        const place = view?.place ?? null;
+        const landed = stopDrag();
+        void land(landed, valueId, () => {
+            document.getElementById(`row-${valueId}`)?.focus({ preventScroll: true });
+            if (place !== null) {
+                onDrop(valueId, place);
+            }
+        });
+    }
+
+    // the row goes back to its place
+    function cancelDrag(): void {
+        if (drag !== null) {
+            const { valueId } = drag;
+            void land(stopDrag(), valueId);
         }
     }
 
-    function cancelDrag(): void {
+    function stopDrag(): RowLift | null {
+        const stopped = lift;
         drag = null;
         view = null;
         hold = null;
+        lift = null;
+        return stopped;
+    }
+
+    async function land(landed: RowLift | null, valueId: number, change?: () => void): Promise<void> {
+        if (landed === null) {
+            change?.();
+            return;
+        }
+        isLanding = true;
+        await landed.land(`row-${valueId}`, async () => {
+            slide.clear();
+            change?.();
+            await tick();
+        });
+        isLanding = false;
     }
 
     // typing or an undo would change the rows under the drag
@@ -281,7 +347,7 @@
             return;
         }
         const { top, bottom } = page.getBoundingClientRect();
-        const speed = findScrollSpeed(drag.pointerY, top, bottom);
+        const speed = findScrollSpeed(drag.pointer.y, top, bottom);
         if (speed !== 0) {
             page.scrollBy({ top: (speed * passedMilliseconds) / 1000 });
         }
@@ -289,32 +355,96 @@
 
     function updateView(): void {
         const row = document.getElementById(`row-${draggedId}`);
-        if (drag === null || row === null || dragged === undefined) {
+        if (drag === null || row === null || dragged === undefined || lift === null) {
             cancelDrag(); // the row is gone
             return;
         }
-        const source = measure(findBlock(row), row);
-        const place = findDropPlace(findGroups(dragged, row, drag.pointerY), drag.pointerY);
-        view = { source, target: place === undefined ? null : buildTarget(place, dragged, source) };
+        const { groups, held } = findPointedRows(dragged, row, drag.pointer.y);
+        const edge = findDropPlace(groups, drag.pointer.y);
+        const isWaiting = held !== undefined && view !== null && isBesideHeld(view.edge, held, dragged);
+        if (edge === undefined || isWaiting) {
+            return; // the object to open must not slide away from the pointer
+        }
+        view = buildView(edge, dragged, row, lift);
     }
 
-    // null where the row would stay in place
-    function buildTarget(place: DropPlace, { source, index }: DraggedEntry, sourceBox: Box): DropTarget | null {
-        const { containerId, y } = place;
+    function isBesideHeld(edge: DropPlace, held: HeldRow, { source, index }: DraggedEntry): boolean {
+        if (edge.containerId !== held.containerId) {
+            return false;
+        }
+        if (edge.containerId === source.id && findMovedIndex(index, edge.index) === index) {
+            return Math.abs(held.index - index) === 1; // the row is in its place
+        }
+        return edge.index === held.index || edge.index === held.index + 1;
+    }
+
+    function buildView(edge: DropPlace, { source, index }: DraggedEntry, row: HTMLElement, lifted: RowLift): DragView {
+        const { containerId } = edge;
+        const block = findBlock(row);
+        const sourceBox = { ...measure(block, row), height: lifted.heightPixels };
         const isInSource = containerId === source.id;
-        const newIndex = isInSource ? findMovedIndex(index, place.index) : place.index;
-        if (isInSource && newIndex === index) {
+        const newIndex = isInSource ? findMovedIndex(index, edge.index) : edge.index;
+        const target = findPagePlace(edge);
+        if (target === null || block.parentElement === null || (isInSource && newIndex === index)) {
+            slide.hide();
+            return { edge, place: null, slot: sourceBox };
+        }
+
+        const areaRect = area.getBoundingClientRect();
+        const { before } = target;
+        const hasRowBelow = before instanceof HTMLElement && !before.contains(area);
+        // an open object has a space below it, which the row lands after
+        const edgeTop = (hasRowBelow ? findLayoutTop(before) : edge.y) - areaRect.top;
+        const isDown = edgeTop > sourceBox.top;
+        if (isDown) {
+            const below = { parent: block.parentElement, before: block.nextElementSibling };
+            slide.show(below, target, -lifted.roomPixels);
+        } else {
+            slide.show(target, { parent: block.parentElement, before: block }, lifted.roomPixels);
+        }
+
+        const left = isInSource ? sourceBox.left : findRowsLeft(containerId) - areaRect.left;
+        const heading = document.getElementById(`row-${containerId}`); // none for the root
+        const isMarked = !isInSource && heading !== null;
+        return {
+            edge,
+            place: { containerId, index: newIndex },
+            slot: {
+                top: isDown ? edgeTop - lifted.roomPixels : edgeTop,
+                left,
+                width: sourceBox.left + sourceBox.width - left, // every row reaches the same right edge
+                height: lifted.heightPixels,
+            },
+            container: isMarked ? measureGrown(heading, block, isDown, lifted.roomPixels) : undefined,
+        };
+    }
+
+    // with the room for the row, unless the row comes from inside
+    function measureGrown(heading: HTMLElement, draggedBlock: Element, isDown: boolean, roomPixels: number): Box {
+        const block = findBlock(heading);
+        const box = measure(block, heading);
+        if (block.contains(draggedBlock)) {
+            return box;
+        }
+        return { ...box, top: isDown ? box.top - roomPixels : box.top, height: box.height + roomPixels };
+    }
+
+    function findPagePlace({ containerId, index }: DropPlace): PagePlace<Element> | null {
+        const container = openContainers.get(containerId);
+        if (container === undefined) {
             return null;
         }
-        const heading = document.getElementById(`row-${containerId}`); // none for the root
-        const areaRect = area.getBoundingClientRect();
-        const left = isInSource ? sourceBox.left : findRowsLeft(containerId) - areaRect.left;
-        return {
-            place: { containerId, index: newIndex },
-            // every row reaches the same right edge
-            indicator: { top: y - areaRect.top, left, width: sourceBox.left + sourceBox.width - left },
-            container: isInSource || heading === null ? undefined : measure(findBlock(heading), heading),
-        };
+        const { rows } = container;
+        const entries = getEntries(container.container);
+        const row = document.getElementById(`row-${entries[index]?.value.id}`);
+        if (row !== null) {
+            return { parent: rows, before: findBlock(row) };
+        }
+        const rowAbove = document.getElementById(`row-${entries[index - 1]?.value.id}`);
+        if (rowAbove !== null) {
+            return { parent: rows, before: findBlock(rowAbove).nextElementSibling };
+        }
+        return { parent: rows, before: document.getElementById(`add-${containerId}`) };
     }
 
     // an object without an Add button has rows
@@ -327,14 +457,16 @@
     }
 
     // from the root inwards, only along the rows under the pointer, as measuring every open row is slow
-    function findGroups(draggedEntry: DraggedEntry, draggedRow: Element, pointerY: number): RowGroup[] {
+    function findPointedRows(draggedEntry: DraggedEntry, draggedRow: HTMLElement, pointerY: number): PointedRows {
         const { source, value: draggedValue } = draggedEntry;
         const groups: RowGroup[] = [];
-        let heldId: number | null = null;
+        let held: HeldRow | undefined;
         let next = findRootContainer();
+        openContainers.clear();
         while (next !== undefined) {
             const { container } = next;
             const group = measureGroup(next);
+            openContainers.set(container.id, next);
             if (takesDrop(container.id, draggedValue)) {
                 groups.push(group);
             }
@@ -342,16 +474,25 @@
             const value = pointedBox && getEntries(container)[pointedBox.index].value;
             const canEnter = value !== undefined && value !== draggedValue;
             next = canEnter ? findOpenContainer(value) : undefined;
-            if (canEnter && next === undefined && !isPrimitive(value) && isInMiddle(pointedBox, pointerY)) {
-                heldId = value.id;
+            const isOnClosed = canEnter && next === undefined && !isPrimitive(value);
+            if (pointedBox !== undefined && isOnClosed && isInMiddle(pointedBox, pointerY) && !hasMovedAway(value.id)) {
+                held = { valueId: value.id, containerId: container.id, index: pointedBox.index };
             }
         }
-        updateHold(heldId);
+        updateHold(held?.valueId ?? null);
         const ownRows = findBlock(draggedRow).parentElement;
         if (groups.length === 0 && ownRows !== null) {
-            groups.push(measureGroup({ container: source, rows: ownRows })); // locked, and outside every such list
+            const own = { container: source, rows: ownRows };
+            openContainers.set(source.id, own);
+            groups.push(measureGroup(own)); // locked, and outside every such list
         }
-        return groups;
+        return { groups, held };
+    }
+
+    // the room for the row is under the pointer then
+    function hasMovedAway(valueId: number): boolean {
+        const row = document.getElementById(`row-${valueId}`);
+        return row !== null && slide.isMoved(row);
     }
 
     function findRootContainer(): OpenContainer | undefined {
@@ -371,24 +512,43 @@
     function measureGroup({ container, rows }: OpenContainer): RowGroup {
         const indexes = findIndexes(container);
         const boxes: RowBox[] = [];
+        let rowsParent: Element | null = null; // the same for all rows
+        let rowsTop = 0;
         for (const block of rows.children) {
             const valueId = readRowId(block) ?? readRowId(block.firstElementChild);
             const index = valueId === null ? undefined : indexes.get(valueId);
-            if (index !== undefined) {
-                const { top, bottom } = block.getBoundingClientRect();
-                boxes.push({ index, top, bottom });
+            if (index === undefined || !(block instanceof HTMLElement)) {
+                continue;
             }
+            if (block.offsetParent !== rowsParent) {
+                rowsParent = block.offsetParent;
+                rowsTop = findLayoutTop(block) - block.offsetTop;
+            }
+            const top = rowsTop + block.offsetTop;
+            boxes.push({ index, top, bottom: top + block.offsetHeight });
         }
-        const end = document.getElementById(`add-${container.id}`)?.getBoundingClientRect();
+        const end = document.getElementById(`add-${container.id}`);
         return {
             containerId: container.id,
             boxes,
-            end: end && { index: getEntries(container).length, top: end.top },
+            end: end === null ? undefined : { index: getEntries(container).length, top: findLayoutTop(end) },
         };
     }
 
+    // distance from the top of the window without the slides, which getBoundingClientRect would count
+    function findLayoutTop(element: HTMLElement): number {
+        const form = area.parentElement;
+        let top = form?.getBoundingClientRect().top ?? 0;
+        let current: Element | null = element;
+        while (current instanceof HTMLElement && current !== form) {
+            top += current.offsetTop;
+            current = current.offsetParent;
+        }
+        return top;
+    }
+
     // an object or list has a section around its heading and its own rows
-    function findBlock(row: Element): Element {
+    function findBlock(row: HTMLElement): HTMLElement {
         const parent = row.parentElement;
         return parent?.localName === "section" ? parent : row;
     }
@@ -436,34 +596,28 @@
 <!-- one handle for the whole form. One in every row makes a long list slow to draw -->
 <div bind:this={area} class="pointer-events-none absolute inset-0">
     {#if view !== null}
-        <div
-            class="bg-background/60 absolute"
-            style:top={`${view.source.top}px`}
-            style:left={`${view.source.left}px`}
-            style:width={`${view.source.width}px`}
-            style:height={`${view.source.height}px`}
-        ></div>
-        {#if view.target?.container !== undefined}
+        {#if view.container !== undefined}
             <div
                 class="bg-ring/10 absolute rounded-sm"
-                style:top={`${view.target.container.top}px`}
-                style:left={`${view.target.container.left}px`}
-                style:width={`${view.target.container.width}px`}
-                style:height={`${view.target.container.height}px`}
+                style:top={`${view.container.top}px`}
+                style:left={`${view.container.left}px`}
+                style:width={`${view.container.width}px`}
+                style:height={`${view.container.height}px`}
             ></div>
         {/if}
-        {#if view.target !== null}
-            <div
-                class="bg-ring absolute h-0.5 -translate-y-1/2 rounded-full"
-                style:top={`${view.target.indicator.top}px`}
-                style:left={`${view.target.indicator.left}px`}
-                style:width={`${view.target.indicator.width}px`}
-            ></div>
-        {/if}
+        <div
+            class="bg-accent absolute rounded-sm transition-[top,left,width] duration-150 ease-out motion-reduce:transition-none"
+            style:top={`${view.slot.top}px`}
+            style:left={`${view.slot.left}px`}
+            style:width={`${view.slot.width}px`}
+            style:height={`${view.slot.height}px`}
+            data-drop-slot
+        ></div>
     {/if}
     {#if pointed !== null}
+        <!-- stays on the page during a drag, as it holds the pointer -->
         <div
-            class="absolute"
+            class={["absolute", isMoving && "opacity-0"]}
             style:top={`${pointed.box.top}px`}
             style:left={`${pointed.box.left}px`}
             style:width={`${pointed.box.width}px`}

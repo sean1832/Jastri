@@ -43,6 +43,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] Several open files, each in a tab.
 - [x] Open several files at once, and move between tabs with the keyboard.
 - [x] Close button on each tab. It asks first when the file is unsaved.
+- [x] Drag a tab to another place in the bar.
 
 ### 2. Adding and editing
 

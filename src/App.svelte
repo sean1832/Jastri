@@ -675,6 +675,7 @@
             shownFile={tabs.shownFile}
             onShow={showTab}
             onClose={closeTab}
+            onReorder={(file, index) => tabs.reorder(file, index)}
             onToggleLock={(file) => file.edit(toggleLock(file.document))}
             onCollapseAll={() => editor?.collapseAll()}
             onExpandAll={() => editor?.expandAll()}

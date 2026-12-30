@@ -71,6 +71,17 @@ export class Tabs {
     }
 
     /**
+     * Put the tab of a file in another place. The file on screen and the order of last use stay.
+     *
+     * @param file - Open file.
+     * @param index - Index of the tab afterwards, from the left.
+     */
+    reorder(file: OpenFile, index: number): void {
+        const otherFiles = this.openFiles.filter((openFile) => openFile !== file);
+        this.openFiles = [...otherFiles.slice(0, index), file, ...otherFiles.slice(index)];
+    }
+
+    /**
      * Take a file and its tab away, with any unsaved changes. The tab used before it then shows, as in VS Code.
      *
      * @param file - Open file.

@@ -1,0 +1,47 @@
+<script lang="ts">
+    import LockIcon from "@lucide/svelte/icons/lock";
+    import XIcon from "@lucide/svelte/icons/x";
+    import type { OpenFile } from "./open-file.svelte";
+
+    interface Props {
+        /** File of the dragged tab. */
+        file: OpenFile;
+        /** Folder that tells the file from another one with the same name. Empty when the name is enough. */
+        folderHint: string;
+        /** Distance from the left of the window, in pixels. */
+        left: number;
+        /** Distance from the top of the window, in pixels. */
+        top: number;
+        /** Width of the tab, in pixels. */
+        width: number;
+        /** Height of the tab, in pixels. */
+        height: number;
+    }
+
+    let { file, folderHint, left, top, width, height }: Props = $props();
+</script>
+
+<!-- see-through, as it covers the tabs it may land between -->
+<div
+    class="bg-background text-accent-foreground border-sidebar-border pointer-events-none fixed top-0 left-0 z-40 flex items-center gap-1.5 border pr-2 pl-3.5 opacity-80 shadow-md"
+    style:width={`${width}px`}
+    style:height={`${height}px`}
+    style:transform={`translate(${left}px, ${top}px)`}
+    aria-hidden="true"
+    data-tab-ghost
+>
+    <span class="truncate">{file.name}</span>
+    {#if folderHint !== ""}
+        <span class="text-muted-foreground min-w-8 truncate text-xs">{folderHint}</span>
+    {/if}
+    {#if file.isLocked}
+        <LockIcon class="size-3 shrink-0" />
+    {/if}
+    <span class="ml-auto grid size-4 shrink-0 place-items-center">
+        {#if file.isUnsaved}
+            <span class="size-2 rounded-full bg-current"></span>
+        {:else}
+            <XIcon class="size-4" />
+        {/if}
+    </span>
+</div>

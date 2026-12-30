@@ -11,8 +11,7 @@
     import Menu from "../controls/Menu.svelte";
     import { buildIndentationMenu } from "./indentation-menu";
     import type { FileView, OpenFile } from "./open-file.svelte";
-    import { findFolderHint } from "./path-parts";
-    import Tab from "./Tab.svelte";
+    import TabList from "./TabList.svelte";
 
     interface Props {
         /** Open files, left to right. */
@@ -22,6 +21,8 @@
         onShow: (file: OpenFile) => void;
         /** Close a tab. Not yet confirmed when the file is unsaved. */
         onClose: (file: OpenFile) => void;
+        /** Put a tab in another place. Receives its index afterwards. */
+        onReorder: (file: OpenFile, index: number) => void;
         onToggleLock: (file: OpenFile) => void;
         /** Collapse every object and list on screen. */
         onCollapseAll: () => void;
@@ -59,8 +60,18 @@
         { view: "json", label: "JSON", Icon: BracesIcon },
     ];
 
-    let { files, shownFile, onShow, onClose, onToggleLock, onCollapseAll, onExpandAll, onIndent, onMinify }: Props =
-        $props();
+    let {
+        files,
+        shownFile,
+        onShow,
+        onClose,
+        onReorder,
+        onToggleLock,
+        onCollapseAll,
+        onExpandAll,
+        onIndent,
+        onMinify,
+    }: Props = $props();
 
     let menuAnchor = $state.raw<HTMLElement | null>(null);
     let focusedBefore: HTMLElement | null = null; // when the menu opened
@@ -84,15 +95,6 @@
     });
     const lockLabel = $derived(shownFile?.isLocked ? "Unlock structure" : "Lock structure");
 
-    function findHint(file: OpenFile): string {
-        if (file.place === null) {
-            return "";
-        }
-        const otherFiles = files.filter((otherFile) => otherFile !== file);
-        const otherPaths = otherFiles.flatMap(({ place }) => place?.path ?? []);
-        return findFolderHint(file.place.path, otherPaths);
-    }
-
     function toggleMenu(file: OpenFile, button: HTMLElement): void {
         if (menuAnchor !== null) {
             menuAnchor = null;
@@ -107,12 +109,6 @@
     function findFocused(): HTMLElement | null {
         const focused = document.activeElement?.shadowRoot?.activeElement ?? document.activeElement;
         return focused instanceof HTMLElement ? focused : null;
-    }
-
-    function scrollSideways(event: WheelEvent & { currentTarget: HTMLElement }): void {
-        if (event.deltaX === 0) {
-            event.currentTarget.scrollLeft += event.deltaY; // a mouse wheel only turns up and down
-        }
     }
 </script>
 
@@ -142,22 +138,7 @@
 {/snippet}
 
 <div class="bg-sidebar border-sidebar-border flex h-10 shrink-0 border-b">
-    <!-- lies over the bar line, which the tab on screen then covers -->
-    <nav
-        class="-mb-px flex min-w-0 flex-1 [scrollbar-width:none] overflow-x-auto [&::-webkit-scrollbar]:hidden"
-        aria-label="Open files"
-        onwheel={scrollSideways}
-    >
-        {#each files as file (file)}
-            <Tab
-                {file}
-                folderHint={findHint(file)}
-                isShown={file === shownFile}
-                onShow={() => onShow(file)}
-                onClose={() => onClose(file)}
-            />
-        {/each}
-    </nav>
+    <TabList {files} {shownFile} {onShow} {onClose} {onReorder} />
     <!-- buttons for the file on screen, as the editor actions of VS Code. A press leaves the focus in the form -->
     {#if shownFile !== null}
         <div class="flex shrink-0 items-center gap-1.5 px-1.5">

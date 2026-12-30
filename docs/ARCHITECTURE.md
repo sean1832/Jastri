@@ -194,7 +194,8 @@ Jastri draws its own title bar, as VS Code does.
 - The start screen shows while no tab does. The tabs stay.
 - Ctrl+Tab goes to the tab used before, and on to older ones while Ctrl is held. Ctrl+PageUp and Ctrl+PageDown go left and right.
 - Files with the same name also show the folder that tells them apart.
-- Tabs keep the width of their name up to a limit. When they do not fit, the bar scrolls.
+- Tabs keep the width of their name up to a limit. When they do not fit, the bar scrolls. The tab on screen stays in sight when the bar gets narrower.
+- A button at the end of the bar lists the tabs that are out of sight or cut off, and shows only while there are some. A line sets those at the left end apart from those at the right end. A click shows the tab. The cross or Delete closes it, and the list stays open for the next one. An unsaved file closes the list first, as a question follows.
 - Dragging a tab moves it in the bar. A see-through copy of the tab follows the pointer, and the other tabs slide aside to leave a slot where it will land, as rows do. Near either end, the bar scrolls. Escape cancels, and all other keys wait until the drag ends.
 - Ctrl+Shift+PageUp and Ctrl+Shift+PageDown move the tab on screen by one place. It stops at both ends, and the bar scrolls along.
 - The dragged tab goes on screen when it starts to move. A press alone does not show it, as a text box takes what was typed only when it loses the focus.

@@ -3,6 +3,9 @@
     import { slideFrom, slideOnto } from "../controls/motion";
     import { findMovedIndex } from "../form/drop-place";
     import { findScrollSpeed } from "../form/edge-scroll";
+    import { findHiddenTabs } from "./hidden-tabs";
+    import type { HiddenTabs } from "./hidden-tabs";
+    import HiddenTabsMenu from "./HiddenTabsMenu.svelte";
     import type { OpenFile } from "./open-file.svelte";
     import { findFolderHint } from "./path-parts";
     import Tab from "./Tab.svelte";
@@ -56,6 +59,8 @@
     let landing = $state.raw<Drag | null>(null); // dropped, its copy still slides to its place
     let target = $state.raw<DropTarget | null>(null);
     let ghost = $state.raw<HTMLElement>();
+    let measuredWidth = 0; // of the bar, in pixels
+    let hidden = $state.raw<HiddenTabs>({ before: [], after: [] });
 
     const isMoving = $derived(drag?.isMoving === true);
     const lifted = $derived(isMoving ? drag : landing);
@@ -74,6 +79,45 @@
         });
         return () => cancelAnimationFrame(frame);
     });
+
+    // a tab changes its width with its name, or with the folder beside it
+    $effect(() => {
+        void files;
+        updateHidden(); // now, the list of hidden tabs may be open
+        const observer = new ResizeObserver(followSize);
+        observer.observe(bar);
+        for (const tab of listTabs()) {
+            observer.observe(tab);
+        }
+        return () => observer.disconnect();
+    });
+
+    // a smaller window, or the button for hidden tabs, takes room from the bar
+    function followSize(): void {
+        if (bar.clientWidth !== measuredWidth) {
+            measuredWidth = bar.clientWidth;
+            bar.querySelector("[data-shown=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+        }
+        updateHidden();
+    }
+
+    function updateHidden(): void {
+        const places = listTabs().map(({ offsetLeft, offsetWidth }) => ({ left: offsetLeft, width: offsetWidth }));
+        hidden = findHiddenTabs(places, bar.scrollLeft, bar.clientWidth);
+    }
+
+    // a closed tab is gone before the bar is measured again
+    function listFiles(indexes: readonly number[]): readonly OpenFile[] {
+        return indexes.flatMap((index) => files[index] ?? []);
+    }
+
+    // the same as a click on the tab, which may be on screen already
+    function showHidden(file: OpenFile): void {
+        const tab = listTabs()[files.indexOf(file)];
+        tab?.querySelector("button")?.focus({ preventScroll: true });
+        onShow(file);
+        tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
 
     function findHint(file: OpenFile): string {
         if (file.place === null) {
@@ -255,6 +299,7 @@
     bind:this={bar}
     class="relative flex min-w-0 flex-1 [scrollbar-width:none] overflow-x-auto [&::-webkit-scrollbar]:hidden"
     aria-label="Open files"
+    onscroll={updateHidden}
     onwheel={scrollSideways}
     onlostpointercapture={cancelDrag}
 >
@@ -290,3 +335,12 @@
         />
     {/if}
 </nav>
+{#if hidden.before.length + hidden.after.length > 0}
+    <HiddenTabsMenu
+        filesBefore={listFiles(hidden.before)}
+        filesAfter={listFiles(hidden.after)}
+        {findHint}
+        onShow={showHidden}
+        {onClose}
+    />
+{/if}

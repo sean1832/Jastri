@@ -50,11 +50,8 @@ test("changes only the space at the start of the lines", () => {
     expect(indent(indent(TEXT, "    "), "  ")).toBe(TEXT);
 });
 
-test("keeps the line breaks without any indentation", () => {
-    const text = indent(TEXT, "");
-    expect(text).toBe(TEXT.replace(/^ +(?=["\]}/])/gm, "").replace(/^ {3}\*/gm, " *"));
-    expect(readJson(text).indentation).toBe("");
-    expect(indent(text, "  ")).toBe(TEXT);
+test("indents a file that had no indentation", () => {
+    expect(indent('{\n"a": [\n1\n]\n}', "  ")).toBe('{\n  "a": [\n    1\n  ]\n}');
 });
 
 test("turns tabs into spaces, and keeps Windows line endings", () => {
@@ -107,7 +104,7 @@ test("keeps the ids of all values", () => {
     const ids = findValueRanges(file).map(({ valueId }) => valueId);
     const minified = minify(file);
     expect(findValueRanges(minified).map(({ valueId }) => valueId)).toEqual(ids);
-    expect(findValueRanges(applyIndentation(minified, "")).map(({ valueId }) => valueId)).toEqual(ids);
+    expect(findValueRanges(applyIndentation(minified, "  ")).map(({ valueId }) => valueId)).toEqual(ids);
 });
 
 test.each([

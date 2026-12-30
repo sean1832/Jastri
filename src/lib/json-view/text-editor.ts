@@ -7,7 +7,7 @@ import type { DecorationSet, Tooltip } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import scrollBarStyles from "../controls/scroll-bar.css?inline";
 import { findTextChange } from "../document/text-change";
-import { buildJsonIndentation } from "./json-indentation";
+import { jsonIndentation } from "./json-indentation";
 import { jsonLanguage } from "./json-language";
 import { buildUnfoldEffects, folding } from "./folding";
 import { isOnScreen, selectionMark } from "./selection-mark";
@@ -108,6 +108,7 @@ const EXTENSIONS: Extension = [
     folding,
     bracketMatching({ brackets: "[]{}", maxScanDistance: BRACKET_DISTANCE_MAX }),
     jsonLanguage,
+    jsonIndentation,
     indentOnInput(),
     syntaxHighlighting(COLORS),
     selectionMark,
@@ -289,7 +290,7 @@ export function replaceText(editor: EditorView, ranges: readonly TextRange[], in
 
 function buildIndentation(level: string): Extension {
     const unit = /^(?: +|\t+)$/.test(level) ? level : "  "; // CodeMirror refuses a mix, and none at all
-    return [indentUnit.of(unit), buildJsonIndentation(level !== "")];
+    return indentUnit.of(unit);
 }
 
 function followTyping(onType: (isNewStep: boolean) => void): Extension {

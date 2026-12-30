@@ -16,10 +16,10 @@ function findChecked(text: string): string[] {
 test("checks the indentation of the file", () => {
     expect(findChecked('{\n  "a": 1\n}')).toEqual(["2 spaces"]);
     expect(findChecked('{\n    "a": 1\n}')).toEqual(["4 spaces"]);
-    expect(findChecked('{\n"a": 1\n}')).toEqual(["No indentation"]);
 });
 
-test("checks nothing for tabs, another number of spaces, and a file on one line", () => {
+test("checks nothing for tabs, another number of spaces, no indentation, and a file on one line", () => {
+    expect(findChecked('{\n"a": 1\n}')).toEqual([]);
     expect(findChecked('{\n\t"a": 1\n}')).toEqual([]);
     expect(findChecked('{\n   "a": 1\n}')).toEqual([]);
     expect(findChecked('{"a":1}')).toEqual([]);

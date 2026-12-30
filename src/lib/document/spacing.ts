@@ -24,7 +24,7 @@ interface Lines {
  * fields and items gets a line of its own.
  *
  * @param file - File to change.
- * @param indentation - Spaces of one level, empty for none.
+ * @param indentation - Spaces of one level.
  * @returns New file with the same ids. The same file when nothing changes.
  */
 export function applyIndentation<File extends JsonFile>(file: File, indentation: string): File {

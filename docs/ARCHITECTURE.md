@@ -588,11 +588,11 @@ The form and the JSON view edit the same document. Neither writes to the disk be
 ### Indentation
 
 - The buttons in the tab row are in three groups with a line between: layout (indentation, collapse, expand), view, and lock.
-- The indentation button shows only while the JSON does. It sets the indentation of the file: 2 spaces, 4 spaces, or none. A check mark shows the current one.
+- The indentation button shows only while the JSON does. It sets the indentation of the file to 2 or 4 spaces. A check mark shows the current one.
 - It changes only the space at the start of the lines. Line breaks, comments, short lists on one line, numbers, and the order of keys stay. A file on one line has no lines to follow, so every field and item gets its own.
 - "Minify" puts the data on one line, without comments, trailing commas, or spaces. When the file has comments, a red note in the menu says so, and Jastri asks first.
 - Both are one undo step of the file, not a preference. Saving an opened file never changes its indentation by itself.
-- Tabs are read but not offered, as every program shows them with another width.
+- Tabs are read but not offered, as every program shows them with another width. A file without any indentation is read too, and its new fields then start at the left edge like the others.
 - Both work while the structure is locked, as no key or value changes. They are off while there is a draft.
 - Every value keeps its id, so the settings, the selected row, and the collapsed parts stay. Only Minify opens those, as one line has nothing to collapse. The cursor stays in the same value, and so does the first line on screen.
 - `document/spacing.ts` changes the spacing. `findSameOffset` in `document/value-range.ts` gives the new places. For a file of 5 MB this takes 0.3 to 0.5 s.

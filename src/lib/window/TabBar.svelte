@@ -27,7 +27,7 @@
         onCollapseAll: () => void;
         /** Open every group and list on screen. */
         onExpandAll: () => void;
-        /** Change the indentation of a file. Receives the spaces of one level, empty for none. */
+        /** Change the indentation of a file. Receives the spaces of one level. */
         onIndent: (file: OpenFile, indentation: string) => void;
         /** Put a file on one line. Not yet confirmed when it has comments. */
         onMinify: (file: OpenFile) => void;

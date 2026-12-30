@@ -11,13 +11,12 @@ interface IndentationChoice {
 const CHOICES: readonly IndentationChoice[] = [
     { label: "2 spaces", indentation: "  " },
     { label: "4 spaces", indentation: "    " },
-    { label: "No indentation", indentation: "" },
 ];
 
 /** What the menu shows and does. */
 export interface IndentationMenuOptions {
     readonly file: JsonFile;
-    /** Receives the spaces of one level, empty for none. */
+    /** Receives the spaces of one level. */
     readonly onIndent: (indentation: string) => void;
     readonly onMinify: () => void;
 }

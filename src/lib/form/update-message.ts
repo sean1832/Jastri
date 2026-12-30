@@ -14,7 +14,7 @@ export function buildUpdateMessage(fieldNames: readonly string[], templateName: 
 }
 
 /**
- * Question after a field of a template was renamed or removed.
+ * Question after a field of a template was renamed, moved, or removed.
  *
  * @param change - What was done to the field, such as "Remove note".
  * @param copyCount - Number of copies that have the field, at least 1.

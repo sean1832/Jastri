@@ -1,6 +1,7 @@
 import { buildClip, readClip, writeClip } from "../document/clip";
 import type { Clip } from "../document/clip";
 import type { Content } from "../document/shape-home";
+import type { JsonValue } from "../document/value";
 
 /** Rows of an object or list on screen, for commands that start outside them. */
 export interface OpenRows {
@@ -12,6 +13,10 @@ export interface OpenRows {
     readonly remove: (id: number) => void;
     /** Move the row of a value to an index in the same object or list. */
     readonly move: (id: number, index: number) => void;
+    /** Tells whether a value can be dropped here. Always true for one that can move inside this object or list. */
+    readonly takesDrop: (value: JsonValue) => boolean;
+    /** Move the row of a value from another object or list to an index in this one. */
+    readonly receive: (id: number, index: number) => void;
     /** Bring the row of a value on screen that is hidden in a long object or list. */
     readonly reveal: (id: number) => void;
     /** Id of the value in the row of a field that the object lacks. Undefined when no row shows it. */

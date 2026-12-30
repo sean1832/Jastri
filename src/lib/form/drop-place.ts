@@ -1,3 +1,5 @@
+import type { PastePlace } from "./paste-place";
+
 /** Row that another row can be dropped beside, with everything that is open inside it. */
 export interface RowBox {
     /** Place in the object or list, from 0. */
@@ -8,10 +10,25 @@ export interface RowBox {
     readonly bottom: number;
 }
 
-/** Edge of a row where a dragged row can land. */
-export interface DropPlace {
-    /** Number of fields or items before it. */
+/** Rows on screen of one object or list. */
+export interface RowGroup {
+    readonly containerId: number;
+    /** From top to bottom. Those behind "Show more" are left out. */
+    readonly boxes: readonly RowBox[];
+    /** What stands below the last row, such as the Add button. Undefined for nothing. */
+    readonly end?: RowGroupEnd;
+}
+
+/** Upper edge of what stands below the last row. */
+export interface RowGroupEnd {
+    /** Number of all fields or items. */
     readonly index: number;
+    /** Distance from the top of the window, in pixels. */
+    readonly top: number;
+}
+
+/** Edge of a row where a dragged row can land. */
+export interface DropPlace extends PastePlace {
     /** Distance of the edge from the top of the window, in pixels. */
     readonly y: number;
 }
@@ -19,13 +36,13 @@ export interface DropPlace {
 /**
  * Place where a dragged row would land.
  *
- * @param boxes - Rows on screen of one object or list, from top to bottom. Those behind "Show more" are left out.
+ * @param groups - Objects and lists that take the row. One inside another lies between the edges of its own row.
  * @param pointerY - Distance of the pointer from the top of the window, in pixels.
- * @returns Place nearest to the pointer, undefined without rows.
+ * @returns Place nearest to the pointer, undefined without any.
  */
-export function findDropPlace(boxes: readonly RowBox[], pointerY: number): DropPlace | undefined {
+export function findDropPlace(groups: readonly RowGroup[], pointerY: number): DropPlace | undefined {
     let nearest: DropPlace | undefined;
-    for (const place of buildPlaces(boxes)) {
+    for (const place of groups.flatMap((group) => buildPlaces(group))) {
         if (nearest === undefined || Math.abs(place.y - pointerY) < Math.abs(nearest.y - pointerY)) {
             nearest = place;
         }
@@ -34,15 +51,29 @@ export function findDropPlace(boxes: readonly RowBox[], pointerY: number): DropP
 }
 
 // the lower edge of a row counts only when the next row is not on screen, else it is the upper edge of that one
-function buildPlaces(boxes: readonly RowBox[]): DropPlace[] {
+function buildPlaces({ containerId, boxes, end }: RowGroup): DropPlace[] {
     const places: DropPlace[] = [];
     for (const [order, { index, top, bottom }] of boxes.entries()) {
-        places.push({ index, y: top });
+        places.push({ containerId, index, y: top });
         if (boxes.at(order + 1)?.index !== index + 1) {
-            places.push({ index: index + 1, y: bottom });
+            places.push({ containerId, index: index + 1, y: bottom });
         }
     }
+    if (end !== undefined) {
+        places.push({ containerId, index: end.index, y: end.top });
+    }
     return places;
+}
+
+/**
+ * Row under the pointer.
+ *
+ * @param boxes - Rows on screen.
+ * @param pointerY - Distance of the pointer from the top of the window, in pixels.
+ * @returns Row with everything that is open inside it, undefined between two rows and outside them.
+ */
+export function findPointedBox(boxes: readonly RowBox[], pointerY: number): RowBox | undefined {
+    return boxes.find(({ top, bottom }) => pointerY >= top && pointerY < bottom);
 }
 
 /**

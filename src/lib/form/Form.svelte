@@ -332,11 +332,13 @@
         }
     }
 
-    function move(id: number, index: number): void {
-        const parent = findParent(root, id);
-        if (parent !== undefined) {
-            clipboard.openRows.get(parent.id)?.move(id, index);
+    function drop(id: number, { containerId, index }: PastePlace): void {
+        const rows = clipboard.openRows.get(containerId);
+        if (findParent(root, id)?.id === containerId) {
+            rows?.move(id, index);
+            return;
         }
+        rows?.receive(id, index);
     }
 
     // text that is not JSON can be corrected first
@@ -518,7 +520,13 @@
                 templateName={template?.name}
             />
         {/key}
-        <RowDrag {root} {isLocked} {page} onMove={move} />
+        <RowDrag
+            {root}
+            {openIds}
+            {page}
+            takesDrop={(containerId, value) => clipboard.openRows.get(containerId)?.takesDrop(value) ?? false}
+            onDrop={drop}
+        />
     {:else}
         {#snippet typeButton()}
             <TypeButton

@@ -10,9 +10,11 @@
         findCopyFields,
         findDefaultValue,
         findFillableFields,
+        findMovableCopies,
         findRenamableCopies,
         findTemplateField,
         isSameField,
+        moveCopyFields,
         removeCopyFields,
         renameCopyFields,
     } from "../document/copy-fields";
@@ -479,6 +481,17 @@
             return;
         }
         const newKey = newField.keys[newField.keys.length - 1];
+        const oldObject = { ...oldField, keys: oldField.keys.slice(0, -1) };
+        const newObject = { ...newField, keys: newField.keys.slice(0, -1) };
+        if (!isSameField(oldObject, newObject)) {
+            askAboutCopies(findMovableCopies(document, oldField, newField).size, {
+                title: `Move ${oldKey} to ${newObject.keys.at(-1) ?? "the top level"}`,
+                variant: "primary",
+                start,
+                edit: (current) => moveCopyFields(current, oldField, newField),
+            });
+            return;
+        }
         askAboutCopies(findRenamableCopies(document, oldField, newKey).size, {
             title: `Rename ${oldKey} to ${newKey}`,
             variant: "primary",

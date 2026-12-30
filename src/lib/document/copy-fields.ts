@@ -1,6 +1,7 @@
 import type { JastriDocument } from "./document";
 import { changeValues, findValue, removeEntry, renameField, replaceValue } from "./edits";
-import { addMissingField } from "./missing-fields";
+import { moveEntryInto } from "./entry-move";
+import { addMissingField, findMissingFields } from "./missing-fields";
 import { EMPTY_SHAPE, findShape } from "./shape";
 import type { Shape } from "./shape";
 import { findHomeValues, findOwnHome } from "./shape-home";
@@ -232,6 +233,59 @@ export function findCopiesWith(content: Content, field: TemplateField): Readonly
 export function renameCopyFields(document: JastriDocument, field: TemplateField, newKey: string): JastriDocument {
     const copyIds = findRenamableCopies(document, field, newKey);
     return changeCopyFields(document, copyIds, field, (page, valueId) => renameField(page, valueId, newKey));
+}
+
+/**
+ * Ids of the copies in which a field can be moved along with the one of the template.
+ *
+ * @param content - Values and settings.
+ * @param field - Field at its old place.
+ * @param newField - The same field at its new place, in another object of the template.
+ * @returns Ids of the copies that have the field at the old place and the object at the new one, without such a field.
+ */
+export function findMovableCopies(
+    content: Content,
+    field: TemplateField,
+    newField: TemplateField,
+): ReadonlySet<number> {
+    const copies = findHomeValues(content, { templateKey: field.templateKey, place: [] });
+    const movable = copies.filter((copy) => {
+        const hasField = findValueAt(copy, field.keys) !== undefined;
+        const hasObject = findValueAt(copy, newField.keys.slice(0, -1))?.kind === "object";
+        return hasField && hasObject && findValueAt(copy, newField.keys) === undefined;
+    });
+    return new Set(movable.map(({ id }) => id));
+}
+
+/**
+ * Document with a field moved to another object in every copy of its template. A copy that cannot take it there is left
+ * alone. No value and no setting changes.
+ *
+ * @param document - Document to edit.
+ * @param field - Field at its old place.
+ * @param newField - The same field at its new place, where the template has it already.
+ * @returns New document, or the same document when no copy can take the field.
+ */
+export function moveCopyFields(
+    document: JastriDocument,
+    field: TemplateField,
+    newField: TemplateField,
+): JastriDocument {
+    const objectKeys = newField.keys.slice(0, -1);
+    const newKey = newField.keys[newField.keys.length - 1];
+    const template = document.schema.templates.find(({ key }) => key === newField.templateKey);
+    const templateObject = template === undefined ? undefined : findValueAt(template.value, objectKeys);
+    return changeCopyFields(document, findMovableCopies(document, field, newField), field, (page, valueId) => {
+        const object = findValueAt(page.root, objectKeys);
+        if (object?.kind !== "object" || templateObject?.kind !== "object") {
+            return page;
+        }
+        const missing = findMissingFields(object, templateObject).find(({ templateField }) => {
+            return templateField.key === newKey;
+        });
+        const index = missing?.index ?? object.fields.length;
+        return moveEntryInto(page, valueId, object.id, index, newKey).document;
+    });
 }
 
 /**

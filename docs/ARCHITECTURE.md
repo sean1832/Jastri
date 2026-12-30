@@ -233,7 +233,7 @@ A template opens on a page of its own, in the tab of its file.
 - The page is the same form with the default values of the template. `buildTemplatePage` shows a template as a document, and `editTemplatePage` writes an edit of it back. No edit needs to know about pages.
 - A list in a template starts empty in a new copy, so the page has no Add button for items.
 - `OpenFile` keeps the selected row and the scroll position of each page. An undo that removes the template on screen goes back to the data.
-- A rename or removal of a field asks whether the copies get it too, when some have the field. The answer and the change are one undo step. A copy that has the new name already is left alone.
+- A rename, a move to another object, or a removal of a field asks whether the copies get it too, when some have the field. The answer and the change are one undo step. A copy that has the new name already is left alone, and so is one without the object that the field moves to.
 - A renamed template keeps its key, so nothing loses its link.
 - Deleting a template changes no value. Everything that followed it keeps a copy of the settings. There is no question, as undo brings the template back.
 
@@ -554,8 +554,6 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 
 ### Moving rows
 
-Dragging works inside one object or list. Dragging into another one is planned, not built yet.
-
 - Alt+Up and Alt+Down move the selected row by one place. "Move to top" and "Move to bottom" in the row menu go all the way, as dragging over a thousand rows is slow.
 - A handle of six dots at the left of a row shows while the pointer is on the row, or in the space left of it. The hover colour of the row goes around the handle. Only the handle starts a drag, so text in a box can still be selected with the mouse. A click on it selects the row.
 - `RowDrag` draws one handle for the whole form and puts it at the row under the pointer. One in every row would make a long list slow to draw.
@@ -563,16 +561,18 @@ Dragging works inside one object or list. Dragging into another one is planned, 
 - The row lands at the edge of a row that is nearest to the pointer. No line shows where the row would stay in its place. Hidden rows behind "Show more" have a place on both sides.
 - A row can go to any place in the file, except into itself. Another tab takes it by cut and paste.
 - The line above the Add button of an object or list is its last place, and the one below that button is the place after it. The line starts at the indentation of the place, so the two look different.
-- Holding the row over a closed object or list opens it. An empty one takes the row above its Add button.
+- Holding the row over the middle of a closed object or list for 0.6 seconds opens it. Near its edges it stays closed, as the user then puts the row above or below it. An empty one takes the row above its Add button.
+- Each frame measures only the rows on the way from the root to the pointer. Measuring every open row would be slow.
 - A drop is never refused for a conflict. The row lands, and the problems panel shows what is wrong.
 - A field keeps its key, even when the object has that key already. Both are then marked as not unique. Pasting gives a number instead, as a copy is a new field.
 - A field that goes into a list loses its key, as items have none. An item that goes into an object becomes `new_field`, as in pasting.
 - An item of another type makes a list of one type mixed, as in pasting and adding. That is no problem to show.
-- The settings and comments of the row go with it. Where the new place has settings or a field with the same key, the settings of that place count, and a short message says that those of the row are gone.
+- The settings and comments of the row go with it. Where the new place has settings or a field with the same key, the settings of that place count, and a short message says that some of the row are gone. The same message shows when a field loses its description in a list.
 - The document changes once, when the row is dropped, so a drag is one undo step.
-- `moveEntry` in `document/edits.ts` already moves an entry inside its object or list, with its comments. A move into another one is `buildClip`, `removeEntry`, an insert, and `applyClipSettings`, as one edit. The value keeps its id, so open objects stay open.
+- `moveEntry` in `document/edits.ts` moves an entry inside its object or list, with its comments. `moveEntryInto` in `document/entry-move.ts` moves it into another one, as one edit. The value keeps its id, so open objects stay open.
+- The comments and the lines of a moved value are indented for its new depth. Without comments around it, the row is laid out like those beside it.
 - The drag follows the pointer itself. Tauri takes over the drag and drop of the browser on Windows, for files that are dropped on the window.
-- In a locked file, a field has no handle. An item can go to another place in its list, or into a list that would take it by pasting.
+- In a locked file, a field has no handle. An item can go to another place in its list, or into a list that would take it by pasting. No settings change then.
 
 ### Search
 

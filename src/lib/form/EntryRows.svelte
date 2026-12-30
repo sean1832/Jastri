@@ -1,5 +1,6 @@
 <script lang="ts">
     import { onMount, tick } from "svelte";
+    import { toast } from "svelte-sonner";
     import type { SvelteSet } from "svelte/reactivity";
     import { findRepeatedIds } from "../document/checks";
     import { splitClip } from "../document/clip";
@@ -7,6 +8,7 @@
     import type { JastriDocument } from "../document/document";
     import { findValue, moveEntry, removeEntry } from "../document/edits";
     import type { Edit } from "../document/edits";
+    import { moveEntryInto } from "../document/entry-move";
     import { addFieldToTemplate, findExtraFields, updateTemplate } from "../document/extra-fields";
     import { fillIdentifiers } from "../document/identifiers";
     import { keepItemKind, takesPastedItem } from "../document/lock";
@@ -37,6 +39,7 @@
         resolveEntryShape,
     } from "./entry-settings";
     import EntryRows from "./EntryRows.svelte"; // objects and lists nest
+    import { buildNewName } from "./field-name";
     import type { FieldType } from "./field-types";
     import { getItemType } from "./item-type";
     import type { ItemType } from "./item-type";
@@ -190,6 +193,8 @@
             paste: (index, clip) => void paste(index, clip),
             remove: (valueId) => void remove(findIndex(valueId)),
             move: (valueId, index) => void move(findIndex(valueId), index),
+            takesDrop: (value) => !isLocked || takesPasted(value) || (isList && findIndex(value.id) !== -1),
+            receive: (valueId, index) => void receive(valueId, index),
             reveal: (valueId) => shownRows.reveal(findIndex(valueId)),
             findMissingId: (key) => {
                 const row = objectRows?.entries.find(
@@ -441,6 +446,23 @@
         if (focused instanceof HTMLElement) {
             focused.focus(); // a moved box loses the focus
         }
+    }
+
+    // from another object or list
+    async function receive(valueId: number, index: number): Promise<void> {
+        const newKey = container.kind === "object" ? buildNewName(container) : "";
+        let hasLostSettings = false;
+        shownRows.makeRoom(index);
+        onEdit((document) => {
+            const moved = moveEntryInto(document, valueId, container.id, index, newKey);
+            hasLostSettings = moved.hasLostSettings;
+            return moved.document;
+        }, buildVisit());
+        await focusFirst(`row-${valueId}`);
+        if (hasLostSettings) {
+            toast("Some settings did not fit the new place and are gone.", { id: "drop" });
+        }
+        onFieldsSettled([valueId]);
     }
 
     async function remove(index: number): Promise<void> {

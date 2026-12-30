@@ -48,7 +48,7 @@
     let sidePanel = $state.raw<SidePanelView>(FIRST_SIDE_PANEL_VIEW);
     let isProblemsPanelOpen = $state(false);
     let isSearchOpen = $state(false);
-    let searchQuery = $state.raw<SearchQuery>({ text: "", isCaseSensitive: false }); // stays for the next search
+    let searchQuery = $state.raw<SearchQuery>({ text: "", isCaseSensitive: false, isWholeWord: false }); // stays for the next search
     let editor = $state<EditorScreen>();
 
     onMount(() => {

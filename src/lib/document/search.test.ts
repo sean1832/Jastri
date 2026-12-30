@@ -1,13 +1,15 @@
 import { expect, test } from "vitest";
 import { readJson } from "./json";
 import { findNextResult, findSearchResults, isValueFound, splitText } from "./search";
-import type { SearchDirection } from "./search";
+import type { SearchDirection, SearchQuery } from "./search";
 import type { Entry, JsonValue } from "./value";
 
+const ANY_MATCH = { isCaseSensitive: false, isWholeWord: false };
+
 // path of each result, such as "menu > 0 > name"
-function findPaths(json: string, text: string, isCaseSensitive = false): string[] {
+function findPaths(json: string, text: string, options: Partial<SearchQuery> = {}): string[] {
     const { root } = readJson(json);
-    return findSearchResults(root, { text, isCaseSensitive }).map(({ containerIds, valueId }) => {
+    return findSearchResults(root, { ...ANY_MATCH, text, ...options }).map(({ containerIds, valueId }) => {
         const steps: string[] = [];
         let value: JsonValue = root;
         // slice drops the root, which has no step of its own
@@ -35,7 +37,13 @@ test("counts a field once when its key and value both contain the text", () => {
 test("ignores case unless asked not to", () => {
     const json = '{ "Port": 1, "port": 2 }';
     expect(findPaths(json, "PORT")).toEqual(["Port", "port"]);
-    expect(findPaths(json, "Port", true)).toEqual(["Port"]);
+    expect(findPaths(json, "Port", { isCaseSensitive: true })).toEqual(["Port"]);
+});
+
+test("finds only whole words when asked to", () => {
+    const json = '{ "port": 1, "ports": 2, "a": "Port 80", "b": "support", "c": "import, port" }';
+    expect(findPaths(json, "port", { isWholeWord: true })).toEqual(["port", "a", "c"]);
+    expect(findPaths(json, "port", { isWholeWord: true, isCaseSensitive: true })).toEqual(["port", "c"]);
 });
 
 test("finds numbers as written, booleans, and null", () => {
@@ -51,7 +59,7 @@ test("finds a text by its characters, not by its escapes", () => {
 
 test("finds a root that is a primitive value", () => {
     const { root } = readJson('"soup"');
-    const results = findSearchResults(root, { text: "soup", isCaseSensitive: false });
+    const results = findSearchResults(root, { ...ANY_MATCH, text: "soup" });
     expect(results).toEqual([{ valueId: root.id, containerIds: [] }]);
 });
 
@@ -67,7 +75,7 @@ function findNextKey(startKey: string | null, direction: SearchDirection, text =
     }
     const fields = [...root.fields, ...root.fields[2].value.fields];
     const startId = fields.find(({ key }) => key === startKey)?.value.id ?? null;
-    const results = findSearchResults(root, { text, isCaseSensitive: false });
+    const results = findSearchResults(root, { ...ANY_MATCH, text });
     const next = findNextResult(root, results, startId, direction);
     return fields.find(({ value }) => value.id === next?.valueId)?.key;
 }
@@ -98,17 +106,26 @@ test("goes nowhere without results", () => {
 });
 
 // marked parts in brackets
-function markText(text: string, searched: string, isCaseSensitive = false): string {
-    const parts = splitText(text, { text: searched, isCaseSensitive });
+function markText(text: string, searched: string, options: Partial<SearchQuery> = {}): string {
+    const parts = splitText(text, { ...ANY_MATCH, text: searched, ...options });
     return parts.map((part) => (part.isMarked ? `[${part.text}]` : part.text)).join("");
 }
 
 test("marks every place that has the searched text", () => {
     expect(markText("support_port", "port")).toBe("sup[port]_[port]");
     expect(markText("Port", "port")).toBe("[Port]");
-    expect(markText("Port port", "port", true)).toBe("Port [port]");
+    expect(markText("Port port", "port", { isCaseSensitive: true })).toBe("Port [port]");
     expect(markText("aaa", "aa")).toBe("[aa]a");
     expect(markText("name", "port")).toBe("name");
+});
+
+test("marks only whole words when asked to", () => {
+    const options = { isWholeWord: true };
+    expect(markText("ports port-port port", "port", options)).toBe("ports [port]-[port] [port]");
+    expect(markText("support_port port2", "port", options)).toBe("support_port port2"); // one word each
+    expect(markText("caf\u00e9 caf", "caf", options)).toBe("caf\u00e9 [caf]");
+    expect(markText("a big port", "big port", options)).toBe("a [big port]");
+    expect(markText("80%", "%", options)).toBe("80[%]"); // no word to be part of
 });
 
 test("marks the whole text when its lowercase is longer", () => {
@@ -125,7 +142,7 @@ test("tells a value that has the text from one whose key has it", () => {
     if (root.kind !== "group") {
         throw new Error("The root must be a group.");
     }
-    const query = { text: "port", isCaseSensitive: false };
+    const query = { ...ANY_MATCH, text: "port" };
     const found = root.fields.filter(({ value }) => {
         return value.kind !== "group" && value.kind !== "list" && isValueFound(value, query);
     });

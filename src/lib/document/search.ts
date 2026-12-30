@@ -7,6 +7,8 @@ export interface SearchQuery {
     readonly text: string;
     /** Whether `Port` and `port` differ. */
     readonly isCaseSensitive: boolean;
+    /** Whether `port` is left out of `ports`. */
+    readonly isWholeWord: boolean;
 }
 
 /** A field or item whose key or primitive value contains the searched text. */
@@ -95,20 +97,20 @@ export function splitText(text: string, query: SearchQuery | null): TextPart[] {
     }
     const searched = query.isCaseSensitive ? query.text : query.text.toLowerCase();
     const haystack = query.isCaseSensitive ? text : text.toLowerCase();
-    if (haystack.length !== text.length) {
-        // some letters get longer in lowercase, such as a capital I with a dot, so the places do not fit
-        return [{ text, isMarked: haystack.includes(searched) }];
-    }
     const parts: TextPart[] = [];
     let end = 0; // of the last part
-    let start = haystack.indexOf(searched);
+    let start = findPlace(haystack, searched, query.isWholeWord, 0);
+    if (haystack.length !== text.length) {
+        // some letters get longer in lowercase, such as a capital I with a dot, so the places do not fit
+        return [{ text, isMarked: start !== -1 }];
+    }
     while (start !== -1) {
         if (start > end) {
             parts.push({ text: text.slice(end, start), isMarked: false });
         }
         end = start + searched.length;
         parts.push({ text: text.slice(start, end), isMarked: true });
-        start = haystack.indexOf(searched, end);
+        start = findPlace(haystack, searched, query.isWholeWord, end);
     }
     if (end < text.length) {
         parts.push({ text: text.slice(end), isMarked: false });
@@ -157,12 +159,33 @@ function addResults(
     }
 }
 
-function buildTextTest({ text, isCaseSensitive }: SearchQuery): (text: string) => boolean {
+function buildTextTest({ text, isCaseSensitive, isWholeWord }: SearchQuery): (text: string) => boolean {
     if (isCaseSensitive) {
-        return (other) => other.includes(text);
+        return (other) => findPlace(other, text, isWholeWord, 0) !== -1;
     }
     const lowerText = text.toLowerCase(); // once, not for every value
-    return (other) => other.toLowerCase().includes(lowerText);
+    return (other) => findPlace(other.toLowerCase(), lowerText, isWholeWord, 0) !== -1;
+}
+
+// index of the first place at or after a start, -1 without one
+function findPlace(text: string, searched: string, isWholeWord: boolean, startIndex: number): number {
+    let index = text.indexOf(searched, startIndex);
+    while (isWholeWord && index !== -1 && !isWordAt(text, index, index + searched.length)) {
+        index = text.indexOf(searched, index + 1);
+    }
+    return index;
+}
+
+// a word ends where a letter, digit or underscore meets anything else, as in VS Code
+function isWordAt(text: string, start: number, end: number): boolean {
+    const continuesBefore = isWordCharacter(text.charAt(start - 1)) && isWordCharacter(text.charAt(start));
+    const continuesAfter = isWordCharacter(text.charAt(end - 1)) && isWordCharacter(text.charAt(end));
+    return !continuesBefore && !continuesAfter;
+}
+
+// false for the empty text that `charAt` gives outside a text. Marks are accents on the letter before
+function isWordCharacter(character: string): boolean {
+    return /[\p{Letter}\p{Mark}\p{Number}_]/u.test(character);
 }
 
 // as the file has it, but without quotes and escapes

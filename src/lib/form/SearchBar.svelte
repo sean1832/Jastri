@@ -2,10 +2,14 @@
     import ArrowDownIcon from "@lucide/svelte/icons/arrow-down";
     import ArrowUpIcon from "@lucide/svelte/icons/arrow-up";
     import CaseSensitiveIcon from "@lucide/svelte/icons/case-sensitive";
+    import WholeWordIcon from "@lucide/svelte/icons/whole-word";
     import XIcon from "@lucide/svelte/icons/x";
     import Button from "../controls/Button.svelte";
     import Input from "../controls/Input.svelte";
+    import { IS_MAC } from "../controls/shortcut-key";
     import type { SearchDirection, SearchQuery } from "../document/search";
+
+    const TOGGLE_KEYS = IS_MAC ? "Cmd+Alt" : "Alt"; // held for the letters of the toggles, as in VS Code
 
     interface Props {
         query: SearchQuery;
@@ -33,6 +37,14 @@
         return resultCount === 1 ? "1 result" : `${resultCount} results`;
     });
 
+    function toggleCase(): void {
+        onSearch({ ...query, isCaseSensitive: !query.isCaseSensitive });
+    }
+
+    function toggleWholeWord(): void {
+        onSearch({ ...query, isWholeWord: !query.isWholeWord });
+    }
+
     function runKey(event: KeyboardEvent): void {
         if (event.isComposing) {
             return;
@@ -40,6 +52,22 @@
         if (event.key === "Escape") {
             event.preventDefault();
             onClose();
+            return;
+        }
+        const isHeld = event.altKey && !event.ctrlKey && !event.shiftKey && event.metaKey === IS_MAC;
+        if (!isHeld) {
+            return;
+        }
+        const key = event.key.toLowerCase(); // uppercase with Caps Lock
+        // Option+C types a c with a cedilla, and Option+W a sum sign
+        if (key === "c" || (IS_MAC && key === "\u00e7")) {
+            event.preventDefault();
+            toggleCase();
+            return;
+        }
+        if (key === "w" || (IS_MAC && key === "\u2211")) {
+            event.preventDefault();
+            toggleWholeWord();
         }
     }
 
@@ -80,9 +108,21 @@
                 aria-label="Match case"
                 aria-pressed={query.isCaseSensitive}
                 data-tooltip="Match case"
-                onclick={() => onSearch({ ...query, isCaseSensitive: !query.isCaseSensitive })}
+                data-tooltip-keys={`${TOGGLE_KEYS}+C`}
+                onclick={toggleCase}
             >
                 <CaseSensitiveIcon />
+            </Button>
+            <Button
+                variant="ghost"
+                class="aria-pressed:bg-accent aria-pressed:text-accent-foreground h-5.5 px-1"
+                aria-label="Match whole word"
+                aria-pressed={query.isWholeWord}
+                data-tooltip="Match whole word"
+                data-tooltip-keys={`${TOGGLE_KEYS}+W`}
+                onclick={toggleWholeWord}
+            >
+                <WholeWordIcon />
             </Button>
         {/snippet}
     </Input>

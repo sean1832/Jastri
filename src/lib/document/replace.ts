@@ -1,6 +1,6 @@
 import type { JastriDocument } from "./document";
 import { isNumberText } from "./json";
-import { moveRenamedShapes } from "./renamed-shapes";
+import { buildRenamedSchema } from "./renamed-schema";
 import { isEmptySchema } from "./schema";
 import { splitText } from "./search";
 import type { SearchQuery, SearchResult } from "./search";
@@ -35,7 +35,8 @@ interface Run {
 
 /**
  * Document with the searched text replaced in some search results. Only the matching part of a key or value changes,
- * and the rest of the file keeps its layout. The settings of a renamed field go with it.
+ * and the rest of the file keeps its layout. The settings of a renamed field go with it, and so does the field of a
+ * template once no copy has the old key.
  *
  * @param document - Document that was searched.
  * @param query - Text to look for. Its scope tells whether keys, values, or both change.
@@ -65,8 +66,8 @@ export function replaceInResults(
     if (replacedIds.size === 0) {
         return { document, ...counts };
     }
-    const hasShapesToMove = newKeys.size > 0 && !isEmptySchema(document.schema);
-    const schema = hasShapesToMove ? moveRenamedShapes(document, newKeys) : document.schema;
+    const isSchemaChanging = newKeys.size > 0 && !isEmptySchema(document.schema);
+    const schema = isSchemaChanging ? buildRenamedSchema(document, newKeys) : document.schema;
     return { document: { ...document, root, schema }, ...counts };
 }
 

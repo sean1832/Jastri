@@ -1,13 +1,14 @@
 import { expect, test } from "vitest";
 import { buildDocument } from "./document";
 import type { JastriDocument } from "./document";
-import { changeSettings, resolveShape } from "./edits";
+import { changeSettings, removeEntry, resolveShape } from "./edits";
 import { readJson, writeJson } from "./json";
 import { replaceInResults } from "./replace";
 import type { Replacement } from "./replace";
 import { findSearchResults } from "./search";
 import type { SearchQuery } from "./search";
 import type { Settings } from "./shape";
+import { linkCopy, makeTemplate } from "./template-edits";
 import type { Entry, JsonValue } from "./value";
 
 const ANY_MATCH = { isCaseSensitive: false, isWholeWord: false, scope: "all" } as const;
@@ -120,7 +121,74 @@ test("moves the settings of an item of a mixed list", () => {
     expect(findSettings(replaced, [2, "gate"])).toEqual({});
 });
 
+// ============ templates ============
+
+const DISHES = '{"dishes": [{"price": 1, "size": {"price": 2}}, {"price": 3}, {"name": "Tea"}], "price": 4}';
+
+test("renames the field of a template along with its copies", () => {
+    const menu = withTemplate(DISHES, ["dishes", 0]);
+    const limited = changeSettings(menu, findValueAt(menu.root, ["dishes", 1, "price"]).id, { minimum: "1" });
+    const replaced = replaceKeys(limited, "price", "cost").document;
+    expect(writeTemplate(replaced)).toBe('{"cost": 0, "size": {"cost": 0}}');
+    expect(findSettings(replaced, ["dishes", 0, "cost"])).toEqual({ minimum: "1" });
+    expect(replaced.schema.templates[0].shape.fields?.has("price")).toBe(false);
+    expect(findSettings(replaced, ["cost"])).toEqual({}); // outside the copies
+});
+
+test("leaves the field of a template until the last copy has the new key", () => {
+    const query = { ...ANY_MATCH, text: "price" };
+    let menu = withTemplate('[{"price": 1}, {"price": 2}]', [0]);
+    menu = changeSettings(menu, findValueAt(menu.root, [0, "price"]).id, { minimum: "1" });
+    menu = replaceInResults(menu, query, findSearchResults(menu.root, query).slice(0, 1), "cost").document;
+    expect(writeTemplate(menu)).toBe('{"price": 0}');
+    expect(findSettings(menu, [0, "cost"])).toEqual({ minimum: "1" });
+    menu = replaceKeys(menu, "price", "cost").document;
+    expect(writeTemplate(menu)).toBe('{"cost": 0}');
+    expect(findSettings(menu, [1, "cost"])).toEqual({ minimum: "1" });
+});
+
+test("leaves the field of a template when a copy or the template has the new key already", () => {
+    const copy = withTemplate('[{"price": 1}, {"price": 2, "cost": 3}]', [0]);
+    expect(writeTemplate(replaceKeys(copy, "price", "cost").document)).toBe('{"price": 0}');
+    const both = withTemplate('[{"price": 1, "cost": 2}, {"price": 3}]', [0]);
+    const menu = removeEntry(both, findValueAt(both.root, [0, "price"]).id);
+    const replaced = replaceKeys(menu, "price", "cost").document;
+    expect(writeJson(replaced)).toBe('[{"cost": 2}, {"cost": 3}]');
+    expect(writeTemplate(replaced)).toBe('{"price": 0, "cost": 0}');
+});
+
+test("does not touch a template that no renamed field belongs to", () => {
+    const menu = withTemplate('{"dish": {"price": 1}, "costs": {"note": 2}}', ["dish"]);
+    const replaced = replaceKeys(menu, "note", "memo").document;
+    expect(writeTemplate(replaced)).toBe('{"price": 0}');
+    expect(writeJson(replaced)).toBe('{"dish": {"price": 1}, "costs": {"memo": 2}}');
+});
+
+test("renames the field in a copy that lies inside another template", () => {
+    const text = '{"meal": {"dish": {"price": 1}, "note": "a"}, "dish": {"price": 2}}';
+    const dish = withTemplate(text, ["dish"]);
+    const { id } = findValueAt(dish.root, ["meal", "dish"]);
+    const linked = linkCopy(dish, id, dish.schema.templates[0]);
+    const menu = makeTemplate(linked, findValueAt(linked.root, ["meal"]).id, "Meal");
+    const replaced = replaceKeys(menu, "price", "cost").document;
+    expect(writeTemplate(replaced, "Dish")).toBe('{"cost": 0}');
+    expect(writeTemplate(replaced, "Meal")).toBe('{"dish": {"cost": 0}, "note": ""}');
+});
+
 // ============ helpers ============
+
+function withTemplate(text: string, steps: readonly (string | number)[]): JastriDocument {
+    const document = readDocument(text);
+    return makeTemplate(document, findValueAt(document.root, steps).id, "Dish");
+}
+
+function writeTemplate(document: JastriDocument, templateName = "Dish"): string {
+    const template = document.schema.templates.find(({ name }) => name === templateName);
+    if (template === undefined) {
+        throw new Error(`There must be a template ${templateName}.`);
+    }
+    return writeJson({ ...document, before: "", root: template.value, after: "" });
+}
 
 // new text of the file, and the counts of replaced results, skipped keys, and skipped values
 function replaceAll(

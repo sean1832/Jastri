@@ -524,8 +524,11 @@ The functions are built, the search bar does not offer them yet.
 - A key stays when the new one is blank, or when another field of the group has it. Of two fields that would get the same key, the first one gets it.
 - A number or a boolean changes only when the new text is one too. A `null` never changes. A replace never changes the type of a value.
 - The result counts what changed and what stayed, for a message.
-- `document/renamed-shapes.ts` moves the settings of all renamed fields in one pass. Renaming the fields of a list one by one with `renameField` would lose the settings that they share, and gets slow in a large file.
+- `document/renamed-schema.ts` moves the settings of all renamed fields in one pass. Renaming the fields of a list one by one with `renameField` would lose the settings that they share, and gets slow in a large file.
 - When only some of the fields that share settings are renamed, both keys have the settings. Fields that had the new key before keep theirs.
+- A field of a template is renamed once every copy that had it has the new key, also when the results are replaced one after another. Otherwise each copy would have an extra field and lack one. The default value stays.
+- The field of the template stays when no copy has it, or when the template has the new key already.
+- There is no question about this, unlike on the page of a template, as the copies have the new key already.
 - Replacing 30,000 keys in a file of 5 MB takes about 40 ms.
 
 ## JSON view

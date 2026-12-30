@@ -75,10 +75,10 @@
     const hasMark = $derived(isExtra || description !== undefined);
 </script>
 
-<!-- reaches past the text on both sides, so the hover color does not touch it -->
+<!-- reaches past the text on both sides, so the hover color does not touch it. On the left it goes on to the drag handle -->
 <div
     class={[
-        "hover:bg-accent -mx-3.5 grid grid-cols-[170px_minmax(0,1fr)_auto] gap-2.5 rounded-sm px-3.5 py-1",
+        "hover:bg-accent -mx-3.5 grid grid-cols-[170px_minmax(0,1fr)_auto] gap-2.5 rounded-r-sm px-3.5 py-1",
         isSelected && "bg-muted",
     ]}
 >

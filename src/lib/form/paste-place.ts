@@ -1,7 +1,7 @@
 import { findParent } from "../document/edits";
 import type { Entry, JsonValue, ListValue, ObjectValue } from "../document/value";
 
-/** Where a pasted value goes. */
+/** Where a pasted or dropped value goes. */
 export interface PastePlace {
     /** Id of the object or list. */
     readonly containerId: number;

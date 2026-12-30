@@ -6,6 +6,7 @@ import {
     findRenamableCopies,
     findTemplateField,
     isSameField,
+    moveCopyFields,
     removeCopyFields,
     renameCopyFields,
     setCopyField,
@@ -124,6 +125,20 @@ test("renames a field in every copy that has it, and leaves one that has the new
     const nested = renameCopyFields(menu, WIDTH, "width");
     expect(writeDish(nested, 0)).toBe('{ "name": "Pie", "note": "hot", "size": { "width": 1 }, "tags": [] }');
     expect(nested.schema).toBe(menu.schema);
+});
+
+test("moves a field to its new object in the copies that have that object", () => {
+    const menu = readMenu();
+    const { templates } = menu.schema;
+    const value = readObject('{ "name": "", "size": { "cm": 1, "note": "" }, "tags": [] }');
+    const moved = { ...menu, schema: { ...menu.schema, templates: [{ ...templates[0], value }] } };
+    const edited = moveCopyFields(moved, NOTE, { ...NOTE, keys: ["size", "note"] });
+    expect(writeDish(edited, 0)).toBe('{ "name": "Pie", "size": { "cm": 1, "note": "hot" }, "tags": [] }');
+    expect(writeDish(edited, 1)).toBe('{ "name": "Tea", "price": 2 }');
+    expect(edited.schema).toBe(moved.schema);
+    const back = moveCopyFields({ ...edited, schema: menu.schema }, { ...NOTE, keys: ["size", "note"] }, NOTE);
+    expect(writeJson(back)).toBe(writeJson(menu));
+    expect(moveCopyFields(back, WIDTH, { ...WIDTH, keys: ["name"] })).toBe(back);
 });
 
 test("removes a field from every copy, and nothing outside them", () => {

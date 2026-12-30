@@ -1,6 +1,8 @@
 <script lang="ts">
     import ArrowDownIcon from "@lucide/svelte/icons/arrow-down";
+    import ArrowDownToLineIcon from "@lucide/svelte/icons/arrow-down-to-line";
     import ArrowUpIcon from "@lucide/svelte/icons/arrow-up";
+    import ArrowUpToLineIcon from "@lucide/svelte/icons/arrow-up-to-line";
     import BracesIcon from "@lucide/svelte/icons/braces";
     import ClipboardPasteIcon from "@lucide/svelte/icons/clipboard-paste";
     import CopyIcon from "@lucide/svelte/icons/copy";
@@ -84,6 +86,8 @@
         onDuplicate: () => void;
         /** Receives -1 for up, 1 for down. */
         onMove: (step: -1 | 1) => void;
+        onMoveToTop: () => void;
+        onMoveToBottom: () => void;
         onRemove: () => void;
     }
 
@@ -206,6 +210,18 @@
                     hint: "Alt+Down",
                     isDisabled: props.isLast,
                     onSelect: () => props.onMove(1),
+                },
+                {
+                    label: "Move to top",
+                    icon: ArrowUpToLineIcon,
+                    isDisabled: props.isFirst,
+                    onSelect: props.onMoveToTop,
+                },
+                {
+                    label: "Move to bottom",
+                    icon: ArrowDownToLineIcon,
+                    isDisabled: props.isLast,
+                    onSelect: props.onMoveToBottom,
                 },
             ],
             [{ label: "Remove", icon: Trash2Icon, hint: "Del", isDestructive: true, onSelect: props.onRemove }],

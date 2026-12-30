@@ -190,6 +190,96 @@ function moveComment(comment: string, oldIndentation: string, indentation: strin
     });
 }
 
+// ============ moved entries ============
+
+/** Lines that the entries of one object or list are on. */
+export interface EntryLayout {
+    /** Indentation of the line that the object or list starts on. */
+    readonly outerLine: string;
+    /** Indentation of the line that an entry starts on. */
+    readonly line: string;
+    /** Whether the entries share one line. */
+    readonly isOneLine: boolean;
+}
+
+/**
+ * Lines that a new entry of an object or list gets.
+ *
+ * @param file - File to look in.
+ * @param containerId - Id of the object or list. It may be empty.
+ * @returns Layout, undefined when no object or list has the id.
+ */
+export function findEntryLayout(file: JsonFile, containerId: number): EntryLayout | undefined {
+    return findLayoutIn(file.root, containerId, "", false, file.indentation);
+}
+
+// the same rules as for writing entries without spacing
+function findLayoutIn(
+    value: JsonValue,
+    containerId: number,
+    outerLine: string,
+    isOuterOneLine: boolean,
+    unit: string,
+): EntryLayout | undefined {
+    if (value.kind !== "object" && value.kind !== "list") {
+        return undefined;
+    }
+    const entries = findEntries(value);
+    const ownLines = entries.map(({ spacing }) => findIndentation(spacing?.before ?? ""));
+    const ownLine = ownLines.find((line) => line !== undefined);
+    const isOneLine = ownLine === undefined && (isOuterOneLine || entries.some(({ spacing }) => spacing !== undefined));
+    const line = ownLine ?? (isOneLine ? outerLine : outerLine + unit);
+    if (value.id === containerId) {
+        return { outerLine, line, isOneLine };
+    }
+    const isInnerOneLine = isOneLine && !hasLineBreak(value);
+    for (const [index, entry] of entries.entries()) {
+        const layout = findLayoutIn(entry.value, containerId, ownLines[index] ?? line, isInnerOneLine, unit);
+        if (layout !== undefined) {
+            return layout;
+        }
+    }
+    return undefined;
+}
+
+/**
+ * Entry laid out for another object or list. Its comments stay, and so do the line breaks inside its value.
+ *
+ * @param entry - Entry to move.
+ * @param layout - Lines of its new place.
+ * @param file - File that holds the new place.
+ * @returns New entry with the same ids. Without comments around it, it has no spacing and follows the entries beside it.
+ */
+export function fitEntry<Part extends Entry>(entry: Part, layout: EntryLayout, file: JsonFile): Part {
+    const lines: Lines = { unit: file.indentation, lineEnding: file.lineEnding, isSplitting: false };
+    const value = indentValue(entry.value, layout.line, lines);
+    const oldColon = "colon" in entry ? (entry.colon ?? ":") : ":";
+    const colon = COLON_AND_SPACES.test(oldColon) ? undefined : indentGap(oldColon, layout.line);
+    return changeEntry(entry, value, colon, fitSpacing(entry.spacing, layout, lines));
+}
+
+function fitSpacing(
+    spacing: EntrySpacing | undefined,
+    { line, isOneLine }: EntryLayout,
+    { lineEnding }: Lines,
+): EntrySpacing | undefined {
+    if (spacing === undefined) {
+        return undefined;
+    }
+    const { beforeComma, afterComma } = spacing;
+    if (![spacing.before, beforeComma, afterComma].some(isComment)) {
+        return undefined;
+    }
+    let before = indentGap(spacing.before, line);
+    if (!isOneLine && findIndentation(before) === undefined) {
+        before = lineEnding + line + before.trimStart();
+    }
+    if (isOneLine && !isComment(before)) {
+        before = " ";
+    }
+    return { before, beforeComma: indentGap(beforeComma, line), afterComma };
+}
+
 // ============ minify ============
 
 function minifyValue(value: JsonValue): JsonValue {

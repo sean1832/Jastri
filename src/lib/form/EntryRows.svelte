@@ -1,5 +1,6 @@
 <script lang="ts">
     import { onMount, tick } from "svelte";
+    import { toast } from "svelte-sonner";
     import type { SvelteSet } from "svelte/reactivity";
     import { findRepeatedIds } from "../document/checks";
     import { splitClip } from "../document/clip";
@@ -7,6 +8,7 @@
     import type { JastriDocument } from "../document/document";
     import { findValue, moveEntry, removeEntry } from "../document/edits";
     import type { Edit } from "../document/edits";
+    import { moveEntryInto } from "../document/entry-move";
     import { addFieldToTemplate, findExtraFields, updateTemplate } from "../document/extra-fields";
     import { fillIdentifiers } from "../document/identifiers";
     import { keepItemKind, takesPastedItem } from "../document/lock";
@@ -24,7 +26,6 @@
     import EmptyNote from "./EmptyNote.svelte";
     import { buildLabel, buildSummary } from "./entry-labels";
     import {
-        findCopiesLabel,
         findEntryTemplate,
         findEntryTemplateObject,
         findEntryType,
@@ -38,10 +39,11 @@
         resolveEntryShape,
     } from "./entry-settings";
     import EntryRows from "./EntryRows.svelte"; // objects and lists nest
+    import { buildNewName } from "./field-name";
     import type { FieldType } from "./field-types";
     import { getItemType } from "./item-type";
     import type { ItemType } from "./item-type";
-    import { focusFirst } from "./focus";
+    import { focusFirst, focusNewValue, focusValue } from "./focus";
     import HeadingRow from "./HeadingRow.svelte";
     import { showLockMessage } from "./lock-message";
     import { buildObjectRows, isOffered } from "./missing-rows";
@@ -190,6 +192,9 @@
             takesPaste: () => takesEntries,
             paste: (index, clip) => void paste(index, clip),
             remove: (valueId) => void remove(findIndex(valueId)),
+            move: (valueId, index) => void move(findIndex(valueId), index),
+            takesDrop: (value) => !isLocked || takesPasted(value) || (isList && findIndex(value.id) !== -1),
+            receive: (valueId, index) => void receive(valueId, index),
             reveal: (valueId) => shownRows.reveal(findIndex(valueId)),
             findMissingId: (key) => {
                 const row = objectRows?.entries.find(
@@ -238,16 +243,6 @@
     function findBoxShape(entry: Entry): Shape {
         const entryShape = resolveEntryShape(holder, entry);
         return isDefault ? dropFieldSettings(entryShape) : entryShape;
-    }
-
-    // below an open object or list is inside it
-    function canPasteBelow(entry: Entry): boolean {
-        const { value } = entry;
-        const isInside = (value.kind === "object" || value.kind === "list") && openIds.has(value.id);
-        if (!isLocked || !isInside) {
-            return takesEntries;
-        }
-        return value.kind === "list" && getItemType(value, resolveEntryShape(holder, entry), templates) !== "mixed";
     }
 
     function toggleTypeMenu(id: number): void {
@@ -306,7 +301,7 @@
             await focusValue(id);
             return;
         }
-        await focusNewValue(newValue);
+        await focusNewValue(newValue, container.id);
         openMissingOptions(id);
     }
 
@@ -397,7 +392,7 @@
         const { value } = entry;
         openIds.add(value.id);
         fillMissing(entry, (document) => fillNew(document, value.id));
-        await focusNewValue(value);
+        await focusNewValue(value, container.id);
     }
 
     // the options of a choice belong to a value of the document
@@ -410,7 +405,7 @@
     }
 
     async function startItem(value: JsonValue): Promise<void> {
-        await focusNewValue(value);
+        await focusNewValue(value, container.id, newEntry?.startId);
         openMissingOptions(value.id);
     }
 
@@ -435,12 +430,11 @@
         await focusFirst(`add-${container.id}`);
     }
 
-    async function move(index: number, step: -1 | 1): Promise<void> {
+    async function move(index: number, target: number): Promise<void> {
         if (isFixed) {
             showLockMessage();
             return;
         }
-        const target = index + step;
         if (target < 0 || target >= entries.length) {
             return;
         }
@@ -452,6 +446,23 @@
         if (focused instanceof HTMLElement) {
             focused.focus(); // a moved box loses the focus
         }
+    }
+
+    // from another object or list
+    async function receive(valueId: number, index: number): Promise<void> {
+        const newKey = container.kind === "object" ? buildNewName(container) : "";
+        let hasLostSettings = false;
+        shownRows.makeRoom(index);
+        onEdit((document) => {
+            const moved = moveEntryInto(document, valueId, container.id, index, newKey);
+            hasLostSettings = moved.hasLostSettings;
+            return moved.document;
+        }, buildVisit());
+        await focusFirst(`row-${valueId}`);
+        if (hasLostSettings) {
+            toast("Some settings did not fit the new place and are gone.", { id: "drop" });
+        }
+        onFieldsSettled([valueId]);
     }
 
     async function remove(index: number): Promise<void> {
@@ -501,26 +512,6 @@
         void focusFirst(`row-${id}`);
     }
 
-    // the Add button is next after a null, and in a new object or list
-    async function focusNewValue(value: JsonValue): Promise<void> {
-        const isEmpty =
-            (value.kind === "object" && value.fields.length === 0) ||
-            (value.kind === "list" && value.items.length === 0);
-        if (isEmpty) {
-            await focusFirst(`add-${value.id}`);
-            return;
-        }
-        if (value.kind === "null") {
-            await focusFirst(`add-${container.id}`, `row-${value.id}`); // no Add button in a locked object
-            return;
-        }
-        await focusValue(newEntry?.value.id === value.id ? newEntry.startId : value.id);
-    }
-
-    async function focusValue(id: number): Promise<void> {
-        await focusFirst(`value-${id}`, `heading-${id}`, `row-${id}`); // a null has no box
-    }
-
     function endNaming(id: number): void {
         namingId = null;
         newEntry = null;
@@ -554,7 +545,7 @@
             onCopyValue: () => clipboard.onCopyValue(id),
             onOpenMenu: () => popups.menu.toggle(id),
             onOpenTypeMenu: () => toggleTypeMenu(id),
-            onMove: (step) => void move(findIndex(id), step),
+            onMove: (step) => void move(findIndex(id), findIndex(id) + step),
             onRemove: () => void remove(findIndex(id)),
             onOpen: () => openIds.add(id),
             onToggle: () => toggle(id),
@@ -770,23 +761,11 @@
 
 <RowPopups
     {popups}
-    {entries}
-    {templates}
-    {isList}
+    {holder}
+    {openIds}
     {isLocked}
     isShared={isEntryShared}
     isAsking={isTypedList}
-    getDetails={(index) => ({
-        label: getLabel(entries[index], index),
-        type: findEntryType(holder, entries[index]),
-        shape: resolveEntryShape(holder, entries[index]),
-        isFollowing: findEntryTemplate(holder, entries[index]) !== undefined,
-        linkedTemplateName: findLinkedTemplate(holder, entries[index])?.name,
-        canPaste: canPasteBelow(entries[index]),
-        isExtra: isExtraField(holder, entries[index]),
-        updateLabel: findUpdateLabel(holder, entries[index]),
-        copiesLabel: findCopiesLabel(holder, entries[index]),
-    })}
     {onEdit}
     onUpdateTemplate={extendTemplate}
     onAddToTemplate={addToTemplate}
@@ -797,6 +776,6 @@
     onConvert={convert}
     {clipboard}
     onDuplicate={duplicate}
-    onMove={(index, step) => void move(index, step)}
+    onMove={(index, target) => void move(index, target)}
     onRemove={(index) => void remove(index)}
 />

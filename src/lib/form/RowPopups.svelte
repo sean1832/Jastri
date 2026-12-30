@@ -1,13 +1,23 @@
 <script lang="ts">
     import Menu from "../controls/Menu.svelte";
     import type { Edit } from "../document/edits";
-    import type { Shape } from "../document/shape";
     import type { Template } from "../document/template";
     import { attachToTemplate, detachFromTemplate, makeTemplate } from "../document/template-edits";
     import { findMatchingTemplates } from "../document/template-match";
     import type { Entry } from "../document/value";
+    import {
+        findCopiesLabel,
+        findEntryTemplate,
+        findEntryType,
+        findLinkedTemplate,
+        findUpdateLabel,
+        isExtraField,
+        resolveEntryShape,
+    } from "./entry-settings";
+    import type { EntryHolder } from "./entry-settings";
     import type { FieldType } from "./field-types";
     import { focusFirst } from "./focus";
+    import { getItemType } from "./item-type";
     import type { ItemType } from "./item-type";
     import type { RowClipboard } from "./row-clipboard";
     import type { RowPopupSet } from "./row-popup.svelte";
@@ -15,43 +25,19 @@
     import TemplateForm from "./TemplateForm.svelte";
     import { buildTypeItems } from "./type-items";
 
-    interface RowDetails {
-        /** Name of the value. */
-        readonly label: string;
-        readonly type: FieldType;
-        /** Settings of the value. */
-        readonly shape: Shape;
-        /** Whether the value follows a template. */
-        readonly isFollowing: boolean;
-        /** Name of the template that the value or its items follow. Undefined for none. */
-        readonly linkedTemplateName?: string;
-        /** Whether something can be pasted below the row. */
-        readonly canPaste: boolean;
-        /** Whether the template around the value does not have the field. */
-        readonly isExtra: boolean;
-        /** Name of the menu entry that adds the extra fields to the template. Undefined without any. */
-        readonly updateLabel?: string;
-        /** Name of the menu entry that edits the field in every copy of its template. Undefined where that is not possible. */
-        readonly copiesLabel?: string;
-    }
-
     interface Props {
         /** Which of the menus and forms are open, and for which row. */
         popups: RowPopupSet;
-        /** All fields or items of the object or list. */
-        entries: readonly Entry[];
-        /** Templates of the file. */
-        templates: readonly Template[];
-        /** Whether the rows are items of a list. */
-        isList: boolean;
+        /** Object or list of the rows. */
+        holder: EntryHolder;
+        /** Ids of the open objects and lists. */
+        openIds: ReadonlySet<number>;
         /** Whether the structure is locked. */
         isLocked: boolean;
         /** Whether other values share the settings of a row, as in a list of one type. */
         isShared: boolean;
         /** Whether the user is asked how far a change of type goes, as in a list of one type. */
         isAsking: boolean;
-        /** What the menus and forms show of the row at a place in the object or list. */
-        getDetails: (index: number) => RowDetails;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
         /** Add the extra fields inside a value to its template. */
@@ -70,20 +56,18 @@
         /** Cut, copy, and paste for the rows. */
         clipboard: RowClipboard;
         onDuplicate: (index: number) => void;
-        /** Receives -1 for up, 1 for down. */
-        onMove: (index: number, step: -1 | 1) => void;
+        /** Receives the place of the row and the one it goes to. */
+        onMove: (index: number, target: number) => void;
         onRemove: (index: number) => void;
     }
 
     let {
         popups,
-        entries,
-        templates,
-        isList,
+        holder,
+        openIds,
         isLocked,
         isShared,
         isAsking,
-        getDetails,
         onEdit,
         onUpdateTemplate,
         onAddToTemplate,
@@ -98,15 +82,19 @@
         onRemove,
     }: Props = $props();
 
+    const templates = $derived(holder.templates);
+    const entries: readonly Entry[] = $derived(
+        holder.container.kind === "object" ? holder.container.fields : holder.container.items,
+    );
     const menuIndex = $derived(findIndex(popups.menu.valueId));
+    const menuEntry = $derived(menuIndex === -1 ? undefined : entries[menuIndex]);
     const typeMenuIndex = $derived(findIndex(popups.typeMenu.valueId));
-    const menuDetails = $derived(menuIndex === -1 ? null : getDetails(menuIndex));
 
     const matchingTemplates = $derived.by(() => {
-        if (menuDetails === null || menuDetails.isFollowing) {
+        if (menuEntry === undefined || findEntryTemplate(holder, menuEntry) !== undefined) {
             return [];
         }
-        return findMatchingTemplates(entries[menuIndex].value, templates);
+        return findMatchingTemplates(menuEntry.value, templates);
     });
 
     const typeItems = $derived.by(() => {
@@ -114,7 +102,7 @@
             return [];
         }
         const entry = entries[typeMenuIndex];
-        const { shape } = getDetails(typeMenuIndex);
+        const shape = resolveEntryShape(holder, entry);
         return buildTypeItems(entry.value, shape, templates, isShared, isAsking, (type, itemType) => {
             onConvert(entry, type, itemType);
         });
@@ -124,9 +112,21 @@
         return id === null ? -1 : entries.findIndex((entry) => entry.value.id === id);
     }
 
-    function moveFromMenu(step: -1 | 1): void {
+    // below an open object or list is inside it
+    function canPasteBelow(entry: Entry): boolean {
+        const { value } = entry;
+        if (!isLocked) {
+            return true;
+        }
+        if ((value.kind !== "object" && value.kind !== "list") || !openIds.has(value.id)) {
+            return isAsking;
+        }
+        return value.kind === "list" && getItemType(value, resolveEntryShape(holder, entry), templates) !== "mixed";
+    }
+
+    function moveFromMenu(target: number): void {
         document.getElementById(`menu-${entries[menuIndex].value.id}`)?.focus(); // the closing menu still has it
-        onMove(menuIndex, step);
+        onMove(menuIndex, target);
     }
 
     function copy(onCopy: (id: number) => void): void {
@@ -157,29 +157,29 @@
     }
 </script>
 
-{#if menuDetails !== null}
+{#if menuEntry !== undefined}
     <RowMenu
         anchor={popups.menu.anchor}
-        value={entries[menuIndex].value}
-        type={menuDetails.type}
-        shape={menuDetails.shape}
+        value={menuEntry.value}
+        type={findEntryType(holder, menuEntry)}
+        shape={resolveEntryShape(holder, menuEntry)}
         {templates}
-        isItem={isList}
+        isItem={holder.container.kind === "list"}
         {isLocked}
-        canPaste={menuDetails.canPaste}
+        canPaste={canPasteBelow(menuEntry)}
         {isShared}
         {isAsking}
-        isFollowing={menuDetails.isFollowing}
-        linkedTemplateName={menuDetails.linkedTemplateName}
-        isExtra={menuDetails.isExtra}
-        updateLabel={menuDetails.updateLabel}
+        isFollowing={findEntryTemplate(holder, menuEntry) !== undefined}
+        linkedTemplateName={findLinkedTemplate(holder, menuEntry)?.name}
+        isExtra={isExtraField(holder, menuEntry)}
+        updateLabel={findUpdateLabel(holder, menuEntry)}
         isFirst={menuIndex === 0}
         isLast={menuIndex === entries.length - 1}
         onClose={() => popups.menu.close()}
         onRename={() => onRename(entries[menuIndex].value.id)}
         onConvert={(type, itemType) => onConvert(entries[menuIndex], type, itemType)}
         onOpenSettings={() => onOpenSettings(entries[menuIndex].value.id)}
-        copiesLabel={menuDetails.copiesLabel}
+        copiesLabel={findCopiesLabel(holder, menuEntry)}
         onUpdateTemplate={() => onUpdateTemplate(entries[menuIndex])}
         onAddToTemplate={() => onAddToTemplate(entries[menuIndex])}
         onEditCopies={() => onEditCopies(entries[menuIndex].value.id)}
@@ -193,7 +193,9 @@
         onCopyValue={() => copy(clipboard.onCopyValue)}
         onPaste={() => clipboard.onPaste(entries[menuIndex].value.id)}
         onDuplicate={() => onDuplicate(menuIndex)}
-        onMove={moveFromMenu}
+        onMove={(step) => moveFromMenu(menuIndex + step)}
+        onMoveToTop={() => moveFromMenu(0)}
+        onMoveToBottom={() => moveFromMenu(entries.length - 1)}
         onRemove={() => onRemove(menuIndex)}
     />
 {/if}

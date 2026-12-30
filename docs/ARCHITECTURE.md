@@ -19,6 +19,7 @@ src/lib/form/       rows, tables, boxes, add menu
 src/lib/json-view/  the file as text
 src/lib/window/     title bar, tab bar, outline, panel, search, start screen
 src/lib/controls/   button, menu, dialog, and other plain controls
+src/lib/icons/      icons that Lucide lacks, one component each
 src-tauri/          files, encodings
 ```
 
@@ -28,8 +29,9 @@ Imports go one way:
 | --- | --- |
 | `document/` | nothing |
 | `disk/` | nothing |
+| `icons/` | nothing |
 | `controls/` | nothing |
-| `form/` | `document/`, `controls/` |
+| `form/` | `document/`, `controls/`, `icons/` |
 | `json-view/` | `document/`, `controls/` |
 | `window/` | all of the above |
 

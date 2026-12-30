@@ -76,3 +76,8 @@ It writes `src-tauri/target/release/jastri-profile`, which is only for measuring
 - [Glossary](GLOSSARY.md): what each term means
 - [Architecture](docs/ARCHITECTURE.md): how the app is built
 - [Conventions](docs/CONVENTIONS.md): where code lives and what to call it
+
+## Credits
+
+- Icons: [Lucide](https://lucide.dev), ISC license
+- Replace icons: [Codicons](https://github.com/microsoft/vscode-codicons) by Microsoft, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)

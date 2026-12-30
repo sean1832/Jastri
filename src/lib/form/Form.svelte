@@ -9,7 +9,7 @@
     import { IS_MAC } from "../controls/shortcut-key";
     import { findTextBox } from "../controls/text-box";
     import type { Clip } from "../document/clip";
-    import { findItems, findParent, findValue, retypeValue } from "../document/edits";
+    import { findItems, findParent, findValue, replaceValue, retypeValue } from "../document/edits";
     import type { Edit } from "../document/edits";
     import type { JastriDocument } from "../document/document";
     import { fillIdentifiers } from "../document/identifiers";
@@ -338,9 +338,13 @@
 
     function drop(id: number, { containerId, index }: PastePlace): void {
         const rows = clipboard.openRows.get(containerId);
-        if (findParent(root, id)?.id === containerId) {
+        const parent = findParent(root, id);
+        if (parent?.id === containerId) {
             rows?.move(id, index);
             return;
+        }
+        if (parent !== undefined) {
+            clipboard.openRows.get(parent.id)?.forget(id);
         }
         rows?.receive(id, index);
     }
@@ -593,7 +597,7 @@
             isSelected={false}
             {searchQuery}
             {isLocked}
-            {onEdit}
+            onChange={(newValue, visit) => onEdit((document) => replaceValue(document, root.id, newValue), visit)}
             onOpenSettings={() => onOpenSettings(root.id)}
             actions={typeButton}
         />

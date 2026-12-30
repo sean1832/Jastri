@@ -1,11 +1,9 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
-    import { replaceValue } from "../document/edits";
-    import type { Edit } from "../document/edits";
     import { isValueFound } from "../document/search";
     import type { SearchQuery } from "../document/search";
     import type { Shape } from "../document/shape";
-    import type { PrimitiveValue } from "../document/value";
+    import type { JsonValue, PrimitiveValue } from "../document/value";
     import DescriptionMark from "./DescriptionMark.svelte";
     import ExtraMark from "./ExtraMark.svelte";
     import type { FieldType } from "./field-types";
@@ -29,6 +27,8 @@
         isRepeated?: boolean;
         /** Whether the structure is locked, so the value keeps its type and its settings. */
         isLocked: boolean;
+        /** Whether a template remembers the field, so that it can be cleared out of the file. */
+        isRemembered?: boolean;
         /** Number for a cleared number, which is a null. */
         type: FieldType;
         /** Settings of the value. */
@@ -38,8 +38,8 @@
         isSelected: boolean;
         /** Text to mark in the keys and values. Null marks nothing. */
         searchQuery: SearchQuery | null;
-        /** Edits with the same visit are one undo step. */
-        onEdit: (edit: Edit, visit?: number) => void;
+        /** Receives the new value, with the same id. Changes with the same visit are one undo step. */
+        onChange: (newValue: JsonValue, visit?: number) => void;
         onOpenSettings: () => void;
         /** Visit that added the item. Filling it in is then part of the same undo step. */
         addVisit?: number;
@@ -59,12 +59,13 @@
         isExtra = false,
         isRepeated = false,
         isLocked,
+        isRemembered = false,
         type,
         shape,
         repeatMessage,
         isSelected,
         searchQuery,
-        onEdit,
+        onChange,
         onOpenSettings,
         addVisit,
         nameBox,
@@ -134,9 +135,10 @@
         {shape}
         {repeatMessage}
         {isLocked}
+        {isRemembered}
         {addVisit}
         isMarked={isValueFound(value, searchQuery)}
-        onChange={(newValue, visit) => onEdit((document) => replaceValue(document, value.id, newValue), visit)}
+        {onChange}
         onOpenSettings={isLocked ? undefined : onOpenSettings}
     />
     {@render actions?.()}

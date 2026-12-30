@@ -124,7 +124,11 @@ A blank value is a missing key where a template remembers the field, and `""` or
 | Any other primitive value, elsewhere | `null`. A number with a min, a max, or integers only keeps its box |
 
 - This happens on the edit, not on save. The JSON view always matches what will be saved.
-- Filling the field again puts the key back in template order.
+- The row of a cleared field stays where it is, and its box keeps the focus.
+- Filling the field again puts the key back in its old place, with its comments. Once its object was closed, it goes to its place in the template, without them.
+- An extra field, a repeated key, and a value of another kind than in the template stay, as the template does not remember them. They become `""` or `null`.
+- "Edit in every Dish..." clears in the same way. Replacing text with nothing never removes a key.
+- In a very long object that does not show all its rows, a cleared field stays too, as it would have no row.
 - A `null` or `""` read from the file stays until the user changes it.
 
 ### Undo

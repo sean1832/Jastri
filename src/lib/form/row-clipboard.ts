@@ -18,6 +18,8 @@ export interface OpenRows {
     readonly takesDrop: (value: JsonValue) => boolean;
     /** Move the row of a value from another object or list to an index in this one. */
     readonly receive: (id: number, index: number) => void;
+    /** Give up the row of an entry that goes to another object or list. */
+    readonly forget: (id: number) => void;
     /** Open the menu of the row of a value at a place on screen. */
     readonly openMenu: (id: number, point: MenuPoint) => void;
     /** Bring the row of a value on screen that is hidden in a long object or list. */

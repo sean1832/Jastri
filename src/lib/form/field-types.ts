@@ -100,6 +100,20 @@ export function getFieldType(value: JsonValue, shape: Shape): FieldType {
 }
 
 /**
+ * Whether the user has just cleared a value.
+ *
+ * @param newValue - Value that the box gives.
+ * @param type - Field type of the box.
+ * @returns False for a Text and a Multiline, where an empty text is a value like any other.
+ */
+export function isCleared(newValue: JsonValue, type: FieldType): boolean {
+    if (newValue.kind === "text") {
+        return newValue.text === "" && type !== "text" && type !== "multiline";
+    }
+    return newValue.kind === "null";
+}
+
+/**
  * First value of a new field or item.
  *
  * @param type - Field type to start with.

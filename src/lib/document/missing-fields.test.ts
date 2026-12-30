@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 import { buildDocument } from "./document";
 import { readJson, writeJson } from "./json";
-import { addMissingField, findMissingFields } from "./missing-fields";
+import { addMissingField, clearField, findMissingFields, isRemembered } from "./missing-fields";
 import { buildId } from "./value";
-import type { Field, ObjectValue } from "./value";
+import type { Field, JsonValue, ObjectValue } from "./value";
 
 const DISH = readObject('{ "name": "", "price": 0, "size": {}, "isNew": false }');
 
@@ -45,6 +45,57 @@ test("leaves an object alone that has the field, and one without a place for it"
     }
     expect(addMissingField(menu, menu.root.id, DISH, buildField("price"))).toBe(menu);
 });
+
+test("puts a cleared field back where it was, with its comments and blank lines", () => {
+    const texts = [
+        '{\n  "price": 1, // each\n  "note": "",\n  "name": "Pie"\n}\n',
+        '{\n  "name": "Pie",\n\n  // each\n  "price": 1,\n  "note": ""\n}\n',
+        '{\n  "name": "Pie",\n\n  "price": 1,\n  "note": ""\n}\n',
+        '{\n  "name": "Pie",\n  "price": 1 // each\n}\n',
+        '{ "price": 1, "name": "Pie", "note": "" }',
+        '{"name": "Pie", "price": 1}',
+    ];
+    for (const text of texts) {
+        const { cleared, filled } = clearAndFill(text);
+        expect(JSON.parse(cleared.replaceAll(/\/\/.*/g, ""))).not.toHaveProperty("price");
+        expect(filled).toBe(text.replace("1", "7"));
+    }
+});
+
+test("puts a cleared field back at its place in the template once the field before it is gone", () => {
+    const pie = buildDocument(readJson('{ "name": "Pie", "note": "", "price": 1, "isNew": true }'));
+    const note = readField(pie.root, "note").value.id;
+    const clearing = clearField(pie, readField(pie.root, "price").value.id);
+    const without = clearField(clearing?.document ?? pie, note)?.document ?? pie;
+    const filled = addMissingField(without, pie.root.id, DISH, buildField("price"), clearing?.clearedField);
+    expect(writeJson(filled)).toBe('{ "name": "Pie", "price": 7, "isNew": true }');
+});
+
+test("remembers only a field that the template has with the same kind of value, and one of its key", () => {
+    const pie = readObject('{ "name": "Pie", "price": "1", "note": "", "isNew": true, "isNew": false }');
+    const remembered = pie.fields.filter(({ value }) => isRemembered(pie, DISH, value.id));
+    expect(remembered.map(({ key }) => key)).toEqual(["name"]);
+});
+
+// clears the price and types another one
+function clearAndFill(text: string): { cleared: string; filled: string } {
+    const pie = buildDocument(readJson(text));
+    const clearing = clearField(pie, readField(pie.root, "price").value.id);
+    if (clearing === null) {
+        throw new Error("The text must have a price.");
+    }
+    const { document, clearedField } = clearing;
+    const filled = addMissingField(document, pie.root.id, DISH, buildField("price"), clearedField);
+    return { cleared: writeJson(document), filled: writeJson(filled) };
+}
+
+function readField(root: JsonValue, key: string): Field {
+    const field = root.kind === "object" ? root.fields.find((other) => other.key === key) : undefined;
+    if (field === undefined) {
+        throw new Error(`The object must have the key ${key}.`);
+    }
+    return field;
+}
 
 function findPlaces(text: string): string[] {
     return findMissingFields(readObject(text), DISH).map(({ templateField, index }) => `${templateField.key} ${index}`);

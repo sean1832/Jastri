@@ -9,6 +9,7 @@ import {
     buildTypeSettings,
     convertValue,
     getFieldType,
+    isCleared,
     setFieldType,
 } from "./field-types";
 import type { FieldType } from "./field-types";
@@ -33,6 +34,15 @@ test("starts every field type with a value of its kind", () => {
         '{"a":[]}',
         '{"a":null}',
     ]);
+});
+
+test("takes an emptied box for a cleared value, but not for a Text or a Multiline", () => {
+    const [emptyText, nothing] = [readJson('""').root, readJson("null").root];
+    const texts: FieldType[] = ["dateTime", "color", "choice", "identifier"];
+    expect(texts.every((type) => isCleared(emptyText, type))).toBe(true);
+    expect(isCleared(nothing, "number")).toBe(true);
+    expect(isCleared(emptyText, "text") || isCleared(emptyText, "multiline")).toBe(false);
+    expect(isCleared(readJson("0").root, "number")).toBe(false);
 });
 
 test("takes the style of an ID from the first text that is one, and drops it with another type", () => {

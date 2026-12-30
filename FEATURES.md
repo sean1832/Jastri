@@ -115,7 +115,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [ ] Layout.
 - [x] Message beside the field, and a list of all problems.
 - [x] Lock structure.
-- [ ] Leave out a blank value that a template remembers.
+- [x] Leave out a blank value that a template remembers.
 
 ### 7. Sidecar
 

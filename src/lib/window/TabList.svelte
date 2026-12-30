@@ -4,6 +4,7 @@
     import type { OpenFile } from "./open-file.svelte";
     import { findFolderHint } from "./path-parts";
     import Tab from "./Tab.svelte";
+    import TabGhost from "./TabGhost.svelte";
 
     interface Props {
         /** Open files, left to right. */
@@ -16,12 +17,19 @@
         onReorder: (file: OpenFile, index: number) => void;
     }
 
+    interface Point {
+        readonly x: number;
+        readonly y: number;
+    }
+
     interface Drag {
         readonly file: OpenFile;
-        /** Distance of the press from the left of the window, in pixels. */
-        readonly startX: number;
-        /** Distance of the pointer from the left of the window, in pixels. */
-        readonly pointerX: number;
+        /** Tab in the window at the press, in pixels. */
+        readonly tabBox: DOMRect;
+        /** Press in the window, in pixels. */
+        readonly start: Point;
+        /** Pointer in the window, in pixels. */
+        readonly pointer: Point;
         /** False for a press that has not moved yet, which can still be a click. */
         readonly isMoving: boolean;
     }
@@ -78,14 +86,16 @@
 
     // ============ drag ============
 
-    function startDrag(file: OpenFile, { button, clientX, pointerType }: PointerEvent): void {
+    function startDrag(file: OpenFile, tab: HTMLElement, event: PointerEvent): void {
+        const { button, clientX, clientY, pointerType } = event;
         if (button !== MAIN_BUTTON || pointerType === "touch") {
             return; // a finger scrolls the bar
         }
-        drag = { file, startX: clientX, pointerX: clientX, isMoving: false };
+        const start = { x: clientX, y: clientY };
+        drag = { file, tabBox: tab.getBoundingClientRect(), start, pointer: start, isMoving: false };
     }
 
-    function moveDrag({ clientX, buttons, pointerId }: PointerEvent): void {
+    function moveDrag({ clientX, clientY, buttons, pointerId }: PointerEvent): void {
         if (drag === null) {
             return;
         }
@@ -93,9 +103,10 @@
             cancelDrag(); // released where the page does not see it
             return;
         }
-        const { file } = drag;
-        const isStart = !drag.isMoving && Math.abs(clientX - drag.startX) >= DRAG_START_PIXELS;
-        drag = { ...drag, pointerX: clientX, isMoving: drag.isMoving || isStart };
+        const { file, start } = drag;
+        const distance = Math.hypot(clientX - start.x, clientY - start.y);
+        const isStart = !drag.isMoving && distance >= DRAG_START_PIXELS;
+        drag = { ...drag, pointer: { x: clientX, y: clientY }, isMoving: drag.isMoving || isStart };
         if (isStart) {
             bar.setPointerCapture(pointerId); // not at the press, the tab would then get no click
             onShow(file);
@@ -147,7 +158,7 @@
             return;
         }
         const { left, right } = bar.getBoundingClientRect();
-        const speed = findScrollSpeed(drag.pointerX, left, right);
+        const speed = findScrollSpeed(drag.pointer.x, left, right);
         if (speed !== 0) {
             bar.scrollBy({ left: (speed * passedMilliseconds) / 1000 });
         }
@@ -157,14 +168,14 @@
         if (drag === null) {
             return;
         }
-        const { file, pointerX } = drag;
+        const { file, pointer } = drag;
         const index = files.indexOf(file);
         if (index === -1) {
             cancelDrag(); // the tab is gone
             return;
         }
         const tabRects = [...bar.querySelectorAll("[data-tab]")].map((tab) => tab.getBoundingClientRect());
-        const placeIndex = tabRects.filter(({ left, width }) => left + width / 2 <= pointerX).length;
+        const placeIndex = tabRects.filter(({ left, width }) => left + width / 2 <= pointer.x).length;
         const newIndex = findMovedIndex(index, placeIndex);
         if (newIndex === index) {
             target = null;
@@ -198,15 +209,25 @@
             {file}
             folderHint={findHint(file)}
             isShown={file === shownFile}
-            isDragged={isMoving && file === drag?.file}
-            onPress={(event) => startDrag(file, event)}
+            onPress={(event, tab) => startDrag(file, tab, event)}
             onShow={() => onShow(file)}
             onClose={() => onClose(file)}
         />
     {/each}
+    {#if drag !== null && isMoving}
+        <TabGhost
+            file={drag.file}
+            folderHint={findHint(drag.file)}
+            left={drag.tabBox.left + drag.pointer.x - drag.start.x}
+            top={drag.tabBox.top + drag.pointer.y - drag.start.y}
+            width={drag.tabBox.width}
+            height={drag.tabBox.height}
+        />
+    {/if}
     {#if target !== null}
+        <!-- over the ghost, which would hide it -->
         <div
-            class="bg-ring pointer-events-none absolute inset-y-0"
+            class="bg-ring pointer-events-none absolute inset-y-0 z-50"
             style:left={`${target.lineLeft}px`}
             style:width={`${LINE_PIXELS}px`}
             data-drop-line

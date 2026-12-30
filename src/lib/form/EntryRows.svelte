@@ -24,7 +24,6 @@
     import EmptyNote from "./EmptyNote.svelte";
     import { buildLabel, buildSummary } from "./entry-labels";
     import {
-        findCopiesLabel,
         findEntryTemplate,
         findEntryTemplateObject,
         findEntryType,
@@ -41,7 +40,7 @@
     import type { FieldType } from "./field-types";
     import { getItemType } from "./item-type";
     import type { ItemType } from "./item-type";
-    import { focusFirst } from "./focus";
+    import { focusFirst, focusNewValue, focusValue } from "./focus";
     import HeadingRow from "./HeadingRow.svelte";
     import { showLockMessage } from "./lock-message";
     import { buildObjectRows, isOffered } from "./missing-rows";
@@ -240,16 +239,6 @@
         return isDefault ? dropFieldSettings(entryShape) : entryShape;
     }
 
-    // below an open object or list is inside it
-    function canPasteBelow(entry: Entry): boolean {
-        const { value } = entry;
-        const isInside = (value.kind === "object" || value.kind === "list") && openIds.has(value.id);
-        if (!isLocked || !isInside) {
-            return takesEntries;
-        }
-        return value.kind === "list" && getItemType(value, resolveEntryShape(holder, entry), templates) !== "mixed";
-    }
-
     function toggleTypeMenu(id: number): void {
         if (isLocked) {
             showLockMessage();
@@ -306,7 +295,7 @@
             await focusValue(id);
             return;
         }
-        await focusNewValue(newValue);
+        await focusNewValue(newValue, container.id);
         openMissingOptions(id);
     }
 
@@ -397,7 +386,7 @@
         const { value } = entry;
         openIds.add(value.id);
         fillMissing(entry, (document) => fillNew(document, value.id));
-        await focusNewValue(value);
+        await focusNewValue(value, container.id);
     }
 
     // the options of a choice belong to a value of the document
@@ -410,7 +399,7 @@
     }
 
     async function startItem(value: JsonValue): Promise<void> {
-        await focusNewValue(value);
+        await focusNewValue(value, container.id, newEntry?.startId);
         openMissingOptions(value.id);
     }
 
@@ -498,26 +487,6 @@
     function addToTemplate({ value: { id } }: Entry): void {
         onExtendTemplate((document) => addFieldToTemplate(document, id), [id]);
         void focusFirst(`row-${id}`);
-    }
-
-    // the Add button is next after a null, and in a new object or list
-    async function focusNewValue(value: JsonValue): Promise<void> {
-        const isEmpty =
-            (value.kind === "object" && value.fields.length === 0) ||
-            (value.kind === "list" && value.items.length === 0);
-        if (isEmpty) {
-            await focusFirst(`add-${value.id}`);
-            return;
-        }
-        if (value.kind === "null") {
-            await focusFirst(`add-${container.id}`, `row-${value.id}`); // no Add button in a locked object
-            return;
-        }
-        await focusValue(newEntry?.value.id === value.id ? newEntry.startId : value.id);
-    }
-
-    async function focusValue(id: number): Promise<void> {
-        await focusFirst(`value-${id}`, `heading-${id}`, `row-${id}`); // a null has no box
     }
 
     function endNaming(id: number): void {
@@ -769,23 +738,11 @@
 
 <RowPopups
     {popups}
-    {entries}
-    {templates}
-    {isList}
+    {holder}
+    {openIds}
     {isLocked}
     isShared={isEntryShared}
     isAsking={isTypedList}
-    getDetails={(index) => ({
-        label: getLabel(entries[index], index),
-        type: findEntryType(holder, entries[index]),
-        shape: resolveEntryShape(holder, entries[index]),
-        isFollowing: findEntryTemplate(holder, entries[index]) !== undefined,
-        linkedTemplateName: findLinkedTemplate(holder, entries[index])?.name,
-        canPaste: canPasteBelow(entries[index]),
-        isExtra: isExtraField(holder, entries[index]),
-        updateLabel: findUpdateLabel(holder, entries[index]),
-        copiesLabel: findCopiesLabel(holder, entries[index]),
-    })}
     {onEdit}
     onUpdateTemplate={extendTemplate}
     onAddToTemplate={addToTemplate}

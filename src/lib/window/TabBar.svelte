@@ -1,7 +1,11 @@
 <script lang="ts">
+    import BracesIcon from "@lucide/svelte/icons/braces";
+    import Columns2Icon from "@lucide/svelte/icons/columns-2";
+    import FormIcon from "@lucide/svelte/icons/form";
     import LockIcon from "@lucide/svelte/icons/lock";
     import LockOpenIcon from "@lucide/svelte/icons/lock-open";
-    import type { OpenFile } from "./open-file.svelte";
+    import type { Component } from "svelte";
+    import type { FileView, OpenFile } from "./open-file.svelte";
     import { findFolderHint } from "./path-parts";
     import Tab from "./Tab.svelte";
 
@@ -15,6 +19,18 @@
         onClose: (file: OpenFile) => void;
         onToggleLock: (file: OpenFile) => void;
     }
+
+    interface ViewButton {
+        readonly view: FileView;
+        readonly label: string;
+        readonly Icon: Component;
+    }
+
+    const VIEW_BUTTONS: readonly ViewButton[] = [
+        { view: "form", label: "Form", Icon: FormIcon },
+        { view: "both", label: "Form and JSON", Icon: Columns2Icon },
+        { view: "json", label: "JSON", Icon: BracesIcon },
+    ];
 
     let { files, shownFile, onShow, onClose, onToggleLock }: Props = $props();
 
@@ -36,6 +52,23 @@
     }
 </script>
 
+{#snippet button(label: string, isOn: boolean, Icon: Component, onclick: () => void, isPressed?: boolean)}
+    <button
+        type="button"
+        class={[
+            "hover:bg-accent grid size-7 cursor-pointer place-items-center rounded-sm [&_svg]:size-4",
+            isOn ? "bg-accent text-accent-foreground" : "text-muted-foreground",
+        ]}
+        data-tooltip={label}
+        aria-label={label}
+        aria-pressed={isPressed}
+        onmousedown={(event) => event.preventDefault()}
+        {onclick}
+    >
+        <Icon />
+    </button>
+{/snippet}
+
 <div class="bg-sidebar border-sidebar-border flex h-10 shrink-0 border-b">
     <!-- lies over the bar line, which the tab on screen then covers -->
     <nav
@@ -55,24 +88,21 @@
     </nav>
     <!-- buttons for the file on screen, as the editor actions of VS Code. A press leaves the focus in the form -->
     {#if shownFile !== null}
-        <div class="flex shrink-0 items-center px-1.5">
-            <button
-                type="button"
-                class={[
-                    "hover:bg-accent grid size-7 cursor-pointer place-items-center rounded-sm [&_svg]:size-4",
-                    shownFile.isLocked ? "bg-accent text-accent-foreground" : "text-muted-foreground",
-                ]}
-                data-tooltip={lockLabel}
-                aria-label={lockLabel}
-                onmousedown={(event) => event.preventDefault()}
-                onclick={() => onToggleLock(shownFile)}
-            >
-                {#if shownFile.isLocked}
-                    <LockIcon />
-                {:else}
-                    <LockOpenIcon />
-                {/if}
-            </button>
+        <div class="flex shrink-0 items-center gap-2 px-1.5">
+            <div role="group" aria-label="View" class="flex gap-0.5">
+                {#each VIEW_BUTTONS as { view, label, Icon } (view)}
+                    {@render button(
+                        label,
+                        shownFile.view === view,
+                        Icon,
+                        () => (shownFile.view = view),
+                        shownFile.view === view,
+                    )}
+                {/each}
+            </div>
+            {@render button(lockLabel, shownFile.isLocked, shownFile.isLocked ? LockIcon : LockOpenIcon, () =>
+                onToggleLock(shownFile),
+            )}
         </div>
     {/if}
 </div>

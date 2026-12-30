@@ -540,9 +540,12 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 
 ## JSON view
 
-Planned, not built yet. The form and the JSON view edit the same document. Neither writes to the disk before a save.
+Partly built: the JSON can be read, not edited yet. The form and the JSON view edit the same document. Neither writes to the disk before a save.
 
-- Three buttons beside the lock pick what a tab shows: the form, both side by side, or the JSON. A file opens with the form.
+- Three buttons beside the lock pick what a tab shows: the form, both side by side, or the JSON. A file opens with the form, and the choice lasts until its tab closes.
+- `OpenFile.view` holds the choice. The JSON sits in the same row as the form, so the side panel and the problems panel stay in every view.
+- A search or a chosen problem brings the form back beside the JSON.
+- `isForRows` and `runKey` in `Form.svelte` skip keys and the clipboard in the JSON. Else Delete in the text would remove the selected row.
 - The document stays the source of both, since it holds the ids and the settings. The text comes from `writeJson`, so it is what a save writes.
 - The JSON view always shows the data of the file, never a template or the sidecar.
 - Typing reaches the document after a pause of 120 ms. A large file waits longer, as all of its text is read again.
@@ -589,6 +592,7 @@ Text that is not JSON yet is a draft. `OpenFile` keeps it beside the document, s
 - The colours are theme colours in `app.css`, from the VS Code default themes.
 - The bracket that belongs to the one at the cursor is marked.
 - CodeMirror adds its styles in a `<style>` element, which the content security policy may block. In a shadow root it uses style sheets made in code instead. The policy does not get looser for it.
+- Styles of the page end at a shadow root, but theme colours reach into it. The scroll bars have their own file, `controls/scroll-bar.css`, which both use.
 - There is no autocomplete and no folding in 0.1.
 
 ## Look

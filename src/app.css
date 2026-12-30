@@ -1,5 +1,6 @@
 /* scan src and index.html only, docs mention class names too */
 @import "tailwindcss" source("../src");
+@import "./lib/controls/scroll-bar.css" layer(base);
 @source "../index.html";
 
 /* colors from VS Code, themes Light 2026 and Dark 2026 */
@@ -63,6 +64,14 @@
     --color-sidebar-foreground: light-dark(#202020, #bfbfbf);
     --color-sidebar-border: light-dark(#f0f1f2, #2a2b2c);
 
+    /* JSON as text. Numbers, true, false, and null come from the older themes that these two build on */
+    --color-json-key: light-dark(#116329, #7ee787);
+    --color-json-text: light-dark(#0a3069, #a5d6ff);
+    --color-json-number: light-dark(#098658, #b5cea8);
+    --color-json-constant: light-dark(#0000ff, #569cd6); /* true, false, null */
+    --color-json-comment: light-dark(#6e7781, #8b949e);
+    --color-json-bracket: light-dark(#0069cc40, #3994bc55); /* behind the bracket at the cursor, and its other half */
+
     /* text */
     --font-sans: "Segoe WPC", "Segoe UI", system-ui, -apple-system, sans-serif;
     --font-mono: Consolas, "SF Mono", Menlo, "Ubuntu Mono", monospace;
@@ -93,33 +102,5 @@
     :focus-visible {
         outline: 1px solid var(--color-ring);
         outline-offset: -1px;
-    }
-
-    /* one scroll bar look for everything. scrollbar-color or a thin scrollbar-width would turn it off */
-    /* https://developer.mozilla.org/en-US/docs/Web/CSS/::-webkit-scrollbar */
-    ::-webkit-scrollbar {
-        width: 10px;
-        height: 10px;
-    }
-
-    ::-webkit-scrollbar-thumb {
-        min-width: 32px;
-        min-height: 32px;
-        border: 2px solid transparent; /* space around the thumb that still takes the pointer */
-        border-radius: 5px;
-        background-color: var(--color-scrollbar);
-        background-clip: padding-box;
-    }
-
-    ::-webkit-scrollbar-thumb:hover {
-        background-color: var(--color-scrollbar-hover);
-    }
-
-    ::-webkit-scrollbar-thumb:active {
-        background-color: var(--color-scrollbar-active);
-    }
-
-    ::-webkit-scrollbar-corner {
-        background-color: transparent;
     }
 }

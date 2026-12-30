@@ -1,10 +1,11 @@
 <script lang="ts">
-    import { onMount, untrack } from "svelte";
+    import { onMount, tick, untrack } from "svelte";
     import Button from "../controls/Button.svelte";
     import { readClipboard } from "../disk/clipboard";
     import DocumentForm from "../form/DocumentForm.svelte";
     import type { Edit } from "../document/edits";
     import type { SearchDirection, SearchQuery } from "../document/search";
+    import JsonColumn from "./JsonColumn.svelte";
     import type { OpenFile } from "./open-file.svelte";
     import { startTimer } from "./profile";
 
@@ -30,6 +31,9 @@
         onOpenPanel: () => void;
         /** Receives the new width of the side panel, in pixels. */
         onResizePanel: (width: number) => void;
+        /** Part of the width that the JSON takes beside the form, in (0, 1). */
+        jsonWidthFraction: number;
+        onResizeJson: (widthFraction: number) => void;
     }
 
     const CHECK_PAUSE_MILLISECONDS = 300;
@@ -49,18 +53,23 @@
         panelWidth,
         onOpenPanel,
         onResizePanel,
+        jsonWidthFraction,
+        onResizeJson,
     }: Props = $props();
 
     let page = $state.raw<HTMLElement>();
     let form = $state<DocumentForm>();
 
+    const isFormShown = $derived(file.view !== "json");
+
     onMount(() => {
         void file.checkDisk();
     });
 
-    // back in a tab, or on another page of it, as the user left it
+    // back in a tab, on another page of it, or back in the form, as the user left it
     $effect(() => {
         void file.templateKey;
+        void isFormShown;
         untrack(() => {
             const { scrollTop } = file;
             document.getElementById(`row-${file.selectedId}`)?.focus({ preventScroll: true });
@@ -83,6 +92,8 @@
      * @param direction - Way to go from the selected row.
      */
     export async function goToResult(direction: SearchDirection): Promise<void> {
+        file.showForm();
+        await tick();
         await form?.goToResult(direction);
     }
 
@@ -92,6 +103,10 @@
         stop?.();
     }
 </script>
+
+{#snippet json()}
+    <JsonColumn {file} widthFraction={jsonWidthFraction} onResize={onResizeJson} />
+{/snippet}
 
 <svelte:window onfocus={() => void file.checkDisk()} />
 
@@ -160,6 +175,9 @@
         document={file.document}
         templateKey={file.templateKey}
         openIds={file.openIds}
+        {isFormShown}
+        onShowForm={() => file.showForm()}
+        json={file.view === "form" ? undefined : json}
         selectedId={file.selectedId}
         problemList={file.problemList}
         {isProblemsPanelOpen}

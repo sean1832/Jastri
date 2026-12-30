@@ -1,5 +1,6 @@
 <script lang="ts">
     import { onDestroy, tick, untrack } from "svelte";
+    import type { Snippet } from "svelte";
     import type { SvelteSet } from "svelte/reactivity";
     import { toast } from "svelte-sonner";
     import QuestionDialog from "../controls/QuestionDialog.svelte";
@@ -45,6 +46,11 @@
         templateKey: string | null;
         /** Ids of the open groups and lists. */
         openIds: SvelteSet<number>;
+        /** Whether the rows are on screen. The JSON can take their place. */
+        isFormShown: boolean;
+        onShowForm: () => void;
+        /** The file as text, right of the rows. */
+        json?: Snippet;
         /** Id of the value in the selected row. Null when no row is selected. */
         selectedId: number | null;
         /** Receives null when the focus goes to an Add button, which is not a row. */
@@ -115,6 +121,9 @@
         document,
         templateKey,
         openIds,
+        isFormShown,
+        onShowForm,
+        json,
         selectedId,
         onSelect,
         onEdit,
@@ -271,10 +280,11 @@
     }
 
     async function goToProblem(problem: FoundProblem): Promise<void> {
+        onShowForm();
         if (templateKey !== null) {
             onShowTemplate(null); // the problems are in the data
-            await tick();
         }
+        await tick();
         await form?.goToProblem(problem);
     }
 
@@ -438,9 +448,8 @@
     }
 </script>
 
-<div class="flex min-h-0 flex-1">
-    <!-- the side panel gives way in a narrow window -->
-    <div class="relative flex min-w-105 flex-1 flex-col">
+{#snippet rows()}
+    <div class={["relative flex flex-1 flex-col", json === undefined ? "min-w-105" : "min-w-60"]}>
         <!-- a row that is scrolled to stays clear of the header of a template -->
         <main
             bind:this={page}
@@ -487,27 +496,44 @@
         </main>
         {#if searchQuery !== null}
             <!-- floats, so the rows stay where they are. Below the buttons of a template, beside the scroll bar -->
+            <!-- in a narrow form it runs over the JSON. The rows left of it still take the pointer -->
             <div
-                bind:this={searchBar}
-                class={["absolute right-5 left-5 z-10 ml-auto w-fit", template === undefined ? "top-2" : "top-14"]}
+                class={[
+                    "pointer-events-none absolute right-5 left-5 z-10 flex justify-end-safe",
+                    template === undefined ? "top-2" : "top-14",
+                ]}
             >
-                <SearchBar
-                    query={searchQuery}
-                    resultCount={searchResults.length}
-                    resultNumber={resultIndex === -1 ? null : resultIndex + 1}
-                    {onSearch}
-                    onMove={(direction) => void goToResult(direction)}
-                    onClose={closeSearch}
-                    {replaceText}
-                    {replaceProblem}
-                    {hasLockedKeys}
-                    {onToggleReplace}
-                    {onReplaceTextChange}
-                    onReplace={() => void replaceSelected()}
-                    onReplaceAll={replaceAll}
-                />
+                <div bind:this={searchBar} class="pointer-events-auto">
+                    <SearchBar
+                        query={searchQuery}
+                        resultCount={searchResults.length}
+                        resultNumber={resultIndex === -1 ? null : resultIndex + 1}
+                        {onSearch}
+                        onMove={(direction) => void goToResult(direction)}
+                        onClose={closeSearch}
+                        {replaceText}
+                        {replaceProblem}
+                        {hasLockedKeys}
+                        {onToggleReplace}
+                        {onReplaceTextChange}
+                        onReplace={() => void replaceSelected()}
+                        onReplaceAll={replaceAll}
+                    />
+                </div>
             </div>
         {/if}
+    </div>
+{/snippet}
+
+<div class="flex min-h-0 flex-1">
+    <!-- the side panel gives way in a narrow window -->
+    <div class="flex min-w-105 flex-1 flex-col">
+        <div class="flex min-h-0 flex-1">
+            {#if isFormShown}
+                {@render rows()}
+            {/if}
+            {@render json?.()}
+        </div>
         {#if isProblemsPanelOpen}
             <ProblemsPanel
                 {problemList}

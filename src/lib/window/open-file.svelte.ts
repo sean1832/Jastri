@@ -28,6 +28,9 @@ export interface DiskPlace {
     readonly stamp: Stamp;
 }
 
+/** What a tab shows of its file: the form, the JSON as text, or both side by side. */
+export type FileView = "form" | "both" | "json";
+
 /** Whether the settings go into a sidecar. Asked on the first save that has settings to keep. */
 export type SidecarChoice = "ask" | "save" | "skip";
 
@@ -60,6 +63,10 @@ export class OpenFile {
     problemList: ProblemList;
     /** Whether a save is running. */
     isSaving = $state(false);
+    /** What the tab shows. Lasts until the file closes. */
+    view: FileView = $state("form");
+    /** Offset in the text of the first line on screen in the JSON. */
+    jsonTopOffset = 0;
     /** Ids of the groups and lists that are open on screen. */
     readonly openIds = new SvelteSet<number>();
     /** Id of the value in the selected row. Null when no row is selected. */
@@ -177,6 +184,13 @@ export class OpenFile {
     /** Bring back the last undone edit. Does nothing when there is none. */
     redo(): void {
         this.setHistory(redo(this.history));
+    }
+
+    /** Bring the form on screen, beside the JSON when that is shown. */
+    showForm(): void {
+        if (this.view === "json") {
+            this.view = "both";
+        }
     }
 
     /**

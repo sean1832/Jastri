@@ -52,6 +52,7 @@
     let searchQuery = $state.raw<SearchQuery>({ text: "", isCaseSensitive: false, isWholeWord: false, scope: "all" });
     let isReplaceOpen = $state(false);
     let replaceText = $state(""); // stays too
+    let jsonWidthFraction = $state(0.5); // beside the form
     let editor = $state<EditorScreen>();
 
     onMount(() => {
@@ -474,6 +475,7 @@
         if (tabs.shownFile === null) {
             return;
         }
+        tabs.shownFile.showForm(); // the search bar is part of it
         isSearchOpen = true;
         await focusFirst("search-text");
     }
@@ -586,6 +588,8 @@
                     panelWidth={sidePanel.isOpen ? sidePanel.width : null}
                     onOpenPanel={() => void changeSidePanel({ ...sidePanel, isOpen: true })}
                     onResizePanel={(width) => void changeSidePanel({ ...sidePanel, width })}
+                    {jsonWidthFraction}
+                    onResizeJson={(widthFraction) => (jsonWidthFraction = widthFraction)}
                 />
             {/key}
         {/if}

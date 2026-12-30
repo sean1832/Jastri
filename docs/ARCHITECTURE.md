@@ -587,7 +587,8 @@ The form and the JSON view edit the same document. Neither writes to the disk be
 
 ### Indentation
 
-- A button in the tab row, only while the JSON shows, sets the indentation of the file: 2 spaces, 4 spaces, or none. A check mark shows the current one.
+- The buttons in the tab row are in three groups with a line between: layout (indentation, collapse, expand), view, and lock.
+- The indentation button shows only while the JSON does. It sets the indentation of the file: 2 spaces, 4 spaces, or none. A check mark shows the current one.
 - It changes only the space at the start of the lines. Line breaks, comments, short lists on one line, numbers, and the order of keys stay. A file on one line has no lines to follow, so every field and item gets its own.
 - "Minify" puts the data on one line, without comments, trailing commas, or spaces. When the file has comments, a red note in the menu says so, and Jastri asks first.
 - Both are one undo step of the file, not a preference. Saving an opened file never changes its indentation by itself.

@@ -137,6 +137,10 @@
     </button>
 {/snippet}
 
+{#snippet separator()}
+    <div class="bg-border h-4 w-px"></div>
+{/snippet}
+
 <div class="bg-sidebar border-sidebar-border flex h-10 shrink-0 border-b">
     <!-- lies over the bar line, which the tab on screen then covers -->
     <nav
@@ -156,8 +160,19 @@
     </nav>
     <!-- buttons for the file on screen, as the editor actions of VS Code. A press leaves the focus in the form -->
     {#if shownFile !== null}
-        <div class="flex shrink-0 items-center gap-2 px-1.5">
-            <div class="flex gap-0.5">
+        <div class="flex shrink-0 items-center gap-1.5 px-1.5">
+            <div role="group" aria-label="Layout" class="flex gap-0.5">
+                <!-- first, so the others stay in place when it goes away -->
+                {#if shownFile.view !== "form"}
+                    {@render button({
+                        label: "JSON indentation",
+                        isOn: menuAnchor !== null,
+                        Icon: IndentationIcon,
+                        isExpanded: menuAnchor !== null,
+                        isDisabled: shownFile.draft !== null, // an edit would replace the draft
+                        onclick: ({ currentTarget }) => toggleMenu(shownFile, currentTarget),
+                    })}
+                {/if}
                 {@render button({
                     label: "Collapse all",
                     isOn: false,
@@ -170,17 +185,8 @@
                     Icon: ExpandAllIcon,
                     onclick: onExpandAll,
                 })}
-                {#if shownFile.view !== "form"}
-                    {@render button({
-                        label: "Indentation",
-                        isOn: menuAnchor !== null,
-                        Icon: IndentationIcon,
-                        isExpanded: menuAnchor !== null,
-                        isDisabled: shownFile.draft !== null, // an edit would replace the draft
-                        onclick: ({ currentTarget }) => toggleMenu(shownFile, currentTarget),
-                    })}
-                {/if}
             </div>
+            {@render separator()}
             <div role="group" aria-label="View" class="flex gap-0.5">
                 {#each VIEW_BUTTONS as { view, label, Icon } (view)}
                     {@render button({
@@ -192,6 +198,7 @@
                     })}
                 {/each}
             </div>
+            {@render separator()}
             {@render button({
                 label: lockLabel,
                 isOn: shownFile.isLocked,

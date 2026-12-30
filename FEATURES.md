@@ -49,6 +49,8 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] Add a field or item from a menu of types.
 - [x] Add another of the same type with Enter.
 - [x] Rename, retype, duplicate, move, and remove.
+- [ ] Drag a field or item to any place in the file, also into another group or list.
+- [ ] Move a field or item to the top or the bottom of its group or list.
 - [x] Paste JSON as a field or item.
 - [x] Cut, copy, and paste any row, between open files too. It goes directly below the selected row.
 - [x] Paste a piece of a JSON file, such as `"port": 80, "host": "x"`, as several fields.
@@ -87,6 +89,8 @@ Before `1.0.0`, a minor version may also change the format of these files.
 ### 5. Templates
 
 - [x] Make a template from a group or list.
+- [ ] Make a template from scratch.
+- [ ] Panel at the left with every template of the file, to open, add, rename, and delete them.
 - [x] Set a template as the item type of a list.
 - [x] Add a template anywhere.
 - [x] Edit, rename, and delete a template.
@@ -183,6 +187,10 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - Reset one preference, or all of them.
 - Keep them in `preferences.json`, in the settings folder of the app.
 
+## 0.3: movable panels
+
+- Move the template, settings, and problems panels to the left, the right, or the bottom of the window.
+
 ## Backlog
 
 - Links between files. The user marks which fields are links.
@@ -196,7 +204,6 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - Open older encodings by choice.
 - Other formats for dates and times, set in the settings form.
 - Text length and pattern checks.
-- Reorder by dragging.
 - User themes as files, to share with others.
 - Web previews, with web access off by default.
 - Faster "Find matches" for thousands of separate lists. 5,000 lists, each in an item of a mixed list, take about 9 s to attach. The window stays usable and shows progress. `attachMatches` in `template-search.ts` goes through the whole file once per list, and could do all lists in one pass.
@@ -209,6 +216,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - Server sync or several users at once.
 - Git commits, branches, and pushes.
 - A plugin system.
+- Free docking, where any part of the window splits, stacks, or floats.
 
 ## Build order of 0.1
 
@@ -220,3 +228,4 @@ Before `1.0.0`, a minor version may also change the format of these files.
 6. Tabs, each with a close button.
 7. Settings form and templates.
 8. Problems, lock, search, JSON view, and replace.
+9. Template panel and dragging rows.

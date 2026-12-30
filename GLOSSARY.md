@@ -167,6 +167,10 @@ The settings of the selected **Field** or **Item**, at the right of the window. 
 _Avoid_: Inspector, drawer, sidebar
 _Reference_: https://code.visualstudio.com/docs/getstarted/userinterface
 
+**Template panel**:
+Every **Template** of the file, at the left of the window.
+_Avoid_: Template manager, library, sidebar
+
 **Visit**:
 One stay in a box, from entering it to leaving it. All typing in one visit is one undo step.
 _Avoid_: Session, transaction

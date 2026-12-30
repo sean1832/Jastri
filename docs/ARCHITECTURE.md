@@ -236,6 +236,18 @@ A template opens on a page of its own, in the tab of its file.
 - A renamed template keeps its key, so nothing loses its link.
 - Deleting a template changes no value. Everything that followed it keeps a copy of the settings. There is no question, as undo brings the template back.
 
+### Template panel
+
+Planned, not built yet. A panel at the left lists every template of the file on screen. The left side shows what the file has, and the right side shows the settings of the selected field.
+
+- A click on a template opens its page, as a click on its tag does. The template on screen is marked. With only the JSON on screen, the form comes back beside it.
+- "New template" asks for a name, and then opens the page of the new template. It starts as an empty group, and fields are added there as in the data. The data does not change.
+- A right-click offers Rename, Find matches, and Delete. They do the same as on the page of the template.
+- "Edit template" leaves the Add menu, as the panel does the same.
+- While the structure is locked, the list shows but nothing in it can be opened or changed.
+- A button in the title bar and Ctrl+B open and close the panel, as in VS Code. Its width and open state are kept like those of the side panel.
+- The panel belongs to `window/` and gets its place from `App.svelte`, not from `DocumentForm`. The file tree of 0.2 goes in the same place, and panels that can move need all places at that level.
+
 ## Sidecar
 
 Templates and settings of a file are saved in a sidecar, a second file beside it. The data file stays plain JSON.
@@ -500,6 +512,26 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - Inside a list of one type, the panel and the types that change a setting say "Applies to every item". For a template the panel names it, such as "Applies to every Dish". An item of a mixed list has its own settings.
 - "Same as last" in a mixed list also copies the settings of the last item.
 
+### Moving rows
+
+Dragging and the two long moves are planned, not built yet.
+
+- Alt+Up and Alt+Down move the selected row by one place. "Move to top" and "Move to bottom" in the row menu go all the way, as dragging over a thousand rows is slow.
+- A handle of six dots at the left of a row shows while the pointer is on the row. Only the handle starts a drag, so text in a box can still be selected with the mouse.
+- A line shows where the row will land, and the group or list that takes it is marked. Near the top or bottom edge, the page scrolls. Escape cancels.
+- A row can go to any place in the file, except into itself. Another tab takes it by cut and paste.
+- The line above the Add button of a group or list is its last place, and the one below that button is the place after it. The line starts at the indentation of the place, so the two look different.
+- Holding the row over a closed group or list opens it. An empty one takes the row above its Add button.
+- A drop is never refused for a conflict. The row lands, and the problems panel shows what is wrong.
+- A field keeps its key, even when the group has that key already. Both are then marked as not unique. Pasting gives a number instead, as a copy is a new field.
+- A field that goes into a list loses its key, as items have none. An item that goes into a group becomes `new_field`, as in pasting.
+- An item of another type makes a list of one type mixed, as in pasting and adding. That is no problem to show.
+- The settings and comments of the row go with it. Where the new place has settings or a field with the same key, the settings of that place count, and a short message says that those of the row are gone.
+- The document changes once, when the row is dropped, so a drag is one undo step.
+- `moveEntry` in `document/edits.ts` already moves an entry inside its group or list, with its comments. A move into another one is `buildClip`, `removeEntry`, an insert, and `applyClipSettings`, as one edit. The value keeps its id, so open groups stay open.
+- The drag follows the pointer itself. Tauri takes over the drag and drop of the browser on Windows, for files that are dropped on the window.
+- In a locked file, a field has no handle. An item can go to another place in its list, or into a list that would take it by pasting.
+
 ### Search
 
 - Ctrl+F opens a bar at the top right of the form, as in VS Code. It shows the number of results, such as "3 of 12", and has buttons for the next one, the previous one, match case (Alt+C), and match whole word (Alt+W).
@@ -691,6 +723,7 @@ Tauri draws with the browser of each system: Edge on Windows, WebKit on macOS an
 | Own shortcuts | One list of commands with their keys. Today the keys are in `file-shortcuts.ts` and `row-shortcuts.ts`, and again as text in menus and tooltips |
 | Own theme colours | Values from `preferences.json` for the CSS variables in `app.css`, and for the window colour in `window_start.rs` |
 | Format file | A rule for which short lists stay on one line. `applyIndentation` already gives every entry of a file on one line its own |
+| Movable panels | The places of all panels at the level of `App.svelte`. The side panel and the problems panel are placed in `DocumentForm.svelte` today. They get their content as props, so only their places change |
 | Batch edit across files | A folder, and one undo step that covers several open files |
 | File watcher | A Rust watcher that reports a changed path. The stamp still guards each write |
 | File association | An entry in the Tauri settings, and a path taken at launch |

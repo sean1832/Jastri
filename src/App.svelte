@@ -9,8 +9,8 @@
     import { followFileDrop } from "./lib/disk/file-drop";
     import { addRecentFile, readRecentFiles, writeRecentFiles } from "./lib/disk/recent-files";
     import type { RecentFile } from "./lib/disk/recent-files";
-    import { FIRST_SIDE_PANEL_VIEW, readSidePanelView, writeSidePanelView } from "./lib/disk/side-panel";
-    import type { SidePanelView } from "./lib/disk/side-panel";
+    import { FIRST_PANEL_VIEWS, readPanelView, writePanelView } from "./lib/disk/panel-view";
+    import type { PanelName, PanelView } from "./lib/disk/panel-view";
     import { FileError } from "./lib/disk/text-file";
     import { guardWindowClose } from "./lib/disk/window-close";
     import type { Draft } from "./lib/document/draft";
@@ -32,6 +32,7 @@
     import StartScreen from "./lib/window/StartScreen.svelte";
     import TabBar from "./lib/window/TabBar.svelte";
     import { Tabs } from "./lib/window/tabs.svelte";
+    import TemplatePanel from "./lib/window/TemplatePanel.svelte";
     import TitleBar from "./lib/window/TitleBar.svelte";
 
     const REPEATABLE_COMMANDS: readonly FileCommand[] = [
@@ -50,7 +51,8 @@
     let isFileOver = $state(false);
     let openErrorMessage = $state(""); // of the last file that was not opened
     let question = $state.raw<Question | null>(null);
-    let sidePanel = $state.raw<SidePanelView>(FIRST_SIDE_PANEL_VIEW);
+    let sidePanel = $state.raw<PanelView>(FIRST_PANEL_VIEWS["side-panel"]);
+    let templatePanel = $state.raw<PanelView>(FIRST_PANEL_VIEWS["template-panel"]);
     let isProblemsPanelOpen = $state(false);
     let isSearchOpen = $state(false);
     let openedSide = $state<SearchSide>("form"); // side that the user was in when the search opened
@@ -66,7 +68,7 @@
 
     onMount(() => {
         void loadRecentFiles();
-        void loadSidePanel();
+        void loadPanels();
         const stopFileDrop = followFileDrop({
             onHover: (isOver) => {
                 isFileOver = isOver;
@@ -455,6 +457,11 @@
                     void changeSidePanel({ ...sidePanel, isOpen: !sidePanel.isOpen });
                 }
                 break;
+            case "toggleTemplatePanel":
+                if (tabs.shownFile !== null) {
+                    void toggleTemplatePanel(tabs.shownFile);
+                }
+                break;
             case "toggleProblemsPanel":
                 if (tabs.shownFile !== null) {
                     void toggleProblemsPanel(tabs.shownFile);
@@ -479,18 +486,35 @@
         }
     }
 
-    // ============ side panel ============
+    // ============ side panel and template panel ============
 
-    async function loadSidePanel(): Promise<void> {
-        sidePanel = await readSidePanelView();
+    async function loadPanels(): Promise<void> {
+        [sidePanel, templatePanel] = await Promise.all([readPanelView("side-panel"), readPanelView("template-panel")]);
     }
 
-    async function changeSidePanel(view: SidePanelView): Promise<void> {
+    async function changeSidePanel(view: PanelView): Promise<void> {
         sidePanel = view;
+        await storePanel("side-panel", view);
+    }
+
+    async function changeTemplatePanel(view: PanelView): Promise<void> {
+        templatePanel = view;
+        await storePanel("template-panel", view);
+    }
+
+    async function storePanel(panel: PanelName, view: PanelView): Promise<void> {
         try {
-            await writeSidePanelView(view);
+            await writePanelView(panel, view);
         } catch {
             // the next start shows an older view, not worth a message
+        }
+    }
+
+    async function toggleTemplatePanel(file: OpenFile): Promise<void> {
+        const isFocused = document.activeElement?.closest("#templates") != null;
+        void changeTemplatePanel({ ...templatePanel, isOpen: !templatePanel.isOpen });
+        if (isFocused) {
+            await focusFirst(`row-${file.selectedId}`, `add-${file.pageRoot.id}`);
         }
     }
 
@@ -609,6 +633,7 @@
         shownFile={tabs.shownFile}
         {recentFiles}
         isSidePanelOpen={sidePanel.isOpen}
+        isTemplatePanelOpen={templatePanel.isOpen}
         {isProblemsPanelOpen}
         onShowStart={() => showTab(null)}
         onRun={runCommand}
@@ -627,41 +652,53 @@
             onMinify={minifyFile}
         />
     {/if}
-    <div class="min-h-0 flex-1 overflow-auto">
-        {#if tabs.shownFile === null}
-            <StartScreen
-                {recentFiles}
-                {isFileOver}
-                errorMessage={openErrorMessage}
-                onNew={openNewFile}
-                onChoose={chooseFiles}
-                onOpen={(path) => openPaths([path])}
-                onForget={forgetPath}
-            />
-        {:else}
+    <div class="flex min-h-0 flex-1">
+        {#if tabs.shownFile !== null && templatePanel.isOpen}
             {#key tabs.shownFile}
-                <EditorScreen
-                    bind:this={editor}
+                <TemplatePanel
                     file={tabs.shownFile}
-                    errorMessage={openErrorMessage}
-                    onReload={reloadFile}
-                    onReloadSidecar={(file) => file.reloadSidecar()}
-                    {isProblemsPanelOpen}
-                    searchQuery={isSearchOpen ? searchQuery : null}
-                    {searchSide}
-                    onSearch={(query) => (searchQuery = query)}
-                    onCloseSearch={closeSearch}
-                    replaceText={isReplaceOpen ? replaceText : null}
-                    onToggleReplace={() => void toggleReplace()}
-                    onReplaceTextChange={(text) => (replaceText = text)}
-                    panelWidth={sidePanel.isOpen ? sidePanel.width : null}
-                    onOpenPanel={() => void changeSidePanel({ ...sidePanel, isOpen: true })}
-                    onResizePanel={(width) => void changeSidePanel({ ...sidePanel, width })}
-                    {jsonWidthFraction}
-                    onResizeJson={(widthFraction) => (jsonWidthFraction = widthFraction)}
+                    width={templatePanel.width}
+                    onResize={(width) => void changeTemplatePanel({ ...templatePanel, width })}
                 />
             {/key}
         {/if}
+        <!-- the panel gives way in a narrow window -->
+        <div class="min-w-105 flex-1 overflow-auto">
+            {#if tabs.shownFile === null}
+                <StartScreen
+                    {recentFiles}
+                    {isFileOver}
+                    errorMessage={openErrorMessage}
+                    onNew={openNewFile}
+                    onChoose={chooseFiles}
+                    onOpen={(path) => openPaths([path])}
+                    onForget={forgetPath}
+                />
+            {:else}
+                {#key tabs.shownFile}
+                    <EditorScreen
+                        bind:this={editor}
+                        file={tabs.shownFile}
+                        errorMessage={openErrorMessage}
+                        onReload={reloadFile}
+                        onReloadSidecar={(file) => file.reloadSidecar()}
+                        {isProblemsPanelOpen}
+                        searchQuery={isSearchOpen ? searchQuery : null}
+                        {searchSide}
+                        onSearch={(query) => (searchQuery = query)}
+                        onCloseSearch={closeSearch}
+                        replaceText={isReplaceOpen ? replaceText : null}
+                        onToggleReplace={() => void toggleReplace()}
+                        onReplaceTextChange={(text) => (replaceText = text)}
+                        panelWidth={sidePanel.isOpen ? sidePanel.width : null}
+                        onOpenPanel={() => void changeSidePanel({ ...sidePanel, isOpen: true })}
+                        onResizePanel={(width) => void changeSidePanel({ ...sidePanel, width })}
+                        {jsonWidthFraction}
+                        onResizeJson={(widthFraction) => (jsonWidthFraction = widthFraction)}
+                    />
+                {/key}
+            {/if}
+        </div>
     </div>
 </div>
 

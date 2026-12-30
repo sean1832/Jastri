@@ -89,8 +89,8 @@ Before `1.0.0`, a minor version may also change the format of these files.
 ### 5. Templates
 
 - [x] Make a template from a group or list.
-- [ ] Make a template from scratch.
-- [ ] Panel at the left with every template of the file, to open, add, rename, and delete them.
+- [x] Make a template from scratch.
+- [x] Panel at the left with every template of the file, to open, add, rename, and delete them.
 - [x] Set a template as the item type of a list.
 - [x] Add a template anywhere.
 - [x] Edit, rename, and delete a template.

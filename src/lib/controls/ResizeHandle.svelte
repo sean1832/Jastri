@@ -2,7 +2,9 @@
     interface Props {
         /** Name for screen readers. */
         label: string;
-        /** Width of the area right of the handle, in pixels. */
+        /** Edge of the area that the handle is on. */
+        edge?: "left" | "right";
+        /** Width of the area, in pixels. */
         width: number;
         /** Smallest width, in pixels. */
         minWidth: number;
@@ -23,7 +25,7 @@
 
     const KEY_STEP_PIXELS = 20;
 
-    let { label, width, minWidth, maxWidth, onDrag, onResize }: Props = $props();
+    let { label, edge = "left", width, minWidth, maxWidth, onDrag, onResize }: Props = $props();
 
     let drag = $state.raw<Drag | null>(null);
 
@@ -43,7 +45,8 @@
         if (drag === null) {
             return;
         }
-        const newWidth = limit(drag.startWidth + drag.startX - event.clientX);
+        const moved = event.clientX - drag.startX;
+        const newWidth = limit(drag.startWidth + (edge === "right" ? moved : -moved));
         drag = { ...drag, newWidth };
         onDrag(newWidth);
     }
@@ -61,7 +64,8 @@
             return;
         }
         event.preventDefault();
-        const step = event.key === "ArrowLeft" ? KEY_STEP_PIXELS : -KEY_STEP_PIXELS;
+        const growKey = edge === "right" ? "ArrowRight" : "ArrowLeft";
+        const step = event.key === growKey ? KEY_STEP_PIXELS : -KEY_STEP_PIXELS;
         onResize(limit(width + step));
     }
 </script>
@@ -76,7 +80,10 @@
     aria-valuemin={minWidth}
     aria-valuemax={maxWidth}
     tabindex="0"
-    class="group absolute inset-y-0 -left-0.75 z-10 w-2.25 cursor-col-resize touch-none outline-none"
+    class={[
+        "group absolute inset-y-0 z-10 w-2.25 cursor-col-resize touch-none outline-none",
+        edge === "right" ? "-right-0.75" : "-left-0.75",
+    ]}
     data-dragged={drag !== null}
     onpointerdown={startDrag}
     onpointermove={moveDrag}
@@ -87,6 +94,9 @@
 >
     <!-- waits a little, so it does not flash when the pointer only passes -->
     <div
-        class="bg-ring ml-0.25 h-full w-0.75 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-hover:delay-300 group-focus-visible:opacity-100 group-data-[dragged=true]:opacity-100 group-data-[dragged=true]:delay-0"
+        class={[
+            "bg-ring h-full w-0.75 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-hover:delay-300 group-focus-visible:opacity-100 group-data-[dragged=true]:opacity-100 group-data-[dragged=true]:delay-0",
+            edge === "right" ? "mr-0.25 ml-auto" : "ml-0.25",
+        ]}
     ></div>
 </div>

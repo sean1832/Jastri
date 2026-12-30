@@ -57,7 +57,7 @@ Rust reads and writes text. It never parses the JSON.
 - The window asks for the stamp when it regains focus. Version 0.1 has no file watcher.
 - Open and save dialogs come from the official Tauri dialog plugin.
 - The clipboard plugin reads text for "Paste" in the row menu, as a web page would ask the user first. Ctrl+C, Ctrl+X, and Ctrl+V use the events of the page.
-- The recent file list, and the width and open state of the side panel, are text files in the settings folder of the app. `disk/` reads and writes them with the same commands.
+- The recent file list, and the width and open state of the side panel and the template panel, are text files in the settings folder of the app. `disk/` reads and writes them with the same commands.
 
 ### Encoding
 
@@ -238,12 +238,12 @@ A template opens on a page of its own, in the tab of its file.
 
 ### Template panel
 
-Planned, not built yet. A panel at the left lists every template of the file on screen. The left side shows what the file has, and the right side shows the settings of the selected field.
+A panel at the left lists every template of the file on screen. The left side shows what the file has, and the right side shows the settings of the selected field.
 
 - A click on a template opens its page, as a click on its tag does. The template on screen is marked. With only the JSON on screen, the form comes back beside it.
-- "New template" asks for a name, and then opens the page of the new template. It starts as an empty group, and fields are added there as in the data. The data does not change.
-- A right-click offers Rename, Find matches, and Delete. They do the same as on the page of the template.
-- "Edit template" leaves the Add menu, as the panel does the same.
+- "New template" turns into a box for the name, as a new file does in VS Code. Enter opens the page of the new template. Escape, or leaving the box, makes none. It starts as an empty group, and fields are added there as in the data. The data does not change.
+- A right-click offers Rename (F2) and Delete (Del). Rename goes to the name box on the page of the template. Delete does the same as on that page, and undo takes it back.
+- Planned: Find matches in that menu. "Edit template" then leaves the Add menu, as the panel does the same.
 - While the structure is locked, the list shows but nothing in it can be opened or changed.
 - A button in the title bar and Ctrl+B open and close the panel, as in VS Code. Its width and open state are kept like those of the side panel.
 - The panel belongs to `window/` and gets its place from `App.svelte`, not from `DocumentForm`. The file tree of 0.2 goes in the same place, and panels that can move need all places at that level.

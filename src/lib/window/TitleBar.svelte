@@ -1,6 +1,7 @@
 <script lang="ts">
     import CopyIcon from "@lucide/svelte/icons/copy";
     import MinusIcon from "@lucide/svelte/icons/minus";
+    import PanelLeftIcon from "@lucide/svelte/icons/panel-left";
     import PanelRightIcon from "@lucide/svelte/icons/panel-right";
     import SquareIcon from "@lucide/svelte/icons/square";
     import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
@@ -21,6 +22,7 @@
         /** Newest first. */
         recentFiles: readonly RecentFile[];
         isSidePanelOpen: boolean;
+        isTemplatePanelOpen: boolean;
         isProblemsPanelOpen: boolean;
         /** Show the start screen. */
         onShowStart: () => void;
@@ -32,7 +34,19 @@
 
     const WINDOW_BUTTON_LOOK = "grid w-11.5 place-items-center hover:bg-accent [&_svg]:size-3.5 [&_svg]:stroke-[1.5]";
 
-    let { shownFile, recentFiles, isSidePanelOpen, isProblemsPanelOpen, onShowStart, onRun, onOpen }: Props = $props();
+    const PANEL_BUTTON_LOOK =
+        "hover:bg-accent my-0.5 grid w-7 cursor-pointer place-items-center rounded-sm text-muted-foreground aria-pressed:bg-accent aria-pressed:text-accent-foreground [&_svg]:size-4";
+
+    let {
+        shownFile,
+        recentFiles,
+        isSidePanelOpen,
+        isTemplatePanelOpen,
+        isProblemsPanelOpen,
+        onShowStart,
+        onRun,
+        onOpen,
+    }: Props = $props();
 
     let isMaximized = $state(false);
 
@@ -111,10 +125,19 @@
         {/if}
         <button
             type="button"
-            class={[
-                "hover:bg-accent mx-1 my-0.5 grid w-7 cursor-pointer place-items-center rounded-sm [&_svg]:size-4",
-                isSidePanelOpen ? "bg-accent text-accent-foreground" : "text-muted-foreground",
-            ]}
+            class={[PANEL_BUTTON_LOOK, "ml-1"]}
+            data-tooltip="Templates"
+            data-tooltip-keys={`${SHORTCUT_KEY}+B`}
+            aria-label="Templates"
+            aria-pressed={isTemplatePanelOpen}
+            onmousedown={keepFocus}
+            onclick={() => onRun("toggleTemplatePanel")}
+        >
+            <PanelLeftIcon />
+        </button>
+        <button
+            type="button"
+            class={[PANEL_BUTTON_LOOK, "mx-1"]}
             data-tooltip="Side panel"
             data-tooltip-keys={`${SHORTCUT_KEY}+Alt+B`}
             aria-label="Side panel"

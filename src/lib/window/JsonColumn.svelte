@@ -199,9 +199,9 @@
     {#if isBesideForm}
         <ResizeHandle
             label="Width of the JSON"
-            width={shownWidth}
-            minWidth={MIN_WIDTH_PIXELS}
-            maxWidth={fullWidth - FORM_MIN_WIDTH_PIXELS}
+            size={shownWidth}
+            minSize={MIN_WIDTH_PIXELS}
+            maxSize={fullWidth - FORM_MIN_WIDTH_PIXELS}
             onDrag={(width) => (draggedFraction = width / fullWidth)}
             onResize={resize}
         />

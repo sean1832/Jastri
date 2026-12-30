@@ -108,6 +108,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 
 - [x] Settings form of a field, opened from the row menu.
 - [x] Side panel that follows the selected field.
+- [x] Drag the edges of the panels to change their width or height.
 - [x] Options, min, and max.
 - [x] Description of a field, shown by a question mark beside its name.
 - [x] Required field, with a message while it is blank.

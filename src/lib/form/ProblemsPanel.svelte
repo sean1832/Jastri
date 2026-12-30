@@ -7,16 +7,21 @@
     import type { MenuPoint } from "../controls/menu-point";
     import Menu from "../controls/Menu.svelte";
     import type { MenuItem } from "../controls/MenuEntries.svelte";
+    import ResizeHandle from "../controls/ResizeHandle.svelte";
     import { SHORTCUT_KEY } from "../controls/shortcut-key";
     import type { FoundProblem, ProblemList } from "../document/problems";
     import { buildProblemPath } from "./problem-path";
 
     interface Props {
         problemList: ProblemList;
+        /** Height in pixels. */
+        height: number;
         /** Receives the problem to go to. */
         onChoose: (problem: FoundProblem) => void;
         /** Give the focus back to the form. */
         onLeave: () => void;
+        /** Receives the new height in pixels. */
+        onResize: (height: number) => void;
     }
 
     /** One problem in the list. */
@@ -34,8 +39,15 @@
     }
 
     const LINES_STEP = 200; // more at once makes the panel slow
+    const MIN_HEIGHT_PIXELS = 90; // heading and two lines
+    const FORM_MIN_HEIGHT_PIXELS = 126; // with the gap between the two
 
-    let { problemList, onChoose, onLeave }: Props = $props();
+    let { problemList, height, onChoose, onLeave, onResize }: Props = $props();
+
+    let area: HTMLElement;
+    let draggedHeight = $state<number | null>(null);
+    let shownHeight = $state(0); // less than asked for in a low window
+    let fullHeight = $state(0); // of the form and the panel
 
     let lineCount = $state(LINES_STEP);
     let lastIndex = $state(0); // line that had the focus last
@@ -52,6 +64,23 @@
     const tabIndex = $derived(Math.min(lastIndex, lines.length - 1)); // the one line that Tab reaches
 
     const menuItems = $derived(menu === null ? [] : buildMenuItems(menu));
+
+    $effect(() => {
+        const parent = area.parentElement;
+        if (parent === null) {
+            return;
+        }
+        const observer = new ResizeObserver(() => {
+            fullHeight = parent.clientHeight;
+        });
+        observer.observe(parent);
+        return () => observer.disconnect();
+    });
+
+    function resize(newHeight: number): void {
+        draggedHeight = null;
+        onResize(newHeight);
+    }
 
     function buildMenuItems({ index, line: { problem, path } }: LineMenu): MenuItem[] {
         const items = [
@@ -117,56 +146,73 @@
     }
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section
-    id="problems"
-    aria-label="Problems"
-    tabindex="-1"
-    class="bg-background rounded-panel flex h-48 max-h-1/2 shrink-0 flex-col overflow-hidden border outline-none"
-    onkeydown={runKey}
-    oncopy={runCopy}
+<div
+    bind:this={area}
+    bind:offsetHeight={shownHeight}
+    class="relative shrink-0"
+    style:height={`${draggedHeight ?? height}px`}
+    style:max-height={`calc(100% - ${FORM_MIN_HEIGHT_PIXELS}px)`}
 >
-    <h2 class="text-muted-foreground px-4 pt-2 pb-1 text-xs">Problems</h2>
-    {#if lines.length === 0}
-        <p class="px-4 py-1">No problems.</p>
-    {:else}
-        <ul bind:this={list} class="min-h-0 flex-1 overflow-auto pb-2">
-            {#each lines as { problem, path }, index (index)}
-                <li>
-                    <button
-                        type="button"
-                        id={`problem-${index}`}
-                        class="hover:bg-accent focus:bg-muted flex w-full cursor-pointer gap-3 px-4 py-1 text-left"
-                        tabindex={index === tabIndex ? 0 : -1}
-                        data-line
-                        onfocus={() => (lastIndex = index)}
-                        onclick={() => onChoose(problem)}
-                        oncontextmenu={(event) => void openMenu(event, index)}
-                    >
-                        <span
-                            class="text-muted-foreground shrink-0 text-right tabular-nums"
-                            style:min-width={numberWidth}
+    <ResizeHandle
+        label="Height of the problems"
+        edge="top"
+        size={shownHeight}
+        minSize={MIN_HEIGHT_PIXELS}
+        maxSize={fullHeight - FORM_MIN_HEIGHT_PIXELS}
+        onDrag={(newHeight) => (draggedHeight = newHeight)}
+        onResize={resize}
+    />
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <section
+        id="problems"
+        aria-label="Problems"
+        tabindex="-1"
+        class="bg-background rounded-panel flex h-full flex-col overflow-hidden border outline-none"
+        onkeydown={runKey}
+        oncopy={runCopy}
+    >
+        <h2 class="text-muted-foreground px-4 pt-2 pb-1 text-xs">Problems</h2>
+        {#if lines.length === 0}
+            <p class="px-4 py-1">No problems.</p>
+        {:else}
+            <ul bind:this={list} class="min-h-0 flex-1 overflow-auto pb-2">
+                {#each lines as { problem, path }, index (index)}
+                    <li>
+                        <button
+                            type="button"
+                            id={`problem-${index}`}
+                            class="hover:bg-accent focus:bg-muted flex w-full cursor-pointer gap-3 px-4 py-1 text-left"
+                            tabindex={index === tabIndex ? 0 : -1}
+                            data-line
+                            onfocus={() => (lastIndex = index)}
+                            onclick={() => onChoose(problem)}
+                            oncontextmenu={(event) => void openMenu(event, index)}
                         >
-                            {index + 1}
-                        </span>
-                        <span class="min-w-0 wrap-anywhere">{problem.message}</span>
-                        <span class="text-muted-foreground min-w-0 wrap-anywhere">{path}</span>
-                    </button>
-                </li>
-            {/each}
-            {#if problems.length > lines.length}
-                <li>
-                    <button
-                        type="button"
-                        class="text-link hover:bg-accent h-8 w-full cursor-pointer px-4 text-left"
-                        onclick={() => (lineCount += LINES_STEP)}
-                    >
-                        Show more ({problems.length - lines.length} left)
-                    </button>
-                </li>
-            {/if}
-        </ul>
-    {/if}
-</section>
+                            <span
+                                class="text-muted-foreground shrink-0 text-right tabular-nums"
+                                style:min-width={numberWidth}
+                            >
+                                {index + 1}
+                            </span>
+                            <span class="min-w-0 wrap-anywhere">{problem.message}</span>
+                            <span class="text-muted-foreground min-w-0 wrap-anywhere">{path}</span>
+                        </button>
+                    </li>
+                {/each}
+                {#if problems.length > lines.length}
+                    <li>
+                        <button
+                            type="button"
+                            class="text-link hover:bg-accent h-8 w-full cursor-pointer px-4 text-left"
+                            onclick={() => (lineCount += LINES_STEP)}
+                        >
+                            Show more ({problems.length - lines.length} left)
+                        </button>
+                    </li>
+                {/if}
+            </ul>
+        {/if}
+    </section>
+</div>
 
 <Menu anchor={menu?.point ?? null} groups={[menuItems]} onClose={() => (menu = null)} />

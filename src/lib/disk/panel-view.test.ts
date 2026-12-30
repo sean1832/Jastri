@@ -56,12 +56,19 @@ test("reads back the closed parts of the navigation panel", async () => {
     expect(await readPanelView("navigation-panel")).toEqual({ isOpen: true, width: 200, closedParts: ["templates"] });
 });
 
+test("reads back the height of the templates", async () => {
+    mockSettingsFolder();
+    await writePanelView("navigation-panel", { isOpen: true, width: 200, templatesHeight: 260 });
+    expect(await readPanelView("navigation-panel")).toEqual({ isOpen: true, width: 200, templatesHeight: 260 });
+});
+
 test.each([
     "not JSON",
     "[]",
     '{ "isOpen": true }',
     '{ "isOpen": "yes", "width": 300 }',
     '{ "isOpen": true, "width": 300, "closedParts": ["files"] }',
+    '{ "isOpen": true, "width": 300, "templatesHeight": "high" }',
 ])("starts afresh when the stored view is damaged: %s", async (text) => {
     mockSettingsFolder(text);
     expect(await readPanelView("side-panel")).toEqual(FIRST_PANEL_VIEWS["side-panel"]);

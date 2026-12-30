@@ -19,7 +19,10 @@
         onReload: (file: OpenFile) => void;
         /** Take the settings from the sidecar. */
         onReloadSidecar: (file: OpenFile) => void;
-        isProblemsPanelOpen: boolean;
+        /** Height of the problems panel, in pixels. Null while it is closed. */
+        problemsHeight: number | null;
+        /** Receives the new height of the problems panel, in pixels. */
+        onResizeProblems: (height: number) => void;
         /** Null while the search bar is closed. */
         searchQuery: SearchQuery | null;
         /** Side that the search bar is over. */
@@ -47,7 +50,8 @@
         errorMessage,
         onReload,
         onReloadSidecar,
-        isProblemsPanelOpen,
+        problemsHeight,
+        onResizeProblems,
         searchQuery,
         searchSide,
         onSearch,
@@ -279,7 +283,8 @@
         onGoToValue={(valueId) => void goToValue(valueId)}
         selectedId={file.selectedId}
         problemList={file.problemList}
-        {isProblemsPanelOpen}
+        {problemsHeight}
+        {onResizeProblems}
         searchQuery={searchSide === "form" ? searchQuery : null}
         {onSearch}
         {onCloseSearch}

@@ -256,7 +256,7 @@ A panel at the left holds the outline of the page on screen, and below it every 
 
 - A button in the title bar and Ctrl+B open and close the panel, as in VS Code. Its width and open state are kept like those of the side panel.
 - The outline and the templates each have a header that opens and closes them, as the views in the side bar of VS Code. The closed ones are stored with the width of the panel, so they are the same for every file and after a restart. The parts move for 150 ms, or at once when the system asks for less motion.
-- The templates take the height they need, up to two fifths of the panel. The outline takes the rest. A closed part takes the height of its header, and closing the outline gives its room to the templates. Each part scrolls on its own, below its header.
+- The templates take the height they need, up to two fifths of the panel. The outline takes the rest. Dragging the line between the two gives the templates a fixed height instead, which is stored with the width of the panel. A closed part takes the height of its header, and closing the outline gives its room to the templates. Each part scrolls on its own, below its header.
 - Escape gives the focus back to the form.
 - While the text in the JSON view is a draft, the panel is dimmed and cannot be used.
 - The panel belongs to `window/` and gets its place from `App.svelte`, not from `DocumentForm`. The file tree of 0.2 goes in the same place, and panels that can move need all places at that level.
@@ -562,6 +562,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - A repeated key has a red border around its name, on every field but the first. Its problem goes to the name, not to the value.
 - The problems panel below the form lists every problem of the data. Choosing one goes to it, and the panel stays open. A template on screen makes way for the data.
 - The count in the title bar and Ctrl+Shift+M open and close the problems panel, as in VS Code. It starts closed. The count hides when there is no problem.
+- Dragging the gap above the problems panel changes its height. It lasts until the app closes, as the width of the JSON does. The form always keeps a part of the height.
 - The up and down arrows move through the list, Enter goes to the problem, and Escape goes back to the form. It draws the first 200 problems, until the user asks for more.
 - Each line starts with its number in the list. A right-click offers to copy the message, alone or with its path. Ctrl+C copies the message.
 - A click anywhere in a row selects it. The row stays selected and takes the row shortcuts until another row or an Add button is.
@@ -772,7 +773,7 @@ Text that is not JSON yet is a draft. `document/draft.ts` keeps it as the last d
 - Theme colours are named by role, with the names shadcn uses: `background`, `foreground`, `muted`, `border`, `primary`, `destructive`. `frame` is our own.
 - The outline, the form, the JSON, the problems, and the side panel are rounded panels with a gap between them. The start screen is one panel. All have the page colour, and the frame around them has its own.
 - The title bar and the tab bar lie on the frame, without lines. The tab bar runs over the whole width, as the outline and the side panel belong to the file on screen too.
-- The gap, the frame colour, and the corners are set once, in `app.css`. The handle that resizes a panel lies in the gap. A panel cuts off what runs over its corners, so the handle and the search bar sit outside the cut-off part.
+- The gap, the frame colour, and the corners are set once, in `app.css`. The handle that resizes a panel lies in the gap, and works with the arrow keys too. A panel cuts off what runs over its corners, so the handle and the search bar sit outside the cut-off part.
 - Theme colours are CSS variables. A theme or one area can set them again.
 - The full Tailwind palette stays available, such as `bg-blue-500`.
 - A control has a default look and takes a `class` that overrides it.

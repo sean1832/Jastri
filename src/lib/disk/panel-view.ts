@@ -14,6 +14,8 @@ export interface PanelView {
     readonly width: number;
     /** Closed parts of the navigation panel. Undefined while the user never closed one. */
     readonly closedParts?: readonly NavigationPart[];
+    /** Height of the templates in the navigation panel, in pixels. Undefined while the user never changed it. */
+    readonly templatesHeight?: number;
 }
 
 /** Panels on the first start of the app. */
@@ -61,7 +63,8 @@ function isPanelView(value: unknown): value is PanelView {
         typeof value.isOpen === "boolean" &&
         "width" in value &&
         typeof value.width === "number" &&
-        (!("closedParts" in value) || isPartList(value.closedParts))
+        (!("closedParts" in value) || isPartList(value.closedParts)) &&
+        (!("templatesHeight" in value) || typeof value.templatesHeight === "number")
     );
 }
 

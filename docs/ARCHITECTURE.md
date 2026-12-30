@@ -385,7 +385,7 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 - Jastri writes a `type` only for the items of a list. A field may hold any type of JSON.
 - That `type` allows `null` too, as a cleared number is `null`.
 - A required field gets no `minLength`, as Jastri does not write which fields are texts. Other tools then only check that its key is there.
-- Keywords outside the table are ignored and kept. The form names them in one notice.
+- Keywords outside the table are ignored and kept.
 - A kept keyword belongs to its shape, so it follows a rename and goes when the field is removed.
 - An `x-input` that Jastri does not know, such as one from a newer version, is kept until the user picks a text type or a slider.
 - The lock prevents mistakes. It is not security.

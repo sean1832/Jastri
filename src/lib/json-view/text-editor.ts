@@ -1,23 +1,42 @@
-import { standardKeymap } from "@codemirror/commands";
-import { bracketMatching, HighlightStyle, syntaxHighlighting } from "@codemirror/language";
-import { EditorState } from "@codemirror/state";
-import type { Extension } from "@codemirror/state";
-import { EditorView, keymap, lineNumbers } from "@codemirror/view";
+import { defaultKeymap, indentWithTab } from "@codemirror/commands";
+import { bracketMatching, HighlightStyle, indentOnInput, indentUnit, syntaxHighlighting } from "@codemirror/language";
+import { Compartment, EditorState, StateEffect, StateField, Transaction } from "@codemirror/state";
+import type { Extension, Text } from "@codemirror/state";
+import { Decoration, EditorView, hoverTooltip, keymap, lineNumbers, scrollPastEnd } from "@codemirror/view";
+import type { DecorationSet, Tooltip } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import scrollBarStyles from "../controls/scroll-bar.css?inline";
+import { findTextChange } from "../document/text-change";
+import { jsonIndentation } from "./json-indentation";
 import { jsonLanguage } from "./json-language";
 
-/** How a text editor starts. */
+/** What keeps a text from being JSON. */
+export interface Mistake {
+    /** Line to fix, and the rule for it. */
+    readonly message: string;
+    /** Offset of the place in the editor. */
+    readonly offset: number;
+}
+
+/** How a text editor starts, and whom it tells. */
 export interface TextEditorOptions {
     /** Name for screen readers. */
     readonly label: string;
+    /** Spaces or tabs of one level. */
+    readonly indentation: string;
     /** Offset in the text of the first line to show. */
     readonly topOffset: number;
     /** Receives the offset in the text of the first line on screen. */
     readonly onScroll: (topOffset: number) => void;
+    /** Receives whether the typing starts a new undo step, as it comes after a pause or at another place. */
+    readonly onType: (isNewStep: boolean) => void;
+    /** The user tried to type in a read-only text. */
+    readonly onBlockedType: () => void;
 }
 
 const BRACKET_DISTANCE_MAX = 100_000; // characters, a longer search makes the cursor slow
+const STEP_PAUSE_MILLISECONDS = 500; // as in the history of CodeMirror
+const MARKED_LINE_MAX = 200; // characters. Of a longer line, such as of a file without line breaks, only one place
 
 const COLORS = HighlightStyle.define([
     { tag: tags.propertyName, color: "var(--color-json-key)" },
@@ -43,24 +62,57 @@ const LOOK = EditorView.theme({
         backgroundColor: "var(--color-json-bracket)",
         outline: "1px solid var(--color-border)",
     },
+    "&.cm-focused .cm-nonmatchingBracket": { backgroundColor: "transparent" }, // the mistake has a mark of its own
+    ".cm-mistake": { textDecoration: "underline wavy var(--color-destructive)", textDecorationSkipInk: "none" },
+    ".cm-tooltip": {
+        maxWidth: "300px",
+        padding: "4px 8px",
+        border: "none",
+        borderRadius: "6px",
+        backgroundColor: "var(--color-tooltip)",
+        color: "var(--color-tooltip-foreground)",
+        fontFamily: "var(--font-sans)",
+        fontSize: "var(--text-xs)",
+    },
+});
+
+const readOnly = new Compartment();
+const moveMistake = StateEffect.define<Mistake | null>();
+
+const mistakeMark = StateField.define<DecorationSet>({
+    create: () => Decoration.none,
+    update(mark, transaction) {
+        let newMark = mark.map(transaction.changes);
+        for (const effect of transaction.effects) {
+            if (effect.is(moveMistake)) {
+                newMark = buildMistakeMark(transaction.state.doc, effect.value);
+            }
+        }
+        return newMark;
+    },
+    provide: (field) => EditorView.decorations.from(field),
 });
 
 const EXTENSIONS: Extension = [
     lineNumbers(),
     bracketMatching({ brackets: "[]{}", maxScanDistance: BRACKET_DISTANCE_MAX }),
     jsonLanguage,
+    jsonIndentation,
+    indentOnInput(),
     syntaxHighlighting(COLORS),
-    keymap.of(standardKeymap),
-    EditorState.readOnly.of(true),
+    mistakeMark,
+    keymap.of([...defaultKeymap, indentWithTab]), // Escape and then Tab leaves the text
+    scrollPastEnd(),
+    hoverTooltip(findMistakeTooltip, { hideOnChange: true }),
     LOOK,
 ];
 
 /**
- * Text editor for JSON, drawn inside an element.
+ * Text editor for JSON, drawn inside an element. It has no undo of its own.
  *
  * @param host - Element to fill. It must not have a shadow root yet.
  * @param text - Text to show, with `\n` as line ending.
- * @param options - How it starts.
+ * @param options - How it starts, and whom it tells.
  * @returns Editor. The caller destroys it.
  */
 export function buildTextEditor(host: HTMLElement, text: string, options: TextEditorOptions): EditorView {
@@ -73,7 +125,14 @@ export function buildTextEditor(host: HTMLElement, text: string, options: TextEd
     const top = Math.min(options.topOffset, text.length); // the text may be shorter than last time
     const editor = new EditorView({
         doc: text,
-        extensions: [EXTENSIONS, EditorView.contentAttributes.of({ "aria-label": options.label })],
+        extensions: [
+            EXTENSIONS,
+            indentUnit.of(/^(?: +|\t+)$/.test(options.indentation) ? options.indentation : "  "), // a mix is refused
+            readOnly.of(EditorState.readOnly.of(false)),
+            EditorView.contentAttributes.of({ "aria-label": options.label }),
+            followTyping(options.onType),
+            guardInput(options.onBlockedType),
+        ],
         parent,
         scrollTo: EditorView.scrollIntoView(top, { y: "start", yMargin: 0 }),
     });
@@ -81,4 +140,116 @@ export function buildTextEditor(host: HTMLElement, text: string, options: TextEd
         options.onScroll(editor.lineBlockAtHeight(editor.scrollDOM.scrollTop).from);
     });
     return editor;
+}
+
+/**
+ * Change the text to another one. Only the part that differs changes, so the cursor and the scroll position stay.
+ * While the user is in the text, as after an undo, the cursor goes to the change.
+ *
+ * @param editor - Editor to change.
+ * @param text - New text, with `\n` as line ending.
+ */
+export function showText(editor: EditorView, text: string): void {
+    const change = findTextChange(editor.state.doc.toString(), text);
+    if (change === null) {
+        return;
+    }
+    const isInText = editor.hasFocus;
+    editor.dispatch({
+        changes: change,
+        selection: isInText ? { anchor: change.from + change.insert.length } : undefined,
+        scrollIntoView: isInText,
+        annotations: Transaction.remote.of(true), // not typed by the user
+    });
+}
+
+/**
+ * Underline the line that keeps the text from being JSON. Its message shows while the pointer is on it.
+ *
+ * @param editor - Editor to change.
+ * @param mistake - Place and message. Null for none.
+ */
+export function showMistake(editor: EditorView, mistake: Mistake | null): void {
+    editor.dispatch({ effects: moveMistake.of(mistake) });
+}
+
+/**
+ * Stop the user from typing, or let them again.
+ *
+ * @param editor - Editor to change.
+ * @param isReadOnly - Whether the text can only be read.
+ */
+export function setReadOnly(editor: EditorView, isReadOnly: boolean): void {
+    editor.dispatch({ effects: readOnly.reconfigure(EditorState.readOnly.of(isReadOnly)) });
+}
+
+/**
+ * Put the cursor at a place, in the middle of the screen.
+ *
+ * @param editor - Editor to change.
+ * @param offset - Offset of the place.
+ */
+export function goToOffset(editor: EditorView, offset: number): void {
+    const anchor = Math.min(offset, editor.state.doc.length);
+    editor.dispatch({ selection: { anchor }, effects: EditorView.scrollIntoView(anchor, { y: "center" }) });
+    editor.focus();
+}
+
+function followTyping(onType: (isNewStep: boolean) => void): Extension {
+    let typedAt = 0;
+    let typedHead = -1;
+    return EditorView.updateListener.of(({ docChanged, startState, state, transactions }) => {
+        const isRemote = transactions.some((transaction) => transaction.annotation(Transaction.remote) === true);
+        if (!docChanged || isRemote) {
+            return;
+        }
+        const now = performance.now();
+        const isMoved = startState.selection.main.head !== typedHead;
+        onType(isMoved || now - typedAt > STEP_PAUSE_MILLISECONDS);
+        typedAt = now;
+        typedHead = state.selection.main.head;
+    });
+}
+
+function guardInput(onBlockedType: () => void): Extension {
+    return EditorView.domEventHandlers({
+        beforeinput(event, { state }) {
+            if (state.readOnly) {
+                onBlockedType();
+            }
+            return event.inputType.startsWith("history"); // the web view would undo without the document
+        },
+    });
+}
+
+// the line of the place. When it is empty, as at the end of the file, the last one with text
+function buildMistakeMark(text: Text, mistake: Mistake | null): DecorationSet {
+    if (mistake === null) {
+        return Decoration.none;
+    }
+    const offset = Math.min(mistake.offset, text.length);
+    let line = text.lineAt(offset);
+    while (line.text.trim() === "" && line.number > 1) {
+        line = text.line(line.number - 1);
+    }
+    let from = line.from + line.text.search(/\S|$/);
+    let to = line.from + line.text.trimEnd().length;
+    if (to - from > MARKED_LINE_MAX) {
+        from = Math.min(offset, to - 1);
+        to = from + 1;
+    }
+    if (from >= to) {
+        return Decoration.none; // no text at all
+    }
+    return Decoration.set(Decoration.mark({ class: "cm-mistake", message: mistake.message }).range(from, to));
+}
+
+function findMistakeTooltip({ state }: EditorView, position: number): Tooltip | null {
+    const mark = state.field(mistakeMark).iter();
+    if (mark.value === null || position < mark.from || position > mark.to) {
+        return null;
+    }
+    const dom = document.createElement("div");
+    dom.textContent = String(mark.value.spec.message);
+    return { pos: position, above: true, create: () => ({ dom }) };
 }

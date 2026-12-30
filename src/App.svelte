@@ -1,5 +1,6 @@
 <script lang="ts">
-    import { onMount } from "svelte";
+    import { onMount, tick } from "svelte";
+    import { toast } from "svelte-sonner";
     import HoverTooltip from "./lib/controls/HoverTooltip.svelte";
     import QuestionDialog from "./lib/controls/QuestionDialog.svelte";
     import type { Choice, Question } from "./lib/controls/QuestionDialog.svelte";
@@ -12,6 +13,7 @@
     import type { SidePanelView } from "./lib/disk/side-panel";
     import { FileError } from "./lib/disk/text-file";
     import { guardWindowClose } from "./lib/disk/window-close";
+    import type { Draft } from "./lib/document/draft";
     import { toggleLock } from "./lib/document/lock";
     import type { SearchQuery } from "./lib/document/search";
     import { focusFirst } from "./lib/form/focus";
@@ -198,7 +200,8 @@
     /** Whether every file is saved. Stops at the first one that is not, with its tab on screen. */
     async function saveAll(files: readonly OpenFile[]): Promise<boolean> {
         for (const file of files) {
-            showTab(file); // a save may ask questions
+            showTab(file); // a save may ask questions, or go to a line to fix
+            await tick();
             await saveFile(file);
             if (file.isUnsaved) {
                 return false; // failed or canceled
@@ -222,7 +225,12 @@
     // ============ save ============
 
     async function saveFile(file: OpenFile): Promise<void> {
+        file.takeTyping();
         if (file.isSaving) {
+            return;
+        }
+        if (file.draft !== null) {
+            await refuseDraft(file, file.draft);
             return;
         }
         if (file.place === null) {
@@ -237,6 +245,12 @@
         if (await saveData(file, path)) {
             await saveSidecar(file, path);
         }
+    }
+
+    // Jastri could not open the file again
+    async function refuseDraft(file: OpenFile, { error }: Draft): Promise<void> {
+        toast(`${file.name} was not saved. ${error.message}`, { id: "draft" });
+        await editor?.goToMistake();
     }
 
     /** Whether the save may go on. Asks once what to do with the settings, when there are any to keep. */
@@ -323,7 +337,12 @@
     }
 
     async function saveFileAs(file: OpenFile): Promise<void> {
+        file.takeTyping();
         if (file.isSaving) {
+            return;
+        }
+        if (file.draft !== null) {
+            await refuseDraft(file, file.draft);
             return;
         }
         const path = await chooseSavePath(file.place?.path ?? `${file.name}.json`);

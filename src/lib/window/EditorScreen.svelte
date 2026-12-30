@@ -59,6 +59,7 @@
 
     let page = $state.raw<HTMLElement>();
     let form = $state<DocumentForm>();
+    let jsonColumn = $state<JsonColumn>();
 
     const isFormShown = $derived(file.view !== "json");
 
@@ -79,7 +80,7 @@
 
     // after a pause in typing
     $effect(() => {
-        if (file.document === file.problemList.content) {
+        if (file.isChecked) {
             return;
         }
         const timer = setTimeout(() => file.checkProblems(), CHECK_PAUSE_MILLISECONDS);
@@ -97,7 +98,15 @@
         await form?.goToResult(direction);
     }
 
+    /** Show the JSON with the cursor where the draft must be fixed. Does nothing without a draft. */
+    export async function goToMistake(): Promise<void> {
+        file.showJson();
+        await tick();
+        jsonColumn?.goToMistake();
+    }
+
     function runEdit(edit: Edit, visit?: number): void {
+        file.takeTyping();
         const stop = import.meta.env.MODE !== "production" ? startTimer("edit document") : null;
         file.edit(edit(file.document), visit);
         stop?.();
@@ -105,10 +114,11 @@
 </script>
 
 {#snippet json()}
-    <JsonColumn {file} widthFraction={jsonWidthFraction} onResize={onResizeJson} />
+    <JsonColumn bind:this={jsonColumn} {file} widthFraction={jsonWidthFraction} onResize={onResizeJson} />
 {/snippet}
 
-<svelte:window onfocus={() => void file.checkDisk()} />
+<!-- a press may run an edit, which must see what was typed before it -->
+<svelte:window onfocus={() => void file.checkDisk()} onpointerdowncapture={() => file.takeTyping()} />
 
 <div class="flex h-full flex-col">
     <h1 class="sr-only">{file.name}</h1>
@@ -178,6 +188,8 @@
         {isFormShown}
         onShowForm={() => file.showForm()}
         json={file.view === "form" ? undefined : json}
+        hasDraft={file.draft !== null}
+        onGoToMistake={() => void goToMistake()}
         selectedId={file.selectedId}
         problemList={file.problemList}
         {isProblemsPanelOpen}

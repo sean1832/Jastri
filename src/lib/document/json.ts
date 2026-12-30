@@ -3,7 +3,9 @@ import { buildId } from "./value";
 import type { BracketSpacing, Entry, EntrySpacing, Field, JsonValue } from "./value";
 
 const DEPTH_MAX = 500;
+const VALUE_RULE = "must have a value: text in double quotes, a number, true, false, null, { or [";
 const WHITESPACE = /[ \t\r\n]*/y;
+const LINE_SPACE = /[ \t]*/y;
 const LINE_COMMENT = /\/\/[^\r\n]*/y;
 const NUMBER = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
 const ONLY_A_NUMBER = new RegExp(`^(?:${NUMBER.source})$`);
@@ -143,7 +145,7 @@ class JsonReader {
         }
         const numberText = this.takePattern(NUMBER);
         if (numberText === "") {
-            throw this.buildError("must have a value: text in double quotes, a number, true, false, null, { or [");
+            throw this.buildError(VALUE_RULE);
         }
         return { kind: "number", id: buildId(), text: numberText };
     }
@@ -158,7 +160,12 @@ class JsonReader {
         if (!this.take(":")) {
             throw this.buildError("must have a colon after the key");
         }
+        this.takePattern(LINE_SPACE);
+        const valueStart = this.position;
         this.takeGap();
+        if (/^[,\]}]?$/.test(this.text.charAt(this.position))) {
+            throw this.buildError(VALUE_RULE, valueStart); // the next token may be lines below
+        }
         const colon = this.text.slice(colonStart, this.position);
         return { key, keySource, colon, value: this.readValue() };
     }

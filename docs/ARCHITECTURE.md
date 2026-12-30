@@ -540,7 +540,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 
 ## JSON view
 
-Partly built: the JSON can be read, not edited yet. The form and the JSON view edit the same document. Neither writes to the disk before a save.
+Partly built: the selection does not link the two sides yet, and the text has no find of its own. The form and the JSON view edit the same document. Neither writes to the disk before a save.
 
 - Three buttons beside the lock pick what a tab shows: the form, both side by side, or the JSON. A file opens with the form, and the choice lasts until its tab closes.
 - `OpenFile.view` holds the choice. The JSON sits in the same row as the form, so the side panel and the problems panel stay in every view.
@@ -548,12 +548,13 @@ Partly built: the JSON can be read, not edited yet. The form and the JSON view e
 - `isForRows` and `runKey` in `Form.svelte` skip keys and the clipboard in the JSON. Else Delete in the text would remove the selected row.
 - The document stays the source of both, since it holds the ids and the settings. The text comes from `writeJson`, so it is what a save writes.
 - The JSON view always shows the data of the file, never a template or the sidecar.
-- Typing reaches the document after a pause of 120 ms. A large file waits longer, as all of its text is read again.
+- Typing reaches the document after a pause of 120 ms. A large file waits longer, 1 ms for every 10,000 characters, as all of its text is read again.
+- `OpenFile.typeText` notes typing at once, so the file is unsaved from the first letter. An undo, a save, a press of the pointer, and leaving the text read it without the pause. Nothing then runs on an older document.
 - An edit in the form changes only the part of the text that differs. The cursor and the scroll position then stay.
 - The text keeps its line endings. The editor holds every line break as `\n`.
 - An edit above or below the data, such as in a comment, makes the file unsaved too.
 - Selecting a row marks its lines in the JSON. Moving the cursor selects the row of the value at the cursor. Neither takes the focus.
-- The JSON is read-only while the structure is locked, as an edit of the text can change anything.
+- The JSON is read-only while the structure is locked, as an edit of the text can change anything. Typing shows the same message as in the form.
 
 ### Matching text to rows
 
@@ -574,17 +575,19 @@ Partly built: the JSON can be read, not edited yet. The form and the JSON view e
 Text that is not JSON yet is a draft. `document/draft.ts` keeps it as the last document that could be read, and the part of the text that differs. `OpenFile` holds it, so it outlasts a change of tab.
 
 - The form shows the last version that could be read, and cannot be edited. An edit there would overwrite the draft, so `OpenFile.edit` does nothing then.
-- A bar names the line to fix, with a button that goes to it and one that discards the draft. The place in the text has a red underline.
-- A draft counts as unsaved. Save does not write it, but goes to the line, as Jastri could not open that file again. `OpenFile` refuses to write one, wherever the save comes from.
+- The line to fix has a wavy red underline, with the message as a tooltip. It is also the first line of the problems panel, and choosing it goes to the place in the text. Both come 300 ms after the last edit, as other problems do.
+- The problems of the last document stay in the list. A click on the form says that the JSON must be fixed first.
+- The lock button is off, as it would edit the document.
+- A draft counts as unsaved. Save does not write it, but says why and goes to the line, as Jastri could not open that file again. `OpenFile` refuses to write one, wherever the save comes from.
 
 ### Undo in the text
 
 - The form and the JSON view share the history of the document. The text editor has none of its own.
 - A draft is a state of that history like a document. It takes little room, as it holds only what differs.
-- Typing without a pause is one undo step.
+- Typing without a pause of 500 ms at one place is one undo step.
+- After an undo in the text, the cursor goes to what changed.
 - While there is a draft, undo takes back the typing of the draft first.
 - When only the form shows, undo and redo pass over drafts, as a draft would take the form out of use.
-- Discarding a draft is an undo step too.
 
 ### Text editor
 
@@ -596,6 +599,8 @@ Text that is not JSON yet is a draft. `document/draft.ts` keeps it as the last d
 - The bracket that belongs to the one at the cursor is marked.
 - CodeMirror adds its styles in a `<style>` element, which the content security policy may block. In a shadow root it uses style sheets made in code instead. The policy does not get looser for it.
 - Styles of the page end at a shadow root, but theme colours reach into it. The scroll bars have their own file, `controls/scroll-bar.css`, which both use.
+- A new line keeps the indentation, and gets one level more after an opening bracket. A closing bracket on a new line moves back.
+- Tab indents. Escape and then Tab leaves the text.
 - There is no autocomplete and no folding in 0.1.
 
 ## Look

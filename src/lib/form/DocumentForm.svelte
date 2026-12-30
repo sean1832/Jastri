@@ -51,6 +51,10 @@
         onShowForm: () => void;
         /** The file as text, right of the rows. */
         json?: Snippet;
+        /** Whether the JSON holds a draft. The form then shows the last document, and cannot be edited. */
+        hasDraft: boolean;
+        /** Go to the line of the draft that must be fixed. */
+        onGoToMistake: () => void;
         /** Id of the value in the selected row. Null when no row is selected. */
         selectedId: number | null;
         /** Receives null when the focus goes to an Add button, which is not a row. */
@@ -124,6 +128,8 @@
         isFormShown,
         onShowForm,
         json,
+        hasDraft,
+        onGoToMistake,
         selectedId,
         onSelect,
         onEdit,
@@ -166,6 +172,9 @@
 
     const hasLockedKeys = $derived(template === undefined && document.schema.isLocked);
     const replaceProblem = $derived.by((): ReplaceProblem | null => {
+        if (hasDraft) {
+            return "draft";
+        }
         if (template !== undefined) {
             return "template";
         }
@@ -279,7 +288,18 @@
         void focusFirst(`row-${selectedId}`, `add-${id}`, `value-${id}`);
     }
 
+    // the lock says so in the same way
+    function showDraftMessage(): void {
+        if (hasDraft) {
+            toast("Fix the JSON to edit the form.", { id: "draft" });
+        }
+    }
+
     async function goToProblem(problem: FoundProblem): Promise<void> {
+        if (problem.isTextProblem === true) {
+            onGoToMistake();
+            return;
+        }
         onShowForm();
         if (templateKey !== null) {
             onShowTemplate(null); // the problems are in the data
@@ -451,48 +471,52 @@
 {#snippet rows()}
     <div class={["relative flex flex-1 flex-col", json === undefined ? "min-w-105" : "min-w-60"]}>
         <!-- a row that is scrolled to stays clear of the header of a template -->
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
         <main
             bind:this={page}
             class={["min-h-0 flex-1 overflow-auto", template !== undefined && "scroll-pt-14"]}
             onscroll={(event) => onScroll(event.currentTarget.scrollTop)}
+            onclick={showDraftMessage}
         >
-            {#if template !== undefined}
-                {#key template.key}
-                    <TemplateHeader
-                        {fileName}
-                        {template}
-                        otherTemplates={templates.filter((other) => other !== template)}
-                        onBack={() => onShowTemplate(null)}
-                        onRename={(name, visit) =>
-                            editContent((page) => renameTemplate(page, template.key, name), visit)}
-                        onFindMatches={() => (isFindingMatches = true)}
-                        onDelete={() => onEdit((current) => deleteTemplate(current, template.key))}
-                    />
-                {/key}
-            {/if}
-            {#if searchQuery !== null}
-                <!-- lets the first rows scroll clear of the search bar, as in VS Code -->
-                <div style:height={`${searchSpacePixels}px`}></div>
-            {/if}
-            <Form
-                bind:this={form}
-                root={content.root}
-                schema={content.schema}
-                indentation={document.indentation}
-                {template}
-                {openIds}
-                {selectedId}
-                {problemHolderIds}
-                {searchQuery}
-                {onSelect}
-                onEdit={editContent}
-                onExtendTemplate={extendTemplate}
-                onEditCopies={editCopies}
-                onOpenSettings={(id) => void openSettings(id)}
-                onOpenTemplate={onShowTemplate}
-                onFieldsSettled={settleFields}
-                {onReadClipboard}
-            />
+            <div inert={hasDraft} class={["transition-opacity", hasDraft && "opacity-50 delay-800"]}>
+                {#if template !== undefined}
+                    {#key template.key}
+                        <TemplateHeader
+                            {fileName}
+                            {template}
+                            otherTemplates={templates.filter((other) => other !== template)}
+                            onBack={() => onShowTemplate(null)}
+                            onRename={(name, visit) =>
+                                editContent((page) => renameTemplate(page, template.key, name), visit)}
+                            onFindMatches={() => (isFindingMatches = true)}
+                            onDelete={() => onEdit((current) => deleteTemplate(current, template.key))}
+                        />
+                    {/key}
+                {/if}
+                {#if searchQuery !== null}
+                    <!-- lets the first rows scroll clear of the search bar, as in VS Code -->
+                    <div style:height={`${searchSpacePixels}px`}></div>
+                {/if}
+                <Form
+                    bind:this={form}
+                    root={content.root}
+                    schema={content.schema}
+                    indentation={document.indentation}
+                    {template}
+                    {openIds}
+                    {selectedId}
+                    {problemHolderIds}
+                    {searchQuery}
+                    {onSelect}
+                    onEdit={editContent}
+                    onExtendTemplate={extendTemplate}
+                    onEditCopies={editCopies}
+                    onOpenSettings={(id) => void openSettings(id)}
+                    onOpenTemplate={onShowTemplate}
+                    onFieldsSettled={settleFields}
+                    {onReadClipboard}
+                />
+            </div>
         </main>
         {#if searchQuery !== null}
             <!-- floats, so the rows stay where they are. Below the buttons of a template, beside the scroll bar -->
@@ -543,7 +567,15 @@
         {/if}
     </div>
     {#if panelWidth !== null}
-        <SidePanel {content} {template} {selectedId} width={panelWidth} onEdit={editContent} onResize={onResizePanel} />
+        <SidePanel
+            {content}
+            {template}
+            {selectedId}
+            isDisabled={hasDraft}
+            width={panelWidth}
+            onEdit={editContent}
+            onResize={onResizePanel}
+        />
     {/if}
 </div>
 

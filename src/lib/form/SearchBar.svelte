@@ -1,6 +1,6 @@
 <script lang="ts" module>
     /** Why nothing may be replaced: a template is on screen, or the search takes in locked keys. */
-    export type ReplaceProblem = "template" | "lockedKeys";
+    export type ReplaceProblem = "draft" | "template" | "lockedKeys";
 </script>
 
 <script lang="ts">
@@ -300,6 +300,8 @@
                         Search in values
                     </button>
                     to replace.
+                {:else if replaceProblem === "draft"}
+                    Fix the JSON to replace.
                 {:else}
                     Replace works in the data, not in a template.
                 {/if}

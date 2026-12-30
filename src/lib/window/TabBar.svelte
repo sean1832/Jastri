@@ -20,6 +20,18 @@
         onToggleLock: (file: OpenFile) => void;
     }
 
+    /** Button for the file on screen. */
+    interface BarButton {
+        readonly label: string;
+        /** Whether it looks pressed. */
+        readonly isOn: boolean;
+        readonly Icon: Component;
+        /** State for screen readers. Undefined when the label tells it. */
+        readonly isPressed?: boolean;
+        readonly isDisabled?: boolean;
+        readonly onclick: () => void;
+    }
+
     interface ViewButton {
         readonly view: FileView;
         readonly label: string;
@@ -52,16 +64,18 @@
     }
 </script>
 
-{#snippet button(label: string, isOn: boolean, Icon: Component, onclick: () => void, isPressed?: boolean)}
+{#snippet button({ label, isOn, Icon, isPressed, isDisabled, onclick }: BarButton)}
     <button
         type="button"
         class={[
+            "disabled:pointer-events-none disabled:opacity-40",
             "hover:bg-accent grid size-7 cursor-pointer place-items-center rounded-sm [&_svg]:size-4",
             isOn ? "bg-accent text-accent-foreground" : "text-muted-foreground",
         ]}
         data-tooltip={label}
         aria-label={label}
         aria-pressed={isPressed}
+        disabled={isDisabled}
         onmousedown={(event) => event.preventDefault()}
         {onclick}
     >
@@ -91,18 +105,22 @@
         <div class="flex shrink-0 items-center gap-2 px-1.5">
             <div role="group" aria-label="View" class="flex gap-0.5">
                 {#each VIEW_BUTTONS as { view, label, Icon } (view)}
-                    {@render button(
+                    {@render button({
                         label,
-                        shownFile.view === view,
+                        isOn: shownFile.view === view,
                         Icon,
-                        () => (shownFile.view = view),
-                        shownFile.view === view,
-                    )}
+                        isPressed: shownFile.view === view,
+                        onclick: () => (shownFile.view = view),
+                    })}
                 {/each}
             </div>
-            {@render button(lockLabel, shownFile.isLocked, shownFile.isLocked ? LockIcon : LockOpenIcon, () =>
-                onToggleLock(shownFile),
-            )}
+            {@render button({
+                label: lockLabel,
+                isOn: shownFile.isLocked,
+                Icon: shownFile.isLocked ? LockIcon : LockOpenIcon,
+                isDisabled: shownFile.draft !== null, // an edit would replace the draft
+                onclick: () => onToggleLock(shownFile),
+            })}
         </div>
     {/if}
 </div>

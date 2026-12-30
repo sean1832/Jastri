@@ -355,7 +355,12 @@
     // a box keeps its own cut, copy, and paste
     function isForRows({ defaultPrevented, target }: Event): boolean {
         const taken = `input:not([type=checkbox]), textarea, ${OWN_KEYS}`;
-        return !defaultPrevented && target instanceof Element && target.closest(taken) === null;
+        return !defaultPrevented && !isInert() && target instanceof Element && target.closest(taken) === null;
+    }
+
+    // while the JSON holds a draft
+    function isInert(): boolean {
+        return form.closest("[inert]") !== null;
     }
 
     function runCopy(event: ClipboardEvent): void {
@@ -409,7 +414,7 @@
 
     function runKey(event: KeyboardEvent): void {
         const { target } = event;
-        if (event.defaultPrevented || event.isComposing || !(target instanceof Element)) {
+        if (event.defaultPrevented || event.isComposing || isInert() || !(target instanceof Element)) {
             return;
         }
         if (target.closest(OWN_KEYS) !== null) {

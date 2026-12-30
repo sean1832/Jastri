@@ -25,8 +25,8 @@ test("keeps text that is not JSON, beside the last document", () => {
     expect(draft.document).toBe(document);
     expect(writeText(draft)).toBe(text);
     expect(draft.change.insert.length).toBeLessThan(5);
-    expect(draft.error.message).toMatch(/^Line 4 must have a value/);
-    expect(text.slice(draft.error.position)).toBe("}\r\n");
+    expect(draft.error.message).toMatch(/^Line 3 must have a value/);
+    expect(text.slice(0, draft.error.position)).toMatch(/"port": $/);
 });
 
 test("goes on from the last document, however many drafts come between", () => {

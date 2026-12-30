@@ -24,6 +24,8 @@ import { buildSidecarPath, findSidecarChange, readSidecar, writeSidecar } from "
 import type { Sidecar } from "./sidecar";
 
 const OPEN_ENTRIES_MAX = 50;
+const TYPING_PAUSE_MILLISECONDS = 120; // before typed text is read
+const READ_CHARACTERS_PER_MILLISECOND = 10_000; // a pause this long keeps a large file from reading all the time
 
 /** Where a file is on disk, and what is needed to save it there again. */
 export interface DiskPlace {
@@ -54,11 +56,19 @@ interface Typing {
     readonly to: number;
 }
 
+/** Typing in the text that the document does not have yet. */
+interface PendingTyping {
+    readonly readText: () => string;
+    readonly visit: number;
+    readonly timer: ReturnType<typeof setTimeout>;
+}
+
 /** An open file, with its undo history and what its tab shows. */
 export class OpenFile {
     private history: History<JastriDocument | Draft>;
     private writtenText: { readonly state: JastriDocument | Draft; readonly text: string } | null = null; // of the last state that was asked for
     private typing: Typing | null = null; // null after any other edit
+    private pendingTyping = $state.raw<PendingTyping | null>(null);
     private savedJson: JsonFile; // in the data file
     private savedSettings: JastriDocument; // in the sidecar, when there is one. Its values are what the hashes stand for
     /** Null until the first save of a new file. */
@@ -77,6 +87,7 @@ export class OpenFile {
     resetKeys: readonly string[] = $state.raw([]);
     /** Problems when the document was last checked. */
     problemList: ProblemList;
+    private checkedState: JastriDocument | Draft; // what the problems are about
     /** Whether a save is running. */
     isSaving = $state(false);
     /** What the tab shows. Lasts until the file closes. */
@@ -115,6 +126,7 @@ export class OpenFile {
             this.sidecarChoice = "save";
         }
         this.problemList = $state.raw({ content: document, problems: findProblems(document) });
+        this.checkedState = $state.raw(document);
         this.openTopRows(document.root);
     }
 
@@ -154,7 +166,7 @@ export class OpenFile {
 
     /** Whether closing the file would lose changes. */
     get isUnsaved(): boolean {
-        return this.isDataUnsaved || this.isSidecarUnsaved;
+        return this.pendingTyping !== null || this.isDataUnsaved || this.isSidecarUnsaved;
     }
 
     /** Whether there are settings to save. False once the user chose not to save them. */
@@ -172,7 +184,7 @@ export class OpenFile {
 
     /** Whether there is an edit to undo. */
     get canUndo(): boolean {
-        return this.history.past.length > 0;
+        return this.pendingTyping !== null || this.history.past.length > 0;
     }
 
     /** Whether there is an undone edit to redo. */
@@ -188,6 +200,32 @@ export class OpenFile {
     /** Whether a save has anything to write. */
     get canSave(): boolean {
         return this.place === null || this.isUnsaved || this.outsideChange !== null;
+    }
+
+    /**
+     * Note that the user typed in the text. Reading it waits for a pause, as that is slow for a large file.
+     *
+     * @param readText - Gives the whole text, with its own line endings.
+     * @param visit - Id of the visit. Edits in a row with the same id are one undo step.
+     */
+    typeText(readText: () => string, visit: number): void {
+        clearTimeout(this.pendingTyping?.timer);
+        const pause = Math.max(TYPING_PAUSE_MILLISECONDS, this.text.length / READ_CHARACTERS_PER_MILLISECOND);
+        const timer = setTimeout(() => this.takeTyping(), pause);
+        this.pendingTyping = { readText, visit, timer };
+    }
+
+    /** Read the typed text now. An edit of the form needs that before it reads the document. */
+    takeTyping(): void {
+        const pending = this.pendingTyping;
+        if (pending === null) {
+            return;
+        }
+        clearTimeout(pending.timer);
+        this.pendingTyping = null;
+        const stop = import.meta.env.MODE !== "production" ? startTimer("read typed text") : null;
+        this.editText(pending.readText(), pending.visit);
+        stop?.();
     }
 
     /**
@@ -220,32 +258,52 @@ export class OpenFile {
         this.writtenText = { state, text };
     }
 
-    /** Go back to the last content that could be read. Undo brings the draft back. Does nothing without one. */
-    discardDraft(): void {
-        this.setHistory(recordEdit(this.history, this.document));
+    /** Whether the problems are those of the last edit. */
+    get isChecked(): boolean {
+        return this.checkedState === this.history.present;
     }
 
-    /** Look for problems again. An edit does not, as that is slow for a large file. */
+    /**
+     * Look for problems again. An edit does not, as that is slow for a large file. A draft adds the reason why it is
+     * not JSON to the problems of the last document.
+     */
     checkProblems(): void {
-        const { document } = this;
+        const { document, draft } = this;
         const stop = import.meta.env.MODE !== "production" ? startTimer("find problems") : null;
-        this.problemList = { content: document, problems: findProblems(document) };
+        const problems =
+            document === this.problemList.content
+                ? this.problemList.problems.filter(({ isTextProblem }) => isTextProblem !== true)
+                : findProblems(document);
+        if (draft !== null) {
+            problems.unshift({ message: draft.error.message, isTextProblem: true, containerIds: [] });
+        }
+        this.problemList = { content: document, problems };
+        this.checkedState = this.history.present;
         stop?.();
     }
 
     /** Take back the last edit, or the last typing of a draft. Does nothing when there is none. */
     undo(): void {
+        this.takeTyping();
         this.setHistory(this.moveInHistory(undo));
     }
 
     /** Bring back the last undone edit. Does nothing when there is none. */
     redo(): void {
+        this.takeTyping();
         this.setHistory(this.moveInHistory(redo));
     }
 
     /** Bring the form on screen, beside the JSON when that is shown. */
     showForm(): void {
         if (this.view === "json") {
+            this.view = "both";
+        }
+    }
+
+    /** Bring the JSON on screen, beside the form when that is shown. */
+    showJson(): void {
+        if (this.view === "form") {
             this.view = "both";
         }
     }
@@ -278,6 +336,7 @@ export class OpenFile {
      * @throws FileError when the file cannot be written, or another program changed it.
      */
     async save(): Promise<void> {
+        this.takeTyping();
         if (this.place === null || (!this.isDataUnsaved && this.outsideChange === null)) {
             return;
         }
@@ -301,6 +360,7 @@ export class OpenFile {
      * @throws FileError when the file cannot be written.
      */
     async saveAs(path: string): Promise<void> {
+        this.takeTyping();
         await this.write(path, null);
     }
 
@@ -343,6 +403,7 @@ export class OpenFile {
         }
         const { path } = this.place;
         const [{ text, encoding, stamp }, sidecar] = await Promise.all([readTextFile(path), readSidecar(path)]);
+        this.takeTyping();
         const document = this.resolveDocument(readJson(text), sidecar, this.document);
         this.setHistory(recordEdit(this.history, document));
         this.savedJson = document;

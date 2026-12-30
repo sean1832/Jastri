@@ -16,6 +16,10 @@ const jsonParser: StreamParser<TokenState> = {
     name: "json",
     startState: () => ({ isInComment: false }),
     token: readToken,
+    languageData: {
+        commentTokens: { line: "//", block: { open: "/*", close: "*/" } },
+        indentOnInput: /^\s*[\]}]$/, // a closing bracket on a new line
+    },
 };
 
 /** JSON with comments and trailing commas. It only finds colors, `readJson` finds mistakes. */

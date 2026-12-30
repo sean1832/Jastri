@@ -143,17 +143,24 @@ test("still brings back a draft in the form when nothing else is left", () => {
     expect(file.text).toBe("[1,");
 });
 
-test("goes back to the last document when a draft is discarded, and undo brings it back", () => {
-    const file = buildFile();
-    const { document } = file;
-    file.editText(DRAFT_TEXT);
+test("lists a draft first among the problems, until the text is JSON again", () => {
+    const file = buildFile('{ "a": 1, "a": 2 }');
+    const [repeat] = file.problemList.problems;
 
-    file.discardDraft();
-    expect(file.document).toBe(document);
-    expect([file.text, file.draft, file.isUnsaved]).toEqual([TEXT, null, false]);
+    file.editText('{ "a": 1, "a": }');
+    expect(file.isChecked).toBe(false);
+    file.checkProblems();
+    expect(file.isChecked).toBe(true);
+    file.editText('{ "a": 1, "a": ');
+    file.checkProblems();
+    expect(file.problemList.problems).toEqual([
+        { message: file.draft?.error.message, isTextProblem: true, containerIds: [] },
+        repeat,
+    ]);
 
-    file.undo();
-    expect(file.text).toBe(DRAFT_TEXT);
+    file.editText('{ "a": 1 }');
+    file.checkProblems();
+    expect(file.problemList.problems).toEqual([]);
 });
 
 test("moves settings with a key that is typed letter by letter past another key", () => {
@@ -218,4 +225,51 @@ test("keeps a draft when only the settings are read again", async () => {
 
     expect(file.text).toBe(DRAFT_TEXT);
     expect(findShape(file.document.schema.rootShape, ["star"])?.textType).toBe("color");
+});
+
+// ============ typing ============
+
+test("reads typed text after a pause, and is unsaved at once", () => {
+    vi.useFakeTimers();
+    const file = buildFile("[1]");
+    const readText = vi.fn(() => "[12]");
+
+    file.typeText(readText, 1);
+    vi.advanceTimersByTime(100);
+    file.typeText(readText, 1);
+    vi.advanceTimersByTime(100);
+    expect([file.text, file.isUnsaved, file.canUndo]).toEqual(["[1]", true, true]);
+    expect(readText).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(20);
+    expect(file.text).toBe("[12]");
+    vi.advanceTimersByTime(1000);
+    expect(readText).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+});
+
+test("takes the typing first when an undo or a save comes before the pause", async () => {
+    const writtenTexts = mockDisk("[1]", "{}");
+    const file = await readOpenFile(PATH);
+    file.view = "both";
+
+    file.typeText(() => "[12]", 1);
+    file.undo();
+    expect([file.text, file.isUnsaved]).toEqual(["[1]", false]);
+    file.redo();
+    expect(file.text).toBe("[12]");
+
+    file.typeText(() => "[123]", 2);
+    await file.save();
+    expect(writtenTexts).toEqual(["[123]"]);
+    expect(file.isUnsaved).toBe(false);
+});
+
+test("brings the JSON on screen beside the form, and leaves other views as they are", () => {
+    const file = new OpenFile(readJson("{}"), null);
+    file.showJson();
+    expect(file.view).toBe("both");
+    file.view = "json";
+    file.showJson();
+    expect(file.view).toBe("json");
 });

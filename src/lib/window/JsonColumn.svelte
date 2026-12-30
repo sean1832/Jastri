@@ -1,5 +1,7 @@
 <script lang="ts">
     import ResizeHandle from "../controls/ResizeHandle.svelte";
+    import { showLockMessage } from "../form/lock-message";
+    import { buildVisit } from "../form/visit";
     import JsonView from "../json-view/JsonView.svelte";
     import type { OpenFile } from "./open-file.svelte";
 
@@ -21,6 +23,8 @@
     let draggedFraction = $state<number | null>(null);
     let shownWidth = $state(0);
     let fullWidth = $state(0); // of the form and the column
+    let jsonView = $state<JsonView>();
+    let visit = buildVisit();
 
     const isBesideForm = $derived(file.view === "both");
 
@@ -36,6 +40,18 @@
         observer.observe(parent);
         return () => observer.disconnect();
     });
+
+    /** Put the cursor where the draft must be fixed. Does nothing without a draft. */
+    export function goToMistake(): void {
+        jsonView?.goToMistake();
+    }
+
+    function type(readText: () => string, isNewStep: boolean): void {
+        if (isNewStep) {
+            visit = buildVisit();
+        }
+        file.typeText(readText, visit);
+    }
 
     function resize(width: number): void {
         draggedFraction = null;
@@ -61,9 +77,16 @@
         />
     {/if}
     <JsonView
+        bind:this={jsonView}
         label={`JSON of ${file.name}`}
-        content={file.document}
+        content={file.draft ?? file.document}
+        onReadText={() => file.text}
+        isChecked={file.isChecked}
+        isReadOnly={file.isLocked}
         topOffset={file.jsonTopOffset}
         onScroll={(topOffset) => (file.jsonTopOffset = topOffset)}
+        onType={type}
+        onBlockedType={showLockMessage}
+        onLeave={() => file.takeTyping()}
     />
 </section>

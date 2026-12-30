@@ -796,6 +796,17 @@ Tauri draws with the browser of each system: Edge on Windows, WebKit on macOS an
 - Boxes that grow with their text are such a feature.
 - The build runs on all three systems from the start.
 
+## Licences
+
+Jastri is under GPL-3.0-or-later. Most libraries in it ask to pass on their licence texts with the app.
+
+- `THIRD_PARTY_LICENSES.txt` holds the text of every library in the app, for all three systems. It is in Git, so it can be read without installing Jastri.
+- `npm run licenses` writes it again. Run it after a library was added, updated, or removed.
+- `licenses/collect.mjs` asks Vite and Cargo what ends up in the app. Tools that only build it are left out.
+- Where a Rust library offers a choice with MIT, the file has the MIT text. It is shorter, and it goes with the GPL.
+- A library without a licence text stops the script. Its text then goes into `licenses/`, taken from the project of the library.
+- The installers put this file and `LICENSE` beside the app, through `resources` in `tauri.conf.json`.
+
 ## Room for later
 
 | Feature | What it needs |

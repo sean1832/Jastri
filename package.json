@@ -12,9 +12,10 @@
     "check:watch": "svelte-check --tsconfig ./tsconfig.json --config ./vite.config.js --watch",
     "test": "vitest run",
     "test:watch": "vitest",
+    "licenses": "node licenses/collect.mjs",
     "tauri": "tauri"
   },
-  "license": "MIT",
+  "license": "GPL-3.0-or-later",
   "dependencies": {
     "@codemirror/commands": "^6.11.2",
     "@codemirror/language": "^6.13.1",

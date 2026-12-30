@@ -18,6 +18,7 @@ src/
   lib/icons/         Svelte components
 src-tauri/src/       Rust
 docs/                design docs
+licenses/            licence texts that libraries lack, and the script that collects them all
 prototypes/          local only, not in git
 ```
 

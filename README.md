@@ -81,3 +81,13 @@ It writes `src-tauri/target/release/jastri-profile`, which is only for measuring
 
 - Icons: [Lucide](https://lucide.dev), ISC license
 - Replace icons: [Codicons](https://github.com/microsoft/vscode-codicons) by Microsoft, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+## License
+
+Copyright (C) 2026 Zeke Zhang (sean1832)
+
+Jastri is free software under the [GNU General Public License](LICENSE), version 3 or any later version. It comes without any warranty. Anyone who passes on a copy, changed or not, must offer its source code under the same license.
+
+The license covers the app, not the JSON files that you make with it. Please give a changed version another name and logo.
+
+The licenses of the libraries inside the app are in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).

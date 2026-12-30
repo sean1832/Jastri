@@ -12,6 +12,7 @@ import TypeIcon from "@lucide/svelte/icons/type";
 import type { Component } from "svelte";
 import type { JastriDocument } from "../document/document";
 import { changeSettings, findSharingValues, resolveShape } from "../document/edits";
+import { findIdentifierStyle } from "../document/identifier-text";
 import { isNumberText } from "../document/json";
 import type { Settings, Shape, TextType } from "../document/shape";
 import { buildId, indentObject } from "../document/value";
@@ -44,7 +45,14 @@ export const FIELD_TYPES: readonly FieldTypeLook[] = [
     { type: "dateTime", label: "Date and time", icon: CalendarClockIcon, kind: "text", textType: "dateTime" },
     { type: "color", label: "Colour", icon: PaletteIcon, kind: "text", textType: "color" },
     { type: "choice", label: "Choice", icon: CircleDotIcon, kind: "text", textType: "choice", settings: ["options"] },
-    { type: "identifier", label: "ID", icon: FingerprintIcon, kind: "text", textType: "identifier" },
+    {
+        type: "identifier",
+        label: "ID",
+        icon: FingerprintIcon,
+        kind: "text",
+        textType: "identifier",
+        settings: ["identifierFormat", "isCompact"],
+    },
     {
         type: "number",
         label: "Number",
@@ -150,15 +158,16 @@ export function setFieldType(document: JastriDocument, id: number, type: FieldTy
  *
  * @param type - Text or a text type.
  * @param values - Values that share the settings.
- * @returns Settings to change. The texts among the values become the options of a choice.
+ * @returns Settings to change. The texts among the values become the options of a choice, and the first ID among them
+ * gives its style to an ID.
  */
 export function buildTypeSettings(type: FieldType, values: readonly JsonValue[]): Settings {
     const { textType } = getFieldTypeLook(type);
-    if (textType !== "choice") {
-        return { textType, options: undefined };
-    }
     const texts = values.map((value) => (value.kind === "text" ? value.text : ""));
-    return { textType, options: readOptions(texts.join("\n")) };
+    const options = textType === "choice" ? readOptions(texts.join("\n")) : undefined;
+    const styles = textType === "identifier" ? texts.map((text) => findIdentifierStyle(text)) : [];
+    const style = styles.find((found) => found !== null);
+    return { textType, options, identifierFormat: style?.identifierFormat, isCompact: style?.isCompact };
 }
 
 /**

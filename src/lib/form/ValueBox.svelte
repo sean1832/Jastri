@@ -157,6 +157,7 @@
             id={boxId}
             {label}
             text={value.text}
+            identifierStyle={shape}
             placeholder={isDefault ? "A new one in every copy" : placeholder}
             hasNewButton={!isDefault}
             problem={message}

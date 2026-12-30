@@ -1,3 +1,4 @@
+import type { IdentifierStyle } from "./identifier-text";
 import type { Field, JsonValue } from "./value";
 
 /** Every text type. */
@@ -15,8 +16,8 @@ export const EVERY_ITEM = Symbol("every item");
 /** Way from the root to one place in the data: the key of a field, or `EVERY_ITEM`. Empty for the root. */
 export type Place = readonly (string | typeof EVERY_ITEM)[];
 
-/** The settings of one place in the data. */
-export interface Shape {
+/** The settings of one place in the data. The style is that of an ID, and has no effect on any other value. */
+export interface Shape extends IdentifierStyle {
     /** Help text of the field, never blank. Undefined for none. Has no effect on an item. */
     readonly description?: string;
     /** Whether the field must not be blank. Undefined for no. Has no effect on an item. */

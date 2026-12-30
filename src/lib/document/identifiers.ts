@@ -1,10 +1,17 @@
 import type { JastriDocument } from "./document";
 import { changeValues, findValue } from "./edits";
+import { buildIdentifier } from "./identifier-text";
+import type { IdentifierStyle } from "./identifier-text";
 import type { Schema } from "./schema";
 import { buildEntryHomes, findContentHome, findOwnHome, readHomeShape } from "./shape-home";
 import type { ShapeHome } from "./shape-home";
-import { buildUuid } from "./uuid";
 import type { JsonValue, TextValue } from "./value";
+
+/** An ID in the data, with the style of its place. */
+interface Identifier {
+    readonly value: TextValue;
+    readonly style: IdentifierStyle;
+}
 
 /**
  * Document with a new ID in every blank ID field of a value.
@@ -39,19 +46,25 @@ function replaceIdentifiers(
     if (value === undefined || home === undefined) {
         return document;
     }
-    const identifiers: TextValue[] = [];
+    const identifiers: Identifier[] = [];
     addIdentifiers(value, home, schema, identifiers);
-    const replacedIds = new Set(identifiers.filter(isReplaced).map(({ id }) => id));
-    if (replacedIds.size === 0) {
+    const replaced = identifiers.filter((identifier) => isReplaced(identifier.value));
+    if (replaced.length === 0) {
         return document;
     }
-    const newRoot = changeValues(root, replacedIds, ({ id }) => ({ kind: "text", id, text: buildUuid() }));
+    const styles = new Map(replaced.map((identifier) => [identifier.value.id, identifier.style]));
+    const newRoot = changeValues(root, new Set(styles.keys()), ({ id }) => {
+        return { kind: "text", id, text: buildIdentifier(styles.get(id) ?? {}) };
+    });
     return { ...document, root: newRoot };
 }
 
-function addIdentifiers(value: JsonValue, home: ShapeHome, schema: Schema, identifiers: TextValue[]): void {
-    if (value.kind === "text" && readHomeShape(schema, home).textType === "identifier") {
-        identifiers.push(value);
+function addIdentifiers(value: JsonValue, home: ShapeHome, schema: Schema, identifiers: Identifier[]): void {
+    if (value.kind === "text") {
+        const shape = readHomeShape(schema, home);
+        if (shape.textType === "identifier") {
+            identifiers.push({ value, style: shape });
+        }
         return;
     }
     if (value.kind !== "object" && value.kind !== "list") {

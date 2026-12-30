@@ -15,11 +15,11 @@
     } from "../document/copy-fields";
     import type { CopyField, TemplateField } from "../document/copy-fields";
     import type { Edit } from "../document/edits";
+    import { buildIdentifier } from "../document/identifier-text";
     import type { Schema } from "../document/schema";
     import { dropFieldSettings } from "../document/shape";
     import { copyBlank } from "../document/template";
     import type { Template } from "../document/template";
-    import { buildUuid } from "../document/uuid";
     import { buildId, copyValue, isPrimitive } from "../document/value";
     import type { JsonValue } from "../document/value";
     import { findCopyNames } from "./copy-names";
@@ -85,7 +85,7 @@
 
     function findNames(someField: TemplateField): ReadonlyMap<number, CopyName> {
         const ids = findCopyFields({ root, schema }, someField).map(({ copyId }) => copyId);
-        return findCopyNames(root, new Set(ids), template.name);
+        return findCopyNames(root, new Set(ids), template);
     }
 
     // undo may bring back a copy that was not there on opening
@@ -132,7 +132,11 @@
     // one ID for all would not tell them apart
     function fillAllIdentifiers(): void {
         onEdit((document) => {
-            return fillCopyFields(document, field, () => ({ kind: "text", id: buildId(), text: buildUuid() }));
+            return fillCopyFields(document, field, () => ({
+                kind: "text",
+                id: buildId(),
+                text: buildIdentifier(shape),
+            }));
         });
         void focusFirst("copies-close"); // the button is gone
     }

@@ -1,7 +1,11 @@
 <script lang="ts">
     import Checkbox from "../controls/Checkbox.svelte";
+    import Select from "../controls/Select.svelte";
+    import type { SelectItem } from "../controls/Select.svelte";
     import { changeSettings } from "../document/edits";
     import type { Edit } from "../document/edits";
+    import { IDENTIFIER_FORMATS, isUuidFormat } from "../document/identifier-text";
+    import type { IdentifierFormat } from "../document/identifier-text";
     import type { Settings, Shape } from "../document/shape";
     import { getFieldTypeLook } from "./field-types";
     import type { FieldType, SettingName } from "./field-types";
@@ -26,7 +30,19 @@
         isInteger: "Integer only",
         isSlider: "Show as slider",
         step: "Step",
+        identifierFormat: "Format",
+        isCompact: "Hyphens",
     };
+
+    const FORMAT_LABELS: Readonly<Record<IdentifierFormat, string>> = {
+        uuidV4: "UUID v4, random",
+        uuidV7: "UUID v7, sorts by time",
+        ulid: "ULID, sorts by time",
+        nanoId: "Nano ID, short",
+    };
+    const FORMAT_ITEMS: readonly SelectItem[] = IDENTIFIER_FORMATS.map((format) => {
+        return { value: format, label: FORMAT_LABELS[format] };
+    });
 
     let { valueId, type, shape, onEdit }: Props = $props();
 
@@ -57,6 +73,14 @@
 
     function change(settings: Settings, editVisit?: number): void {
         onEdit((document) => changeSettings(document, valueId, settings), editVisit);
+    }
+
+    function pickFormat(picked: string): void {
+        const format = IDENTIFIER_FORMATS.find((known) => known === picked);
+        change({
+            identifierFormat: format === "uuidV4" ? undefined : format, // the default
+            isCompact: isUuidFormat(format) ? shape.isCompact : undefined,
+        });
     }
 
     function toSetting(text: string): string | undefined {
@@ -102,6 +126,27 @@
                         onInput={(options) => change({ options }, visit)}
                     />
                 </div>
+            {:else if name === "identifierFormat"}
+                <div class="col-span-2 grid justify-items-start gap-1">
+                    <span>{LABELS[name]}</span>
+                    <Select
+                        label={LABELS[name]}
+                        text={FORMAT_LABELS[shape.identifierFormat ?? "uuidV4"]}
+                        value={shape.identifierFormat ?? "uuidV4"}
+                        groups={[FORMAT_ITEMS]}
+                        class="border-input bg-box border"
+                        onSelect={pickFormat}
+                    />
+                </div>
+            {:else if name === "isCompact" && isUuidFormat(shape.identifierFormat)}
+                <label class="col-span-2 flex items-center gap-2">
+                    <Checkbox
+                        id={`settings-${valueId}-${name}`}
+                        checked={!shape.isCompact}
+                        onchange={(event) => change({ isCompact: event.currentTarget.checked ? undefined : true })}
+                    />
+                    {LABELS[name]}
+                </label>
             {:else if name === "minimum"}
                 {@render numberSetting(name, "None", isCrossed ? "Min must not be more than Max." : null)}
             {:else if name === "maximum"}

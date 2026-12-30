@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { readJson } from "../document/json";
+import type { Shape } from "../document/shape";
 import type { Entry, ListValue, ObjectValue } from "../document/value";
 import { buildLabel, buildSummary } from "./entry-labels";
 
@@ -31,6 +32,15 @@ test("leaves a UUID out of the label and the preview of an item", () => {
     expect(readLabels(`[{ ${id}, "name": "Pie" }, { ${id} }]`)).toEqual(["Pie", "Item 2"]);
     expect(buildSummary(readContainer(`{ ${id}, "name": "Pie", "price": 4 }`), true)).toBe("price: 4");
     expect(buildSummary(readContainer(`{ ${id} }`), true)).toBe("1 field");
+});
+
+test("leaves any field with the type ID out too", () => {
+    const list = readContainer('[{ "code": "V1StGXR8_Z5jdHi6B-myT", "name": "Pie", "price": 4 }]');
+    const shape: Shape = { fields: new Map([["code", { textType: "identifier" }]]) };
+    const [pie] = list.kind === "list" ? list.items : [];
+    expect(buildLabel(pie, 0, "Dish", shape)).toBe("Pie");
+    expect(buildLabel(pie, 0, "Dish")).toBe("V1StGXR8_Z5jdHi6B-myT");
+    expect(pie.value.kind === "object" && buildSummary(pie.value, true, undefined, shape)).toBe("price: 4");
 });
 
 test("numbers an item by the name of its template", () => {

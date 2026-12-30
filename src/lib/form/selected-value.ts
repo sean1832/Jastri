@@ -50,7 +50,7 @@ export function findSelectedValue(content: Content, id: number, template?: Templ
         return { value, name: buildLabel(entry, index), field, shape, reach };
     }
     if (value.kind === "object" || value.kind === "list") {
-        return { value, name: buildLabel(entry, index, findItemName(content, parent.id)), shape, reach };
+        return { value, name: buildLabel(entry, index, findItemName(content, parent.id), shape), shape, reach };
     }
     return { value, name: `Item ${index + 1}`, shape, reach }; // its row shows only the number
 }

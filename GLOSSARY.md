@@ -85,7 +85,7 @@ A **Field type** derived from Text: Multiline, Date and time, Colour, Choice, or
 _Avoid_: Advanced type, subtype, format
 
 **ID**:
-A text that names one **Object** and no other, such as an **Item** of a **List**. New ones are UUIDs.
+A text that names one **Object** and no other, such as an **Item** of a **List**. It is a UUID, a ULID, or a Nano ID.
 _Avoid_: GUID, key, primary key
 _Reference_: https://www.rfc-editor.org/rfc/rfc9562
 

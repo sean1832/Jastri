@@ -225,11 +225,12 @@
     }
 
     function getLabel(entry: Entry, index: number): string {
-        return buildLabel(entry, index, itemTemplate?.name);
+        return buildLabel(entry, index, itemTemplate?.name, resolveEntryShape(holder, entry));
     }
 
     function getSummary(entry: Entry, value: ObjectValue | ListValue): string {
-        return buildSummary(value, isList, findItemTemplate(templates, resolveEntryShape(holder, entry))?.name);
+        const entryShape = resolveEntryShape(holder, entry);
+        return buildSummary(value, isList, findItemTemplate(templates, entryShape)?.name, entryShape);
     }
 
     // a blank in a template is for the user to fill in later, so it is no problem there

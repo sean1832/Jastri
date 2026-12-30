@@ -9,6 +9,7 @@ const host = process.env.TAURI_DEV_HOST;
 export default defineConfig(() => ({
   plugins: [tailwindcss(), svelte()],
   build: { outDir: "build" }, // tauri.conf.json reads this folder
+  optimizeDeps: { entries: ["index.html"] }, // by default every page in the folder, those of projects in tmp/ too
 
   test:{
     include: ["src/**/*.test.ts"], // only in src folder
@@ -31,8 +32,8 @@ export default defineConfig(() => ({
         }
       : undefined,
     watch: {
-      // 3. tell Vite to ignore watching `src-tauri`
-      ignored: ["**/src-tauri/**"],
+      // 3. tell Vite to ignore watching `src-tauri`, and other projects in `tmp`
+      ignored: ["**/src-tauri/**", "**/tmp/**"],
     },
   },
 }));

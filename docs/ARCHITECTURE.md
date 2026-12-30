@@ -458,7 +458,8 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - Nothing that opens under a box moves the rows below it. Pickers and messages float.
 - A box with a problem has a red border. Its message shows while the box has the focus or the pointer is over it.
 - Every Add button opens a menu of field types. The chosen field appears in place, ready to name or fill.
-- Every menu of types lists the text types under Text. A click or Enter on Text picks Text. Hovering or the right arrow opens the text types.
+- Every menu of types lists the text types under Text. A click or Enter on Text picks Text. Hovering, its arrow, or the right arrow key opens the text types.
+- A thin line before the arrow marks a label that can be picked, such as Text and List. Without the line, a click on the label opens the items, as with Templates.
 - List holds the item types in the same way. A click on it makes a mixed list.
 - The root has no row, so the Add menu of a root list also changes its item type.
 - A new number starts at 0. A null there would lose the type the user picked.

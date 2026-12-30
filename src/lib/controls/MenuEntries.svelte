@@ -30,7 +30,7 @@
         readonly warning?: string;
         /** Entries with a line between the groups. */
         readonly groups: MenuGroups;
-        /** Makes the entry an action too, for a click, Enter, or Space. The right arrow and hovering open the items. */
+        /** Makes the label an action too, for a click, Enter, or Space. Its arrow, the right arrow key, and hovering open the items. */
         readonly onSelect?: () => void;
     }
 
@@ -62,7 +62,8 @@
 
     // the menu turns the right arrow into a click without detail, which opens the items
     function clickSubmenu(event: MouseEvent, { onSelect }: Submenu): void {
-        if (onSelect === undefined || event.detail === 0) {
+        const isOnArrow = event.target instanceof Element && event.target.closest("[data-arrow]") !== null;
+        if (onSelect === undefined || event.detail === 0 || isOnArrow) {
             return;
         }
         event.preventDefault(); // the items stay closed
@@ -127,7 +128,13 @@
                 <submenu.icon class="text-muted-foreground size-4 shrink-0" />
             {/if}
             {@render labelAndNotes(submenu)}
-            <ChevronRightIcon class="text-muted-foreground size-4 shrink-0" />
+            <!-- a line sets the arrow apart from a label that is an action, as in a split button -->
+            <span class="-mr-2.5 flex shrink-0 items-center gap-2 self-stretch pr-2.5" data-arrow>
+                {#if submenu.onSelect !== undefined}
+                    <span class="bg-muted-foreground/40 h-4 w-px"></span>
+                {/if}
+                <ChevronRightIcon class="text-muted-foreground size-4" />
+            </span>
         </DropdownMenu.SubTrigger>
         <DropdownMenu.Portal>
             <DropdownMenu.SubContent

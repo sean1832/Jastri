@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onDestroy, tick } from "svelte";
+    import { onDestroy, tick, untrack } from "svelte";
     import type { SvelteSet } from "svelte/reactivity";
     import { toast } from "svelte-sonner";
     import QuestionDialog from "../controls/QuestionDialog.svelte";
@@ -19,6 +19,8 @@
     import type { JastriDocument } from "../document/document";
     import type { Edit } from "../document/edits";
     import type { FoundProblem, ProblemList } from "../document/problems";
+    import { findNextResult, findSearchResults } from "../document/search";
+    import type { SearchDirection, SearchQuery } from "../document/search";
     import { deleteTemplate, renameTemplate } from "../document/template-edits";
     import { buildTemplatePage, editTemplatePage } from "../document/template-page";
     import CopiesDialog from "./CopiesDialog.svelte";
@@ -26,6 +28,7 @@
     import Form from "./Form.svelte";
     import MatchesDialog from "./MatchesDialog.svelte";
     import ProblemsPanel from "./ProblemsPanel.svelte";
+    import SearchBar from "./SearchBar.svelte";
     import SidePanel from "./SidePanel.svelte";
     import TemplateHeader from "./TemplateHeader.svelte";
     import { buildCopiesQuestion, buildUpdateMessage } from "./update-message";
@@ -55,6 +58,10 @@
         /** Problems of the data. */
         problemList: ProblemList;
         isProblemsPanelOpen: boolean;
+        /** Null while the search bar is closed. */
+        searchQuery: SearchQuery | null;
+        onSearch: (query: SearchQuery) => void;
+        onCloseSearch: () => void;
         /** Width of the side panel, in pixels. Null while it is closed. */
         panelWidth: number | null;
         onOpenPanel: () => void;
@@ -90,6 +97,8 @@
         readonly edit: Edit;
     }
 
+    const SEARCH_SPACE_PIXELS = 48; // height of the search bar and the gap above it
+
     let {
         fileName,
         document,
@@ -104,18 +113,23 @@
         onScroll,
         problemList,
         isProblemsPanelOpen,
+        searchQuery,
+        onSearch,
+        onCloseSearch,
         panelWidth,
         onOpenPanel,
         onResizePanel,
     }: Props = $props();
 
     let form = $state<Form>();
+    let searchBar = $state<HTMLElement>();
     let question = $state.raw<Question | null>(null);
     let copiesView = $state.raw<CopiesView | null>(null);
     let updateToast = $state.raw<UpdateToast | null>(null);
     let isFindingMatches = $state(false);
     let visitStart: VisitStart | null = null;
     let editedDocument: JastriDocument | null = null; // after the last edit of a template page
+    let hadSearchBar = untrack(() => searchQuery !== null);
 
     const templates = $derived(document.schema.templates);
     const template = $derived(templates.find(({ key }) => key === templateKey));
@@ -124,6 +138,9 @@
     const copiesDefault = $derived(copiesView === null ? undefined : findDefaultValue(templates, copiesView.field));
 
     const problemHolderIds = $derived(new Set(problemList.problems.flatMap(({ containerIds }) => containerIds)));
+
+    const searchResults = $derived(searchQuery === null ? [] : findSearchResults(content.root, searchQuery));
+    const resultIndex = $derived(searchResults.findIndex(({ valueId }) => valueId === selectedId));
 
     // undo may take a new field out of its template again
     $effect(() => {
@@ -135,7 +152,58 @@
         }
     });
 
+    // the space above the rows comes and goes with the search bar, and the rows stay where they are
+    $effect.pre(() => {
+        const hasSearchBar = searchQuery !== null;
+        if (hasSearchBar === hadSearchBar || page === undefined) {
+            return;
+        }
+        hadSearchBar = hasSearchBar;
+        const top = page.scrollTop + (hasSearchBar ? SEARCH_SPACE_PIXELS : -SEARCH_SPACE_PIXELS);
+        void tick().then(() => page?.scrollTo({ top }));
+    });
+
     onDestroy(dismissUpdateToast); // its button needs this form
+
+    /**
+     * Select another search result, and open the groups and lists around it. Does nothing without results.
+     *
+     * @param direction - Way to go from the selected row.
+     */
+    export async function goToResult(direction: SearchDirection): Promise<void> {
+        const { root } = content;
+        const result = findNextResult(root, searchResults, selectedId, direction);
+        if (result === undefined) {
+            return;
+        }
+        await form?.showResult(result);
+        const row = window.document.getElementById(`row-${result.valueId}`);
+        if (row === null) {
+            return; // the root is a primitive value, always on screen
+        }
+        onSelect(result.valueId);
+        // typing goes on in the search bar, but never in the box of another row
+        if (window.document.activeElement?.closest("[role=search]") == null) {
+            row.focus({ preventScroll: true });
+        }
+        scrollToRow(row);
+    }
+
+    // clear of the search bar, which covers the top of the page
+    function scrollToRow(row: HTMLElement): void {
+        const { top, bottom } = row.getBoundingClientRect();
+        const barBottom = searchBar?.getBoundingClientRect().bottom ?? 0;
+        const pageBottom = page?.getBoundingClientRect().bottom ?? 0;
+        if (top < barBottom || bottom > pageBottom) {
+            row.scrollIntoView({ block: "center" });
+        }
+    }
+
+    function closeSearch(): void {
+        onCloseSearch();
+        const { id } = content.root;
+        void focusFirst(`row-${selectedId}`, `add-${id}`, `value-${id}`);
+    }
 
     async function goToProblem(problem: FoundProblem): Promise<void> {
         if (templateKey !== null) {
@@ -307,7 +375,7 @@
 
 <div class="flex min-h-0 flex-1">
     <!-- the side panel gives way in a narrow window -->
-    <div class="flex min-w-105 flex-1 flex-col">
+    <div class="relative flex min-w-105 flex-1 flex-col">
         <!-- a row that is scrolled to stays clear of the header of a template -->
         <main
             bind:this={page}
@@ -328,6 +396,10 @@
                     />
                 {/key}
             {/if}
+            {#if searchQuery !== null}
+                <!-- lets the first rows scroll clear of the search bar, as in VS Code -->
+                <div style:height={`${SEARCH_SPACE_PIXELS}px`}></div>
+            {/if}
             <Form
                 bind:this={form}
                 root={content.root}
@@ -347,6 +419,22 @@
                 {onReadClipboard}
             />
         </main>
+        {#if searchQuery !== null}
+            <!-- floats, so the rows stay where they are. Below the buttons of a template, beside the scroll bar -->
+            <div
+                bind:this={searchBar}
+                class={["absolute right-5 left-5 z-10 ml-auto w-fit", template === undefined ? "top-2" : "top-14"]}
+            >
+                <SearchBar
+                    query={searchQuery}
+                    resultCount={searchResults.length}
+                    resultNumber={resultIndex === -1 ? null : resultIndex + 1}
+                    {onSearch}
+                    onMove={(direction) => void goToResult(direction)}
+                    onClose={closeSearch}
+                />
+            </div>
+        {/if}
         {#if isProblemsPanelOpen}
             <ProblemsPanel
                 {problemList}

@@ -499,13 +499,15 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 
 ### Search
 
-Planned, not built yet.
-
 - Ctrl+F opens a bar at the top right of the form, as in VS Code. It shows the number of results, such as "3 of 12", and has buttons for the next one, the previous one, and match case.
 - It searches the keys and the primitive values, as the file holds them. Closed groups and lists count too, and so do rows that are not drawn.
-- Enter and Shift+Enter go to the next and the previous result. The groups and lists around it open, and its row is selected. The focus stays in the bar. Escape goes to the row.
-- On the page of a template, it searches that template.
-- In the JSON view, Ctrl+F opens the find and replace of the text.
+- A row is one result, even when its key and its value both contain the text.
+- Typing only counts the results. Going to each one while the user types would leave many groups open.
+- Enter and Shift+Enter go to the next and the previous result, from the selected row on. The groups and lists around it open, and its row is selected. The focus stays in the bar. Escape goes to the row.
+- F3 and Shift+F3 do the same from anywhere in the form, and take the focus to the row. With the bar closed, they open it.
+- While the bar is open, there is space above the first row, so that row can scroll clear of the bar. The rows on screen stay where they are when the bar opens.
+- The bar and its text stay when the user goes to another tab. On the page of a template, it searches that template.
+- `document/search.ts` finds the results. A search of 6 MB takes 10 to 18 ms, so it runs on every key and every edit.
 
 ## JSON view
 
@@ -549,6 +551,7 @@ Text that is not JSON yet is a draft. `OpenFile` keeps it beside the document, s
 
 ### Text editor
 
+- Ctrl+F opens the find and replace of the text.
 - CodeMirror 6 draws the text. It draws only the lines on screen, so a large file stays usable. Only `json-view/` imports it.
 - Highlighting is a small reader of our own. The JSON package of CodeMirror marks comments and trailing commas as errors, and Jastri allows both.
 - Keys, texts, numbers, `true`, `false`, `null`, and comments have a colour. Brackets, colons, and commas have the colour of plain text.

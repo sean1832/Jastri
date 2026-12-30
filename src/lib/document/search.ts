@@ -17,6 +17,9 @@ export interface SearchResult {
     readonly containerIds: readonly number[];
 }
 
+/** Way from one search result to another. */
+export type SearchDirection = "next" | "previous";
+
 /**
  * Every field and item that contains a text.
  *
@@ -36,6 +39,49 @@ export function findSearchResults(root: JsonValue, query: SearchQuery): SearchRe
     }
     addResults(root, contains, [], results);
     return results;
+}
+
+/**
+ * Search result to go to. After the last one comes the first.
+ *
+ * @param root - Value that was searched.
+ * @param results - Results in file order.
+ * @param startId - Id of the value to start from, which may be no result. Null to start at the edge of the file.
+ * @param direction - Way to go.
+ * @returns Result, undefined when there are none.
+ */
+export function findNextResult(
+    root: JsonValue,
+    results: readonly SearchResult[],
+    startId: number | null,
+    direction: SearchDirection,
+): SearchResult | undefined {
+    const countBefore = startId === null ? 0 : countResultsBefore(root, results, startId);
+    if (direction === "previous") {
+        return results.at(countBefore - 1); // -1 is the last one
+    }
+    const isAtResult = results.at(countBefore)?.valueId === startId;
+    const nextIndex = isAtResult ? countBefore + 1 : countBefore;
+    return results.at(nextIndex % results.length); // NaN without results, which `at` takes as 0
+}
+
+// results above a value in the file, 0 when the value is gone
+function countResultsBefore(root: JsonValue, results: readonly SearchResult[], id: number): number {
+    let count = 0;
+    const isIn = (value: JsonValue): boolean => {
+        if (value.id === id) {
+            return true;
+        }
+        if (results.at(count)?.valueId === value.id) {
+            count += 1;
+        }
+        if (isPrimitive(value)) {
+            return false;
+        }
+        const entries: readonly Entry[] = value.kind === "group" ? value.fields : value.items;
+        return entries.some((entry) => isIn(entry.value));
+    };
+    return isIn(root) ? count : 0;
 }
 
 function addResults(

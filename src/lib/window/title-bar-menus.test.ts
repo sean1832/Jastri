@@ -32,6 +32,7 @@ test("turns off what needs a file while none is shown", () => {
     expect(findItem({}, "File", ["Save as..."]).isDisabled).toBe(true);
     expect(findItem({}, "File", ["Close tab"]).isDisabled).toBe(true);
     expect(findItem({}, "Edit", ["Undo"]).isDisabled).toBe(true);
+    expect(findItem({}, "Edit", ["Find"]).isDisabled).toBe(true);
     expect(findItem({}, "File", ["Open..."]).isDisabled).toBeFalsy();
 });
 

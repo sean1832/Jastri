@@ -120,7 +120,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 ### 8. Finding things
 
 - [ ] Outline of groups and lists.
-- [ ] Search by name or value, in closed groups and lists too.
+- [x] Search by name or value, in closed groups and lists too.
 - [ ] Replace in all search results, with a preview of each change and one undo step. Decide after the JSON view, which has its own find and replace.
 
 ### 9. JSON view

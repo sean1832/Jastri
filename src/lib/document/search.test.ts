@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { readJson } from "./json";
-import { findSearchResults } from "./search";
+import { findNextResult, findSearchResults } from "./search";
+import type { SearchDirection } from "./search";
 import type { Entry, JsonValue } from "./value";
 
 // path of each result, such as "menu > 0 > name"
@@ -56,4 +57,42 @@ test("finds a root that is a primitive value", () => {
 
 test("finds nothing for an empty text", () => {
     expect(findPaths('{ "a": "" }', "")).toEqual([]);
+});
+
+// key of the result after or before a field of the root, or of the group in it
+function findNextKey(startKey: string | null, direction: SearchDirection, text = "soup"): string | undefined {
+    const { root } = readJson('{ "a": 1, "soup": 2, "b": { "soups": 3, "c": 4 }, "last soup": 5, "d": 6 }');
+    if (root.kind !== "group" || root.fields[2].value.kind !== "group") {
+        throw new Error("The root must hold a group.");
+    }
+    const fields = [...root.fields, ...root.fields[2].value.fields];
+    const startId = fields.find(({ key }) => key === startKey)?.value.id ?? null;
+    const results = findSearchResults(root, { text, isCaseSensitive: false });
+    const next = findNextResult(root, results, startId, direction);
+    return fields.find(({ value }) => value.id === next?.valueId)?.key;
+}
+
+test("goes from one result to the next, and around at the end", () => {
+    expect(findNextKey("soup", "next")).toBe("soups");
+    expect(findNextKey("soups", "next")).toBe("last soup");
+    expect(findNextKey("last soup", "next")).toBe("soup");
+    expect(findNextKey("soups", "previous")).toBe("soup");
+    expect(findNextKey("soup", "previous")).toBe("last soup");
+});
+
+test("starts at the selected row when that is no result", () => {
+    expect(findNextKey("b", "next")).toBe("soups");
+    expect(findNextKey("c", "next")).toBe("last soup");
+    expect(findNextKey("c", "previous")).toBe("soups");
+    expect(findNextKey("d", "next")).toBe("soup");
+});
+
+test("starts at the edge of the file without a selected row", () => {
+    expect(findNextKey(null, "next")).toBe("soup");
+    expect(findNextKey(null, "previous")).toBe("last soup");
+});
+
+test("goes nowhere without results", () => {
+    expect(findNextKey("b", "next", "stew")).toBeUndefined();
+    expect(findNextKey("b", "previous", "stew")).toBeUndefined();
 });

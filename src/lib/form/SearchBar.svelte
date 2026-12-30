@@ -64,9 +64,6 @@
     const scopeText = $derived(SCOPES.find(({ value }) => value === query.scope)?.text ?? "");
 
     const summary = $derived.by(() => {
-        if (query.text === "") {
-            return "";
-        }
         if (resultCount === 0) {
             return "No results";
         }
@@ -216,7 +213,7 @@
             role="status"
             class={[
                 "min-w-20 flex-1 px-1.5 text-xs whitespace-nowrap tabular-nums",
-                summary === "No results" ? "text-destructive" : "text-muted-foreground",
+                query.text !== "" && resultCount === 0 ? "text-destructive" : "text-muted-foreground",
             ]}
         >
             {summary}

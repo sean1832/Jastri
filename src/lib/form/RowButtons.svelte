@@ -42,7 +42,8 @@
     }: Props = $props();
 </script>
 
-<div class="relative flex items-start">
+<!-- as high as a box of one line -->
+<div class="relative flex h-7 items-center">
     {#if updateLabel !== undefined}
         <Button
             class="mr-1.5 max-w-50"

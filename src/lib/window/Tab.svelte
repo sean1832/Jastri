@@ -10,6 +10,10 @@
         folderHint: string;
         /** Whether the file is on screen. */
         isShown: boolean;
+        /** Whether a copy of the tab is dragged in its place. */
+        isLifted: boolean;
+        /** Distance to the right that makes room for a dragged tab, in pixels. Undefined when no tab is dragged. */
+        shift?: number;
         /** Press on the tab, not on its close button. It can become a click or a drag. */
         onPress: (event: PointerEvent, tab: HTMLElement) => void;
         onShow: () => void;
@@ -18,7 +22,7 @@
 
     const MIDDLE_BUTTON = 1;
 
-    let { file, folderHint, isShown, onPress, onShow, onClose }: Props = $props();
+    let { file, folderHint, isShown, isLifted, shift, onPress, onShow, onClose }: Props = $props();
 
     let tab: HTMLElement;
 
@@ -45,7 +49,12 @@
 <div
     bind:this={tab}
     role="presentation"
-    class="group border-sidebar-border text-muted-foreground hover:bg-background data-[shown=true]:bg-background data-[shown=true]:text-accent-foreground relative flex max-w-60 shrink-0 border-r shadow-[inset_0_-1px_var(--color-sidebar-border)] first:border-l data-[shown=true]:shadow-[inset_0_1px_var(--color-primary)]"
+    class={[
+        "group border-sidebar-border text-muted-foreground hover:bg-background data-[shown=true]:bg-background data-[shown=true]:text-accent-foreground relative flex max-w-60 shrink-0 border-r shadow-[inset_0_-1px_var(--color-sidebar-border)] data-[shown=true]:shadow-[inset_0_1px_var(--color-primary)]",
+        shift !== undefined && "transition-[translate] duration-150 ease-out motion-reduce:transition-none",
+        isLifted && "opacity-0",
+    ]}
+    style:translate={shift === undefined ? undefined : `${shift}px`}
     data-tab
     data-shown={isShown}
     onmousedown={stopMiddleScroll}

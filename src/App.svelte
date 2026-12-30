@@ -675,7 +675,7 @@
     onblur={() => tabs.show(tabs.shownFile)}
 />
 
-<div class="flex h-screen flex-col">
+<div class="bg-frame flex h-screen flex-col">
     <TitleBar
         shownFile={tabs.shownFile}
         {recentFiles}
@@ -702,7 +702,7 @@
             onMinify={minifyFile}
         />
     {/if}
-    <div class="flex min-h-0 flex-1">
+    <div class="gap-frame px-frame pb-frame flex min-h-0 flex-1">
         {#if tabs.shownFile !== null && navigationPanel.isOpen}
             {#key tabs.shownFile}
                 <NavigationPanel
@@ -717,7 +717,9 @@
             {/key}
         {/if}
         <!-- the panel gives way in a narrow window -->
-        <div class="min-w-105 flex-1 overflow-auto">
+        <div
+            class={["min-w-105 flex-1 overflow-auto", tabs.shownFile === null && "bg-background rounded-panel border"]}
+        >
             {#if tabs.shownFile === null}
                 <StartScreen
                     {recentFiles}

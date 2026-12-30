@@ -97,10 +97,7 @@
 </script>
 
 <!-- macOS draws its own buttons over the left end -->
-<header
-    class="bg-sidebar border-sidebar-border h-title-bar flex shrink-0 border-b select-none data-[mac=true]:pl-19"
-    data-mac={IS_MAC}
->
+<header class="h-title-bar flex shrink-0 select-none data-[mac=true]:pl-19" data-mac={IS_MAC}>
     <button
         type="button"
         class="hover:bg-accent grid w-9 cursor-pointer place-items-center"

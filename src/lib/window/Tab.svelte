@@ -45,12 +45,12 @@
     }
 </script>
 
-<!-- the tab on screen covers the bar line and joins the page below -->
+<!-- the room between two tabs is part of them, so that a drag measures no gaps -->
 <div
     bind:this={tab}
     role="presentation"
     class={[
-        "group border-sidebar-border text-muted-foreground hover:bg-background data-[shown=true]:bg-background data-[shown=true]:text-accent-foreground relative flex max-w-60 shrink-0 border-r shadow-[inset_0_-1px_var(--color-sidebar-border)] data-[shown=true]:shadow-[inset_0_1px_var(--color-primary)]",
+        "group flex max-w-60 shrink-0 px-0.5 py-1",
         shift !== undefined && "transition-[translate] duration-150 ease-out motion-reduce:transition-none",
         isLifted && "opacity-0",
     ]}
@@ -60,46 +60,50 @@
     onmousedown={stopMiddleScroll}
     onauxclick={closeOnMiddleClick}
 >
-    <button
-        type="button"
-        class="flex min-w-0 cursor-pointer items-center gap-1.5 pr-8 pl-3.5 focus-visible:-outline-offset-1"
-        data-tooltip={file.place?.path}
-        aria-current={isShown ? "page" : undefined}
-        onpointerdown={(event) => onPress(event, tab)}
-        onclick={onShow}
+    <div
+        class="text-muted-foreground hover:bg-accent group-data-[shown=true]:bg-background group-data-[shown=true]:border-border group-data-[shown=true]:text-accent-foreground relative flex min-w-0 rounded-md border border-transparent"
     >
-        <span class="truncate">{file.name}</span>
-        {#if folderHint !== ""}
-            <span class="text-muted-foreground min-w-8 truncate text-xs">{folderHint}</span>
-        {/if}
-        {#if file.isLocked}
-            <span class="shrink-0" data-tooltip="The structure is locked">
-                <LockIcon class="size-3" aria-hidden="true" />
-                <span class="sr-only">, locked</span>
-            </span>
-        {/if}
-        {#if file.isUnsaved}
-            <span class="sr-only">, unsaved changes</span>
-        {/if}
-    </button>
-    <!-- a dot while unsaved, as in VS Code -->
-    <button
-        type="button"
-        class="group/close hover:bg-accent absolute inset-y-0 right-1.5 my-auto grid size-5 cursor-pointer place-items-center rounded-sm opacity-0 group-hover:opacity-100 group-data-[shown=true]:opacity-100 focus-visible:opacity-100 data-[unsaved=true]:opacity-100 pointer-coarse:opacity-100"
-        data-tooltip="Close"
-        data-tooltip-keys={`${SHORTCUT_KEY}+W`}
-        aria-label={`Close ${file.name}`}
-        data-unsaved={file.isUnsaved}
-        onclick={onClose}
-    >
-        {#if file.isUnsaved}
-            <span
-                class="size-2 rounded-full bg-current group-hover/close:hidden group-focus-visible/close:hidden"
-                aria-hidden="true"
-            ></span>
-            <XIcon class="hidden size-4 group-hover/close:block group-focus-visible/close:block" />
-        {:else}
-            <XIcon class="size-4" />
-        {/if}
-    </button>
+        <button
+            type="button"
+            class="flex min-w-0 cursor-pointer items-center gap-1.5 rounded-md pr-7 pl-2.5 focus-visible:-outline-offset-1"
+            data-tooltip={file.place?.path}
+            aria-current={isShown ? "page" : undefined}
+            onpointerdown={(event) => onPress(event, tab)}
+            onclick={onShow}
+        >
+            <span class="truncate">{file.name}</span>
+            {#if folderHint !== ""}
+                <span class="text-muted-foreground min-w-8 truncate text-xs">{folderHint}</span>
+            {/if}
+            {#if file.isLocked}
+                <span class="shrink-0" data-tooltip="The structure is locked">
+                    <LockIcon class="size-3" aria-hidden="true" />
+                    <span class="sr-only">, locked</span>
+                </span>
+            {/if}
+            {#if file.isUnsaved}
+                <span class="sr-only">, unsaved changes</span>
+            {/if}
+        </button>
+        <!-- a dot while unsaved, as in VS Code -->
+        <button
+            type="button"
+            class="group/close hover:bg-accent absolute inset-y-0 right-1 my-auto grid size-5 cursor-pointer place-items-center rounded-sm opacity-0 group-hover:opacity-100 group-data-[shown=true]:opacity-100 focus-visible:opacity-100 data-[unsaved=true]:opacity-100 pointer-coarse:opacity-100"
+            data-tooltip="Close"
+            data-tooltip-keys={`${SHORTCUT_KEY}+W`}
+            aria-label={`Close ${file.name}`}
+            data-unsaved={file.isUnsaved}
+            onclick={onClose}
+        >
+            {#if file.isUnsaved}
+                <span
+                    class="size-2 rounded-full bg-current group-hover/close:hidden group-focus-visible/close:hidden"
+                    aria-hidden="true"
+                ></span>
+                <XIcon class="hidden size-4 group-hover/close:block group-focus-visible/close:block" />
+            {:else}
+                <XIcon class="size-4" />
+            {/if}
+        </button>
+    </div>
 </div>

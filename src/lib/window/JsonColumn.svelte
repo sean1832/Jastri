@@ -37,7 +37,7 @@
 
     // the smallest window has room for both and the side panel
     const MIN_WIDTH_PIXELS = 180;
-    const FORM_MIN_WIDTH_PIXELS = 240;
+    const FORM_MIN_WIDTH_PIXELS = 240; // with the gap between the two
 
     let {
         file,
@@ -193,7 +193,7 @@
     bind:this={column}
     bind:offsetWidth={shownWidth}
     aria-label="JSON"
-    class={["relative min-w-45", isBesideForm ? "border-l" : "flex-1"]}
+    class={["relative min-w-45", !isBesideForm && "flex-1"]}
     style:width={isBesideForm ? `${(draggedFraction ?? widthFraction) * 100}%` : null}
 >
     {#if isBesideForm}
@@ -206,28 +206,30 @@
             onResize={resize}
         />
     {/if}
-    <JsonView
-        bind:this={jsonView}
-        label={`JSON of ${file.name}`}
-        content={file.draft ?? file.document}
-        onReadText={() => file.text}
-        isChecked={file.isChecked}
-        isReadOnly={file.isLocked}
-        selectedId={file.selectedId}
-        markedId={file.jsonMarkedId}
-        onMark={(id) => (file.jsonMarkedId = id)}
-        {onSelect}
-        foldedIds={file.jsonFoldedIds}
-        onKeepFolds={(foldedIds) => (file.jsonFoldedIds = foldedIds)}
-        {searchQuery}
-        {searchSpace}
-        onFind={(newResults) => (results = newResults)}
-        topOffset={file.jsonTopOffset}
-        onScroll={(topOffset) => (file.jsonTopOffset = topOffset)}
-        onType={type}
-        onBlockedType={showLockMessage}
-        onLeave={() => file.takeTyping()}
-    />
+    <div class="bg-background rounded-panel h-full overflow-hidden border">
+        <JsonView
+            bind:this={jsonView}
+            label={`JSON of ${file.name}`}
+            content={file.draft ?? file.document}
+            onReadText={() => file.text}
+            isChecked={file.isChecked}
+            isReadOnly={file.isLocked}
+            selectedId={file.selectedId}
+            markedId={file.jsonMarkedId}
+            onMark={(id) => (file.jsonMarkedId = id)}
+            {onSelect}
+            foldedIds={file.jsonFoldedIds}
+            onKeepFolds={(foldedIds) => (file.jsonFoldedIds = foldedIds)}
+            {searchQuery}
+            {searchSpace}
+            onFind={(newResults) => (results = newResults)}
+            topOffset={file.jsonTopOffset}
+            onScroll={(topOffset) => (file.jsonTopOffset = topOffset)}
+            onType={type}
+            onBlockedType={showLockMessage}
+            onLeave={() => file.takeTyping()}
+        />
+    </div>
     {#if searchQuery !== null}
         <!-- floats beside the scroll bar. In a narrow column it runs over the form -->
         <div class="absolute top-2 right-5 z-10 w-116">

@@ -8,9 +8,9 @@ use tauri::{Theme, WebviewWindow};
 
 use crate::text_file::{self, FileError, TextFile};
 
-// --color-background in src/app.css
-const LIGHT_BACKGROUND: Color = Color(0xff, 0xff, 0xff, 0xff);
-const DARK_BACKGROUND: Color = Color(0x12, 0x13, 0x14, 0xff);
+// --color-frame in src/app.css
+const LIGHT_BACKGROUND: Color = Color(0xf0, 0xf0, 0xf3, 0xff);
+const DARK_BACKGROUND: Color = Color(0x1c, 0x1d, 0x1e, 0xff);
 
 /// Theme that the user picked.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq)]
@@ -67,7 +67,7 @@ pub(crate) fn apply_choice(window: &WebviewWindow, choice: ThemeChoice) -> tauri
     paint_background(window, shown_theme)
 }
 
-/// Give the window the page color of a theme. It shows before the page is drawn, and at the edges during a resize.
+/// Give the window the color of the frame around the panels. It shows before the page is drawn, and at the edges during a resize.
 ///
 /// ## Arguments
 /// - `window` - Window to paint.

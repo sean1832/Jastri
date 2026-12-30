@@ -61,10 +61,10 @@
     --color-window-close: #e81123; /* hovered, as on Windows */
     --spacing-title-bar: 32px; /* height, a dialog overlay starts below it */
 
-    /* outline, side panel */
-    --color-sidebar: light-dark(#fafafd, #191a1b);
-    --color-sidebar-foreground: light-dark(#202020, #bfbfbf);
-    --color-sidebar-border: light-dark(#f0f1f2, #2a2b2c);
+    /* frame, the part of the window around the panels */
+    --color-frame: light-dark(#f0f0f3, #1c1d1e);
+    --spacing-frame: 6px; /* between two panels, and to the edge of the window */
+    --radius-panel: 8px;
 
     /* JSON as text. Numbers, true, false, and null come from the older themes that these two build on */
     --color-json-key: light-dark(#116329, #7ee787);

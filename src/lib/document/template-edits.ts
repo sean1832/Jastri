@@ -14,20 +14,20 @@ import { buildId } from "./value";
 import type { JsonValue } from "./value";
 
 /**
- * Document with a new template made from a group or list. No value changes.
- * The group or list follows it from now on. For an item of a list of groups or of lists, the whole list does. One that
- * follows a template already keeps that one.
+ * Document with a new template made from an object or list. No value changes.
+ * The object or list follows it from now on. For an item of a list of objects or of lists, the whole list does. One
+ * that follows a template already keeps that one.
  *
  * @param document - Document to edit.
- * @param valueId - Id of the group or list.
+ * @param valueId - Id of the object or list.
  * @param name - Name of the template.
- * @returns New document, or the same document when no group or list has the id.
+ * @returns New document, or the same document when no object or list has the id.
  */
 export function makeTemplate(document: JastriDocument, valueId: number, name: string): JastriDocument {
     const { schema } = document;
     const value = findValue(document.root, valueId);
     const home = findOwnHome(document, valueId);
-    if (home === undefined || (value?.kind !== "group" && value?.kind !== "list")) {
+    if (home === undefined || (value?.kind !== "object" && value?.kind !== "list")) {
         return document;
     }
     const parent = findParent(document.root, valueId);
@@ -50,7 +50,7 @@ export function makeTemplate(document: JastriDocument, valueId: number, name: st
 }
 
 /**
- * Document with a new template that is an empty group. Nothing follows it yet.
+ * Document with a new template that is an empty object. Nothing follows it yet.
  *
  * @param document - Document to edit.
  * @param name - Name of the template.
@@ -61,7 +61,7 @@ export function addTemplate(document: JastriDocument, name: string): JastriDocum
     const template: Template = {
         key: buildTemplateKey(schema, name),
         name,
-        value: { kind: "group", id: buildId(), fields: [] },
+        value: { kind: "object", id: buildId(), fields: [] },
         shape: EMPTY_SHAPE,
     };
     return { ...document, schema: { ...schema, templates: [...schema.templates, template] } };
@@ -108,7 +108,7 @@ export function linkCopy(document: JastriDocument, copyId: number, template: Tem
  * Its list becomes a mixed list when it was one of the template.
  *
  * @param document - Document to edit.
- * @param valueId - Id of the group or list.
+ * @param valueId - Id of the object or list.
  * @returns New document, or the same document when the value follows no template.
  */
 export function detachFromTemplate(document: JastriDocument, valueId: number): JastriDocument {
@@ -135,7 +135,7 @@ export function detachFromTemplate(document: JastriDocument, valueId: number): J
  * changes. An item takes its list along where `attachItems` does.
  *
  * @param document - Document to edit.
- * @param valueId - Id of the group or list.
+ * @param valueId - Id of the object or list.
  * @param template - Template of the document to follow.
  * @returns New document, or the same document when the value does not fit the template.
  */
@@ -314,13 +314,13 @@ export function setItemKinds(
         const [itemKind] = itemKinds;
         return itemKinds.size === 1 && itemKind !== "mixed" ? { ...shape, itemKind } : shape;
     }
-    if (source.kind !== "group") {
+    if (source.kind !== "object") {
         return shape;
     }
     const fields = new Map(shape.fields);
     for (const field of source.fields) {
         const fieldValues = values.flatMap((value) => {
-            const siblings = value.kind === "group" ? value.fields : [];
+            const siblings = value.kind === "object" ? value.fields : [];
             return siblings.filter(({ key }) => key === field.key).map((sibling) => sibling.value);
         });
         const fieldShape = setItemKinds(field.value, fieldValues, fields.get(field.key) ?? EMPTY_SHAPE, templates);

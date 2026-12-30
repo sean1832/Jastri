@@ -42,7 +42,7 @@ test("refuses a file that is not JSON", async () => {
     await expect(readOpenFile("notes.txt")).rejects.toThrow(JsonError);
 });
 
-test("starts a new file with an empty group and no place on disk", () => {
+test("starts a new file with an empty object and no place on disk", () => {
     const file = buildNewFile([]);
     expect(file.name).toBe("Untitled-1");
     expect(file.place).toBeNull();
@@ -53,14 +53,14 @@ test("gives a new file the lowest number that is free", () => {
     expect(buildNewFile(["menu.json", "Untitled-1", "Untitled-3"]).name).toBe("Untitled-2");
 });
 
-test("opens the short groups and lists at the top of a file", () => {
+test("opens the short objects and lists at the top of a file", () => {
     const text = `{"seo": {"deep": {}}, "tags": [1], "long": [${"1,".repeat(50)}1], "title": "x"}`;
     const file = new OpenFile(readJson(text), null);
     const { root } = file.document;
-    const openKeys = root.kind === "group" ? root.fields.filter(({ value }) => file.openIds.has(value.id)) : [];
+    const openKeys = root.kind === "object" ? root.fields.filter(({ value }) => file.openIds.has(value.id)) : [];
 
     expect(openKeys.map(({ key }) => key)).toEqual(["seo", "tags"]);
-    expect(file.openIds.size).toBe(2); // not the group inside seo
+    expect(file.openIds.size).toBe(2); // not the object inside seo
 });
 
 test("undoes and redoes an edit", () => {
@@ -216,7 +216,7 @@ test("opens a file without a sidecar and says nothing", async () => {
 
 test.each([
     ["{", "menu.json.jastri must be valid JSON. Line 1 "],
-    ["[]", "menu.json.jastri must be a schema file. Schema must be a group."],
+    ["[]", "menu.json.jastri must be a schema file. Schema must be an object."],
 ])("opens the data when the sidecar holds %s, and says why", async (sidecarText, message) => {
     const disk = new PretendDisk("[1]");
     disk.sidecarText = sidecarText;
@@ -268,8 +268,8 @@ const DATE_SCHEMA = writeSchema(readSchema(DATE_SIDECAR));
 
 function setOpenedType(file: OpenFile, textType: TextType | undefined): void {
     const { root } = file.document;
-    if (root.kind !== "group") {
-        throw new Error("Root must be a group.");
+    if (root.kind !== "object") {
+        throw new Error("Root must be an object.");
     }
     file.edit(changeSettings(file.document, root.fields[0].value.id, { textType }));
 }
@@ -365,7 +365,7 @@ test("asks for no sidecar for an item type alone, and saves it in one that is th
 
 function setTagKind(file: OpenFile): void {
     const { root } = file.document;
-    const tags = root.kind === "group" ? root.fields[0].value : root;
+    const tags = root.kind === "object" ? root.fields[0].value : root;
     file.edit(changeSettings(file.document, tags.id, { itemKind: "text" }));
 }
 
@@ -405,7 +405,7 @@ test("matches the settings of items to the new content on reload, also without a
 
 function findTag(file: OpenFile, index: number): JsonValue {
     const { root } = file.document;
-    const tags = root.kind === "group" ? root.fields[0].value : root;
+    const tags = root.kind === "object" ? root.fields[0].value : root;
     return tags.kind === "list" ? tags.items[index].value : tags;
 }
 
@@ -725,7 +725,7 @@ test("gives a new file its place on the first save", async () => {
 function buildFileWithTemplate(): OpenFile {
     const file = new OpenFile(readJson('{ "dish": { "name": "Pie", "size": { "cm": 7 } } }'), null);
     const { root } = file.document;
-    const dish = root.kind === "group" ? root.fields[0].value : root;
+    const dish = root.kind === "object" ? root.fields[0].value : root;
     file.edit(makeTemplate(file.document, dish.id, "Dish"));
     return file;
 }
@@ -738,7 +738,7 @@ test("shows the data and a template, each as the user left it", () => {
 
     file.showTemplate(template.key);
     expect([file.templateKey, file.selectedId, file.scrollTop]).toEqual([template.key, null, 0]);
-    expect(template.value.kind === "group" && file.openIds.has(template.value.fields[1].value.id)).toBe(true);
+    expect(template.value.kind === "object" && file.openIds.has(template.value.fields[1].value.id)).toBe(true);
     file.selectedId = 8;
 
     file.showTemplate(null);

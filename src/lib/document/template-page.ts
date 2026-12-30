@@ -23,7 +23,7 @@ export function buildTemplatePage(document: JastriDocument, template: Template):
  * @param start - Document at the start of the visit. It is returned when the edit goes back to it, so that no undo step
  * is left.
  * @returns New document, or the same document when nothing changes, when the template is gone, and when the edit would
- * make a group a list or a list a group.
+ * make an object a list or a list an object.
  */
 export function editTemplatePage(
     document: JastriDocument,
@@ -37,7 +37,7 @@ export function editTemplatePage(
     }
     const page = buildTemplatePage(document, template);
     const { root, schema } = edit(page);
-    if ((root.kind !== "group" && root.kind !== "list") || root.kind !== template.value.kind) {
+    if ((root.kind !== "object" && root.kind !== "list") || root.kind !== template.value.kind) {
         return document;
     }
     const templates = schema.templates.map((other): Template => {

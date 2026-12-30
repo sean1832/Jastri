@@ -5,7 +5,7 @@ import { isEmptySchema } from "./schema";
 import { splitText } from "./search";
 import type { SearchQuery, SearchResult } from "./search";
 import { isPrimitive } from "./value";
-import type { Field, GroupValue, JsonValue, ListValue, PrimitiveValue } from "./value";
+import type { Field, JsonValue, ListValue, ObjectValue, PrimitiveValue } from "./value";
 
 /** Document after a replace, and what did not change. */
 export interface Replacement {
@@ -13,7 +13,7 @@ export interface Replacement {
     readonly document: JastriDocument;
     /** Number of results with a new key, a new value, or both. */
     readonly replacedCount: number;
-    /** Number of keys that stayed, since the new one is blank or another field of the group has it. */
+    /** Number of keys that stayed, since the new one is blank or another field of the object has it. */
     readonly skippedKeyCount: number;
     /** Number of values that stayed, since the new text is no value of the same type. */
     readonly skippedValueCount: number;
@@ -24,7 +24,7 @@ interface Run {
     readonly query: SearchQuery;
     readonly newText: string;
     readonly resultIds: ReadonlySet<number>;
-    /** Groups and lists with a result in them. */
+    /** Objects and lists with a result in them. */
     readonly containerIds: ReadonlySet<number>;
     readonly replacedIds: Set<number>;
     /** New keys, by the id of the value in the field. */
@@ -78,7 +78,7 @@ function changeValue(value: JsonValue, run: Run): JsonValue {
     if (!run.containerIds.has(value.id)) {
         return value;
     }
-    return value.kind === "group" ? changeFields(value, run) : changeItems(value, run);
+    return value.kind === "object" ? changeFields(value, run) : changeItems(value, run);
 }
 
 function changeItems(list: ListValue, run: Run): ListValue {
@@ -90,9 +90,9 @@ function changeItems(list: ListValue, run: Run): ListValue {
     return isSame ? list : { ...list, items };
 }
 
-function changeFields(group: GroupValue, run: Run): GroupValue {
-    const takenKeys = new Set(group.fields.map(({ key }) => key));
-    const fields = group.fields.map((field): Field => {
+function changeFields(object: ObjectValue, run: Run): ObjectValue {
+    const takenKeys = new Set(object.fields.map(({ key }) => key));
+    const fields = object.fields.map((field): Field => {
         const value = changeValue(field.value, run);
         const key = run.resultIds.has(field.value.id) ? changeKey(field, takenKeys, run) : field.key;
         if (key !== field.key) {
@@ -100,8 +100,8 @@ function changeFields(group: GroupValue, run: Run): GroupValue {
         }
         return value === field.value ? field : { ...field, value };
     });
-    const isSame = fields.every((field, index) => field === group.fields[index]);
-    return isSame ? group : { ...group, fields };
+    const isSame = fields.every((field, index) => field === object.fields[index]);
+    return isSame ? object : { ...object, fields };
 }
 
 function changeKey({ key, value }: Field, takenKeys: Set<string>, run: Run): string {

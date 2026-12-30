@@ -21,7 +21,7 @@ function writeCompact(value: JsonValue): string {
             return String(value.isTrue);
         case "null":
             return "null";
-        case "group": {
+        case "object": {
             const fields = value.fields.map((field) => `${JSON.stringify(field.key)}:${writeCompact(field.value)}`);
             return `{${fields.sort().join(",")}}`;
         }

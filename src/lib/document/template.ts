@@ -1,16 +1,16 @@
 import { EMPTY_SHAPE } from "./shape";
 import type { Shape } from "./shape";
 import { copyValue } from "./value";
-import type { GroupValue, JsonValue, ListValue } from "./value";
+import type { JsonValue, ListValue, ObjectValue } from "./value";
 
-/** A named group or list that new items are copied from. */
+/** A named object or list that new items are copied from. */
 export interface Template {
     /** Name in references to the template. It stays when the user renames the template. */
     readonly key: string;
     /** Name on screen. */
     readonly name: string;
     /** A new item, with its default values. */
-    readonly value: GroupValue | ListValue;
+    readonly value: ObjectValue | ListValue;
     /** Settings of every item that follows the template. */
     readonly shape: Shape;
 }
@@ -30,7 +30,7 @@ export function findItemTemplate(templates: readonly Template[], listShape: Shap
 }
 
 /**
- * Template that a value follows on its own, such as a copy in a group.
+ * Template that a value follows on its own, such as a copy in an object.
  *
  * @param templates - Templates of the file.
  * @param shape - Settings of the place of the value.
@@ -76,7 +76,7 @@ function clear(value: JsonValue): JsonValue {
             return { kind: "boolean", id, isTrue: false };
         case "null":
             return value;
-        case "group":
+        case "object":
             return { ...value, fields: value.fields.map((field) => ({ ...field, value: clear(field.value) })) };
         case "list":
             return { kind: "list", id, items: [] };

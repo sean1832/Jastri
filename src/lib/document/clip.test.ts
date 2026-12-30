@@ -18,7 +18,7 @@ function readDocument(text: string): JastriDocument {
 function findAt({ root }: JastriDocument, ...steps: (string | number)[]): JsonValue {
     let value = root;
     for (const step of steps) {
-        const entries = value.kind === "group" ? value.fields : value.kind === "list" ? value.items : [];
+        const entries = value.kind === "object" ? value.fields : value.kind === "list" ? value.items : [];
         const entry = entries.find((other, index) => ("key" in other ? other.key === step : index === step));
         if (entry === undefined) {
             throw new Error(`The document must hold ${step}.`);
@@ -36,9 +36,9 @@ function clipAt(document: JastriDocument, ...steps: (string | number)[]): Clip {
     return clip;
 }
 
-function pasteField(document: JastriDocument, groupId: number, key: string, clip: Clip): JastriDocument {
+function pasteField(document: JastriDocument, objectId: number, key: string, clip: Clip): JastriDocument {
     const value = copyValue(clip.value);
-    return applyClipSettings(addField(document, groupId, 0, key, value), value.id, clip);
+    return applyClipSettings(addField(document, objectId, 0, key, value), value.id, clip);
 }
 
 function pasteItem(document: JastriDocument, listId: number, clip: Clip): JastriDocument {
@@ -97,7 +97,7 @@ test("gives an empty list the settings of its first item", () => {
     expect(resolveShape(pasted, findAt(pasted, "names", 0).id).textType).toBe("color");
 });
 
-test("keeps the template of an item that is pasted into a group", () => {
+test("keeps the template of an item that is pasted into an object", () => {
     const file = readDocument('{ "dishes": [{ "name": "Pie" }], "best": {} }');
     const menu = makeTemplate(file, findAt(file, "dishes", 0).id, "Dish");
     const pasted = pasteField(menu, findAt(menu, "best").id, "pie", clipAt(menu, "dishes", 0));
@@ -150,8 +150,8 @@ test("changes no settings for a value from outside", () => {
     expect(pasted.schema).toBe(file.schema);
 });
 
-/** What a text adds to a group or list: the keys, and the JSON of the values. */
-function split(text: string, containerKind: "group" | "list"): (string | undefined)[][] {
+/** What a text adds to an object or list: the keys, and the JSON of the values. */
+function split(text: string, containerKind: "object" | "list"): (string | undefined)[][] {
     return splitClip(readClip(text), containerKind).map((clip) => [
         clip.key,
         writeClip({ ...clip, key: undefined }, "  "),
@@ -163,9 +163,9 @@ test("reads fields without braces, with a trailing comma and comments", () => {
         ["port", "80"],
         ["host", '"x"'],
     ];
-    expect(split('"port": 80, "host": "x"', "group")).toEqual(fields);
-    expect(split('  "port": 80, // fixed\n  "host": "x", // later', "group")).toEqual(fields);
-    expect(split('"a\\"b": 1', "group")).toEqual([['a"b', "1"]]);
+    expect(split('"port": 80, "host": "x"', "object")).toEqual(fields);
+    expect(split('  "port": 80, // fixed\n  "host": "x", // later', "object")).toEqual(fields);
+    expect(split('"a\\"b": 1', "object")).toEqual([['a"b', "1"]]);
 });
 
 test("reads items without brackets", () => {
@@ -178,13 +178,13 @@ test("reads items without brackets", () => {
 
 test("keeps the brackets of a piece where its parts do not fit", () => {
     expect(split('"port": 80, "host": "x"', "list")).toEqual([[undefined, '{"port": 80, "host": "x"}']]);
-    expect(split("1, 2", "group")).toEqual([[undefined, "[1, 2]"]]);
+    expect(split("1, 2", "object")).toEqual([[undefined, "[1, 2]"]]);
 });
 
 test("does not split a whole value", () => {
-    expect(split('{ "port": 80, "host": "x" }', "group")).toEqual([[undefined, '{ "port": 80, "host": "x" }']]);
+    expect(split('{ "port": 80, "host": "x" }', "object")).toEqual([[undefined, '{ "port": 80, "host": "x" }']]);
     expect(split("[1, 2]", "list")).toEqual([[undefined, "[1, 2]"]]);
-    expect(split('"text"', "group")).toEqual([[undefined, '"text"']]);
+    expect(split('"text"', "object")).toEqual([[undefined, '"text"']]);
 });
 
 test("tells what is wrong with the text as it was typed", () => {

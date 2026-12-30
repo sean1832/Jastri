@@ -46,7 +46,7 @@
         onMark: (id: number | null) => void;
         /** Receives the value at the cursor when the user moves it. Null outside the data, and in the root itself. */
         onSelect: (place: ValuePlace | null) => void;
-        /** Ids of the groups and lists that are collapsed at the start. */
+        /** Ids of the objects and lists that are collapsed at the start. */
         foldedIds: ReadonlySet<number>;
         /** Receives the ids of those that are collapsed when this view goes away. */
         onKeepFolds: (foldedIds: ReadonlySet<number>) => void;
@@ -108,7 +108,7 @@
     let placesTimer: ReturnType<typeof setTimeout> | undefined;
     let shownSearchSpace = 0;
     let waitingFolds: ReadonlySet<number> | null = null; // until a document shows, as a draft has no places for them
-    let foldableDocument: JastriDocument | undefined; // whose groups and lists can be collapsed now
+    let foldableDocument: JastriDocument | undefined; // whose objects and lists can be collapsed now
     let foundStarts: { readonly document: JastriDocument; readonly starts: ReadonlyMap<number, number> } | undefined;
     let foundRanges: { readonly document: JastriDocument; readonly ranges: readonly ValueRange[] } | undefined;
 
@@ -298,14 +298,14 @@
         editor?.focus();
     }
 
-    /** Collapse every group and list inside the root. */
+    /** Collapse every object and list inside the root. */
     export function collapseAll(): void {
         if (editor !== undefined) {
             folds.collapseAll(editor);
         }
     }
 
-    /** Open every group and list. */
+    /** Open every object and list. */
     export function expandAll(): void {
         if (editor !== undefined) {
             folds.expandAll(editor);
@@ -375,8 +375,8 @@
         }
         shownContent = content;
         if (!isDraft(content) && (foldableDocument === undefined || !isSameJson(foldableDocument, content))) {
-            const groups = folds.findFoldableGroups(editor.state.doc, fileText, findRanges(content));
-            folds.showFoldableGroups(editor, groups, oldFolds);
+            const values = folds.findFoldableValues(editor.state.doc, fileText, findRanges(content));
+            folds.showFoldableValues(editor, values, oldFolds);
             foldableDocument = content;
             waitingFolds = null;
         }

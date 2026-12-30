@@ -11,7 +11,7 @@ test("keeps a number exactly as written", () => {
 
 test("keeps fields in file order, even when keys look like numbers", () => {
     expect(readJson('{"b": 1, "2": 2, "1": 3}').root).toMatchObject({
-        kind: "group",
+        kind: "object",
         fields: [{ key: "b" }, { key: "2" }, { key: "1" }],
     });
 });
@@ -34,7 +34,7 @@ test("reads every kind of value inside a list", () => {
             { value: { kind: "boolean", isTrue: true } },
             { value: { kind: "boolean", isTrue: false } },
             { value: { kind: "null" } },
-            { value: { kind: "group", fields: [] } },
+            { value: { kind: "object", fields: [] } },
             { value: { kind: "list", items: [] } },
         ],
     });
@@ -99,7 +99,7 @@ test.each([
     ["mixed line endings", '{\r\n  "a": 1,\n  "b": 2\r\n}'],
     ["comments", '// top\n{ // shop\n  /* old */ "a": 1, // one\n  // two\n  "b": 2 // last\n  // end\n}\n// bottom'],
     ["trailing commas", '{\n  "a": [1, 2,],\n}'],
-    ["empty groups and lists", '{ "a": {}, "b": [ ], "c": {\n  } }'],
+    ["empty objects and lists", '{ "a": {}, "b": [ ], "c": {\n  } }'],
 ])("writes %s exactly as they were read", (_name, text) => {
     expect(writeJson(readJson(text))).toBe(text);
 });
@@ -120,7 +120,7 @@ test("adds a field in the style of the fields beside it", () => {
     expect(writeJson(changeFields(oneLine, (fields) => [...fields, newField]))).toBe('{"a":1,"b":2,"new":3}');
 });
 
-test("gives new groups and lists the indentation and line ending of the file", () => {
+test("gives new objects and lists the indentation and line ending of the file", () => {
     const file = readJson('{\r\n    "a": 1\r\n}');
     const list: JsonValue = { kind: "list", id: buildId(), items: [{ value: buildNumber("1") }] };
     expect(writeJson(changeFields(file, (fields) => [...fields, { key: "list", value: list }]))).toBe(
@@ -128,17 +128,17 @@ test("gives new groups and lists the indentation and line ending of the file", (
     );
 });
 
-test("spreads a new group over several lines when the groups beside it are", () => {
+test("spreads a new object over several lines when the objects beside it are", () => {
     const file = readJson('[{\n  "a": 1\n}, {\n  "a": 2\n}]');
     if (file.root.kind !== "list") {
         throw new Error("The root must be a list.");
     }
-    const newGroup: JsonValue = { kind: "group", id: buildId(), fields: [{ key: "a", value: buildNumber("3") }] };
-    const root = { ...file.root, items: [...file.root.items, { value: newGroup }] };
+    const newObject: JsonValue = { kind: "object", id: buildId(), fields: [{ key: "a", value: buildNumber("3") }] };
+    const root = { ...file.root, items: [...file.root.items, { value: newObject }] };
     expect(writeJson({ ...file, root })).toBe('[{\n  "a": 1\n}, {\n  "a": 2\n}, {\n  "a": 3\n}]');
 });
 
-test("opens up an empty group when it gets a field", () => {
+test("opens up an empty object when it gets a field", () => {
     const file = readJson("{}");
     expect(writeJson(changeFields(file, () => [{ key: "a", value: buildNumber("1") }]))).toBe('{\n  "a": 1\n}');
 });
@@ -154,8 +154,8 @@ function buildNumber(text: string): JsonValue {
 }
 
 function changeFields(file: JsonFile, change: (fields: readonly Field[]) => readonly Field[]): JsonFile {
-    if (file.root.kind !== "group") {
-        throw new Error("The root must be a group.");
+    if (file.root.kind !== "object") {
+        throw new Error("The root must be an object.");
     }
     return { ...file, root: { ...file.root, fields: change(file.root.fields) } };
 }

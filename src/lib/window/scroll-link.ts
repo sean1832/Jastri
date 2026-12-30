@@ -82,8 +82,8 @@ export function pickGuidingRows(rows: readonly LinkedRow[]): LinkedRow[] {
 }
 
 /**
- * How far the following side must be scrolled down. Between two rows it moves evenly, so a closed group with many lines
- * holds the form at its row. The text in turn waits at the first of the lines until the form is past the row.
+ * How far the following side must be scrolled down. Between two rows it moves evenly, so a closed object with many
+ * lines holds the form at its row. The text in turn waits at the first of the lines until the form is past the row.
  *
  * @param rows - Rows from `pickGuidingRows`.
  * @param leader - Side that the user scrolls.

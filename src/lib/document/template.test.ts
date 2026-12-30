@@ -7,7 +7,7 @@ import type { JsonValue } from "./value";
 const DISH: Template = {
     key: "Dish",
     name: "Main dish",
-    value: { kind: "group", id: 0, fields: [] },
+    value: { kind: "object", id: 0, fields: [] },
     shape: {},
 };
 

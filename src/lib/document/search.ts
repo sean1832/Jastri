@@ -20,7 +20,7 @@ export interface SearchQuery {
 export interface SearchResult {
     /** Id of the value. */
     readonly valueId: number;
-    /** Ids of the groups and lists around it, the root first. Empty for the root itself. */
+    /** Ids of the objects and lists around it, the root first. Empty for the root itself. */
     readonly containerIds: readonly number[];
 }
 
@@ -52,7 +52,7 @@ export function findSearchResults(root: JsonValue, query: SearchQuery): SearchRe
     }
     const tests = buildRowTests(query);
     const results: SearchResult[] = [];
-    // a file might hold a single value, which is in no group or list
+    // a file might hold a single value, which is in no object or list
     if (isPrimitive(root) && tests.hasInValue(root)) {
         results.push({ valueId: root.id, containerIds: [] });
     }
@@ -167,7 +167,7 @@ function countResultsBefore(root: JsonValue, results: readonly SearchResult[], i
         if (isPrimitive(value)) {
             return false;
         }
-        const entries: readonly Entry[] = value.kind === "group" ? value.fields : value.items;
+        const entries: readonly Entry[] = value.kind === "object" ? value.fields : value.items;
         return entries.some((entry) => isIn(entry.value));
     };
     return isIn(root) ? count : 0;
@@ -178,7 +178,7 @@ function addResults(container: JsonValue, tests: RowTests, outerIds: readonly nu
         return;
     }
     const containerIds = [...outerIds, container.id]; // one array for all entries, not one each
-    const entries: readonly Entry[] = container.kind === "group" ? container.fields : container.items;
+    const entries: readonly Entry[] = container.kind === "object" ? container.fields : container.items;
     for (const entry of entries) {
         const { value } = entry;
         const isInKey = "key" in entry && tests.hasInKey(entry.key); // items have no key

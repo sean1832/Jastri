@@ -11,8 +11,8 @@ const [dishValue] = [readJson('{ "name": "", "price": 0 }').root];
 
 /** File with the template "Dish", which has a name and a price. Nothing follows it. */
 function readWithDish(json: string): { document: JastriDocument; dish: Template } {
-    if (dishValue.kind !== "group") {
-        throw new Error("The template must be a group.");
+    if (dishValue.kind !== "object") {
+        throw new Error("The template must be an object.");
     }
     const dish: Template = { key: "Dish", name: "Dish", value: dishValue, shape: {} };
     const document = buildDocument(readJson(json));
@@ -26,7 +26,7 @@ function findAt(value: JsonValue, ...steps: readonly (string | number)[]): JsonV
             found = found?.kind === "list" ? found.items.at(step)?.value : undefined;
             continue;
         }
-        found = found?.kind === "group" ? found.fields.find(({ key }) => key === step)?.value : undefined;
+        found = found?.kind === "object" ? found.fields.find(({ key }) => key === step)?.value : undefined;
     }
     if (found === undefined) {
         throw new Error("The file must have the place.");
@@ -48,7 +48,7 @@ function attach(document: JastriDocument, dish: Template, matchIds: ReadonlySet<
     return step.value;
 }
 
-test("finds groups anywhere, and says what they lack", () => {
+test("finds objects anywhere, and says what they lack", () => {
     const { document, dish } = readWithDish(`{
         "special": { "price": 5, "name": "Pie" },
         "other": { "deep": { "name": "Tea" } },

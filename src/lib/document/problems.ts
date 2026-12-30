@@ -8,15 +8,15 @@ import type { JsonValue } from "./value";
 export interface FoundProblem {
     /** One sentence for the user. */
     readonly message: string;
-    /** Id of the value. Undefined for a field that its group lacks. */
+    /** Id of the value. Undefined for a field that its object lacks. */
     readonly valueId?: number;
     /** Whether the key of the field is wrong, not its value. */
     readonly isKeyProblem?: boolean;
-    /** Key of the field that the group lacks. Undefined for a value in the file. */
+    /** Key of the field that the object lacks. Undefined for a value in the file. */
     readonly missingKey?: string;
     /** Whether the text of the file is not JSON. The problem then belongs to a line of the text, not to a value. */
     readonly isTextProblem?: boolean;
-    /** Ids of the groups and lists around it, the root first. Empty for the root itself. */
+    /** Ids of the objects and lists around it, the root first. Empty for the root itself. */
     readonly containerIds: readonly number[];
 }
 
@@ -31,7 +31,7 @@ export interface ProblemList {
  * Every problem of a document.
  *
  * @param content - Values and settings.
- * @returns Problems in file order. The fields that a group lacks come after those it has.
+ * @returns Problems in file order. The fields that an object lacks come after those it has.
  */
 export function findProblems(content: Content): FoundProblem[] {
     const { root, schema } = content;
@@ -48,7 +48,7 @@ function addProblems(
     outerIds: readonly number[],
     problems: FoundProblem[],
 ): void {
-    if (container.kind !== "group" && container.kind !== "list") {
+    if (container.kind !== "object" && container.kind !== "list") {
         return;
     }
     const { schema } = content;
@@ -76,7 +76,7 @@ function addProblems(
     for (const field of container.fields) {
         const { key, value } = field;
         const label = buildKeyLabel(key);
-        const repeat = repeatedIds.has(value.id) ? { message: `${label} must be unique in its group.` } : null;
+        const repeat = repeatedIds.has(value.id) ? { message: `${label} must be unique in its object.` } : null;
         addFound(problems, repeat, { valueId: value.id, isKeyProblem: true, containerIds });
         keys.add(key);
         const fieldHome = findHome(field);

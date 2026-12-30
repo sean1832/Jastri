@@ -23,9 +23,9 @@
         /** Close a tab. Not yet confirmed when the file is unsaved. */
         onClose: (file: OpenFile) => void;
         onToggleLock: (file: OpenFile) => void;
-        /** Collapse every group and list on screen. */
+        /** Collapse every object and list on screen. */
         onCollapseAll: () => void;
-        /** Open every group and list on screen. */
+        /** Open every object and list on screen. */
         onExpandAll: () => void;
         /** Change the indentation of a file. Receives the spaces of one level. */
         onIndent: (file: OpenFile, indentation: string) => void;

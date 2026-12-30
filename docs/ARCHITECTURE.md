@@ -87,7 +87,7 @@ interface Schema {
 
 - Every value holds an id. The id survives edits, so the form keeps open rows, selection, and focus.
 - A number holds its text from the file, not a computed number. `1.0` and long ids stay exact.
-- A group holds its fields in file order.
+- An object holds its fields in file order.
 - A value, field, or item read from a file holds its original text and the text around it: spaces, line breaks, and comments.
 - An edit is a function in `document/`: document in, new document out.
 - A shape belongs to the keys that lead to its field. A rename moves it, a duplicate copies it, and it goes when the field is removed or changes to another type of JSON. Moving and typing leave it alone.
@@ -141,7 +141,7 @@ Jastri has its own JSON reader and writer. The browser reader changes number tex
 - Reading a file and writing it with no edits gives the same text, character for character.
 - An edit changes the text of the part it touches. The parts beside it keep their spacing, number text, and escapes.
 - A new part uses the indentation and line ending of the file.
-- A new part added to a list or group written on one line stays on that line.
+- A new part added to a list or object written on one line stays on that line.
 - A repeated key is kept. A check reports it.
 - A file with no edits is not written.
 
@@ -195,8 +195,8 @@ Jastri draws its own title bar, as VS Code does.
 
 ## Templates
 
-- A user makes a template from any group or list. The data does not change.
-- "Make template..." in the menu of a group or list asks for a name. The group or list then follows the template. For an item of a list of groups or of lists, the whole list does.
+- A user makes a template from any object or list. The data does not change.
+- "Make template..." in the menu of an object or list asks for a name. The object or list then follows the template. For an item of a list of objects or of lists, the whole list does.
 - A template starts blank: texts and lists are empty, numbers are 0, and booleans are false. It remembers the item type of each list in it, unless the items it was made from differ there.
 - Every menu of item types offers the templates, and every Add menu does too. They are under one entry, "Templates", so the menu stays short with many of them.
 - A list that takes a template as its item type keeps its data. An item of another kind that cannot be converted starts as a copy of the template, after a question.
@@ -208,18 +208,18 @@ Jastri draws its own title bar, as VS Code does.
 - An item may hold extra fields. They are marked, not refused.
 - An item with extra fields has a button that adds them to the template, such as "Update Dish". The menu of an extra field adds that one alone. They go in blank, beside the same fields as in the item. No value changes, and the other items then lack them.
 - After that, a message says how many copies lack the new fields. "Fill in" opens the first of them in every copy. The message goes by itself, as a missing field is not a problem.
-- "Edit in every Dish..." in the menu of a field opens a dialog with that field of every copy, wherever the copy is. It offers each field that one box can hold: texts, numbers, and booleans, those in groups included.
+- "Edit in every Dish..." in the menu of a field opens a dialog with that field of every copy, wherever the copy is. It offers each field that one box can hold: texts, numbers, and booleans, those in objects included.
 - "Only not set" lists the copies that lacked the field when it was turned on. A row then stays while the user fills it in.
 - "Set all" adds the field to every copy that lacks it, as one undo step. It never replaces a value.
-- A copy gets the groups around the field too. The other fields in them stay missing.
+- A copy gets the objects around the field too. The other fields in them stay missing.
 - The template never loses a field this way. A renamed field is added under its new name, and the old one stays.
-- All of this holds for every group that follows a template, and for the groups inside it. A group inside may follow another template, which then counts for it.
-- A template added to a group or a mixed list is copied. The copy follows the template on its own.
+- All of this holds for every object that follows a template, and for the objects inside it. An object inside may follow another template, which then counts for it.
+- A template added to an object or a mixed list is copied. The copy follows the template on its own.
 - The link belongs to the place, as settings do. A rename moves it, a duplicate copies it, and it goes when the field is removed or changes its type.
-- "Detach from template" removes the link. The group or list keeps a copy of the settings. Its list becomes mixed when it was one of the template.
-- "Attach to Dish" sets the link again. The menu offers it for a group or list that fits the template: its fields are all in the template, with the same kinds, in any order. It may lack some, but not all. An extra field or a value of another kind does not fit. With several such templates it lists them, those without a missing field first. The settings of the template replace the ones of the group or list, and no value changes.
+- "Detach from template" removes the link. The object or list keeps a copy of the settings. Its list becomes mixed when it was one of the template.
+- "Attach to Dish" sets the link again. The menu offers it for an object or list that fits the template: its fields are all in the template, with the same kinds, in any order. It may lack some, but not all. An extra field or a value of another kind does not fit. With several such templates it lists them, those without a missing field first. The settings of the template replace the ones of the object or list, and no value changes.
 - An item attaches with its whole list when that makes all items follow the template, or when all items of a list of one type fit it. Otherwise it follows on its own, in a mixed list.
-- "Find matches" on the page of a template lists every group and list of the file that fits it and follows no template. The ones that lack fields start without a tick, as they may be something else. The ticked ones attach as one undo step. This runs in short slices, so the window never freezes. Past the first slice the dialog shows the progress, and Cancel leaves the file as it was.
+- "Find matches" on the page of a template lists every object and list of the file that fits it and follows no template. The ones that lack fields start without a tick, as they may be something else. The ticked ones attach as one undo step. This runs in short slices, so the window never freezes. Past the first slice the dialog shows the progress, and Cancel leaves the file as it was.
 - Values that share their settings are one match there, such as all items of a list, or one field in every item. They are left out when one of them does not fit, except that the items of a list are then offered one by one. The values inside a match are not looked at.
 - A link has no effect while its template is gone, or while the place holds another kind of value.
 - The first template added to an empty list without an item type becomes the item type.
@@ -241,7 +241,7 @@ A template opens on a page of its own, in the tab of its file.
 A panel at the left lists every template of the file on screen. The left side shows what the file has, and the right side shows the settings of the selected field.
 
 - A click on a template opens its page, as a click on its tag does. The template on screen is marked. With only the JSON on screen, the form comes back beside it.
-- "New template" turns into a box for the name, as a new file does in VS Code. Enter opens the page of the new template. Escape, or leaving the box, makes none. It starts as an empty group, and fields are added there as in the data. The data does not change.
+- "New template" turns into a box for the name, as a new file does in VS Code. Enter opens the page of the new template. Escape, or leaving the box, makes none. It starts as an empty object, and fields are added there as in the data. The data does not change.
 - A right-click offers Rename (F2), Find matches, and Delete (Del). Rename goes to the name box on the page of the template, and Find matches opens its dialog over that page. Delete does the same as on the page, and undo takes it back.
 - While the structure is locked, the list shows but nothing in it can be opened or changed.
 - A button in the title bar and Ctrl+B open and close the panel, as in VS Code. Its width and open state are kept like those of the side panel.
@@ -335,7 +335,7 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 | Integer only | `multipleOf: 1` |
 | Slider | `x-input: slider` |
 | Step | `x-step` |
-| Required | key in `required` of the group |
+| Required | key in `required` of the object |
 | Multiline, Date and time, Colour, Choice | `x-input: multiline`, `x-input: date-time`, `x-input: color`, `x-input: choice` |
 | Item title | `x-title: true` |
 | One heading per item | `x-layout: items` |
@@ -358,9 +358,9 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 - A button at the right end of the tab bar turns the lock on and off, as one undo step. Buttons that act on the file on screen go there, as the editor actions of VS Code. A locked file has a lock icon in its tab.
 - The lock is a setting like any other, so a locked file gets a sidecar.
 - The lock fixes fields. Values stay free, and so do the items of a list.
-- A locked group takes the missing fields of its template, as they belong to its structure.
+- A locked object takes the missing fields of its template, as they belong to its structure.
 - A locked list takes new and pasted items of its item type. A mixed list takes none, but its items can be duplicated, moved, and removed.
-- No new group is offered in a list of groups without a template, as it could not get any fields.
+- No new object is offered in a list of objects without a template, as it could not get any fields.
 - A locked list keeps its item type in its settings when an item is removed. Without items it would become a mixed list.
 - A locked number cannot be cleared to `null` where its settings do not say that it is a number. The old number comes back.
 - The side panel shows the name, type, and description of a field in a locked file, without boxes.
@@ -375,9 +375,9 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 - A problem never changes the value by itself. The message of a number that does not fit offers the closest one that does, such as "Set to 50".
 - A problem never blocks typing or saving. The title bar shows how many there are.
 - `checkValue` serves both the box and the list of problems, so the two never disagree.
-- A blank field is a problem only when it is required. `false`, 0, and an empty group or list are not blank.
+- A blank field is a problem only when it is required. `false`, 0, and an empty object or list are not blank.
 - The default values of a template are not in the data, so the list leaves them out. A required field may be blank there.
-- A problem names its field by key and shows the path to its group, such as `menu > dishes[4]`. Items are counted from 0 there, as in code. Choosing it opens the field.
+- A problem names its field by key and shows the path to its object, such as `menu > dishes[4]`. Items are counted from 0 there, as in code. Choosing it opens the field.
 
 ## Growth points
 
@@ -397,7 +397,7 @@ Three things grow, so each is a plain list with one entry per thing. Everything 
 | --- | --- | --- |
 | Primitive | Text | Multiline, Date and time, Colour, Choice |
 | Primitive | Number, Boolean, Null | |
-| Structured | Group, List | |
+| Structured | Object, List | |
 
 - A change between Text and a text type, or between two text types, changes the shape and never the text. It loses no data, so it does not ask.
 - A text that does not fit its text type, such as `red` for a Date and time, is kept as it is. A message says so, such as "Not a date or time".
@@ -451,7 +451,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 
 ## Form
 
-- The whole file is one page. Groups and lists open in place.
+- The whole file is one page. Objects and lists open in place.
 - A box changes the document on every key. A number, date, or time box keeps the last valid value until the typed text is one.
 - One guide line marks each open level. Width lost per level stays small, and no level draws a box.
 - An open heading stays at the top while its content scrolls. It shows its parents once they are out of view.
@@ -468,33 +468,33 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - Adding an item and filling it in is one undo step.
 - Pasted JSON takes the indentation of the file. Its comments are left out.
 - Cut, copy, and paste act on the selected row. In a box they act on its text. Ctrl+Shift+C acts on the row there too.
-- A pasted row goes directly below the selected one, as in a text editor. Below an open group or list, that is its first entry. With no selected row, it goes to the end of the group or list of the focused Add button, else of the root.
+- A pasted row goes directly below the selected one, as in a text editor. Below an open object or list, that is its first entry. With no selected row, it goes to the end of the object or list of the focused Add button, else of the root.
 - The pasted row is selected and closed, so the next one goes below it.
 - The clipboard holds plain JSON for other programs. For a field that is its key and value, such as `"port": 80`, as in a text editor. An item has only its value. "Copy value" (Ctrl+Shift+C) leaves the key out, as `"port": 80` is not a JSON file by itself. Jastri remembers the clip, with its key and settings, and uses it while the clipboard still holds the same text.
 - A pasted field keeps its key. One that is taken gets a number, such as `port_2`, and one without a key is `new_field`. No name box opens, so Ctrl+V can be pressed again and again. F2 renames the row.
 - A clip gives its settings and template link to the new place, unless that place shares settings with other values. In another file the link goes, and the settings of the template are copied.
 - Fields without braces, such as `"port": 80, "host": "x"`, are pasted as several fields, and items without brackets as several items. It is one undo step, and the last new row is selected.
-- Fields that go into a list are pasted as one group, and items that go into a group as one list. Nothing is lost then.
+- Fields that go into a list are pasted as one object, and items that go into an object as one list. Nothing is lost then.
 - Pasted text that is not JSON opens the Paste JSON dialog, with the problem. The dialog takes the same texts as Ctrl+V.
-- A primitive value or a group that becomes a list is kept as its first item.
+- A primitive value or an object that becomes a list is kept as its first item.
 - A type change that loses data has a red note in the menu, and asks first. Undo brings the data back.
 - Every field and item shows the icon of its type. A click on it opens the list of types.
 - A null shows as plain text. Enter or the right arrow on its row opens the same list.
-- The rows of a group or list share one row menu and one menu of types, so a long list stays quick to draw.
+- The rows of an object or list share one row menu and one menu of types, so a long list stays quick to draw.
 - A list puts its template or item type first in its Add menu, and the other types and templates under "Other type". A mixed list puts the type of its last item first.
-- The heading of a list names its template. Every group or list that follows one shows its name in a tag. The tooltip of its type icon names its item type.
+- The heading of a list names its template. Every object or list that follows one shows its name in a tag. The tooltip of its type icon names its item type.
 - A list whose template holds only primitive values shows as a table.
 - A long list scrolls in its own area, with its Add button below.
 - Only the first part of a very long list is drawn, until the user asks for more. Going to a hidden row draws about 100 rows around it, with a "Show more" button in each gap.
-- Going to a problem opens the groups and lists around it. Its box gets the focus, or else its row. A missing field without a row leads to its group.
-- A closed group or list with a problem inside has a red dot at the end of its row. An open one has none, as the rows inside show where the problem is.
+- Going to a problem opens the objects and lists around it. Its box gets the focus, or else its row. A missing field without a row leads to its object.
+- A closed object or list with a problem inside has a red dot at the end of its row. An open one has none, as the rows inside show where the problem is.
 - A repeated key has a red border around its name, on every field but the first. Its problem goes to the name, not to the value.
 - The problems panel below the form lists every problem of the data. Choosing one goes to it, and the panel stays open. A template on screen makes way for the data.
 - The count in the title bar and Ctrl+Shift+M open and close the problems panel, as in VS Code. It starts closed. The count hides when there is no problem.
 - The up and down arrows move through the list, Enter goes to the problem, and Escape goes back to the form. It draws the first 200 problems, until the user asks for more.
 - Each line starts with its number in the list. A right-click offers to copy the message, alone or with its path. Ctrl+C copies the message.
 - A click anywhere in a row selects it. The row stays selected and takes the row shortcuts until another row or an Add button is.
-- The up and down arrows move the selection through the rows and Add buttons on screen. Enter or Space opens or closes a group or list, and goes into the box of a primitive value.
+- The up and down arrows move the selection through the rows and Add buttons on screen. Enter or Space opens or closes an object or list, and goes into the box of a primitive value.
 - On a selected row, left goes to the name and right to the content. Escape leaves either box for the row.
 - Del removes the selected row and selects the next one. It does not ask, since undo brings the row back.
 - The side panel shows the settings of the selected field, at the right of the form. It follows the selection and does not take the focus.
@@ -518,34 +518,34 @@ Dragging and the two long moves are planned, not built yet.
 
 - Alt+Up and Alt+Down move the selected row by one place. "Move to top" and "Move to bottom" in the row menu go all the way, as dragging over a thousand rows is slow.
 - A handle of six dots at the left of a row shows while the pointer is on the row. Only the handle starts a drag, so text in a box can still be selected with the mouse.
-- A line shows where the row will land, and the group or list that takes it is marked. Near the top or bottom edge, the page scrolls. Escape cancels.
+- A line shows where the row will land, and the object or list that takes it is marked. Near the top or bottom edge, the page scrolls. Escape cancels.
 - A row can go to any place in the file, except into itself. Another tab takes it by cut and paste.
-- The line above the Add button of a group or list is its last place, and the one below that button is the place after it. The line starts at the indentation of the place, so the two look different.
-- Holding the row over a closed group or list opens it. An empty one takes the row above its Add button.
+- The line above the Add button of an object or list is its last place, and the one below that button is the place after it. The line starts at the indentation of the place, so the two look different.
+- Holding the row over a closed object or list opens it. An empty one takes the row above its Add button.
 - A drop is never refused for a conflict. The row lands, and the problems panel shows what is wrong.
-- A field keeps its key, even when the group has that key already. Both are then marked as not unique. Pasting gives a number instead, as a copy is a new field.
-- A field that goes into a list loses its key, as items have none. An item that goes into a group becomes `new_field`, as in pasting.
+- A field keeps its key, even when the object has that key already. Both are then marked as not unique. Pasting gives a number instead, as a copy is a new field.
+- A field that goes into a list loses its key, as items have none. An item that goes into an object becomes `new_field`, as in pasting.
 - An item of another type makes a list of one type mixed, as in pasting and adding. That is no problem to show.
 - The settings and comments of the row go with it. Where the new place has settings or a field with the same key, the settings of that place count, and a short message says that those of the row are gone.
 - The document changes once, when the row is dropped, so a drag is one undo step.
-- `moveEntry` in `document/edits.ts` already moves an entry inside its group or list, with its comments. A move into another one is `buildClip`, `removeEntry`, an insert, and `applyClipSettings`, as one edit. The value keeps its id, so open groups stay open.
+- `moveEntry` in `document/edits.ts` already moves an entry inside its object or list, with its comments. A move into another one is `buildClip`, `removeEntry`, an insert, and `applyClipSettings`, as one edit. The value keeps its id, so open objects stay open.
 - The drag follows the pointer itself. Tauri takes over the drag and drop of the browser on Windows, for files that are dropped on the window.
 - In a locked file, a field has no handle. An item can go to another place in its list, or into a list that would take it by pasting.
 
 ### Search
 
 - Ctrl+F opens a bar at the top right of the form, as in VS Code. It shows the number of results, such as "3 of 12", and has buttons for the next one, the previous one, match case (Alt+C), and match whole word (Alt+W).
-- It searches the keys and the primitive values, as the file holds them. Closed groups and lists count too, and so do rows that are not drawn.
+- It searches the keys and the primitive values, as the file holds them. Closed objects and lists count too, and so do rows that are not drawn.
 - A drop-down list in the bar limits the search to keys or to values. The highlight follows it. Items have no key, so a search of keys never finds one.
 - A word is a run of letters, digits and underscores, as in VS Code. So a search for the whole word `port` finds "Port 80", but not `ports` or `support_port`.
 - A row is one result, even when its key and its value both contain the text.
-- Typing only counts the results. Going to each one while the user types would leave many groups open.
-- Enter and Shift+Enter go to the next and the previous result, from the selected row on. The groups and lists around it open, and its row is selected. The focus stays in the bar. Escape goes to the row.
+- Typing only counts the results. Going to each one while the user types would leave many objects open.
+- Enter and Shift+Enter go to the next and the previous result, from the selected row on. The objects and lists around it open, and its row is selected. The focus stays in the bar. Escape goes to the row.
 - F3 and Shift+F3 do the same from anywhere in the form, and take the focus to the row. With the bar closed, they open it.
 - While the bar is open, the matching letters of a key are highlighted, and so is the whole box of a value that matches. A browser cannot colour part of the text in a box.
 - The highlight is the reverse of the page: white in the dark theme, black in the light one.
 - A key that can be renamed is a box too. While it is not being edited, `NameBox` hides the text of the box and shows a highlighted copy in the same place.
-- Rows in a closed group are not drawn, so nothing marks the group. Enter opens it.
+- Rows in a closed object are not drawn, so nothing marks the object. Enter opens it.
 - While the bar is open, there is space above the first row, so that row can scroll clear of the bar. The rows on screen stay where they are when the bar opens.
 - The bar and its text stay when the user goes to another tab. On the page of a template, it searches that template.
 - `document/search.ts` finds the results. A search of 6 MB takes 10 to 18 ms, so it runs on every key and every edit.
@@ -560,7 +560,7 @@ Dragging and the two long moves are planned, not built yet.
 - While the structure is locked, only a search in values can replace. The buttons are off otherwise, with the reason under the box. The scopes that take in keys are red, on the button and in its list, and "Search in values" in the reason switches the scope. It never switches by itself, as the results would change without the user asking. Keys are never skipped for the lock, as "Replace all" would look finished then.
 - The page of a template offers no replace.
 - `document/replace.ts` changes the matching part of the keys and values of some search results, one or all of them. The scope of the search tells which of the two.
-- A key stays when the new one is blank, or when another field of the group has it. Of two fields that would get the same key, the first one gets it.
+- A key stays when the new one is blank, or when another field of the object has it. Of two fields that would get the same key, the first one gets it.
 - A number or a boolean changes only when the new text is one too. A `null` never changes. A replace never changes the type of a value.
 - The result counts what changed and what stayed, for a message.
 - `document/renamed-schema.ts` moves the settings of all renamed fields in one pass. Renaming the fields of a list one by one with `renameField` gets slow in a large file.
@@ -591,7 +591,7 @@ The form and the JSON view edit the same document. Neither writes to the disk be
 ### Linking the selection
 
 - Selecting a row marks its lines in the JSON, and scrolls to them when they are off screen. A value that shares its lines with others, such as in `[1, 2]`, is marked alone.
-- Moving the cursor selects the row of the innermost value at the cursor at once. While the cursor keeps moving, as with a held arrow key, it selects a row every 100 ms. The groups and lists around it open.
+- Moving the cursor selects the row of the innermost value at the cursor at once. While the cursor keeps moving, as with a held arrow key, it selects a row every 100 ms. The objects and lists around it open.
 - Neither side takes the focus from the other, and the text does not scroll while the cursor is in it.
 - Beside a comma or in the indentation, the cursor counts as in the entry on that line. The root and text outside the data have no row, so nothing is selected there.
 - `findValueRanges` in `document/json.ts` gives the place of every value. It runs the writer that makes the text, so the ids and the places always agree. The result is kept until the next edit.
@@ -602,14 +602,14 @@ The form and the JSON view edit the same document. Neither writes to the disk be
 
 - While the form and the JSON are side by side, scrolling one also scrolls the other. The value at the top of one is then at the top of the other, and between two rows both move evenly.
 - Only the side that the user scrolls leads, with the wheel, a scroll bar, or Page Up and Page Down in the form. Going to a selected row does not count, else the two sides would push each other.
-- Groups stay closed. While the text passes the lines of a closed group, the form waits at its row. When the form leads, the text waits at the first line of a group with more than a screen of lines. Rows behind "Show more" work the same way.
+- Objects stay closed. While the text passes the lines of a closed object, the form waits at its row. When the form leads, the text waits at the first line of an object with more than a screen of lines. Rows behind "Show more" work the same way.
 - Of several rows on one line of the text, only the first one guides the scrolling.
 - `window/scroll-link.ts` holds the rules. `JsonColumn` pairs the rows on screen with their lines.
 - Nothing is linked on the page of a template, or while there is a draft.
 
 ### Collapsing
 
-- A group or list on several lines collapses to one, by the arrow beside its line number. Ctrl+Shift+[ collapses the one at the cursor, and Ctrl+Shift+] opens it again.
+- An object or list on several lines collapses to one, by the arrow beside its line number. Ctrl+Shift+[ collapses the one at the cursor, and Ctrl+Shift+] opens it again.
 - Two buttons in the tab row collapse or expand everything on screen: the form, the JSON, or both. The root stays open, so its keys show.
 - The JSON draws only the lines on screen, but the form draws every open row. "Expand all" opens the form one level after the other, and stops at 2,000 rows with a message. Drawing them takes about 0.4 s, and 4,000 rows more than 1 s. Rows behind "Show more" stay closed.
 - When "Collapse all" hides the selected row, the field or item of the root around it is selected instead.
@@ -645,7 +645,7 @@ The form and the JSON view edit the same document. Neither writes to the disk be
 `readJson` gives every value a new id. Open rows, the selection, and the settings of items hang on ids, so the new values are matched to the old ones:
 
 1. A value that did not change is the old value itself. The form does not draw it again.
-2. Fields are matched by key, from both ends of the group first. A key that is the same as another one while it is typed then stays apart from it. When keys of a group are gone and as many new ones are below the same field, the fields were renamed, and their settings go with them.
+2. Fields are matched by key, from both ends of the object first. A key that is the same as another one while it is typed then stays apart from it. When keys of an object are gone and as many new ones are below the same field, the fields were renamed, and their settings go with them.
 3. Items are matched from both ends of the list while they are equal. Of the rest, equal ones are matched wherever they moved, and then the others in order.
 4. A matched value of the same kind keeps its id. One of another kind is new.
 

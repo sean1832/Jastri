@@ -2,17 +2,17 @@ import { buildClip, readClip, writeClip } from "../document/clip";
 import type { Clip } from "../document/clip";
 import type { Content } from "../document/shape-home";
 
-/** Rows of a group or list on screen, for commands that start outside them. */
+/** Rows of an object or list on screen, for commands that start outside them. */
 export interface OpenRows {
-    /** Tells whether anything can be pasted. False for a group and for a mixed list while the structure is locked. */
+    /** Tells whether anything can be pasted. False for an object and for a mixed list while the structure is locked. */
     readonly takesPaste: () => boolean;
     /** Add a clip at a place, from 0. */
     readonly paste: (index: number, clip: Clip) => void;
     /** Remove the row of a value. */
     readonly remove: (id: number) => void;
-    /** Bring the row of a value on screen that is hidden in a long group or list. */
+    /** Bring the row of a value on screen that is hidden in a long object or list. */
     readonly reveal: (id: number) => void;
-    /** Id of the value in the row of a field that the group lacks. Undefined when no row shows it. */
+    /** Id of the value in the row of a field that the object lacks. Undefined when no row shows it. */
     readonly findMissingId: (key: string) => number | undefined;
 }
 
@@ -28,7 +28,7 @@ export interface PasteRequest {
 
 /** Cut, copy, and paste for all rows of a form. */
 export interface RowClipboard {
-    /** Rows on screen, by the id of their group or list. */
+    /** Rows on screen, by the id of their object or list. */
     readonly openRows: Map<number, OpenRows>;
     readonly onCut: (id: number) => void;
     readonly onCopy: (id: number) => void;

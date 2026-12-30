@@ -7,8 +7,8 @@ test("names a copy by its title, number, or key, and tells where it is", () => {
     const { root } = readJson(
         '{ "menu": { "dishes": [{ "name": "Pie" }, { "price": 1 }] }, "days": [{ "special": { "name": "Tea" } }] }',
     );
-    const [pie, second, special] = findGroups(root).filter((value) => {
-        return value.kind === "group" && value.fields.some(({ key }) => key === "name" || key === "price");
+    const [pie, second, special] = findObjects(root).filter((value) => {
+        return value.kind === "object" && value.fields.some(({ key }) => key === "name" || key === "price");
     });
     const names = findCopyNames(root, new Set([pie.id, second.id, special.id]), "Dish");
     expect([...names.values()]).toEqual([
@@ -20,13 +20,13 @@ test("names a copy by its title, number, or key, and tells where it is", () => {
 
 test("gives no location at the top of the file", () => {
     const { root } = readJson('[{ "name": "Pie" }]');
-    const [, pie] = [root, ...findGroups(root)];
+    const [, pie] = [root, ...findObjects(root)];
     expect(findCopyNames(root, new Set([pie.id]), "Dish").get(pie.id)).toEqual({ label: "Pie", location: "" });
 });
 
 // in file order
-function findGroups(value: JsonValue): JsonValue[] {
-    const inner = value.kind === "group" ? value.fields : value.kind === "list" ? value.items : [];
-    const found = inner.flatMap((entry) => findGroups(entry.value));
-    return value.kind === "group" ? [value, ...found] : found;
+function findObjects(value: JsonValue): JsonValue[] {
+    const inner = value.kind === "object" ? value.fields : value.kind === "list" ? value.items : [];
+    const found = inner.flatMap((entry) => findObjects(entry.value));
+    return value.kind === "object" ? [value, ...found] : found;
 }

@@ -5,8 +5,8 @@ import { findProblems } from "../document/problems";
 import type { Shape } from "../document/shape";
 import { buildProblemPath } from "./problem-path";
 
-const PRICE_GROUP: Shape = { fields: new Map([["price", { isRequired: true, maximum: "50" }]]) };
-const PRICE_LIST: Shape = { itemKind: "group", items: PRICE_GROUP };
+const PRICE_OBJECT: Shape = { fields: new Map([["price", { isRequired: true, maximum: "50" }]]) };
+const PRICE_LIST: Shape = { itemKind: "object", items: PRICE_OBJECT };
 
 /** Path of each problem in a file. */
 function findPaths(json: string, rootShape: Shape): string[] {
@@ -29,11 +29,11 @@ test("ends with the item that has the problem itself", () => {
     expect(findPaths("[[1], [2, 60]]", { items: { items: { maximum: "50" } } })).toEqual(["[1][1]"]);
 });
 
-test("shows a group with an empty key", () => {
-    expect(findPaths('{"": {}}', { fields: new Map([["", PRICE_GROUP]]) })).toEqual(['""']);
+test("shows an object with an empty key", () => {
+    expect(findPaths('{"": {}}', { fields: new Map([["", PRICE_OBJECT]]) })).toEqual(['""']);
 });
 
 test("is empty for a field at the top of the file and for the root", () => {
-    expect(findPaths('{"price": 80}', PRICE_GROUP)).toEqual([""]);
+    expect(findPaths('{"price": 80}', PRICE_OBJECT)).toEqual([""]);
     expect(findPaths("80", { maximum: "50" })).toEqual([""]);
 });

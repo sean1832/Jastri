@@ -4,7 +4,7 @@
     import type { MenuGroups } from "../controls/MenuEntries.svelte";
 
     interface Props {
-        /** Id of the group or list. */
+        /** Id of the object or list. */
         containerId: number;
         text: string;
         /** Entries that change the item type of the list. For a list with no row of its own. */

@@ -4,7 +4,7 @@ import type { Schema } from "./schema";
 import { EMPTY_SHAPE, EVERY_ITEM, findShape, isEmptyShape, replaceShape } from "./shape";
 import type { Place, Shape } from "./shape";
 import { findItemTemplate, findOwnTemplate, resolveItemShape } from "./template";
-import type { Entry, GroupValue, JsonValue, ListValue } from "./value";
+import type { Entry, JsonValue, ListValue, ObjectValue } from "./value";
 
 /** Values and settings of a document, without the text around them. */
 export type Content = Pick<JastriDocument, "root" | "schema">;
@@ -66,17 +66,17 @@ export function findOwnHome({ root, schema }: Content, id: number): ShapeHome | 
 }
 
 /**
- * Lookup for the homes of the fields or items of one group or list.
+ * Lookup for the homes of the fields or items of one object or list.
  *
  * @param schema - Schema of the document.
- * @param contentHome - Home of the settings inside the group or list.
- * @param container - Group or list that holds the entries.
+ * @param contentHome - Home of the settings inside the object or list.
+ * @param container - Object or list that holds the entries.
  * @returns Function that gives the home of the place of an entry.
  */
 export function buildEntryHomes(
     schema: Schema,
     contentHome: ShapeHome,
-    container: GroupValue | ListValue,
+    container: ObjectValue | ListValue,
 ): (entry: Entry) => ShapeHome {
     const listShape = container.kind === "list" ? readHomeShape(schema, contentHome) : EMPTY_SHAPE;
     const template = findItemTemplate(schema.templates, listShape);
@@ -238,7 +238,7 @@ function addTemplateItems(
         addTemplateItems(value, { ...template.shape, templateKey: undefined }, schema, templateKey, foundItems);
         return;
     }
-    if (value.kind === "group") {
+    if (value.kind === "object") {
         for (const field of value.fields) {
             const fieldShape = shape.fields?.get(field.key) ?? EMPTY_SHAPE;
             addTemplateItems(field.value, fieldShape, schema, templateKey, foundItems);
@@ -274,7 +274,7 @@ function findValuesAt(value: JsonValue, place: Place): JsonValue[] {
         const items = value.kind === "list" ? value.items : [];
         return items.flatMap((item) => findValuesAt(item.value, innerPlace));
     }
-    const fields = value.kind === "group" ? value.fields.filter(({ key }) => key === step) : [];
+    const fields = value.kind === "object" ? value.fields.filter(({ key }) => key === step) : [];
     return fields.flatMap((field) => findValuesAt(field.value, innerPlace));
 }
 
@@ -295,9 +295,9 @@ function addStep(home: ShapeHome, step: string | typeof EVERY_ITEM): ShapeHome {
     return { ...home, place: [...home.place, step] };
 }
 
-/** One group or list on the way to a value, and the entry that leads on. */
+/** One object or list on the way to a value, and the entry that leads on. */
 interface PathStep {
-    readonly container: GroupValue | ListValue;
+    readonly container: ObjectValue | ListValue;
     readonly entry: Entry;
 }
 
@@ -306,10 +306,10 @@ function findPath(value: JsonValue, id: number): readonly PathStep[] | undefined
     if (value.id === id) {
         return [];
     }
-    if (value.kind !== "group" && value.kind !== "list") {
+    if (value.kind !== "object" && value.kind !== "list") {
         return undefined;
     }
-    const entries: readonly Entry[] = value.kind === "group" ? value.fields : value.items;
+    const entries: readonly Entry[] = value.kind === "object" ? value.fields : value.items;
     for (const entry of entries) {
         const innerPath = findPath(entry.value, id);
         if (innerPath !== undefined) {

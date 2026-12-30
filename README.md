@@ -22,8 +22,8 @@
 
 Planned for 0.1, the first release:
 
-- Edit any JSON file in a clear form, including nested groups and lists.
-- Add fields freely, then turn a group you made into a template.
+- Edit any JSON file in a clear form, including nested objects and lists.
+- Add fields freely, then turn an object you made into a template.
 - Set rules such as required, options, and ranges, and see problems beside the field.
 - Keep the data file plain JSON. Templates and rules are saved in a separate file.
 - Work fully offline.

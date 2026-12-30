@@ -22,8 +22,8 @@ function buildFile(text = TEXT): OpenFile {
 }
 
 function findFieldValue({ document }: OpenFile, index: number): JsonValue {
-    if (document.root.kind !== "group") {
-        throw new Error("Root must be a group.");
+    if (document.root.kind !== "object") {
+        throw new Error("Root must be an object.");
     }
     return document.root.fields[index].value;
 }

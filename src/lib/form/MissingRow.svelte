@@ -11,16 +11,16 @@
         description?: string;
         /** Whether the field must not be missing. */
         isRequired?: boolean;
-        /** Id of the group that lacks it. */
-        groupId: number;
+        /** Id of the object that lacks it. */
+        objectId: number;
         /** Add the field. */
         onAdd: () => void;
     }
 
-    let { valueId, name, description, isRequired = false, groupId, onAdd }: Props = $props();
+    let { valueId, name, description, isRequired = false, objectId, onAdd }: Props = $props();
 </script>
 
-<!-- lines up with the heading of a group or list -->
+<!-- lines up with the heading of an object or list -->
 <div class="relative -mx-3.5 h-9 border-t whitespace-nowrap">
     <!-- covers the row, the question mark lies on top -->
     <button
@@ -30,7 +30,7 @@
         data-tooltip={`Add ${name}`}
         aria-label={isRequired ? `Add ${name}, required` : `Add ${name}`}
         data-stop
-        data-container={groupId}
+        data-container={objectId}
         onclick={onAdd}
     ></button>
     <div class="text-muted-foreground pointer-events-none relative flex h-full items-center gap-1.5 pr-3.5 pl-1.5">

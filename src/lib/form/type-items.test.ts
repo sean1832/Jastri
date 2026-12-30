@@ -8,7 +8,7 @@ import type { FieldType } from "./field-types";
 import { buildAddItems, buildLockedAddItems, buildTypeItems } from "./type-items";
 
 const MULTILINE: Shape = { textType: "multiline" };
-const DISH: Template = { key: "Dish", name: "Dish", value: { kind: "group", id: 0, fields: [] }, shape: {} };
+const DISH: Template = { key: "Dish", name: "Dish", value: { kind: "object", id: 0, fields: [] }, shape: {} };
 const NAMES: Template = { key: "Names", name: "Names", value: { kind: "list", id: 0, items: [] }, shape: {} };
 const TEMPLATES = [DISH, NAMES];
 const DISHES: Shape = { itemTemplateKey: "Dish" };
@@ -18,7 +18,7 @@ test("offers every other type, and marks the ones that lose data", () => {
     expect(entries.map(({ label, warning }) => [label, warning])).toEqual([
         ["Text", undefined],
         ["Boolean", "Loses data"],
-        ["Group", "Loses data"],
+        ["Object", "Loses data"],
         ["List", undefined],
         ["Null", "Loses data"],
     ]);
@@ -83,7 +83,7 @@ test("puts the item type of a list first, and says which other types make it mix
         ["Text", "Makes a mixed list"],
         ["Number", "Makes a mixed list"],
         ["Boolean", "Makes a mixed list"],
-        ["Group", "Makes a mixed list"],
+        ["Object", "Makes a mixed list"],
         ["List", "Makes a mixed list"],
         ["Null", undefined],
     ]);
@@ -107,11 +107,11 @@ test("lists the item types under List, and makes a mixed list on a click", () =>
     const added: unknown[] = [];
     const { root } = readJson("{}");
     const [entries] =
-        root.kind === "group"
+        root.kind === "object"
             ? buildAddItems(root, EMPTY_SHAPE, [], EMPTY_SHAPE, undefined, (...picked) => added.push(picked))
             : [];
     const list = findEntry(entries, "List");
-    expect("groups" in list && findLabels(list)).toEqual(["Mixed", "Text", "Number", "Boolean", "Group", "List"]);
+    expect("groups" in list && findLabels(list)).toEqual(["Mixed", "Text", "Number", "Boolean", "Object", "List"]);
     list.onSelect?.();
     findItemType(entries, "Number").onSelect?.();
     findTextTypes("groups" in list ? list.groups[1] : [])
@@ -150,10 +150,10 @@ test("offers the type of the last item with its own settings first in a mixed li
     expect(findEntry(groups[1], "Text").hint).toBeUndefined();
 });
 
-test("marks nothing when adding to a group", () => {
+test("marks nothing when adding to an object", () => {
     const { root } = readJson("{}");
     const [entries] =
-        root.kind === "group" ? buildAddItems(root, EMPTY_SHAPE, [], EMPTY_SHAPE, undefined, () => {}) : [];
+        root.kind === "object" ? buildAddItems(root, EMPTY_SHAPE, [], EMPTY_SHAPE, undefined, () => {}) : [];
     expect([...entries, ...findTextTypes(entries)].filter(({ hint }) => hint !== undefined)).toEqual([]);
 });
 
@@ -161,7 +161,7 @@ test("puts the type of the last item first in the Add menu of a mixed list", () 
     const groups = buildListAddItems('["red", 1]', EMPTY_SHAPE);
     expect(groups.map((entries) => entries.map(({ label }) => label))).toEqual([
         ["Number"],
-        ["Text", "Boolean", "Group", "List", "Null"],
+        ["Text", "Boolean", "Object", "List", "Null"],
     ]);
 });
 
@@ -188,7 +188,7 @@ test.each([
     ['["red"]', 1],
 ])("offers the templates under one entry in the Add menu of %s", (text, index) => {
     const { root } = readJson(text);
-    const isContainer = root.kind === "group" || root.kind === "list";
+    const isContainer = root.kind === "object" || root.kind === "list";
     const groups = isContainer ? buildAddItems(root, EMPTY_SHAPE, TEMPLATES, EMPTY_SHAPE, undefined, () => {}) : [];
     const [entry] = groups[index];
     const shown = entry.label === "Other type" && "groups" in entry ? entry.groups[1] : groups[index];
@@ -200,7 +200,7 @@ test("puts the template of the last item first in a mixed list", () => {
     const { root } = readJson("[1, {}]");
     const groups = root.kind === "list" ? buildAddItems(root, EMPTY_SHAPE, TEMPLATES, EMPTY_SHAPE, DISH, () => {}) : [];
     expect(groups[0]).toMatchObject([{ label: "Dish", hint: "Same as last" }]);
-    expect(groups[1].map(({ label }) => label)).toContain("Group");
+    expect(groups[1].map(({ label }) => label)).toContain("Object");
     expect(findTemplates(groups[2]).map(({ label }) => label)).toEqual(["Names"]);
 });
 
@@ -218,7 +218,7 @@ test("offers the templates as item types, but not the one that a list follows", 
         "List",
     );
     const itemTypes = "groups" in following ? following.groups.flat() : [];
-    expect(findEntry(itemTypes, "Group")).toBeDefined();
+    expect(findEntry(itemTypes, "Object")).toBeDefined();
     expect(findTemplates(itemTypes).map(({ label }) => label)).toEqual(["Names"]);
 });
 
@@ -257,8 +257,8 @@ function findLabels(submenu: Submenu): readonly string[] {
 test("offers only the item type of a list while the structure is locked", () => {
     const readLabels = (json: string, shape: Shape): string[] => {
         const { root } = readJson(json);
-        if (root.kind !== "group" && root.kind !== "list") {
-            throw new Error("The JSON must be a group or list.");
+        if (root.kind !== "object" && root.kind !== "list") {
+            throw new Error("The JSON must be an object or list.");
         }
         return buildLockedAddItems(root, shape, TEMPLATES, () => {}).flatMap((group) =>
             group.map(({ label }) => label),

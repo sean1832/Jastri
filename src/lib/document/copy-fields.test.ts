@@ -17,24 +17,24 @@ import { readJson, writeJson } from "./json";
 import { buildTemplatePage } from "./template-page";
 import { linkCopy, makeTemplate } from "./template-edits";
 import { buildId } from "./value";
-import type { GroupValue, JsonValue } from "./value";
+import type { JsonValue, ObjectValue } from "./value";
 
 const NOTE: TemplateField = { templateKey: "Dish", keys: ["note"] };
 const WIDTH: TemplateField = { templateKey: "Dish", keys: ["size", "cm"] };
 
-test("finds the field of the template that stands for a value, also inside a group", () => {
+test("finds the field of the template that stands for a value, also inside an object", () => {
     const menu = readMenu();
     const [pie] = findDishes(menu);
     const size = findField(pie, "size");
     expect(findTemplateField(menu, findField(pie, "note").id)).toEqual(NOTE);
-    expect(findTemplateField(menu, size.kind === "group" ? findField(size, "cm").id : 0)).toEqual(WIDTH);
+    expect(findTemplateField(menu, size.kind === "object" ? findField(size, "cm").id : 0)).toEqual(WIDTH);
     expect(findTemplateField(menu, pie.id)).toBeUndefined();
     expect(findTemplateField(menu, menu.root.id)).toBeUndefined();
     expect(isSameField(NOTE, WIDTH)).toBe(false);
     expect(isSameField(NOTE, { ...NOTE, keys: ["note"] })).toBe(true);
 });
 
-test("lists the texts, numbers, and booleans of a template, those inside its groups included", () => {
+test("lists the texts, numbers, and booleans of a template, those inside its objects included", () => {
     const menu = readMenu();
     const { templates } = menu.schema;
     expect(findFillableFields(templates[0], templates).map(({ keys }) => keys)).toEqual([
@@ -43,7 +43,7 @@ test("lists the texts, numbers, and booleans of a template, those inside its gro
         ["size", "cm"],
     ]);
     const shape = { fields: new Map([["size", { templateKey: "Size" }]]) };
-    const size = { key: "Size", name: "Size", value: readGroup('{ "cm": 0 }'), shape: {} };
+    const size = { key: "Size", name: "Size", value: readObject('{ "cm": 0 }'), shape: {} };
     expect(findFillableFields({ ...templates[0], shape }, [size]).map(({ keys }) => keys)).toEqual([
         ["name"],
         ["note"],
@@ -52,7 +52,7 @@ test("lists the texts, numbers, and booleans of a template, those inside its gro
 
 test("finds a field in every copy, those in lists and those on their own", () => {
     const menu = readMenu();
-    const special = menu.root.kind === "group" ? findField(menu.root, "special") : menu.root;
+    const special = menu.root.kind === "object" ? findField(menu.root, "special") : menu.root;
     const linked = linkCopy(menu, special.id, menu.schema.templates[0]);
     const values = findCopyFields(linked, NOTE).map(({ value }) => (value?.kind === "text" ? value.text : value));
     expect(values.toSorted()).toEqual(["hot", undefined, undefined, undefined]);
@@ -66,7 +66,7 @@ test("leaves out a copy that has no room for the field", () => {
     expect(setCopyField(menu, findDishes(menu)[1].id, WIDTH, buildText("1"))).toBe(menu);
 });
 
-test("adds a missing field at its place in the template, with the group around it", () => {
+test("adds a missing field at its place in the template, with the object around it", () => {
     const menu = readMenu();
     const [pie, tea] = findDishes(menu);
     const edited = setCopyField(menu, tea.id, WIDTH, { kind: "number", id: buildId(), text: "7" });
@@ -106,7 +106,7 @@ test("finds the field of a template on its own page", () => {
     const menu = readMenu();
     const [template] = menu.schema.templates;
     const page = buildTemplatePage(menu, template);
-    const note = findField(requireGroup(template.value), "note");
+    const note = findField(requireObject(template.value), "note");
     expect(findTemplateField(page, note.id, "Dish")).toEqual(NOTE);
     expect(findTemplateField(page, note.id)).toBeUndefined();
     expect(findTemplateField(page, template.value.id, "Dish")).toBeUndefined();
@@ -136,7 +136,7 @@ test("removes a field from every copy, and nothing outside them", () => {
     expect(removeCopyFields(edited, { ...NOTE, keys: ["name"] })).toBe(edited);
 });
 
-// a list whose first item made the template, and a group outside it
+// a list whose first item made the template, and an object outside it
 function readMenu(tea = '{ "name": "Tea", "price": 2 }'): JastriDocument {
     const pie = '{ "name": "Pie", "note": "hot", "size": { "cm": 1 }, "tags": [] }';
     const soup = tea.includes("small") ? "" : ', { "name": "Soup" }';
@@ -145,15 +145,15 @@ function readMenu(tea = '{ "name": "Tea", "price": 2 }'): JastriDocument {
 }
 
 // those in the list
-function findDishes({ root }: JastriDocument): GroupValue[] {
-    const list = root.kind === "group" ? findField(root, "dishes") : root;
-    return list.kind === "list" ? list.items.map(({ value }) => requireGroup(value)) : [];
+function findDishes({ root }: JastriDocument): ObjectValue[] {
+    const list = root.kind === "object" ? findField(root, "dishes") : root;
+    return list.kind === "list" ? list.items.map(({ value }) => requireObject(value)) : [];
 }
 
-function findField(group: GroupValue, key: string): JsonValue {
-    const field = group.fields.find((other) => other.key === key);
+function findField(object: ObjectValue, key: string): JsonValue {
+    const field = object.fields.find((other) => other.key === key);
     if (field === undefined) {
-        throw new Error(`The group must have ${key}.`);
+        throw new Error(`The object must have ${key}.`);
     }
     return field.value;
 }
@@ -162,13 +162,13 @@ function buildText(text: string): JsonValue {
     return { kind: "text", id: buildId(), text };
 }
 
-function readGroup(text: string): GroupValue {
-    return requireGroup(readJson(text).root);
+function readObject(text: string): ObjectValue {
+    return requireObject(readJson(text).root);
 }
 
-function requireGroup(value: JsonValue): GroupValue {
-    if (value.kind !== "group") {
-        throw new Error("The value must be a group.");
+function requireObject(value: JsonValue): ObjectValue {
+    if (value.kind !== "object") {
+        throw new Error("The value must be an object.");
     }
     return value;
 }

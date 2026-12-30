@@ -148,7 +148,7 @@
             attachItems.length === 1
                 ? { ...attachItems[0], label: `Attach to ${attachItems[0].label}`, icon: LinkIcon }
                 : { label: "Attach to template", icon: LinkIcon, groups: [attachItems] };
-        const isContainer = value.kind === "group" || value.kind === "list";
+        const isContainer = value.kind === "object" || value.kind === "list";
         const canMakeTemplate = isContainer && !props.isFollowing;
         const hasSettings = !props.isItem || getFieldTypeLook(props.type).settings !== undefined;
         const copyItems = props.copiesLabel === undefined ? [] : [editCopies];

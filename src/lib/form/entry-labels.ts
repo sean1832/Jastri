@@ -1,4 +1,4 @@
-import type { Entry, Field, GroupValue, JsonValue, ListValue } from "../document/value";
+import type { Entry, Field, JsonValue, ListValue, ObjectValue } from "../document/value";
 
 const PREVIEW_FIELDS_MAX = 3;
 
@@ -6,7 +6,7 @@ const PREVIEW_FIELDS_MAX = 3;
  * Name of a field or item, for showing on screen.
  *
  * @param entry - Field or item.
- * @param index - Place in its group or list, from 0.
+ * @param index - Place in its object or list, from 0.
  * @param itemName - What to call a numbered item, such as the name of the template of its list.
  * @returns Key of a field. Title or number of an item.
  */
@@ -15,21 +15,21 @@ export function buildLabel(entry: Entry, index: number, itemName = "Item"): stri
         return entry.key === "" ? '""' : entry.key; // JSON allows an empty key
     }
     const { value } = entry;
-    if (value.kind !== "group" && value.kind !== "list") {
+    if (value.kind !== "object" && value.kind !== "list") {
         return String(index + 1);
     }
     return findTitle(value) ?? `${itemName} ${index + 1}`;
 }
 
 /**
- * Short look at what a closed group or list holds.
+ * Short look at what a closed object or list holds.
  *
- * @param value - Group or list.
+ * @param value - Object or list.
  * @param isItem - Whether it is an item. The first values then tell the items of a list apart.
  * @param templateName - Name of the template that a list follows. Undefined for none.
  * @returns First values, or the number of fields or items.
  */
-export function buildSummary(value: GroupValue | ListValue, isItem: boolean, templateName?: string): string {
+export function buildSummary(value: ObjectValue | ListValue, isItem: boolean, templateName?: string): string {
     if (value.kind === "list") {
         const count = buildCount(value.items.length, "item");
         return templateName === undefined ? count : `${count}, ${templateName}`;
@@ -38,7 +38,7 @@ export function buildSummary(value: GroupValue | ListValue, isItem: boolean, tem
     return preview || buildCount(value.fields.length, "field");
 }
 
-function findTitle(value: GroupValue | ListValue): string | undefined {
+function findTitle(value: ObjectValue | ListValue): string | undefined {
     if (value.kind === "list") {
         return undefined;
     }
@@ -47,14 +47,14 @@ function findTitle(value: GroupValue | ListValue): string | undefined {
 }
 
 // first filled text, most items start with a name
-function findTitleField(group: GroupValue): Field | undefined {
-    return group.fields.find((field) => field.value.kind === "text" && field.value.text.trim() !== "");
+function findTitleField(object: ObjectValue): Field | undefined {
+    return object.fields.find((field) => field.value.kind === "text" && field.value.text.trim() !== "");
 }
 
-function buildPreview(group: GroupValue): string {
-    const titleField = findTitleField(group); // already the label
+function buildPreview(object: ObjectValue): string {
+    const titleField = findTitleField(object); // already the label
     const parts: string[] = [];
-    for (const field of group.fields) {
+    for (const field of object.fields) {
         const text = readSingleValue(field.value);
         if (field === titleField || text === undefined || text === "") {
             continue;
@@ -67,7 +67,7 @@ function buildPreview(group: GroupValue): string {
     return parts.join(", ");
 }
 
-// undefined for a group, a list, and null
+// undefined for an object, a list, and null
 function readSingleValue(value: JsonValue): string | undefined {
     switch (value.kind) {
         case "text":
@@ -76,7 +76,7 @@ function readSingleValue(value: JsonValue): string | undefined {
         case "boolean":
             return String(value.isTrue);
         case "null":
-        case "group":
+        case "object":
         case "list":
             return undefined;
         default:

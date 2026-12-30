@@ -22,8 +22,8 @@ function readDocument(json: string, rootShape: Shape = {}, templates: readonly T
 }
 
 function buildDish(): Template {
-    if (dishValue.kind !== "group") {
-        throw new Error("The template must be a group.");
+    if (dishValue.kind !== "object") {
+        throw new Error("The template must be an object.");
     }
     return { key: "Dish", name: "Dish", value: dishValue, shape: DISH_SHAPE };
 }
@@ -38,7 +38,7 @@ function findSteps({ root }: JastriDocument, { containerIds, valueId, missingKey
     let value: JsonValue = root;
     for (const id of [...containerIds.slice(1), ...(valueId === undefined ? [] : [valueId])]) {
         const entries: readonly Entry[] =
-            value.kind === "group" ? value.fields : value.kind === "list" ? value.items : [];
+            value.kind === "object" ? value.fields : value.kind === "list" ? value.items : [];
         const index = entries.findIndex((entry) => entry.value.id === id);
         const entry = entries[index];
         steps.push("key" in entry ? entry.key : String(index));
@@ -66,13 +66,13 @@ test("finds the problems of a template in every copy, in file order", () => {
         ["special > price", "price must be 1 or more."],
         ["special > name?", "name must be filled in."],
         ["dishes > 1 > name", "name must be filled in."],
-        ["dishes > 2", "Item must be a group."],
+        ["dishes > 2", "Item must be an object."],
     ]);
 });
 
-test("finds a required field that a group without a template lacks", () => {
+test("finds a required field that an object without a template lacks", () => {
     const itemShape: Shape = { fields: new Map([["port", { isRequired: true }]]) };
-    const rootShape: Shape = { fields: new Map([["servers", { itemKind: "group", items: itemShape }]]) };
+    const rootShape: Shape = { fields: new Map([["servers", { itemKind: "object", items: itemShape }]]) };
     const document = readDocument('{ "servers": [{ "port": 80 }, { "host": "x" }] }', rootShape);
     const problems = findProblems(document);
     expect(problems.map((problem) => findSteps(document, problem))).toEqual(["servers > 1 > port?"]);
@@ -82,9 +82,9 @@ test("finds a repeated key, beside the problem of its value", () => {
     const rootShape: Shape = { fields: new Map([["a", { maximum: "5" }]]) };
     const document = readDocument('{ "a": 1, "b": 2, "a": 9, "": 0, "": 0 }', rootShape);
     expect(findMessages(document)).toEqual([
-        "a must be unique in its group.",
+        "a must be unique in its object.",
         "a must be 5 or less.",
-        '"" must be unique in its group.',
+        '"" must be unique in its object.',
     ]);
     expect(findProblems(document).map(({ isKeyProblem }) => isKeyProblem)).toEqual([true, undefined, true]);
 });

@@ -58,7 +58,7 @@ test("gives a value of another type a new id", () => {
     expect(findValueAt(edited, ["price"]).id).not.toBe(findValueAt(shop, ["price"]).id);
 });
 
-test("finds a field again wherever it moved in its group", () => {
+test("finds a field again wherever it moved in its object", () => {
     const shop = readDocument('{"a": 1, "b": {"c": 2}, "a": 3}');
     const edited = readEditedText(shop, '{"b": {"c": 2}, "a": 1, "new": 0, "a": 3}');
     expect(findIds(edited)).toEqual([findIds(shop)[1], findIds(shop)[0], expect.any(Number), findIds(shop)[2]]);
@@ -135,11 +135,11 @@ test("takes nothing from a key that is only passed while typing", () => {
 
 test("tells a key that is typed from the same key of another field", () => {
     const text = '{"a": null, "b": null, "c": null}';
-    const group = readDocument(text);
-    const [first, second, third] = findIds(group);
-    expect(findIds(readEditedText(group, text.replace('"a"', '"b"')))).toEqual([first, second, third]);
-    expect(findIds(readEditedText(group, text.replace('"c"', '"b"')))).toEqual([first, second, third]);
-    expect(findIds(readEditedText(group, text.replace('"b"', '"a"')))).toEqual([first, second, third]);
+    const object = readDocument(text);
+    const [first, second, third] = findIds(object);
+    expect(findIds(readEditedText(object, text.replace('"a"', '"b"')))).toEqual([first, second, third]);
+    expect(findIds(readEditedText(object, text.replace('"c"', '"b"')))).toEqual([first, second, third]);
+    expect(findIds(readEditedText(object, text.replace('"b"', '"a"')))).toEqual([first, second, third]);
 });
 
 test("renames the field of a template with its last copy", () => {
@@ -185,7 +185,7 @@ function findValueAt({ root }: JastriDocument, steps: readonly (string | number)
 }
 
 function getEntries(value: JsonValue): readonly Entry[] {
-    if (value.kind === "group") {
+    if (value.kind === "object") {
         return value.fields;
     }
     return value.kind === "list" ? value.items : [];

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { findFollowingTop, pickGuidingRows } from "./scroll-link";
 
-// the second row is a closed group of 1,000 lines
+// the second row is a closed object of 1,000 lines
 const ROWS = [
     { formTop: 40, textTop: 20 },
     { formTop: 80, textTop: 40 },
@@ -21,12 +21,12 @@ test("moves evenly between two rows", () => {
     expect(findFollowingTop(ROWS, "text", 30)).toBe(60);
 });
 
-test("holds the form at a closed group while the text passes its lines", () => {
+test("holds the form at a closed object while the text passes its lines", () => {
     expect(findFollowingTop(ROWS, "text", 240) - 80).toBeLessThan(1);
     expect(findFollowingTop(ROWS, "text", 20_039)).toBeLessThan(120);
 });
 
-test("holds the text at a closed group with many lines until the form is past its row", () => {
+test("holds the text at a closed object with many lines until the form is past its row", () => {
     expect(findFollowingTop(ROWS, "form", 81)).toBe(40);
     expect(findFollowingTop(ROWS, "form", 119)).toBe(40);
     expect(findFollowingTop(ROWS, "form", 120)).toBe(20_040);

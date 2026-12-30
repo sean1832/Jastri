@@ -36,7 +36,7 @@ export function getItemType(list: ListValue, listShape: Shape, templates: readon
  * Kind of JSON that an item type stands for.
  *
  * @param itemType - Type of the items.
- * @returns Kind, such as text for Colour, and group for a template of a group.
+ * @returns Kind, such as text for Colour, and object for a template of an object.
  */
 export function getItemKind(itemType: ItemType): ItemKind {
     if (itemType === "mixed") {
@@ -159,7 +159,7 @@ function convertItem(value: JsonValue, itemType: ItemType): JsonValue | null {
     }
     const converted = convertValue(value, itemType.value.kind);
     const isEmpty =
-        (converted?.kind === "group" && converted.fields.length === 0) ||
+        (converted?.kind === "object" && converted.fields.length === 0) ||
         (converted?.kind === "list" && converted.items.length === 0);
     return isEmpty ? copyValue(itemType.value) : converted;
 }

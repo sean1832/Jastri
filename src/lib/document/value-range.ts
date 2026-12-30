@@ -2,7 +2,7 @@
 export interface ValueRange {
     /** Id of the value. */
     readonly valueId: number;
-    /** Index of the range of the group or list around it. -1 for the root. */
+    /** Index of the range of the object or list around it. -1 for the root. */
     readonly parentIndex: number;
     /** Offset of the key, or of the value when it has none. */
     readonly from: number;
@@ -12,10 +12,10 @@ export interface ValueRange {
     readonly to: number;
 }
 
-/** A value, and the groups and lists around it. */
+/** A value, and the objects and lists around it. */
 export interface ValuePlace {
     readonly valueId: number;
-    /** Ids of the groups and lists around it, the root first. Empty for the root itself. */
+    /** Ids of the objects and lists around it, the root first. Empty for the root itself. */
     readonly containerIds: readonly number[];
 }
 

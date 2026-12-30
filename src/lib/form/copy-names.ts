@@ -4,7 +4,7 @@ import { buildLabel } from "./entry-labels";
 /** What a copy of a template is called, and where it is. */
 export interface CopyName {
     readonly label: string;
-    /** Names of the groups and lists around it, such as "menu > dishes". Empty at the top of the file. */
+    /** Names of the objects and lists around it, such as "menu > dishes". Empty at the top of the file. */
     readonly location: string;
 }
 
@@ -33,13 +33,13 @@ function addNames(
     templateName: string | undefined,
     names: Map<number, CopyName>,
 ): void {
-    if (value.kind !== "group" && value.kind !== "list") {
+    if (value.kind !== "object" && value.kind !== "list") {
         return;
     }
-    const entries: readonly Entry[] = value.kind === "group" ? value.fields : value.items;
+    const entries: readonly Entry[] = value.kind === "object" ? value.fields : value.items;
     for (const [index, entry] of entries.entries()) {
         const { id, kind } = entry.value;
-        if (kind !== "group" && kind !== "list") {
+        if (kind !== "object" && kind !== "list") {
             continue;
         }
         const isCopy = copyIds.has(id);

@@ -41,7 +41,7 @@ export function findSelectedValue(content: Content, id: number, template?: Templ
     if (parent === undefined) {
         return { value: content.root, name: "Value", shape, reach };
     }
-    const entries: readonly Entry[] = parent.kind === "group" ? parent.fields : parent.items;
+    const entries: readonly Entry[] = parent.kind === "object" ? parent.fields : parent.items;
     const index = entries.findIndex((entry) => entry.value.id === id);
     const entry = entries[index];
     const { value } = entry;
@@ -49,7 +49,7 @@ export function findSelectedValue(content: Content, id: number, template?: Templ
         const field = pickFieldSettings(readHomeShape(content.schema, ownHome));
         return { value, name: buildLabel(entry, index), field, shape, reach };
     }
-    if (value.kind === "group" || value.kind === "list") {
+    if (value.kind === "object" || value.kind === "list") {
         return { value, name: buildLabel(entry, index, findItemName(content, parent.id)), shape, reach };
     }
     return { value, name: `Item ${index + 1}`, shape, reach }; // its row shows only the number

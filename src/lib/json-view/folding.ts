@@ -15,8 +15,8 @@ import { mount } from "svelte";
 import type { ValueRange } from "../document/value-range";
 import { buildEditorOffsetFinder } from "./line-breaks";
 
-/** A group or list on several lines, which can be collapsed to one. */
-export interface FoldableGroup {
+/** An object or list on several lines, which can be collapsed to one. */
+export interface FoldableValue {
     readonly valueId: number;
     /** Offset after its opening bracket. */
     readonly from: number;
@@ -25,7 +25,7 @@ export interface FoldableGroup {
 }
 
 class FoldableId extends RangeValue {
-    override readonly endSide = 1; // text that is typed before the closing bracket belongs to the group
+    override readonly endSide = 1; // text that is typed before the closing bracket belongs to the value
 
     constructor(readonly valueId: number) {
         super();
@@ -55,10 +55,10 @@ const foldables = StateField.define<RangeSet<FoldableId>>({
 const LOOK = EditorView.theme({
     ".cm-foldGutter .cm-gutterElement": { width: "16px", cursor: "pointer" },
     ".cm-foldGutter .cm-gutterElement span": { display: "grid", height: "100%", padding: "0", placeItems: "center" },
-    // as in VS Code, the arrow of an open group shows only while the pointer is near
-    ".cm-foldGutter .cm-openGroup": { opacity: "0", transition: "opacity 150ms" },
-    ".cm-gutters:hover .cm-openGroup": { opacity: "1" },
-    ".cm-foldGutter .cm-closedGroup svg": { transform: "rotate(-90deg)" },
+    // as in VS Code, the arrow of an open value shows only while the pointer is near
+    ".cm-foldGutter .cm-openArrow": { opacity: "0", transition: "opacity 150ms" },
+    ".cm-gutters:hover .cm-openArrow": { opacity: "1" },
+    ".cm-foldGutter .cm-closedArrow svg": { transform: "rotate(-90deg)" },
     ".cm-foldPlaceholder": {
         margin: "0 2px",
         padding: "0 4px",
@@ -73,10 +73,10 @@ const LOOK = EditorView.theme({
 const FOLDS: Extension = [foldGutter({ markerDOM: buildArrow }), codeFolding({ placeholderText: "..." })];
 const folds = new Compartment();
 
-/** Groups and lists that collapse to one line, with arrows beside the line numbers. */
+/** Objects and lists that collapse to one line, with arrows beside the line numbers. */
 export const folding: Extension = [
     foldables,
-    foldService.of(findGroupOnLine),
+    foldService.of(findFoldableOnLine),
     folds.of(FOLDS),
     EditorState.phrases.of({ unfold: "Expand", "folded code": "Collapsed" }),
     keymap.of([
@@ -87,66 +87,66 @@ export const folding: Extension = [
 ];
 
 /**
- * Groups and lists that take more than one line.
+ * Objects and lists that take more than one line.
  *
  * @param text - Text of the editor.
  * @param fileText - The same text, with the line endings of the file.
  * @param ranges - Ranges of all values in the file, in file order.
- * @returns Groups and lists in file order, by their places in the editor.
+ * @returns Objects and lists in file order, by their places in the editor.
  */
-export function findFoldableGroups(text: Text, fileText: string, ranges: readonly ValueRange[]): FoldableGroup[] {
+export function findFoldableValues(text: Text, fileText: string, ranges: readonly ValueRange[]): FoldableValue[] {
     const findOffset = buildEditorOffsetFinder(fileText);
-    const groups: FoldableGroup[] = [];
+    const values: FoldableValue[] = [];
     for (const { valueId, valueFrom, to } of ranges) {
         if (!"{[".includes(fileText[valueFrom])) {
             continue;
         }
-        const group = { valueId, from: findOffset(valueFrom) + 1, to: findOffset(to - 1) };
-        if (text.lineAt(group.from).to < group.to) {
-            groups.push(group);
+        const foldable = { valueId, from: findOffset(valueFrom) + 1, to: findOffset(to - 1) };
+        if (text.lineAt(foldable.from).to < foldable.to) {
+            values.push(foldable);
         }
     }
-    return groups;
+    return values;
 }
 
 /**
  * Tell the editor what can be collapsed now, and collapse what should be.
  *
  * @param editor - Editor to change.
- * @param groups - Groups and lists on several lines, in file order.
+ * @param values - Objects and lists on several lines, in file order.
  * @param foldedIds - Ids of those to collapse. One around the cursor stays open while the user is in the text.
  */
-export function showFoldableGroups(
+export function showFoldableValues(
     editor: EditorView,
-    groups: readonly FoldableGroup[],
+    values: readonly FoldableValue[],
     foldedIds: ReadonlySet<number>,
 ): void {
     editor.dispatch({
         effects: setFoldables.of(
-            RangeSet.of(groups.map(({ valueId, from, to }) => new FoldableId(valueId).range(from, to))),
+            RangeSet.of(values.map(({ valueId, from, to }) => new FoldableId(valueId).range(from, to))),
         ),
     });
     if (foldedIds.size === 0) {
         return;
     }
-    const groupsByStart = new Map(groups.map((group) => [group.from, group]));
+    const valuesByStart = new Map(values.map((foldable) => [foldable.from, foldable]));
     const keptIds = new Set<number>();
     const effects: StateEffect<unknown>[] = [];
     for (const cursor = foldedRanges(editor.state).iter(); cursor.value !== null; cursor.next()) {
         const { from, to } = cursor;
-        const group = groupsByStart.get(from);
-        if (group?.to === to) {
-            keptIds.add(group.valueId);
+        const foldable = valuesByStart.get(from);
+        if (foldable?.to === to) {
+            keptIds.add(foldable.valueId);
         } else {
             effects.push(unfoldEffect.of({ from, to })); // the rest of one whose text was replaced
         }
     }
     const { head } = editor.state.selection.main;
-    const newGroups = groups.filter(({ valueId, from, to }) => {
+    const newValues = values.filter(({ valueId, from, to }) => {
         const holdsCursor = editor.hasFocus && from < head && head < to;
         return foldedIds.has(valueId) && !keptIds.has(valueId) && !holdsCursor;
     });
-    for (const { from, to } of newGroups) {
+    for (const { from, to } of newValues) {
         effects.push(foldEffect.of({ from, to }));
     }
     if (effects.length > 0) {
@@ -155,7 +155,7 @@ export function showFoldableGroups(
 }
 
 /**
- * Groups and lists that are collapsed.
+ * Objects and lists that are collapsed.
  *
  * @param state - State of the editor.
  * @returns Ids of their values.
@@ -179,25 +179,25 @@ export function readFoldedIds(state: EditorState): Set<number> {
 }
 
 /**
- * Collapse every group and list inside the root, also those inside others. The root stays open, so its keys show.
+ * Collapse every object and list inside the root, also those inside others. The root stays open, so its keys show.
  *
  * @param editor - Editor to change.
  */
 export function collapseAll(editor: EditorView): void {
-    const groups = editor.state.field(foldables).iter();
-    const root = { from: groups.from, to: groups.to };
+    const foldable = editor.state.field(foldables).iter();
+    const root = { from: foldable.from, to: foldable.to };
     const effects: StateEffect<unknown>[] = [];
     const { head } = editor.state.selection.main;
     let cursor: number | undefined; // on the line that stays, or else the cursor would be hidden
-    while (groups.value !== null) {
-        const { from, to } = groups;
+    while (foldable.value !== null) {
+        const { from, to } = foldable;
         if (from !== root.from) {
             effects.push(foldEffect.of({ from, to }));
             if (cursor === undefined && from < head && head <= to) {
                 cursor = from;
             }
         }
-        groups.next();
+        foldable.next();
     }
     if (effects.length > 0) {
         editor.dispatch({ effects, selection: cursor === undefined ? undefined : { anchor: cursor } });
@@ -205,7 +205,7 @@ export function collapseAll(editor: EditorView): void {
 }
 
 /**
- * Open every group and list.
+ * Open every object and list.
  *
  * @param editor - Editor to change.
  */
@@ -216,7 +216,7 @@ export function expandAll(editor: EditorView): void {
 }
 
 /**
- * What opens the collapsed groups and lists around a place.
+ * What opens the collapsed objects and lists around a place.
  *
  * @param state - State of the editor.
  * @param offset - Offset of the place.
@@ -233,7 +233,7 @@ export function buildUnfoldEffects(state: EditorState, offset: number): StateEff
 }
 
 // the outermost one that opens on the line and goes on below it
-function findGroupOnLine(state: EditorState, lineFrom: number, lineTo: number): { from: number; to: number } | null {
+function findFoldableOnLine(state: EditorState, lineFrom: number, lineTo: number): { from: number; to: number } | null {
     let found: { from: number; to: number } | null = null;
     state.field(foldables).between(lineFrom, lineTo, (from, to) => {
         if (from >= lineFrom && to > lineTo && (found === null || from < found.from)) {
@@ -243,22 +243,22 @@ function findGroupOnLine(state: EditorState, lineFrom: number, lineTo: number): 
     return found;
 }
 
-// the group that opens on the line of the cursor, or else the innermost one around it
+// the value that opens on the line of the cursor, or else the innermost one around it
 function collapseAtCursor(editor: EditorView): boolean {
     const { state } = editor;
     const line = editor.lineBlockAt(state.selection.main.head);
-    let group = isFoldedBetween(state, line.from, line.to) ? null : findGroupOnLine(state, line.from, line.to);
-    if (group === null) {
+    let foldable = isFoldedBetween(state, line.from, line.to) ? null : findFoldableOnLine(state, line.from, line.to);
+    if (foldable === null) {
         state.field(foldables).between(line.from, line.from, (from, to) => {
-            if (from < line.from && (group === null || from > group.from)) {
-                group = { from, to };
+            if (from < line.from && (foldable === null || from > foldable.from)) {
+                foldable = { from, to };
             }
         });
     }
-    if (group === null) {
+    if (foldable === null) {
         return false;
     }
-    editor.dispatch({ effects: foldEffect.of(group), selection: { anchor: group.from }, scrollIntoView: true });
+    editor.dispatch({ effects: foldEffect.of(foldable), selection: { anchor: foldable.from }, scrollIntoView: true });
     return true;
 }
 
@@ -281,7 +281,7 @@ function buildArrow(isOpen: boolean): HTMLElement {
         arrow = template.querySelector("svg") ?? template;
     }
     const marker = document.createElement("span");
-    marker.className = isOpen ? "cm-openGroup" : "cm-closedGroup";
+    marker.className = isOpen ? "cm-openArrow" : "cm-closedArrow";
     marker.append(arrow.cloneNode(true));
     return marker;
 }

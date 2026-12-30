@@ -212,9 +212,9 @@ test("refuses text that is not JSON", () => {
 });
 
 test.each([
-    ["[]", "Schema must be a group."],
-    ['{ "properties": [] }', '"properties" must be a group.'],
-    ['{ "properties": { "a": false } }', 'Schema of "a" must be a group.'],
+    ["[]", "Schema must be an object."],
+    ['{ "properties": [] }', '"properties" must be an object.'],
+    ['{ "properties": { "a": false } }', 'Schema of "a" must be an object.'],
 ])("refuses %s, which is not a schema it can keep", (text, message) => {
     expect(() => readRootShape(text)).toThrow(new SchemaError(message));
 });
@@ -251,7 +251,7 @@ ${VERSION_LINE},
 test("reads and writes a template and the list that follows it", () => {
     const { rootShape, templates } = readSchema(MENU_TEMPLATES);
     expect(templates).toHaveLength(1);
-    expect(templates[0]).toMatchObject({ key: "Main dish", name: "Dish", value: { kind: "group" } });
+    expect(templates[0]).toMatchObject({ key: "Main dish", name: "Dish", value: { kind: "object" } });
     expect(findShape(templates[0].shape, ["price"])?.maximum).toBe("50");
     expect(findShape(rootShape, ["dishes"])?.itemTemplateKey).toBe("Main dish");
     expect(writeSchema({ rootShape, templates, items: [], isLocked: false })).toBe(MENU_TEMPLATES);
@@ -316,7 +316,7 @@ test.each<[ItemKind, string]>([
     ["text", '{"type":["string","null"]}'],
     ["number", '{"type":["number","null"]}'],
     ["boolean", '{"type":["boolean","null"]}'],
-    ["group", '{"type":["object","null"]}'],
+    ["object", '{"type":["object","null"]}'],
     ["list", '{"type":["array","null"]}'],
 ])("reads and writes the item kind %s", (itemKind, items) => {
     const text = writeRootShape({ itemKind });
@@ -435,7 +435,7 @@ test("reads required fields, also those without a schema of their own", () => {
     expect(shape.otherKeywords).toEqual([]);
 });
 
-test("writes required fields as a list of their group", () => {
+test("writes required fields as a list of their object", () => {
     const shape: Shape = { fields: new Map([["name", { isRequired: true }]]) };
     expect(writeRootShape(shape)).toBe(`{\n${VERSION_LINE},\n  "required": [\n    "name"\n  ]\n}\n`);
 });

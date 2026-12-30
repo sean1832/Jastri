@@ -30,7 +30,7 @@
     import CopiesDialog from "./CopiesDialog.svelte";
     import { focusFirst } from "./focus";
     import Form from "./Form.svelte";
-    import { findGroupsToClose, findGroupsToOpen } from "./open-groups";
+    import { findRowsToClose, findRowsToOpen } from "./open-rows";
     import MatchesDialog from "./MatchesDialog.svelte";
     import ProblemsPanel from "./ProblemsPanel.svelte";
     import { buildReplaceMessage } from "./replace-message";
@@ -47,7 +47,7 @@
         document: JastriDocument;
         /** Key of the template on screen. Null for the data. */
         templateKey: string | null;
-        /** Ids of the open groups and lists. */
+        /** Ids of the open objects and lists. */
         openIds: SvelteSet<number>;
         /** Whether the rows are on screen. The JSON can take their place. */
         isFormShown: boolean;
@@ -218,7 +218,7 @@
     onDestroy(dismissUpdateToast); // its button needs this form
 
     /**
-     * Select another search result, and open the groups and lists around it. Does nothing without results.
+     * Select another search result, and open the objects and lists around it. Does nothing without results.
      *
      * @param direction - Way to go from the selected row.
      */
@@ -240,7 +240,7 @@
     }
 
     /**
-     * Bring a row on screen, and open the groups and lists around it. Neither the focus nor the selection changes.
+     * Bring a row on screen, and open the objects and lists around it. Neither the focus nor the selection changes.
      *
      * @param place - Value of the row.
      * @returns Row, null for a value without one.
@@ -254,9 +254,12 @@
         return row;
     }
 
-    /** Close every group and list on the page. A selected row that goes with them hands its selection to the one it is in. */
+    /**
+     * Close every object and list on the page. A selected row that goes with them hands its selection to the one it is
+     * in.
+     */
     export async function collapseAll(): Promise<void> {
-        const { ids, holderId } = findGroupsToClose(content.root, selectedId);
+        const { ids, holderId } = findRowsToClose(content.root, selectedId);
         const hasFocus = page?.contains(window.document.activeElement) === true;
         toast.dismiss("expand");
         for (const id of ids) {
@@ -276,14 +279,14 @@
         scrollToRow(row);
     }
 
-    /** Open every group and list on the page, from the top until there are too many rows. */
+    /** Open every object and list on the page, from the top until there are too many rows. */
     export async function expandAll(): Promise<void> {
-        const { ids, isCutShort } = findGroupsToOpen(content.root, EXPANDED_ROWS_MAX);
+        const { ids, isCutShort } = findRowsToOpen(content.root, EXPANDED_ROWS_MAX);
         for (const id of ids) {
             openIds.add(id);
         }
         if (isCutShort) {
-            toast("The form is too large to expand completely. Some groups stay closed.", { id: "expand" });
+            toast("The form is too large to expand completely. Some objects and lists stay closed.", { id: "expand" });
         }
         await tick();
         const row = window.document.getElementById(`row-${selectedId}`);
@@ -413,7 +416,7 @@
         }
         dismissUpdateToast();
         const names = newFields.map(({ keys }) => keys.join(" > "));
-        // a new group is filled in through the fields inside it, a new list not at all
+        // a new object is filled in through the fields inside it, a new list not at all
         const fillable = findFillableFields(extended, templates).find((field) => {
             return newFields.some(({ keys }) => keys.every((key, index) => key === field.keys[index]));
         });

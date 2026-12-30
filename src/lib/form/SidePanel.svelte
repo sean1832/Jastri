@@ -40,7 +40,7 @@
 
     // a root that is a primitive value has no row to select
     const shownId = $derived(
-        content.root.kind === "group" || content.root.kind === "list" ? selectedId : content.root.id,
+        content.root.kind === "object" || content.root.kind === "list" ? selectedId : content.root.id,
     );
     const selected = $derived(shownId === null ? undefined : findSelectedValue(content, shownId, template));
 

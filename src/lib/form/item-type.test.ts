@@ -78,7 +78,7 @@ test.each<[string, string, number]>([
     expect(readJson(writeJson(changed)).root).toMatchObject(withoutIds(readJson(expected).root));
     expect(countItemLosses(withDish, document.root.id, dish)).toBe(lossCount);
     expect(readRootItemType(changed)).toBe(dish);
-    expect(changeItemType(changed, document.root.id, "group").schema.rootShape).toEqual({ itemKind: "group" });
+    expect(changeItemType(changed, document.root.id, "object").schema.rootShape).toEqual({ itemKind: "object" });
 });
 
 test("offers the texts of a list as options, and none for an empty list", () => {
@@ -106,12 +106,12 @@ test.each<[string, ItemType, string | null]>([
 
 function buildDish(): Template {
     const name = { key: "name", value: { kind: "text", id: buildId(), text: "" } } as const;
-    return { key: "Dish", name: "Dish", value: { kind: "group", id: buildId(), fields: [name] }, shape: {} };
+    return { key: "Dish", name: "Dish", value: { kind: "object", id: buildId(), fields: [name] }, shape: {} };
 }
 
 // plain data, to compare without spacing
 function withoutIds(value: JsonValue): object {
-    if (value.kind === "group") {
+    if (value.kind === "object") {
         return { fields: value.fields.map(({ key, value: inner }) => ({ key, value: withoutIds(inner) })) };
     }
     if (value.kind === "list") {
@@ -136,5 +136,5 @@ function readItemIds(root: JsonValue): readonly number[] {
 
 function findSizes({ root }: JastriDocument, index: number): JsonValue {
     const dish = root.kind === "list" ? root.items[index].value : root;
-    return dish.kind === "group" ? dish.fields[0].value : dish;
+    return dish.kind === "object" ? dish.fields[0].value : dish;
 }

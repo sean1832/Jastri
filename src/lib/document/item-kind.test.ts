@@ -18,7 +18,7 @@ test.each<[string, Shape, string]>([
 
 test("takes null in a list of any kind, and everything in a mixed list", () => {
     expect(fitsItemKind("null", "number")).toBe(true);
-    expect(fitsItemKind("group", "mixed")).toBe(true);
-    expect(fitsItemKind("group", undefined)).toBe(true);
+    expect(fitsItemKind("object", "mixed")).toBe(true);
+    expect(fitsItemKind("object", undefined)).toBe(true);
     expect(fitsItemKind("text", "number")).toBe(false);
 });

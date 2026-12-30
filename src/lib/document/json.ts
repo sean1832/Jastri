@@ -127,7 +127,7 @@ class JsonReader {
             case "{": {
                 const id = buildId();
                 const { entries, spacing } = this.readEntries("}", () => this.readField());
-                return { kind: "group", id, fields: entries, spacing };
+                return { kind: "object", id, fields: entries, spacing };
             }
             case "[": {
                 const id = buildId();
@@ -338,7 +338,7 @@ function writeValue(value: JsonValue, place: Place): string {
             return String(value.isTrue);
         case "null":
             return "null";
-        case "group":
+        case "object":
             return `{${writeEntries(value.fields, value.spacing, place)}}`;
         case "list":
             return `[${writeEntries(value.items, value.spacing, place)}]`;
@@ -350,7 +350,7 @@ function writeValue(value: JsonValue, place: Place): string {
 // everything between the brackets
 function writeEntries(entries: readonly Entry[], spacing: BracketSpacing | undefined, outer: Place): string {
     const inner = resolveInnerPlace(entries, outer);
-    // [{ may open on one line while the group itself spans several
+    // [{ may open on one line while the object itself spans several
     const isValueOneLine = inner.isOneLine && !entries.some((entry) => hasLineBreak(entry.value));
     const { ranges } = outer;
     const textStart = outer.start + 1; // after the bracket
@@ -435,14 +435,14 @@ function resolveBeforeClosing(
 }
 
 /**
- * Whether a group or list spans several lines.
+ * Whether an object or list spans several lines.
  *
  * @param value - Value to look at.
  * @returns True when a field or item inside is on a line of its own. False for a primitive value.
  */
 export function hasLineBreak(value: JsonValue): boolean {
     let entries: readonly Entry[] = [];
-    if (value.kind === "group") {
+    if (value.kind === "object") {
         entries = value.fields;
     }
     if (value.kind === "list") {

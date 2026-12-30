@@ -46,9 +46,9 @@ test("finds an item that is not what its list holds", () => {
     expect(checkItemKind(text, { itemKind: "number" }, [], "Item 2")).toEqual({ message: "Item 2 must be a number." });
     expect(checkItemKind(text, { itemKind: "mixed" }, [], "Item 2")).toBeNull();
     expect(checkItemKind(text, {}, [], "Item 2")).toBeNull();
-    const dish: Template = { key: "Dish", name: "Dish", value: { kind: "group", id: 0, fields: [] }, shape: {} };
+    const dish: Template = { key: "Dish", name: "Dish", value: { kind: "object", id: 0, fields: [] }, shape: {} };
     const dishes: Shape = { itemTemplateKey: "Dish" };
-    expect(checkItemKind(text, dishes, [dish], "Item 2")).toEqual({ message: "Item 2 must be a group." });
+    expect(checkItemKind(text, dishes, [dish], "Item 2")).toEqual({ message: "Item 2 must be an object." });
     expect(checkItemKind(readJson("{}").root, dishes, [dish], "Item 2")).toBeNull();
     expect(checkItemKind(text, dishes, [], "Item 2")).toBeNull();
     expect(checkItemKind(readJson("null").root, { itemKind: "number" }, [], "Item 2")).toBeNull();

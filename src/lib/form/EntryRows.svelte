@@ -15,7 +15,7 @@
     import type { Shape } from "../document/shape";
     import { findItemTemplate } from "../document/template";
     import type { Template } from "../document/template";
-    import type { Entry, Field, GroupValue, JsonValue, ListValue } from "../document/value";
+    import type { Entry, Field, JsonValue, ListValue, ObjectValue } from "../document/value";
     import AddButton from "./AddButton.svelte";
     import { applyAddition, buildAddition, buildDuplicate, buildPasted } from "./addition";
     import type { Addition } from "./addition";
@@ -25,7 +25,7 @@
     import {
         findCopiesLabel,
         findEntryTemplate,
-        findEntryTemplateGroup,
+        findEntryTemplateObject,
         findEntryType,
         findFieldSettings,
         findLinkedTemplate,
@@ -36,14 +36,14 @@
         isOtherItemType,
         resolveEntryShape,
     } from "./entry-settings";
-    import EntryRows from "./EntryRows.svelte"; // groups and lists nest
+    import EntryRows from "./EntryRows.svelte"; // objects and lists nest
     import type { FieldType } from "./field-types";
     import { getItemType } from "./item-type";
     import type { ItemType } from "./item-type";
     import { focusFirst } from "./focus";
     import HeadingRow from "./HeadingRow.svelte";
     import { showLockMessage } from "./lock-message";
-    import { buildGroupRows, isOffered } from "./missing-rows";
+    import { buildObjectRows, isOffered } from "./missing-rows";
     import MissingRow from "./MissingRow.svelte";
     import NameBox from "./NameBox.svelte";
     import type { RowClipboard } from "./row-clipboard";
@@ -58,17 +58,19 @@
     import { buildVisit } from "./visit";
 
     interface Props {
-        /** Group or list whose fields or items are shown. */
-        container: GroupValue | ListValue;
-        /** Settings of the group or list. */
+        /** Object or list whose fields or items are shown. */
+        container: ObjectValue | ListValue;
+        /** Settings of the object or list. */
         shape: Shape;
-        /** Whether other values share the settings of the group or list, as in a list of one type. */
+        /** Whether other values share the settings of the object or list, as in a list of one type. */
         isShared: boolean;
-        /** Group of a template that stands for the shown group. Undefined for one that follows none and for a list. */
-        templateGroup?: GroupValue;
-        /** Name of the template that holds that group. */
+        /**
+         * Object of a template that stands for the shown object. Undefined for one that follows none and for a list.
+         */
+        templateObject?: ObjectValue;
+        /** Name of the template that holds that object. */
         templateName?: string;
-        /** Whether the group or list is the root, which has no row of its own. */
+        /** Whether the object or list is the root, which has no row of its own. */
         isRoot?: boolean;
         /** Whether the rows are the default values of a template. */
         isDefault: boolean;
@@ -78,11 +80,11 @@
         templates: readonly Template[];
         /** Settings of the items of mixed lists, by the id of the item. */
         itemShapes: ReadonlyMap<number, Shape>;
-        /** Ids of the open groups and lists. */
+        /** Ids of the open objects and lists. */
         openIds: SvelteSet<number>;
         /** Id of the value in the selected row. Null when no row is selected. */
         selectedId: number | null;
-        /** Ids of the groups and lists with a problem inside. */
+        /** Ids of the objects and lists with a problem inside. */
         problemHolderIds: ReadonlySet<number>;
         /** Text to mark in the keys and values. Null marks nothing. */
         searchQuery: SearchQuery | null;
@@ -116,7 +118,7 @@
         container,
         shape,
         isShared,
-        templateGroup,
+        templateObject,
         templateName,
         isRoot = false,
         isDefault,
@@ -138,7 +140,7 @@
         onFieldsSettled,
     }: Props = $props();
 
-    let namingId = $state<number | null>(null); // group or list whose name is a box
+    let namingId = $state<number | null>(null); // object or list whose name is a box
     let newEntry = $state.raw<NewEntry | null>(null);
 
     const popups = buildRowPopups();
@@ -146,7 +148,7 @@
 
     const isList = $derived(container.kind === "list");
     const itemTemplate = $derived(isList ? findItemTemplate(templates, shape) : undefined);
-    // undefined for a group
+    // undefined for an object
     const listType = $derived(container.kind === "list" ? getItemType(container, shape, templates) : undefined);
     const isTypedList = $derived(listType !== undefined && listType !== "mixed");
     const isFixed = $derived(isLocked && !isList);
@@ -157,24 +159,24 @@
         shape,
         listType,
         itemTemplate,
-        templateGroup,
+        templateObject,
         templateName,
         templates,
         itemShapes,
     });
-    const entries: readonly Entry[] = $derived(container.kind === "group" ? container.fields : container.items);
+    const entries: readonly Entry[] = $derived(container.kind === "object" ? container.fields : container.items);
 
     const repeatedIds = $derived(findRepeatedIds(container));
 
     const missingDrafts = new WeakMap<Field, Field>();
-    // a very long group shows the fields it lacks together with its last rows
-    const groupRows = $derived.by(() => {
-        if (container.kind !== "group" || templateGroup === undefined || shownRows.hiddenCount > 0) {
+    // a very long object shows the fields it lacks together with its last rows
+    const objectRows = $derived.by(() => {
+        if (container.kind !== "object" || templateObject === undefined || shownRows.hiddenCount > 0) {
             return undefined;
         }
-        return buildGroupRows(container, templateGroup, missingDrafts);
+        return buildObjectRows(container, templateObject, missingDrafts);
     });
-    const rows = $derived(groupRows?.entries ?? shownRows.findShown(entries));
+    const rows = $derived(objectRows?.entries ?? shownRows.findShown(entries));
 
     onMount(() => {
         if (isDefault && isList) {
@@ -187,7 +189,9 @@
             remove: (valueId) => void remove(findIndex(valueId)),
             reveal: (valueId) => shownRows.reveal(findIndex(valueId)),
             findMissingId: (key) => {
-                const row = groupRows?.entries.find((entry) => "key" in entry && entry.key === key && isMissing(entry));
+                const row = objectRows?.entries.find(
+                    (entry) => "key" in entry && entry.key === key && isMissing(entry),
+                );
                 return row?.value.id;
             },
         });
@@ -215,14 +219,14 @@
     }
 
     function isMissing(entry: Entry): boolean {
-        return groupRows?.missingIds.has(entry.value.id) ?? false;
+        return objectRows?.missingIds.has(entry.value.id) ?? false;
     }
 
     function getLabel(entry: Entry, index: number): string {
         return buildLabel(entry, index, itemTemplate?.name);
     }
 
-    function getSummary(entry: Entry, value: GroupValue | ListValue): string {
+    function getSummary(entry: Entry, value: ObjectValue | ListValue): string {
         return buildSummary(value, isList, findItemTemplate(templates, resolveEntryShape(holder, entry))?.name);
     }
 
@@ -232,10 +236,10 @@
         return isDefault ? dropFieldSettings(entryShape) : entryShape;
     }
 
-    // below an open group or list is inside it
+    // below an open object or list is inside it
     function canPasteBelow(entry: Entry): boolean {
         const { value } = entry;
-        const isInside = (value.kind === "group" || value.kind === "list") && openIds.has(value.id);
+        const isInside = (value.kind === "object" || value.kind === "list") && openIds.has(value.id);
         if (!isLocked || !isInside) {
             return takesEntries;
         }
@@ -289,7 +293,7 @@
         }
     }
 
-    // on to the value, or to the heading of a group or list
+    // on to the value, or to the heading of an object or list
     async function leaveName(id: number): Promise<void> {
         const newValue = newEntry?.value.id === id ? newEntry.value : null;
         namingId = null;
@@ -315,7 +319,7 @@
     function add(type: FieldType | Template, itemType?: ItemType): void {
         const addition = buildAddition(holder, type, itemType);
         const [{ value }] = addition.fields;
-        if (value.kind === "group" || value.kind === "list") {
+        if (value.kind === "object" || value.kind === "list") {
             openIds.add(value.id);
         }
         insert(entries.length, addition, false);
@@ -370,11 +374,11 @@
 
     // an edit of a value that is not in the document yet adds it
     function fillMissing(entry: Entry, edit: Edit, visit?: number): void {
-        const group = templateGroup;
-        if (group === undefined || !("key" in entry)) {
+        const object = templateObject;
+        if (object === undefined || !("key" in entry)) {
             return;
         }
-        onEdit((document) => edit(addMissingField(document, container.id, group, entry)), visit);
+        onEdit((document) => edit(addMissingField(document, container.id, object, entry)), visit);
     }
 
     async function addMissing(entry: Entry): Promise<void> {
@@ -462,7 +466,7 @@
     function extendTemplate(entry: Entry): void {
         const { value } = entry;
         const template = findEntryTemplate(holder, entry);
-        if (value.kind !== "group" || template === undefined) {
+        if (value.kind !== "object" || template === undefined) {
             return;
         }
         const extraFields = findExtraFields(value, template, templates);
@@ -485,20 +489,20 @@
         void focusFirst(`row-${id}`);
     }
 
-    // the Add button is next after a null, and in a new group or list
+    // the Add button is next after a null, and in a new object or list
     async function focusNewValue(value: JsonValue): Promise<void> {
         const isEmpty =
-            (value.kind === "group" && value.fields.length === 0) ||
+            (value.kind === "object" && value.fields.length === 0) ||
             (value.kind === "list" && value.items.length === 0);
         if (isEmpty) {
             await focusFirst(`add-${value.id}`);
             return;
         }
         if (value.kind === "null") {
-            await focusFirst(`add-${container.id}`, `row-${value.id}`); // no Add button in a locked group
+            await focusFirst(`add-${container.id}`, `row-${value.id}`); // no Add button in a locked object
             return;
         }
-        const isFromTemplate = value.kind === "group" && newEntry?.value === value && !newEntry.isFilled;
+        const isFromTemplate = value.kind === "object" && newEntry?.value === value && !newEntry.isFilled;
         await focusValue(isFromTemplate ? value.fields[0].value.id : value.id);
     }
 
@@ -547,7 +551,7 @@
         });
     }
 
-    // a list gets the next item, a group goes on to its Add button
+    // a list gets the next item, an object goes on to its Add button
     function continueAfter(entry: Entry): void {
         if (!isList) {
             document.getElementById(`add-${container.id}`)?.focus();
@@ -593,10 +597,10 @@
 
 {#each rows as entry, place (entry.value.id)}
     {#snippet nameBox()}
-        {#if container.kind === "group" && "key" in entry}
+        {#if container.kind === "object" && "key" in entry}
             <NameBox
                 field={entry}
-                group={container}
+                object={container}
                 isRepeated={repeatedIds.has(entry.value.id)}
                 {searchQuery}
                 {onEdit}
@@ -633,10 +637,10 @@
             name={getLabel(entry, shownRows.toIndex(place))}
             description={findFieldSettings(holder, entry).description}
             isRequired={!isDefault && findFieldSettings(holder, entry).isRequired}
-            groupId={container.id}
+            objectId={container.id}
             onAdd={() => void addMissing(entry)}
         />
-    {:else if entry.value.kind === "group" || entry.value.kind === "list"}
+    {:else if entry.value.kind === "object" || entry.value.kind === "list"}
         <section>
             <HeadingRow
                 valueId={entry.value.id}
@@ -667,7 +671,7 @@
                         container={entry.value}
                         shape={resolveEntryShape(holder, entry)}
                         isShared={isEntryShared || findEntryTemplate(holder, entry) !== undefined}
-                        templateGroup={findEntryTemplateGroup(holder, entry)}
+                        templateObject={findEntryTemplateObject(holder, entry)}
                         templateName={findEntryTemplate(holder, entry)?.name ?? templateName}
                         {templates}
                         {itemShapes}

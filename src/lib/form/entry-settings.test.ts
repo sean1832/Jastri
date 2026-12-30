@@ -6,7 +6,7 @@ import type { Entry } from "../document/value";
 import {
     findCopiesLabel,
     findEntryTemplate,
-    findEntryTemplateGroup,
+    findEntryTemplateObject,
     findLinkedTemplate,
     findTypeName,
     findUpdateLabel,
@@ -18,7 +18,7 @@ import type { EntryHolder } from "./entry-settings";
 function buildHolders(json: string): { file: EntryHolder; list: EntryHolder; dishes: Entry } {
     const document = buildDocument(readJson(json));
     const { root } = document;
-    if (root.kind !== "group" || root.fields[0].value.kind !== "list") {
+    if (root.kind !== "object" || root.fields[0].value.kind !== "list") {
         throw new Error("The file must hold a list.");
     }
     const [dishes] = root.fields;
@@ -34,7 +34,7 @@ function buildHolders(json: string): { file: EntryHolder; list: EntryHolder; dis
         list: {
             container: list,
             shape: listShape,
-            listType: "group",
+            listType: "object",
             itemTemplate: templates[0],
             templates,
             itemShapes,
@@ -64,15 +64,15 @@ test("offers to update the template only for an item with extra fields", () => {
 test("offers to edit a field in every copy only when the template has it", () => {
     const { list } = buildHolders('{ "dishes": [{ "name": "Pie" }, { "name": "Tea", "note": "hot" }] }');
     const tea = list.container.kind === "list" ? list.container.items[1] : undefined;
-    if (tea?.value.kind !== "group") {
-        throw new Error("The item must be a group.");
+    if (tea?.value.kind !== "object") {
+        throw new Error("The item must be an object.");
     }
     const rows: EntryHolder = {
         ...list,
         container: tea.value,
         listType: undefined,
         itemTemplate: undefined,
-        templateGroup: findEntryTemplateGroup(list, tea),
+        templateObject: findEntryTemplateObject(list, tea),
         templateName: "Dish",
     };
     const [name, note] = tea.value.fields;

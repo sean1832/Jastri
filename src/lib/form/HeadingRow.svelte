@@ -9,22 +9,22 @@
     import TemplateTag from "./TemplateTag.svelte";
 
     interface Props {
-        /** Id of the group or list. */
+        /** Id of the object or list. */
         valueId: number;
         label: string;
         /** Help text of the field. Undefined for none. */
         description?: string;
         /** Short text on the content, beside the label. */
         summary: string;
-        /** Name of the template that the group or list follows. Undefined for none. */
+        /** Name of the template that the object or list follows. Undefined for none. */
         templateName?: string;
-        /** Show the template that the group or list follows. */
+        /** Show the template that the object or list follows. */
         onOpenTemplate: () => void;
         /** Whether the row is an item, which has no name to change. */
         isItem: boolean;
         /** Whether the template of the item does not have the field. */
         isExtra: boolean;
-        /** Whether an earlier field of the group has the same name. */
+        /** Whether an earlier field of the object has the same name. */
         isRepeated: boolean;
         /** Whether the structure is locked, so the name and the template cannot change. */
         isLocked: boolean;

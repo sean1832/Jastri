@@ -3,11 +3,11 @@ import { buildDocument } from "./document";
 import { readJson, writeJson } from "./json";
 import { addMissingField, findMissingFields } from "./missing-fields";
 import { buildId } from "./value";
-import type { Field, GroupValue } from "./value";
+import type { Field, ObjectValue } from "./value";
 
-const DISH = readGroup('{ "name": "", "price": 0, "size": {}, "isNew": false }');
+const DISH = readObject('{ "name": "", "price": 0, "size": {}, "isNew": false }');
 
-test("finds no missing field in a group that has them all, in any order and with extra ones", () => {
+test("finds no missing field in an object that has them all, in any order and with extra ones", () => {
     expect(findPlaces('{ "isNew": true, "size": {}, "note": "", "price": 1, "name": "Pie" }')).toEqual([]);
 });
 
@@ -23,7 +23,7 @@ test("places a missing first field before the next one, and all of them after ex
     expect(findPlaces("{}")).toEqual(["name 0", "price 0", "size 0", "isNew 0"]);
 });
 
-test("adds missing fields in template order, whichever comes first, with the spacing of the group", () => {
+test("adds missing fields in template order, whichever comes first, with the spacing of the object", () => {
     for (const keys of [
         ["price", "size"],
         ["size", "price"],
@@ -38,7 +38,7 @@ test("adds missing fields in template order, whichever comes first, with the spa
     }
 });
 
-test("leaves a group alone that has the field, and one without a place for it", () => {
+test("leaves an object alone that has the field, and one without a place for it", () => {
     const menu = buildDocument(readJson('[{ "name": "Pie" }]'));
     for (const key of ["name", "note"]) {
         expect(addMissingField(menu, readItemId(menu.root), DISH, buildField(key))).toBe(menu);
@@ -47,17 +47,17 @@ test("leaves a group alone that has the field, and one without a place for it", 
 });
 
 function findPlaces(text: string): string[] {
-    return findMissingFields(readGroup(text), DISH).map(({ templateField, index }) => `${templateField.key} ${index}`);
+    return findMissingFields(readObject(text), DISH).map(({ templateField, index }) => `${templateField.key} ${index}`);
 }
 
 function buildField(key: string): Field {
     return { key, value: { kind: "number", id: buildId(), text: "7" } };
 }
 
-function readGroup(text: string): GroupValue {
+function readObject(text: string): ObjectValue {
     const { root } = readJson(text);
-    if (root.kind !== "group") {
-        throw new Error("The text must be a group.");
+    if (root.kind !== "object") {
+        throw new Error("The text must be an object.");
     }
     return root;
 }

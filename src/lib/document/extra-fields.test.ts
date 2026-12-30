@@ -7,21 +7,21 @@ import { readJson, writeJson } from "./json";
 import { makeTemplate } from "./template-edits";
 import type { Template } from "./template";
 import { copyValue } from "./value";
-import type { GroupValue, JsonValue } from "./value";
+import type { JsonValue, ObjectValue } from "./value";
 
-test("finds extra fields at any depth, and an extra group as a whole", () => {
+test("finds extra fields at any depth, and an extra object as a whole", () => {
     const template = buildTemplate("Dish", '{ "name": "", "size": { "cm": 0 } }');
-    const item = readGroup('{ "id": 1, "name": 2, "size": { "cm": 1, "unit": "m" }, "seo": { "title": "" } }');
+    const item = readObject('{ "id": 1, "name": 2, "size": { "cm": 1, "unit": "m" }, "seo": { "title": "" } }');
     const places = findExtraFields(item, template, [template]).map(({ place }) => place);
     expect(places).toEqual([["id"], ["size", "unit"], ["seo"]]);
-    expect(findExtraFields(readGroup('{ "name": "" }'), template, [template])).toEqual([]);
+    expect(findExtraFields(readObject('{ "name": "" }'), template, [template])).toEqual([]);
 });
 
-test("leaves out the extra fields of a group that follows a template of its own", () => {
+test("leaves out the extra fields of an object that follows a template of its own", () => {
     const size = buildTemplate("Size", '{ "cm": 0 }');
     const shape = { fields: new Map([["size", { templateKey: "Size" }]]) };
     const template = { ...buildTemplate("Dish", '{ "size": { "cm": 0 } }'), shape };
-    const item = readGroup('{ "size": { "unit": "m" }, "id": 1 }');
+    const item = readObject('{ "size": { "unit": "m" }, "id": 1 }');
     expect(findExtraFields(item, template, [size, template]).map(({ place }) => place)).toEqual([["id"]]);
 });
 
@@ -37,13 +37,13 @@ test("adds every extra field of an item to the template, blank and beside the sa
     expect(updateTemplate(edited, findDish(menu, 1).id)).toBe(edited);
 });
 
-test("adds one extra field, also inside a group of the item", () => {
+test("adds one extra field, also inside an object of the item", () => {
     const menu = readDishes('{ "note": "x", "size": { "unit": "m" }, "id": 7 }');
     const [note, size] = findDish(menu, 1).fields;
     expect(writeTemplate(addFieldToTemplate(menu, note.value.id))).toBe(
         '{ "note": "", "name": "", "price": 0, "size": { "cm": 0 } }',
     );
-    const unit = size.value.kind === "group" ? size.value.fields[0].value : note.value;
+    const unit = size.value.kind === "object" ? size.value.fields[0].value : note.value;
     expect(writeTemplate(addFieldToTemplate(menu, unit.id))).toBe(
         '{ "name": "", "price": 0, "size": { "unit": "", "cm": 0 } }',
     );
@@ -78,22 +78,22 @@ function readDishes(dish: string): JastriDocument {
     return makeTemplate(list, findDish(list, 0).id, "Dish");
 }
 
-function findDish({ root }: JastriDocument, index: number): GroupValue {
+function findDish({ root }: JastriDocument, index: number): ObjectValue {
     const dish = root.kind === "list" ? findValue(root, root.items[index].value.id) : undefined;
-    return requireGroup(dish);
+    return requireObject(dish);
 }
 
 function buildTemplate(key: string, text: string): Template {
-    return { key, name: key, value: readGroup(text), shape: {} };
+    return { key, name: key, value: readObject(text), shape: {} };
 }
 
-function readGroup(text: string): GroupValue {
-    return requireGroup(readJson(text).root);
+function readObject(text: string): ObjectValue {
+    return requireObject(readJson(text).root);
 }
 
-function requireGroup(value: JsonValue | undefined): GroupValue {
-    if (value?.kind !== "group") {
-        throw new Error("The value must be a group.");
+function requireObject(value: JsonValue | undefined): ObjectValue {
+    if (value?.kind !== "object") {
+        throw new Error("The value must be an object.");
     }
     return value;
 }

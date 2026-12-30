@@ -5,7 +5,7 @@ import { buildEntryHomes, findContentHome } from "./shape-home";
 import type { Content, ShapeHome } from "./shape-home";
 import type { Template } from "./template";
 import { isPrimitive } from "./value";
-import type { Field, GroupValue, Item, JsonValue } from "./value";
+import type { Field, Item, JsonValue, ObjectValue } from "./value";
 
 /** The fields and items at one place in the data. Values that share their settings are at the same place. */
 interface DataPlace {
@@ -28,7 +28,7 @@ interface PlaceRoots {
     readonly schema: Schema;
 }
 
-type FindNewKey = (field: Field, place: FieldPlace, group: GroupValue) => string;
+type FindNewKey = (field: Field, place: FieldPlace, object: ObjectValue) => string;
 
 /**
  * Schema after fields of the data are renamed, made in one pass over the data. Settings move to the new keys.
@@ -48,8 +48,8 @@ export function buildRenamedSchema({ root, schema }: Content, newKeys: ReadonlyM
 
     // after the data, since the copies decide. The template uses its settings too
     const templateKeys = new Map<number, string>();
-    const findTemplateKey: FindNewKey = (field, place, group) => {
-        const newKey = resolveTemplateKey(field, place, group, templateKeys);
+    const findTemplateKey: FindNewKey = (field, place, object) => {
+        const newKey = resolveTemplateKey(field, place, object, templateKeys);
         templateKeys.set(field.value.id, newKey);
         return newKey;
     };
@@ -72,14 +72,14 @@ export function buildRenamedSchema({ root, schema }: Content, newKeys: ReadonlyM
 function resolveTemplateKey(
     { key }: Field,
     { newKeys }: FieldPlace,
-    group: GroupValue,
+    object: ObjectValue,
     templateKeys: ReadonlyMap<number, string>,
 ): string {
     const [newKey] = newKeys;
     if (newKeys.size !== 1 || newKey === key) {
         return key;
     }
-    const isTaken = group.fields.some((other) => other.key === newKey || templateKeys.get(other.value.id) === newKey);
+    const isTaken = object.fields.some((other) => other.key === newKey || templateKeys.get(other.value.id) === newKey);
     return isTaken ? key : newKey;
 }
 

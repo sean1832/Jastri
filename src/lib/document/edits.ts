@@ -15,7 +15,7 @@ import {
 import type { Content, ShapeHome } from "./shape-home";
 import { resolveItemShape } from "./template";
 import type { Template } from "./template";
-import type { Entry, Field, GroupValue, JsonValue, ListValue } from "./value";
+import type { Entry, Field, JsonValue, ListValue, ObjectValue } from "./value";
 
 // Every edit takes a document and returns a new one, which shares all unchanged parts.
 // An edit with nothing to change returns the document it was given.
@@ -131,7 +131,7 @@ export function changeFieldSettings(
     settings: FieldSettings,
 ): JastriDocument {
     const home = findOwnHome(document, valueId);
-    if (home === undefined || findParent(document.root, valueId)?.kind !== "group") {
+    if (home === undefined || findParent(document.root, valueId)?.kind !== "object") {
         return document;
     }
     const shape = readHomeShape(document.schema, home);
@@ -271,8 +271,8 @@ export function copyItemShapes(
     sourceShapes: ReadonlyMap<number, Shape>,
     itemShapes: Map<number, Shape>,
 ): void {
-    const isContainer = source.kind === "group" || source.kind === "list";
-    if (!isContainer || (target.kind !== "group" && target.kind !== "list")) {
+    const isContainer = source.kind === "object" || source.kind === "list";
+    if (!isContainer || (target.kind !== "object" && target.kind !== "list")) {
         return;
     }
     const sourceEntries = getEntries(source);
@@ -287,46 +287,46 @@ export function copyItemShapes(
 }
 
 /**
- * Document with a field added to a group.
+ * Document with a field added to an object.
  *
  * @param document - Document to edit.
- * @param groupId - Id of the group.
+ * @param objectId - Id of the object.
  * @param index - Place of the new field, in [0, number of fields].
  * @param key - Key of the new field.
  * @param value - Value of the new field. Pass a duplicate through `copyValue` first.
- * @returns New document, or the same document when no group has the id.
+ * @returns New document, or the same document when no object has the id.
  */
 export function addField(
     document: JastriDocument,
-    groupId: number,
+    objectId: number,
     index: number,
     key: string,
     value: JsonValue,
 ): JastriDocument {
-    return addFields(document, groupId, index, [{ key, value }]);
+    return addFields(document, objectId, index, [{ key, value }]);
 }
 
 /**
- * Document with several fields added to a group.
+ * Document with several fields added to an object.
  *
  * @param document - Document to edit.
- * @param groupId - Id of the group.
+ * @param objectId - Id of the object.
  * @param index - Place of the first new field, in [0, number of fields].
  * @param newFields - Fields to add, in order. Their values may not be in the document yet.
- * @returns New document, or the same document when no group has the id.
+ * @returns New document, or the same document when no object has the id.
  */
 export function addFields(
     document: JastriDocument,
-    groupId: number,
+    objectId: number,
     index: number,
     newFields: readonly Field[],
 ): JastriDocument {
-    const root = changeValue(document.root, groupId, (group) => {
-        if (group.kind !== "group") {
-            return group;
+    const root = changeValue(document.root, objectId, (object) => {
+        if (object.kind !== "object") {
+            return object;
         }
-        const fields = insertAt(group.fields, index, newFields);
-        return { ...group, fields: respace(group.fields, fields) };
+        const fields = insertAt(object.fields, index, newFields);
+        return { ...object, fields: respace(object.fields, fields) };
     });
     return replaceRoot(document, root);
 }
@@ -393,17 +393,17 @@ export function renameField(
     keySource?: string,
     shape: Shape = findFieldShape(document, valueId),
 ): JastriDocument {
-    const group = findParent(document.root, valueId);
-    if (group?.kind !== "group") {
+    const object = findParent(document.root, valueId);
+    if (object?.kind !== "object") {
         return document;
     }
-    const fields = group.fields.map((field) => {
+    const fields = object.fields.map((field) => {
         if (field.value.id !== valueId) {
             return field;
         }
         return { ...field, key, keySource };
     });
-    const root = changeValue(document.root, group.id, () => ({ ...group, fields }));
+    const root = changeValue(document.root, object.id, () => ({ ...object, fields }));
     const renamed = replaceRoot(document, root);
 
     const oldHome = findOwnHome(document, valueId);
@@ -450,7 +450,7 @@ export function removeEntry(document: JastriDocument, valueId: number): JastriDo
 }
 
 /**
- * Document with one field or item moved inside its group or list. Its comments go with it.
+ * Document with one field or item moved inside its object or list. Its comments go with it.
  *
  * @param document - Document to edit.
  * @param valueId - Id of the value in the field or item.
@@ -479,7 +479,7 @@ export function findValue(value: JsonValue, id: number): JsonValue | undefined {
     if (value.id === id) {
         return value;
     }
-    const entries = value.kind === "group" || value.kind === "list" ? getEntries(value) : [];
+    const entries = value.kind === "object" || value.kind === "list" ? getEntries(value) : [];
     for (const entry of entries) {
         const found = findValue(entry.value, id);
         if (found !== undefined) {
@@ -490,14 +490,14 @@ export function findValue(value: JsonValue, id: number): JsonValue | undefined {
 }
 
 /**
- * Group or list that directly holds a value.
+ * Object or list that directly holds a value.
  *
  * @param root - Root of the document.
  * @param valueId - Id of the value.
- * @returns Group or list, undefined for the root and for an unknown id.
+ * @returns Object or list, undefined for the root and for an unknown id.
  */
-export function findParent(root: JsonValue, valueId: number): GroupValue | ListValue | undefined {
-    if (root.kind !== "group" && root.kind !== "list") {
+export function findParent(root: JsonValue, valueId: number): ObjectValue | ListValue | undefined {
+    if (root.kind !== "object" && root.kind !== "list") {
         return undefined;
     }
     for (const entry of getEntries(root)) {
@@ -526,7 +526,7 @@ export function changeValues(
     change: (value: JsonValue) => JsonValue,
 ): JsonValue {
     let changed = value;
-    if (value.kind === "group" || value.kind === "list") {
+    if (value.kind === "object" || value.kind === "list") {
         changed = changeEntries(value, (entries) => {
             const newEntries = entries.map((entry) => {
                 const newValue = changeValues(entry.value, ids, change);
@@ -538,8 +538,8 @@ export function changeValues(
     return ids.has(value.id) ? change(changed) : changed;
 }
 
-function getEntries(container: GroupValue | ListValue): readonly Entry[] {
-    if (container.kind === "group") {
+function getEntries(container: ObjectValue | ListValue): readonly Entry[] {
+    if (container.kind === "object") {
         return container.fields;
     }
     return container.items;
@@ -552,12 +552,12 @@ function replaceRoot(document: JastriDocument, root: JsonValue): JastriDocument 
     return { ...document, root };
 }
 
-// replaces one value and every group and list above it
+// replaces one value and every object and list above it
 function changeValue(value: JsonValue, id: number, change: (value: JsonValue) => JsonValue): JsonValue {
     if (value.id === id) {
         return change(value);
     }
-    if (value.kind !== "group" && value.kind !== "list") {
+    if (value.kind !== "object" && value.kind !== "list") {
         return value;
     }
     return changeEntries(value, (entries) => {
@@ -573,7 +573,7 @@ function changeValue(value: JsonValue, id: number, change: (value: JsonValue) =>
     });
 }
 
-// changes the group or list that holds a value
+// changes the object or list that holds a value
 function changeSiblings(document: JastriDocument, valueId: number, change: ChangeEntries): JastriDocument {
     const parent = findParent(document.root, valueId);
     if (parent === undefined) {
@@ -586,9 +586,9 @@ function changeSiblings(document: JastriDocument, valueId: number, change: Chang
     );
 }
 
-// the same group or list when the entries did not change
-function changeEntries(container: GroupValue | ListValue, change: ChangeEntries): GroupValue | ListValue {
-    if (container.kind === "group") {
+// the same object or list when the entries did not change
+function changeEntries(container: ObjectValue | ListValue, change: ChangeEntries): ObjectValue | ListValue {
+    if (container.kind === "object") {
         const fields = change(container.fields);
         if (fields === container.fields) {
             return container;
@@ -650,7 +650,7 @@ export function dropUnusedItemShapes(document: JastriDocument): JastriDocument {
 }
 
 function addUsedItemShapes(value: JsonValue, itemShapes: ReadonlyMap<number, Shape>, used: Map<number, Shape>): void {
-    if (value.kind !== "group" && value.kind !== "list") {
+    if (value.kind !== "object" && value.kind !== "list") {
         return;
     }
     for (const entry of getEntries(value)) {
@@ -705,7 +705,7 @@ function replaceSpaces<E extends Entry>(entry: E, before: string): E {
 }
 
 // {} instead of brackets on two lines, once nothing is left inside
-function closeUp(container: GroupValue | ListValue): GroupValue | ListValue {
+function closeUp(container: ObjectValue | ListValue): ObjectValue | ListValue {
     const isEmpty = getEntries(container).length === 0;
     if (!isEmpty || container.spacing === undefined || container.spacing.beforeClosing.trim() !== "") {
         return container;

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import type { Template } from "../document/template";
 import { findTemplateNameProblem } from "./template-name";
 
-const DISH: Template = { key: "Dish", name: "Main dish", value: { kind: "group", id: 0, fields: [] }, shape: {} };
+const DISH: Template = { key: "Dish", name: "Main dish", value: { kind: "object", id: 0, fields: [] }, shape: {} };
 
 test("refuses a template without a name, and a name that another template has", () => {
     expect(findTemplateNameProblem("", [DISH])).toBe("Name must have a value.");

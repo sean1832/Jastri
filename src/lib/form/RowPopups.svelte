@@ -38,7 +38,7 @@
     interface Props {
         /** Which of the menus and forms are open, and for which row. */
         popups: RowPopupSet;
-        /** All fields or items of the group or list. */
+        /** All fields or items of the object or list. */
         entries: readonly Entry[];
         /** Templates of the file. */
         templates: readonly Template[];
@@ -50,7 +50,7 @@
         isShared: boolean;
         /** Whether the user is asked how far a change of type goes, as in a list of one type. */
         isAsking: boolean;
-        /** What the menus and forms show of the row at a place in the group or list. */
+        /** What the menus and forms show of the row at a place in the object or list. */
         getDetails: (index: number) => RowDetails;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;

@@ -306,12 +306,16 @@
         isFindingMatches = true;
     }
 
-    // clear of the search bar, which covers the top of the page
+    // clear of the search bar and the pinned heading, which cover the top of the page
     function scrollToRow(row: HTMLElement): void {
         const { top, bottom } = row.getBoundingClientRect();
         const barBottom = searchBar?.getBoundingClientRect().bottom ?? 0;
-        const pageBottom = page?.getBoundingClientRect().bottom ?? 0;
-        if (top < barBottom || bottom > pageBottom) {
+        if (page === undefined) {
+            return;
+        }
+        const pageBox = page.getBoundingClientRect();
+        const pageTop = pageBox.top + Number.parseFloat(getComputedStyle(page).scrollPaddingTop);
+        if (top < Math.max(barBottom, pageTop) || bottom > pageBox.bottom) {
             row.scrollIntoView({ block: "center" });
         }
     }
@@ -558,11 +562,11 @@
 
 {#snippet rows()}
     <div class={["relative flex flex-1 flex-col", json === undefined ? "min-w-105" : "min-w-60"]}>
-        <!-- a row that is scrolled to stays clear of the header of a template -->
+        <!-- a row that is scrolled to stays clear of the pinned heading, and of the header of a template -->
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
         <main
             bind:this={page}
-            class={["min-h-0 flex-1 overflow-auto", template !== undefined && "scroll-pt-14"]}
+            class={["min-h-0 flex-1 overflow-auto", template === undefined ? "scroll-pt-10" : "scroll-pt-22"]}
             onscroll={(event) => onScroll(event.currentTarget.scrollTop)}
             onclick={showDraftMessage}
         >

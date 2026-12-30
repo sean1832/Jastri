@@ -109,7 +109,7 @@ One verb has one meaning:
 - A tooltip is `data-tooltip` on the element, never `title`. `HoverTooltip` shows it. A shortcut goes in `data-tooltip-keys`, not in the text. It opens above the element, or to its left with `data-tooltip-side="left"`, as for a choice in a list. The tooltip is not a name for screen readers, so an icon needs an `aria-label` too.
 - Scroll bars get their look once, in `controls/scroll-bar.css`. Never set `scrollbar-color` or `scrollbar-width: thin`, as either brings back the scroll bar of the system. `scrollbar-width: none` is fine.
 - Repeated markup becomes a component. `@apply` is not used.
-- A `<style>` block is for what Tailwind says badly, such as pinned headings.
+- A `<style>` block is for what Tailwind says badly.
 - Every control works with the keyboard and has a name for screen readers.
 
 | Text size | Pixels | Use |

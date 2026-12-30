@@ -85,7 +85,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 
 - [x] Whole file on one page, with objects and lists that open in place.
 - [x] Right-click a field or item for its menu.
-- [ ] Pinned headings that show where the user is.
+- [x] Pinned headings that show where the user is.
 - [ ] Table for a list whose items hold primitive values.
 - [ ] Own scroll area for a long list.
 

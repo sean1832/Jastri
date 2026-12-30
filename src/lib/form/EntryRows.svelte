@@ -10,6 +10,7 @@
     import { addFieldToTemplate, findExtraFields, updateTemplate } from "../document/extra-fields";
     import { keepItemKind, takesPastedItem } from "../document/lock";
     import { addMissingField } from "../document/missing-fields";
+    import type { SearchQuery } from "../document/search";
     import { EMPTY_SHAPE, dropFieldSettings } from "../document/shape";
     import type { Shape } from "../document/shape";
     import { findItemTemplate } from "../document/template";
@@ -83,6 +84,8 @@
         selectedId: number | null;
         /** Ids of the groups and lists with a problem inside. */
         problemHolderIds: ReadonlySet<number>;
+        /** Text to mark in the keys and values. Null marks nothing. */
+        searchQuery: SearchQuery | null;
         /** Cut, copy, and paste for the rows. */
         clipboard: RowClipboard;
         onSelect: (id: number) => void;
@@ -123,6 +126,7 @@
         openIds,
         selectedId,
         problemHolderIds,
+        searchQuery,
         clipboard,
         onSelect,
         onConvert,
@@ -594,6 +598,7 @@
                 field={entry}
                 group={container}
                 isRepeated={repeatedIds.has(entry.value.id)}
+                {searchQuery}
                 {onEdit}
                 addVisit={newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
                 onDone={() => void leaveName(entry.value.id)}
@@ -647,6 +652,7 @@
                 hasInnerProblem={problemHolderIds.has(entry.value.id)}
                 isOpen={openIds.has(entry.value.id)}
                 isSelected={selectedId === entry.value.id}
+                {searchQuery}
                 nameBox={namingId === entry.value.id && !isLocked ? nameBox : undefined}
                 actions={rowButtons}
                 onSelect={() => onSelect(entry.value.id)}
@@ -668,6 +674,7 @@
                         {openIds}
                         {selectedId}
                         {problemHolderIds}
+                        {searchQuery}
                         {clipboard}
                         {onSelect}
                         {onConvert}
@@ -707,6 +714,7 @@
                 type={findEntryType(holder, entry)}
                 shape={findBoxShape(entry)}
                 isSelected={selectedId === entry.value.id}
+                searchQuery={isMissing(entry) ? null : searchQuery}
                 onEdit={isMissing(entry) ? (edit, visit) => fillMissing(entry, edit, visit) : onEdit}
                 onOpenSettings={() => void openEntrySettings(entry)}
                 addVisit={isList && newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}

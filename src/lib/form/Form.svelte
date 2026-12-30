@@ -11,7 +11,7 @@
     import { JsonError } from "../document/json";
     import type { FoundProblem } from "../document/problems";
     import type { Schema } from "../document/schema";
-    import type { SearchResult } from "../document/search";
+    import type { SearchQuery, SearchResult } from "../document/search";
     import { makeMixedList } from "../document/shape-home";
     import type { Template } from "../document/template";
     import type { JsonValue } from "../document/value";
@@ -55,6 +55,8 @@
         selectedId: number | null;
         /** Ids of the groups and lists with a problem inside. */
         problemHolderIds: ReadonlySet<number>;
+        /** Text to mark in the keys and values. Null marks nothing. */
+        searchQuery: SearchQuery | null;
         /** Receives null when the focus goes to an Add button, which is not a row. */
         onSelect: (id: number | null) => void;
         /** Edits with the same visit are one undo step. */
@@ -93,6 +95,7 @@
         openIds,
         selectedId,
         problemHolderIds,
+        searchQuery,
         onSelect,
         onEdit,
         onExtendTemplate,
@@ -477,6 +480,7 @@
                 {openIds}
                 {selectedId}
                 {problemHolderIds}
+                {searchQuery}
                 {clipboard}
                 {onSelect}
                 onConvert={convert}
@@ -510,6 +514,7 @@
             type={getFieldType(root, rootShape)}
             shape={rootShape}
             isSelected={false}
+            {searchQuery}
             {isLocked}
             {onEdit}
             onOpenSettings={() => onOpenSettings(root.id)}

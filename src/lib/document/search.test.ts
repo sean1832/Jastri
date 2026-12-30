@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { readJson } from "./json";
-import { findNextResult, findSearchResults } from "./search";
+import { findNextResult, findSearchResults, isValueFound, splitText } from "./search";
 import type { SearchDirection } from "./search";
 import type { Entry, JsonValue } from "./value";
 
@@ -95,4 +95,39 @@ test("starts at the edge of the file without a selected row", () => {
 test("goes nowhere without results", () => {
     expect(findNextKey("b", "next", "stew")).toBeUndefined();
     expect(findNextKey("b", "previous", "stew")).toBeUndefined();
+});
+
+// marked parts in brackets
+function markText(text: string, searched: string, isCaseSensitive = false): string {
+    const parts = splitText(text, { text: searched, isCaseSensitive });
+    return parts.map((part) => (part.isMarked ? `[${part.text}]` : part.text)).join("");
+}
+
+test("marks every place that has the searched text", () => {
+    expect(markText("support_port", "port")).toBe("sup[port]_[port]");
+    expect(markText("Port", "port")).toBe("[Port]");
+    expect(markText("Port port", "port", true)).toBe("Port [port]");
+    expect(markText("aaa", "aa")).toBe("[aa]a");
+    expect(markText("name", "port")).toBe("name");
+});
+
+test("marks the whole text when its lowercase is longer", () => {
+    expect(markText("\u0130zmir port", "port")).toBe("[\u0130zmir port]");
+});
+
+test("marks nothing without a search", () => {
+    expect(splitText("port", null)).toEqual([{ text: "port", isMarked: false }]);
+    expect(markText("port", "")).toBe("port");
+});
+
+test("tells a value that has the text from one whose key has it", () => {
+    const { root } = readJson('{ "port": 80, "name": "Port" }');
+    if (root.kind !== "group") {
+        throw new Error("The root must be a group.");
+    }
+    const query = { text: "port", isCaseSensitive: false };
+    const found = root.fields.filter(({ value }) => {
+        return value.kind !== "group" && value.kind !== "list" && isValueFound(value, query);
+    });
+    expect(found.map(({ key }) => key)).toEqual(["name"]);
 });

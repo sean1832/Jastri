@@ -121,6 +121,7 @@ Before `1.0.0`, a minor version may also change the format of these files.
 
 - [ ] Outline of groups and lists.
 - [x] Search by name or value, in closed groups and lists too.
+- [x] Highlight the searched text in keys, and the boxes of values that hold it.
 - [ ] Replace in all search results, with a preview of each change and one undo step. Decide after the JSON view, which has its own find and replace.
 
 ### 9. JSON view

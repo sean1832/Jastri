@@ -17,6 +17,12 @@ export interface SearchResult {
     readonly containerIds: readonly number[];
 }
 
+/** Part of a text that holds the searched text, or that lies beside it. */
+export interface TextPart {
+    readonly text: string;
+    readonly isMarked: boolean;
+}
+
 /** Way from one search result to another. */
 export type SearchDirection = "next" | "previous";
 
@@ -63,6 +69,51 @@ export function findNextResult(
     const isAtResult = results.at(countBefore)?.valueId === startId;
     const nextIndex = isAtResult ? countBefore + 1 : countBefore;
     return results.at(nextIndex % results.length); // NaN without results, which `at` takes as 0
+}
+
+/**
+ * Whether a primitive value contains the searched text.
+ *
+ * @param value - Value to look at.
+ * @param query - Text to look for. Null finds nothing.
+ * @returns True for a value that is a search result by itself, not by its key.
+ */
+export function isValueFound(value: PrimitiveValue, query: SearchQuery | null): boolean {
+    return query !== null && query.text !== "" && buildTextTest(query)(writePrimitive(value));
+}
+
+/**
+ * Text cut around every place that has the searched text.
+ *
+ * @param text - Text to cut, such as a key.
+ * @param query - Text to look for. Null marks nothing.
+ * @returns Parts in order. Together they are the text.
+ */
+export function splitText(text: string, query: SearchQuery | null): TextPart[] {
+    if (query === null || query.text === "") {
+        return [{ text, isMarked: false }];
+    }
+    const searched = query.isCaseSensitive ? query.text : query.text.toLowerCase();
+    const haystack = query.isCaseSensitive ? text : text.toLowerCase();
+    if (haystack.length !== text.length) {
+        // some letters get longer in lowercase, such as a capital I with a dot, so the places do not fit
+        return [{ text, isMarked: haystack.includes(searched) }];
+    }
+    const parts: TextPart[] = [];
+    let end = 0; // of the last part
+    let start = haystack.indexOf(searched);
+    while (start !== -1) {
+        if (start > end) {
+            parts.push({ text: text.slice(end, start), isMarked: false });
+        }
+        end = start + searched.length;
+        parts.push({ text: text.slice(start, end), isMarked: true });
+        start = haystack.indexOf(searched, end);
+    }
+    if (end < text.length) {
+        parts.push({ text: text.slice(end), isMarked: false });
+    }
+    return parts;
 }
 
 // results above a value in the file, 0 when the value is gone

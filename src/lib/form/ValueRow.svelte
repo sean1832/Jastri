@@ -2,11 +2,14 @@
     import type { Snippet } from "svelte";
     import { replaceValue } from "../document/edits";
     import type { Edit } from "../document/edits";
+    import { isValueFound } from "../document/search";
+    import type { SearchQuery } from "../document/search";
     import type { Shape } from "../document/shape";
     import type { PrimitiveValue } from "../document/value";
     import DescriptionMark from "./DescriptionMark.svelte";
     import ExtraMark from "./ExtraMark.svelte";
     import type { FieldType } from "./field-types";
+    import MarkedText from "./MarkedText.svelte";
     import ValueBox from "./ValueBox.svelte";
 
     interface Props {
@@ -29,6 +32,8 @@
         /** Settings of the value. */
         shape: Shape;
         isSelected: boolean;
+        /** Text to mark in the keys and values. Null marks nothing. */
+        searchQuery: SearchQuery | null;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
         onOpenSettings: () => void;
@@ -52,6 +57,7 @@
         type,
         shape,
         isSelected,
+        searchQuery,
         onEdit,
         onOpenSettings,
         addVisit,
@@ -101,7 +107,7 @@
                     isRepeated && "text-destructive underline",
                 ]}
             >
-                {label}
+                <MarkedText text={label} searchQuery={isItem ? null : searchQuery} />
             </label>
             {#if description !== undefined}
                 <DescriptionMark {label} text={description} />
@@ -121,6 +127,7 @@
         {shape}
         {isLocked}
         {addVisit}
+        isMarked={isValueFound(value, searchQuery)}
         onChange={(newValue, visit) => onEdit((document) => replaceValue(document, value.id, newValue), visit)}
         onOpenSettings={isLocked ? undefined : onOpenSettings}
     />

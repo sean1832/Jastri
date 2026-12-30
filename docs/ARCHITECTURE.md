@@ -505,6 +505,10 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - Typing only counts the results. Going to each one while the user types would leave many groups open.
 - Enter and Shift+Enter go to the next and the previous result, from the selected row on. The groups and lists around it open, and its row is selected. The focus stays in the bar. Escape goes to the row.
 - F3 and Shift+F3 do the same from anywhere in the form, and take the focus to the row. With the bar closed, they open it.
+- While the bar is open, the matching letters of a key are highlighted, and so is the whole box of a value that matches. A browser cannot colour part of the text in a box.
+- The highlight is the reverse of the page: white in the dark theme, black in the light one.
+- A key that can be renamed is a box too. While it is not being edited, `NameBox` hides the text of the box and shows a highlighted copy in the same place.
+- Rows in a closed group are not drawn, so nothing marks the group. Enter opens it.
 - While the bar is open, there is space above the first row, so that row can scroll clear of the bar. The rows on screen stay where they are when the bar opens.
 - The bar and its text stay when the user goes to another tab. On the page of a template, it searches that template.
 - `document/search.ts` finds the results. A search of 6 MB takes 10 to 18 ms, so it runs on every key and every edit.

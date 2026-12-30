@@ -409,6 +409,7 @@
                 {openIds}
                 {selectedId}
                 {problemHolderIds}
+                {searchQuery}
                 {onSelect}
                 onEdit={editContent}
                 onExtendTemplate={extendTemplate}

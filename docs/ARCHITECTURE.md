@@ -561,7 +561,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - A closed object or list with a problem inside has a red dot at the end of its row. An open one has none, as the rows inside show where the problem is.
 - A repeated key has a red border around its name, on every field but the first. Its problem goes to the name, not to the value.
 - The problems panel below the form lists every problem of the data. Choosing one goes to it, and the panel stays open. A template on screen makes way for the data.
-- The count in the title bar and Ctrl+Shift+M open and close the problems panel, as in VS Code. It starts closed. The count hides when there is no problem.
+- The count in the title bar and Ctrl+Shift+M open and close the problems panel, as in VS Code. It starts closed. The count hides when there is no problem. Its icon is yellow while there is one, as a problem never stops the user. Red marks the exact box or row.
 - Dragging the gap above the problems panel changes its height. It lasts until the app closes, as the width of the JSON does. The form always keeps a part of the height.
 - The up and down arrows move through the list, Enter goes to the problem, and Escape goes back to the form. It draws the first 200 problems, until the user asks for more.
 - Each line starts with its number in the list. A right-click offers to copy the message, alone or with its path. Ctrl+C copies the message.

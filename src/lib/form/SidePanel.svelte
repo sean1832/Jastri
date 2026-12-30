@@ -69,6 +69,11 @@
         return kind === "null" && (focusedId === `value-${id}` || focusedId.startsWith(`settings-${id}-`));
     }
 
+    // a null is often a cleared number
+    function isComparable({ kind }: JsonValue): boolean {
+        return kind === "text" || kind === "number" || kind === "null";
+    }
+
     function resize(newWidth: number): void {
         draggedWidth = null;
         onResize(newWidth);
@@ -116,7 +121,12 @@
                 {#key selected.value.id}
                     <div class="mt-4 grid gap-3">
                         {#if selected.field !== undefined}
-                            <FieldSettingsForm valueId={selected.value.id} field={selected.field} {onEdit} />
+                            <FieldSettingsForm
+                                valueId={selected.value.id}
+                                field={selected.field}
+                                takesUnique={selected.isItemField === true && isComparable(selected.value)}
+                                {onEdit}
+                            />
                         {/if}
                         <SettingsForm valueId={selected.value.id} {type} shape={selected.shape} {onEdit} />
                         {#if !hasSettings}

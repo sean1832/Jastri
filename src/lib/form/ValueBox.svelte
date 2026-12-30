@@ -31,6 +31,8 @@
         type: FieldType;
         /** Settings of the value. */
         shape: Shape;
+        /** Message for a value that another item of the list has too. Undefined for none. */
+        repeatMessage?: string;
         /** Visit that added the item. Filling it in is then part of the same undo step. */
         addVisit?: number;
         /** Whether the value contains the searched text. */
@@ -52,6 +54,7 @@
         isDefault = false,
         type,
         shape,
+        repeatMessage,
         isLocked = false,
         addVisit,
         isMarked = false,
@@ -64,7 +67,7 @@
 
     const sliderRange = $derived(shape.isSlider ? findSliderRange(shape) : null);
     const problem = $derived(isMissing ? checkRequired(undefined, shape, subject) : checkValue(value, shape, subject));
-    const message = $derived(problem?.message ?? null);
+    const message = $derived(problem?.message ?? repeatMessage ?? null);
     const messageId = $derived(message === null ? undefined : `${boxId}-message`);
     const placeholder = $derived(isMissing ? "Not set" : "Empty");
     const numberText = $derived(value.kind === "number" && !isMissing ? value.text : "");

@@ -32,6 +32,7 @@
     import Form from "./Form.svelte";
     import { findRowsToClose, findRowsToOpen } from "./open-rows";
     import MatchesDialog from "./MatchesDialog.svelte";
+    import { buildProblemMarks } from "./problem-marks";
     import ProblemsPanel from "./ProblemsPanel.svelte";
     import { buildReplaceMessage } from "./replace-message";
     import SearchBar from "./SearchBar.svelte";
@@ -168,7 +169,7 @@
     const copiesTemplate = $derived(templates.find(({ key }) => key === copiesView?.field.templateKey));
     const copiesDefault = $derived(copiesView === null ? undefined : findDefaultValue(templates, copiesView.field));
 
-    const problemHolderIds = $derived(new Set(problemList.problems.flatMap(({ containerIds }) => containerIds)));
+    const problemMarks = $derived(buildProblemMarks(problemList.problems));
 
     const searchResults = $derived(searchQuery === null ? [] : findSearchResults(content.root, searchQuery));
     const resultIndex = $derived(searchResults.findIndex(({ valueId }) => valueId === selectedId));
@@ -568,7 +569,7 @@
                     {template}
                     {openIds}
                     {selectedId}
-                    {problemHolderIds}
+                    {problemMarks}
                     {searchQuery}
                     {onSelect}
                     onEdit={editContent}

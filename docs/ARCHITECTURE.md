@@ -339,7 +339,7 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 | ID as a UUID with hyphens | `format: uuid` |
 | ID in any other style than UUID v4 with hyphens | `x-id-format`: `uuid-v4`, `uuid-v7`, `ulid`, or `nano-id` |
 | UUID without hyphens | `x-hyphens: false` |
-| Unique, planned | `x-unique: true` |
+| Unique | `x-unique: true` |
 | Multiline, Date and time, Colour, Choice | `x-input: multiline`, `x-input: date-time`, `x-input: color`, `x-input: choice` |
 | Item title | `x-title: true` |
 | One heading per item | `x-layout: items` |
@@ -379,6 +379,7 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 - A problem never changes the value by itself. The message of a number that does not fit offers the closest one that does, such as "Set to 50".
 - A problem never blocks typing or saving. The title bar shows how many there are.
 - `checkValue` serves both the box and the list of problems, so the two never disagree.
+- A repeat of a unique value only shows when all items are compared. The list of problems finds it, and the box takes the message from there, so it shows after a pause in typing.
 - A blank field is a problem only when it is required. `false`, 0, and an empty object or list are not blank.
 - The default values of a template are not in the data, so the list leaves them out. A required field may be blank there.
 - A problem names its field by key and shows the path to its object, such as `menu > dishes[4]`. Items are counted from 0 there, as in code. Choosing it opens the field.
@@ -472,10 +473,12 @@ An ID names the object that it is in, such as one item of a list. Its format is 
 - A `format` of `uuid` without an `x-input` is an ID too, as another tool may have written it. Any other `format` is kept and not used.
 - `document/identifier-text.ts` makes and checks the text. `document/identifiers.ts` fills in and renews the IDs of a value.
 
-Planned: "Unique" for a text or number field, off by default, beside "Required".
+A text or number field of an item can be "Unique", off by default, beside "Required":
 
-- It compares the field in all items of one list. The repeated values are marked and listed as problems, and nothing is blocked. Blank ones do not count.
-- Only a list of one type has it, and the page of a template. In a mixed list it has no effect, as the items share no fields.
+- It compares the field in all items of one list. Every repeated value is marked and listed as a problem, the first one too, and nothing is blocked. Blank ones do not count.
+- Only a field directly in the items of a list of one type has it, and one directly in a template. In a mixed list it has no effect, as the items share no fields.
+- A template that several lists follow makes the field unique in each list, not in the whole file.
+- Texts must be the same letter by letter, so uppercase and lowercase differ. Numbers are compared by value, so `1.0` repeats `1`.
 
 ### Settings and checks
 
@@ -538,7 +541,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - In a narrow window the panel gives way first, so the form stays usable.
 - A field always shows its real key. It has no other name for the screen, as the key is what the file holds and what other programs read. A `title` that another tool gave a field stays in the sidecar and does not show.
 - A field with a description has a question mark beside its name. Pointing at it or reaching it with Tab shows the text in a tooltip. A click keeps the text open until a click elsewhere or Escape. Text in the row would show again in every copy of a template.
-- A description, and whether a field is required, belong to the field, not to its value. They stay when the field gets another type or key, or follows a template. A duplicate gets them too, and so does a pasted field.
+- A description, and whether a field is required or unique, belong to the field, not to its value. They stay when the field gets another type or key, or follows a template. A duplicate gets them too, and so does a pasted field.
 - A setting applies as it is typed. One visit to its box is one undo step.
 - A number can be limited to integers. `5.0` is one, as in JSON Schema, and stays as written.
 - A number with both limits can show a slider beside its box. Without both, the slider hides and its setting stays.

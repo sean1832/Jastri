@@ -33,6 +33,8 @@
         type: FieldType;
         /** Settings of the value. */
         shape: Shape;
+        /** Message for a value that another item of the list has too. Undefined for none. */
+        repeatMessage?: string;
         isSelected: boolean;
         /** Text to mark in the keys and values. Null marks nothing. */
         searchQuery: SearchQuery | null;
@@ -59,6 +61,7 @@
         isLocked,
         type,
         shape,
+        repeatMessage,
         isSelected,
         searchQuery,
         onEdit,
@@ -129,6 +132,7 @@
         {isDefault}
         {type}
         {shape}
+        {repeatMessage}
         {isLocked}
         {addVisit}
         isMarked={isValueFound(value, searchQuery)}

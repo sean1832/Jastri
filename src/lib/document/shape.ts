@@ -22,6 +22,8 @@ export interface Shape extends IdentifierStyle {
     readonly description?: string;
     /** Whether the field must not be blank. Undefined for no. Has no effect on an item. */
     readonly isRequired?: boolean;
+    /** Whether the items of a list must differ in the field. Undefined for no. Has no effect outside a list of one type. */
+    readonly isUnique?: boolean;
     /** Undefined for plain text. Has no effect while the place holds something other than a text. */
     readonly textType?: TextType;
     /** Texts that a choice offers, at least one. Undefined for none. */
@@ -51,7 +53,7 @@ export interface Shape extends IdentifierStyle {
 }
 
 /** Settings of a field that stay when its value gets another type or follows a template. */
-export type FieldSettings = Pick<Shape, "description" | "isRequired">;
+export type FieldSettings = Pick<Shape, "description" | "isRequired" | "isUnique">;
 
 /** Settings of the value at one place alone, without those of the fields and items inside. */
 export type Settings = Omit<Shape, keyof FieldSettings | "items" | "fields" | "otherKeywords">;
@@ -65,8 +67,8 @@ export const EMPTY_SHAPE: Shape = {};
  * @param shape - Shape of the field.
  * @returns Shape without the settings of the value. `EMPTY_SHAPE` when none are left.
  */
-export function pickFieldSettings({ description, isRequired }: Shape): Shape {
-    const settings = { description, isRequired };
+export function pickFieldSettings({ description, isRequired, isUnique }: Shape): Shape {
+    const settings = { description, isRequired, isUnique };
     return isEmptyShape(settings) ? EMPTY_SHAPE : settings;
 }
 
@@ -80,7 +82,7 @@ export function dropFieldSettings(shape: Shape): Shape {
     if (pickFieldSettings(shape) === EMPTY_SHAPE) {
         return shape;
     }
-    return { ...shape, description: undefined, isRequired: undefined };
+    return { ...shape, description: undefined, isRequired: undefined, isUnique: undefined };
 }
 
 /**

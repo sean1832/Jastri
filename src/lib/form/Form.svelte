@@ -36,6 +36,7 @@
     import { findPlaceAtEnd, findPlaceBelow } from "./paste-place";
     import type { PastePlace } from "./paste-place";
     import PasteDialog from "./PasteDialog.svelte";
+    import type { ProblemMarks } from "./problem-marks";
     import { buildClipboardText, readClipboardText } from "./row-clipboard";
     import type { PasteRequest, RowClipboard } from "./row-clipboard";
     import { findRowCommand } from "./row-shortcuts";
@@ -56,8 +57,8 @@
         openIds: SvelteSet<number>;
         /** Id of the value in the selected row. Null when no row is selected. */
         selectedId: number | null;
-        /** Ids of the objects and lists with a problem inside. */
-        problemHolderIds: ReadonlySet<number>;
+        /** Problems that the rows show. */
+        problemMarks: ProblemMarks;
         /** Text to mark in the keys and values. Null marks nothing. */
         searchQuery: SearchQuery | null;
         /** Receives null when the focus goes to an Add button, which is not a row. */
@@ -97,7 +98,7 @@
         template,
         openIds,
         selectedId,
-        problemHolderIds,
+        problemMarks,
         searchQuery,
         onSelect,
         onEdit,
@@ -490,7 +491,7 @@
                 {itemShapes}
                 {openIds}
                 {selectedId}
-                {problemHolderIds}
+                {problemMarks}
                 {searchQuery}
                 {clipboard}
                 {onSelect}

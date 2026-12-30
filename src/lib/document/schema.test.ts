@@ -478,6 +478,14 @@ test("reads required fields, also those without a schema of their own", () => {
     expect(shape.otherKeywords).toEqual([]);
 });
 
+test("reads and writes a unique field", () => {
+    const shape = readRootShape('{ "properties": { "code": { "x-unique": true }, "name": { "x-unique": false } } }');
+    expect(shape.fields?.get("code")).toMatchObject({ isUnique: true, otherKeywords: [] });
+    expect(shape.fields?.get("name")?.isUnique).toBeUndefined();
+    const written: Shape = { fields: new Map([["code", { isUnique: true }]]) };
+    expect(writeRootShape(written)).toContain('"code": {\n      "x-unique": true\n    }');
+});
+
 test("writes required fields as a list of their object", () => {
     const shape: Shape = { fields: new Map([["name", { isRequired: true }]]) };
     expect(writeRootShape(shape)).toBe(`{\n${VERSION_LINE},\n  "required": [\n    "name"\n  ]\n}\n`);

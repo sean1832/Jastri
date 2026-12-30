@@ -47,6 +47,7 @@
     import { buildObjectRows, isOffered } from "./missing-rows";
     import MissingRow from "./MissingRow.svelte";
     import NameBox from "./NameBox.svelte";
+    import type { ProblemMarks } from "./problem-marks";
     import type { RowClipboard } from "./row-clipboard";
     import { runMissingRowKey, runRowKey } from "./row-keys";
     import { buildRowPopups } from "./row-popup.svelte";
@@ -85,8 +86,8 @@
         openIds: SvelteSet<number>;
         /** Id of the value in the selected row. Null when no row is selected. */
         selectedId: number | null;
-        /** Ids of the objects and lists with a problem inside. */
-        problemHolderIds: ReadonlySet<number>;
+        /** Problems that the rows show. */
+        problemMarks: ProblemMarks;
         /** Text to mark in the keys and values. Null marks nothing. */
         searchQuery: SearchQuery | null;
         /** Cut, copy, and paste for the rows. */
@@ -129,7 +130,7 @@
         itemShapes,
         openIds,
         selectedId,
-        problemHolderIds,
+        problemMarks,
         searchQuery,
         clipboard,
         onSelect,
@@ -666,7 +667,7 @@
                 isExtra={isExtraField(holder, entry)}
                 isRepeated={repeatedIds.has(entry.value.id)}
                 {isLocked}
-                hasInnerProblem={problemHolderIds.has(entry.value.id)}
+                hasInnerProblem={problemMarks.holderIds.has(entry.value.id)}
                 isOpen={openIds.has(entry.value.id)}
                 isSelected={selectedId === entry.value.id}
                 {searchQuery}
@@ -690,7 +691,7 @@
                         {itemShapes}
                         {openIds}
                         {selectedId}
-                        {problemHolderIds}
+                        {problemMarks}
                         {searchQuery}
                         {clipboard}
                         {onSelect}
@@ -731,6 +732,7 @@
                 {isLocked}
                 type={findEntryType(holder, entry)}
                 shape={findBoxShape(entry)}
+                repeatMessage={problemMarks.repeatMessages.get(entry.value.id)}
                 isSelected={selectedId === entry.value.id}
                 searchQuery={isMissing(entry) ? null : searchQuery}
                 onEdit={isMissing(entry) ? (edit, visit) => fillMissing(entry, edit, visit) : onEdit}

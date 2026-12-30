@@ -10,11 +10,13 @@
         /** Id of the value in the field. */
         valueId: number;
         field: FieldSettings;
+        /** Whether the items of a list can be told to differ in the field. */
+        takesUnique: boolean;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
     }
 
-    let { valueId, field, onEdit }: Props = $props();
+    let { valueId, field, takesUnique, onEdit }: Props = $props();
 
     let visit = 0;
     let draft = $state.raw<string | null>(null); // with the spaces around it, until the text changes elsewhere
@@ -30,6 +32,10 @@
 
     function setRequired(isRequired: boolean): void {
         onEdit((document) => changeFieldSettings(document, valueId, { isRequired: isRequired || undefined }));
+    }
+
+    function setUnique(isUnique: boolean): void {
+        onEdit((document) => changeFieldSettings(document, valueId, { isUnique: isUnique || undefined }));
     }
 
     function dropDraft(event: FocusEvent): void {
@@ -55,12 +61,24 @@
             oninput={(event) => setDescription(event.currentTarget.value)}
         />
     </div>
-    <label class="flex items-center gap-2">
-        <Checkbox
-            id={`required-${valueId}`}
-            checked={field.isRequired === true}
-            onchange={(event) => setRequired(event.currentTarget.checked)}
-        />
-        Required
-    </label>
+    <div class="flex flex-wrap gap-x-5 gap-y-3">
+        <label class="flex items-center gap-2">
+            <Checkbox
+                id={`required-${valueId}`}
+                checked={field.isRequired === true}
+                onchange={(event) => setRequired(event.currentTarget.checked)}
+            />
+            Required
+        </label>
+        {#if takesUnique}
+            <label class="flex items-center gap-2">
+                <Checkbox
+                    id={`unique-${valueId}`}
+                    checked={field.isUnique === true}
+                    onchange={(event) => setUnique(event.currentTarget.checked)}
+                />
+                Unique
+            </label>
+        {/if}
+    </div>
 </div>

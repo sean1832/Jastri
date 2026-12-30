@@ -1,7 +1,9 @@
-import { checkItemKind, checkRequired, checkValue, findRepeatedIds } from "./checks";
+import { checkItemKind, checkRequired, checkValue, findRepeatedIds, findRepeatedValueIds } from "./checks";
 import type { Problem } from "./checks";
+import { resolveItemKind } from "./item-kind";
 import { buildEntryHomes, findContentHome, readHomeShape } from "./shape-home";
 import type { Content, ShapeHome } from "./shape-home";
+import { resolveItemShape } from "./template";
 import type { JsonValue } from "./value";
 
 /** A problem and where it is. */
@@ -12,6 +14,8 @@ export interface FoundProblem {
     readonly valueId?: number;
     /** Whether the key of the field is wrong, not its value. */
     readonly isKeyProblem?: boolean;
+    /** Whether another item of the list has the same value in this field. */
+    readonly isRepeatedValue?: boolean;
     /** Key of the field that the object lacks. Undefined for a value in the file. */
     readonly missingKey?: string;
     /** Whether the text of the file is not JSON. The problem then belongs to a line of the text, not to a value. */
@@ -27,6 +31,8 @@ export interface ProblemList {
     readonly problems: readonly FoundProblem[];
 }
 
+const NO_IDS: ReadonlySet<number> = new Set();
+
 /**
  * Every problem of a document.
  *
@@ -37,7 +43,7 @@ export function findProblems(content: Content): FoundProblem[] {
     const { root, schema } = content;
     const problems: FoundProblem[] = [];
     addFound(problems, checkValue(root, schema.rootShape, "Value"), { valueId: root.id, containerIds: [] });
-    addProblems(content, root, { place: [], base: root }, [], problems);
+    addProblems(content, root, { place: [], base: root }, [], NO_IDS, problems);
     return problems;
 }
 
@@ -46,6 +52,7 @@ function addProblems(
     container: JsonValue,
     home: ShapeHome,
     outerIds: readonly number[],
+    repeatedValueIds: ReadonlySet<number>, // for the fields of an item
     problems: FoundProblem[],
 ): void {
     if (container.kind !== "object" && container.kind !== "list") {
@@ -58,6 +65,9 @@ function addProblems(
     const containerIds = [...outerIds, container.id];
 
     if (container.kind === "list") {
+        const isMixed = resolveItemKind(container, containerShape, schema.templates) === "mixed";
+        const itemShape = resolveItemShape(schema.templates, containerShape);
+        const repeatedIdsInItems = isMixed ? NO_IDS : findRepeatedValueIds(container.items, itemShape);
         for (const item of container.items) {
             const { value } = item;
             const label = "Item"; // its path has the number
@@ -66,7 +76,7 @@ function addProblems(
                 checkItemKind(value, containerShape, schema.templates, label) ??
                 checkValue(value, readHomeShape(schema, itemHome), label);
             addFound(problems, problem, { valueId: value.id, containerIds });
-            addProblems(content, value, itemHome, containerIds, problems);
+            addProblems(content, value, itemHome, containerIds, repeatedIdsInItems, problems);
         }
         return;
     }
@@ -82,7 +92,11 @@ function addProblems(
         const fieldHome = findHome(field);
         const problem = checkValue(value, readHomeShape(schema, fieldHome), label);
         addFound(problems, problem, { valueId: value.id, containerIds });
-        addProblems(content, value, fieldHome, containerIds, problems);
+        if (problem === null && repeatedValueIds.has(value.id)) {
+            const message = `${label} must be unique in its list.`;
+            problems.push({ message, valueId: value.id, isRepeatedValue: true, containerIds });
+        }
+        addProblems(content, value, fieldHome, containerIds, NO_IDS, problems);
     }
     for (const [key, shape] of containerShape.fields ?? []) {
         const problem = keys.has(key) ? null : checkRequired(undefined, shape, buildKeyLabel(key));

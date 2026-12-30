@@ -78,6 +78,56 @@ test("finds a required field that an object without a template lacks", () => {
     expect(problems.map((problem) => findSteps(document, problem))).toEqual(["servers > 1 > port?"]);
 });
 
+const CODE_SHAPE: Shape = { fields: new Map<string, Shape>([["code", { isUnique: true, minimum: "1" }]]) };
+
+test("finds every repeat of a unique value in a list, the first one too", () => {
+    const rootShape: Shape = { fields: new Map([["parts", { itemKind: "object", items: CODE_SHAPE }]]) };
+    const json = '{ "parts": [{ "code": "a" }, { "code": "b" }, { "code": "a" }, { "code": "A" }] }';
+    const document = readDocument(json, rootShape);
+    const problems = findProblems(document);
+    expect(problems.map((problem) => [findSteps(document, problem), problem.message])).toEqual([
+        ["parts > 0 > code", "code must be unique in its list."],
+        ["parts > 2 > code", "code must be unique in its list."],
+    ]);
+    expect(problems.every(({ isRepeatedValue }) => isRepeatedValue)).toBe(true);
+});
+
+test("compares unique numbers by value, and leaves blanks and other kinds out", () => {
+    const rootShape: Shape = { items: CODE_SHAPE };
+    const findCount = (codes: string[]): number => {
+        const items = codes.map((code) => `{ "code": ${code} }`);
+        return findProblems(readDocument(`[${items.join(", ")}, {}, {}]`, rootShape)).length;
+    };
+    expect(findCount(["1", "1.0", "10e-1"])).toBe(3);
+    expect(findCount(["1", '"1"'])).toBe(0);
+    expect(findCount(["9007199254740993", "9007199254740992"])).toBe(0);
+    expect(findCount(['""', '""', "null", "null", "true", "true"])).toBe(0);
+});
+
+test("compares unique values only within one list of one type", () => {
+    const template: Template = { ...buildDish(), shape: CODE_SHAPE };
+    const rootShape: Shape = {
+        fields: new Map<string, Shape>([
+            ["lunch", { itemTemplateKey: "Dish" }],
+            ["dinner", { itemTemplateKey: "Dish" }],
+            ["mixed", { itemKind: "mixed" }],
+        ]),
+    };
+    const dishes = '[{ "code": 1 }, { "code": 2 }]';
+    const json = `{ "lunch": ${dishes}, "dinner": ${dishes}, "mixed": [{ "code": 1 }, { "code": 1 }] }`;
+    expect(findMessages(readDocument(json, rootShape, [template]))).toEqual([]);
+    const repeated = json.replace('"code": 2', '"code": 1');
+    expect(findMessages(readDocument(repeated, rootShape, [template]))).toEqual([
+        "code must be unique in its list.",
+        "code must be unique in its list.",
+    ]);
+});
+
+test("gives one problem for a repeated value that does not fit", () => {
+    const document = readDocument('[{ "code": 0 }, { "code": 0 }]', { items: CODE_SHAPE });
+    expect(findMessages(document)).toEqual(["code must be 1 or more.", "code must be 1 or more."]);
+});
+
 test("finds a repeated key, beside the problem of its value", () => {
     const rootShape: Shape = { fields: new Map([["a", { maximum: "5" }]]) };
     const document = readDocument('{ "a": 1, "b": 2, "a": 9, "": 0, "": 0 }', rootShape);

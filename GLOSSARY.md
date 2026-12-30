@@ -64,6 +64,10 @@ _Avoid_: Empty, unset
 Said of a **Field** that must not be **Blank**.
 _Avoid_: Mandatory
 
+**Unique**:
+Said of a **Field** whose value no other item of the list may have.
+_Avoid_: Distinct, primary key
+
 **Problem**:
 What does not fit the settings of its place, such as a number above its max, or what keeps a **Draft** from being JSON. It never blocks typing. Only a **Draft** blocks saving.
 _Avoid_: Error, violation

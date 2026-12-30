@@ -20,6 +20,7 @@ const INPUT_KEYWORD = "x-input";
 const STEP_KEYWORD = "x-step";
 const IDENTIFIER_KEYWORD = "x-id-format";
 const HYPHENS_KEYWORD = "x-hyphens";
+const UNIQUE_KEYWORD = "x-unique";
 const LOCK_KEYWORD = "x-locked";
 const ITEMS_KEYWORD = "x-items";
 const PATH_KEYWORD = "x-path";
@@ -232,6 +233,7 @@ function readShape(schema: JsonValue, subject: string): Shape {
     let items: Shape | undefined;
     let fields: ReadonlyMap<string, Shape> | undefined;
     let requiredKeys: readonly string[] | undefined;
+    let isUnique: boolean | undefined;
     const otherKeywords: Field[] = [];
 
     const keywords = readFields(schema, subject);
@@ -250,6 +252,10 @@ function readShape(schema: JsonValue, subject: string): Shape {
             case "description":
                 description = findFilledText(value);
                 isRead = description !== undefined;
+                break;
+            case UNIQUE_KEYWORD:
+                isUnique = value.kind === "boolean" && value.isTrue ? true : undefined;
+                isRead = isUnique !== undefined;
                 break;
             case INPUT_KEYWORD:
                 textType = findTextType(value);
@@ -316,6 +322,7 @@ function readShape(schema: JsonValue, subject: string): Shape {
     }
     return {
         description,
+        isUnique,
         textType,
         identifierFormat: identifierFormat === "uuidV4" ? undefined : identifierFormat, // the default
         isCompact,
@@ -546,7 +553,7 @@ function buildSavedItemSchema({ path, hash, shape }: SavedItem): ObjectValue {
 
 function buildSchema({ items, fields, otherKeywords = [], ...shape }: Shape): ObjectValue {
     const { textType, options, minimum, maximum, isInteger, isSlider, step, itemKind, itemTemplateKey } = shape;
-    const { description, templateKey, identifierFormat, isCompact } = shape;
+    const { description, isUnique, templateKey, identifierFormat, isCompact } = shape;
     const leadingKeywords: Field[] = [];
     const settings: Field[] = [];
     if (templateKey !== undefined) {
@@ -554,6 +561,9 @@ function buildSchema({ items, fields, otherKeywords = [], ...shape }: Shape): Ob
     }
     if (description !== undefined) {
         leadingKeywords.push({ key: "description", value: buildText(description) });
+    }
+    if (isUnique) {
+        settings.push({ key: UNIQUE_KEYWORD, value: { kind: "boolean", id: buildId(), isTrue: true } });
     }
     if (options !== undefined) {
         settings.push({ key: "enum", value: buildTextList(options) });

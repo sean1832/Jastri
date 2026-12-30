@@ -1,5 +1,5 @@
 import { findParent } from "../document/edits";
-import { pickFieldSettings } from "../document/shape";
+import { EVERY_ITEM, pickFieldSettings } from "../document/shape";
 import type { FieldSettings, Shape } from "../document/shape";
 import { findOwnHome, findShapeHome, isSharedHome, readHomeShape } from "../document/shape-home";
 import type { Content, ShapeHome } from "../document/shape-home";
@@ -15,6 +15,8 @@ export interface SelectedValue {
     readonly name: string;
     /** Settings that belong to the field, not to its value. Undefined for an item and for the root. */
     readonly field?: FieldSettings;
+    /** Whether the value is in a field that the items of a list of one type share, or the copies of a template. */
+    readonly isItemField?: boolean;
     /** Settings of the value. */
     readonly shape: Shape;
     /** Which values its settings reach, such as "Applies to every Dish". Undefined for this value alone. */
@@ -47,7 +49,8 @@ export function findSelectedValue(content: Content, id: number, template?: Templ
     const { value } = entry;
     if ("key" in entry) {
         const field = pickFieldSettings(readHomeShape(content.schema, ownHome));
-        return { value, name: buildLabel(entry, index), field, shape, reach };
+        const isItemField = isFieldOfItem(ownHome, template);
+        return { value, name: buildLabel(entry, index), field, isItemField, shape, reach };
     }
     if (value.kind === "object" || value.kind === "list") {
         return { value, name: buildLabel(entry, index, findItemName(content, parent.id), shape), shape, reach };
@@ -59,6 +62,14 @@ function findItemName(content: Content, listId: number): string | undefined {
     const home = findShapeHome(content, listId);
     const { schema } = content;
     return home && findItemTemplate(schema.templates, readHomeShape(schema, home))?.name;
+}
+
+// directly in the item. Without a template key, a template is the one whose page is open
+function isFieldOfItem({ templateKey, mixedItem, place }: ShapeHome, template: Template | undefined): boolean {
+    if (place.length > 1) {
+        return place.at(-2) === EVERY_ITEM;
+    }
+    return mixedItem === undefined && (templateKey !== undefined || template !== undefined);
 }
 
 function findReach({ schema }: Content, home: ShapeHome, template: Template | undefined): string | undefined {

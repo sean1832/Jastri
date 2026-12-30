@@ -98,7 +98,7 @@
         const { value, shape, templates, isShared, isAsking, onConvert } = props;
         const rename: MenuItem = { label: "Rename", icon: PencilIcon, hint: "F2", onSelect: props.onRename };
         const changeType: Submenu = {
-            label: "Change type",
+            label: "Types",
             icon: ShapesIcon,
             groups: [buildTypeItems(value, shape, templates, isShared, isAsking, onConvert)],
         };

@@ -560,7 +560,7 @@ Partly built: the JSON can be read, not edited yet. The form and the JSON view e
 `readJson` gives every value a new id. Open rows, the selection, and the settings of items hang on ids, so the new values are matched to the old ones:
 
 1. A value that did not change is the old value itself. The form does not draw it again.
-2. Fields are matched by key. When keys of a group are gone and as many new ones are below the same field, the fields were renamed, and their settings go with them.
+2. Fields are matched by key, from both ends of the group first. A key that is the same as another one while it is typed then stays apart from it. When keys of a group are gone and as many new ones are below the same field, the fields were renamed, and their settings go with them.
 3. Items are matched from both ends of the list while they are equal. Of the rest, equal ones are matched wherever they moved, and then the others in order.
 4. A matched value of the same kind keeps its id. One of another kind is new.
 
@@ -571,17 +571,20 @@ Partly built: the JSON can be read, not edited yet. The form and the JSON view e
 
 ### Draft
 
-Text that is not JSON yet is a draft. `OpenFile` keeps it beside the document, so it outlasts a change of tab.
+Text that is not JSON yet is a draft. `document/draft.ts` keeps it as the last document that could be read, and the part of the text that differs. `OpenFile` holds it, so it outlasts a change of tab.
 
-- The form shows the last version that could be read, and cannot be edited. An edit there would overwrite the draft.
+- The form shows the last version that could be read, and cannot be edited. An edit there would overwrite the draft, so `OpenFile.edit` does nothing then.
 - A bar names the line to fix, with a button that goes to it and one that discards the draft. The place in the text has a red underline.
-- A draft counts as unsaved. Save does not write it, but goes to the line, as Jastri could not open that file again.
+- A draft counts as unsaved. Save does not write it, but goes to the line, as Jastri could not open that file again. `OpenFile` refuses to write one, wherever the save comes from.
 
 ### Undo in the text
 
-- The form and the JSON view share the history of the document.
+- The form and the JSON view share the history of the document. The text editor has none of its own.
+- A draft is a state of that history like a document. It takes little room, as it holds only what differs.
 - Typing without a pause is one undo step.
 - While there is a draft, undo takes back the typing of the draft first.
+- When only the form shows, undo and redo pass over drafts, as a draft would take the form out of use.
+- Discarding a draft is an undo step too.
 
 ### Text editor
 

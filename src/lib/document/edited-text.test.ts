@@ -133,6 +133,15 @@ test("takes nothing from a key that is only passed while typing", () => {
     expect(readEditedText(typed, text, both).schema).toBe(both.schema);
 });
 
+test("tells a key that is typed from the same key of another field", () => {
+    const text = '{"a": null, "b": null, "c": null}';
+    const group = readDocument(text);
+    const [first, second, third] = findIds(group);
+    expect(findIds(readEditedText(group, text.replace('"a"', '"b"')))).toEqual([first, second, third]);
+    expect(findIds(readEditedText(group, text.replace('"c"', '"b"')))).toEqual([first, second, third]);
+    expect(findIds(readEditedText(group, text.replace('"b"', '"a"')))).toEqual([first, second, third]);
+});
+
 test("renames the field of a template with its last copy", () => {
     const text = '[{"price": 1}, {"price": 2}]';
     const list = readDocument(text);

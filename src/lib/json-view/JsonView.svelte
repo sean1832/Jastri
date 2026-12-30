@@ -3,7 +3,7 @@
     import { onMount } from "svelte";
     import { writeJson } from "../document/json";
     import type { JsonFile } from "../document/json";
-    import { findTextChange } from "./text-change";
+    import { findTextChange } from "../document/text-change";
     import { buildTextEditor } from "./text-editor";
 
     interface Props {

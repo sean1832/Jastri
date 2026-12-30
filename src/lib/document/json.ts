@@ -14,7 +14,18 @@ const REST_OF_LINE = /^(?:[ \t]|\/\*(?:[^*\r\n]|\*(?!\/))*\*\/)*(?:\/\/[^\r\n]*)
 const ENDS_IN_LINE_COMMENT = /^(?:[ \t]|\/\*(?:[^*\r\n]|\*(?!\/))*\*\/)*\/\//;
 
 /** Text that is not JSON, with the line to fix in the message. */
-export class JsonError extends Error {}
+export class JsonError extends Error {
+    /**
+     * @param message - Line to fix, and the rule for it.
+     * @param position - Offset of the place to fix, in the text that was read.
+     */
+    constructor(
+        message: string,
+        readonly position: number,
+    ) {
+        super(message);
+    }
+}
 
 /** The content of one JSON file. */
 export interface JsonFile {
@@ -50,6 +61,17 @@ export function writeJson(file: JsonFile): string {
         isOneLine: false,
     };
     return file.before + writeValue(file.root, place) + file.after;
+}
+
+/**
+ * Whether two versions of a file have the same text.
+ *
+ * @param file - One version.
+ * @param other - Other version, made from the first one or the other way round.
+ * @returns True when nothing was edited in between.
+ */
+export function isSameJson(file: JsonFile, other: JsonFile): boolean {
+    return file.root === other.root && file.before === other.before && file.after === other.after;
 }
 
 /**
@@ -250,7 +272,7 @@ class JsonReader {
 
     private buildError(rule: string, position = this.position): JsonError {
         const line = this.text.slice(0, position).split("\n").length;
-        return new JsonError(`Line ${line} ${rule}.`);
+        return new JsonError(`Line ${line} ${rule}.`, position);
     }
 }
 

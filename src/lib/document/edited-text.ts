@@ -1,6 +1,6 @@
 import type { JastriDocument } from "./document";
 import { dropUnusedItemShapes } from "./edits";
-import { readJson } from "./json";
+import { isSameJson, readJson } from "./json";
 import { buildRenamedSchema } from "./renamed-schema";
 import { isEmptySchema } from "./schema";
 import type { Schema } from "./schema";
@@ -27,7 +27,7 @@ export function readEditedText(
 ): JastriDocument {
     const json = readJson(text);
     const root = matchValue(document.root, json.root);
-    if (root === document.root && json.before === document.before && json.after === document.after) {
+    if (isSameJson({ ...json, root }, document)) {
         return document;
     }
     return dropUnusedItemShapes({ ...json, root, schema: resolveSchema(start, root) });
@@ -103,16 +103,31 @@ function matchEntries<E extends Entry>(
     return isSame ? oldEntries : matched;
 }
 
-// old field for each new one, by key. A field with a new key at the place of one that is gone was renamed
+// old field for each new one: same keys from both ends, then same keys that moved. A field with a new key at the place of
+// one that is gone was renamed
 function pairFields(oldFields: readonly Field[], newFields: readonly Field[]): ReadonlyMap<Field, Field> {
     const pairs = new Map<Field, Field>();
+    const sharedLength = Math.min(oldFields.length, newFields.length);
+    let start = 0;
+    while (start < sharedLength && oldFields[start].key === newFields[start].key) {
+        pairs.set(newFields[start], oldFields[start]);
+        start += 1;
+    }
+    let oldEnd = oldFields.length;
+    let newEnd = newFields.length;
+    while (oldEnd > start && newEnd > start && oldFields[oldEnd - 1].key === newFields[newEnd - 1].key) {
+        oldEnd -= 1;
+        newEnd -= 1;
+        pairs.set(newFields[newEnd], oldFields[oldEnd]);
+    }
+
     const fieldsByKey = new Map<string, Field[]>();
-    for (const field of oldFields) {
+    for (const field of oldFields.slice(start, oldEnd)) {
         const sameKeyFields = fieldsByKey.get(field.key) ?? [];
         sameKeyFields.push(field);
         fieldsByKey.set(field.key, sameKeyFields);
     }
-    for (const field of newFields) {
+    for (const field of newFields.slice(start, newEnd)) {
         const oldField = fieldsByKey.get(field.key)?.shift(); // a file may repeat a key
         if (oldField !== undefined) {
             pairs.set(field, oldField);

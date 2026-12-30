@@ -31,3 +31,14 @@ export function findTextChange(oldText: string, newText: string): TextChange | n
     }
     return { from, to, insert: newText.slice(from, newTo) };
 }
+
+/**
+ * Text after a change.
+ *
+ * @param text - Text to change.
+ * @param change - What to replace.
+ * @returns New text.
+ */
+export function applyTextChange(text: string, change: TextChange): string {
+    return text.slice(0, change.from) + change.insert + text.slice(change.to);
+}

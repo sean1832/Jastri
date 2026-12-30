@@ -3,14 +3,18 @@ import { FileError, readTextFile, writeTextFile } from "../disk/text-file";
 import type { Encoding, Stamp } from "../disk/text-file";
 import { buildDocument } from "../document/document";
 import type { JastriDocument } from "../document/document";
+import { isDraft, readTextEdit, writeText } from "../document/draft";
+import type { Draft } from "../document/draft";
 import { buildHistory, recordEdit, redo, undo } from "../document/history";
 import type { History } from "../document/history";
-import { readJson, writeJson } from "../document/json";
+import { isSameJson, readJson, writeJson } from "../document/json";
 import type { JsonFile } from "../document/json";
 import { buildSavedSchema, resolveSavedSchema } from "../document/saved-schema";
 import { isEmptySchema, writeSchema } from "../document/schema";
 import { findProblems } from "../document/problems";
 import type { ProblemList } from "../document/problems";
+import { findTextChange } from "../document/text-change";
+import type { TextChange } from "../document/text-change";
 import type { JsonValue } from "../document/value";
 import { findOutsideChange } from "./outside-change";
 import type { OutsideChange } from "./outside-change";
@@ -40,10 +44,22 @@ interface PageView {
     readonly scrollTop: number;
 }
 
+/** Typing at one place of the text, such as in one key. */
+interface Typing {
+    /** Document before it. */
+    readonly start: JastriDocument;
+    /** Offset where the typed part starts. */
+    readonly from: number;
+    /** Offset after the typed part. */
+    readonly to: number;
+}
+
 /** An open file, with its undo history and what its tab shows. */
 export class OpenFile {
-    private history: History<JastriDocument>;
-    private savedRoot: JsonValue; // in the data file
+    private history: History<JastriDocument | Draft>;
+    private writtenText: { readonly state: JastriDocument | Draft; readonly text: string } | null = null; // of the last state that was asked for
+    private typing: Typing | null = null; // null after any other edit
+    private savedJson: JsonFile; // in the data file
     private savedSettings: JastriDocument; // in the sidecar, when there is one. Its values are what the hashes stand for
     /** Null until the first save of a new file. */
     place: DiskPlace | null;
@@ -90,8 +106,8 @@ export class OpenFile {
         private readonly newName = "Untitled",
     ) {
         const document = this.resolveDocument(json, sidecar);
-        this.history = $state.raw(buildHistory(document));
-        this.savedRoot = $state.raw(document.root);
+        this.history = $state.raw(buildHistory<JastriDocument | Draft>(document));
+        this.savedJson = $state.raw(document);
         this.savedSettings = $state.raw(document);
         this.place = $state.raw(place);
         this.sidecar = $state.raw(sidecar);
@@ -102,9 +118,25 @@ export class OpenFile {
         this.openTopRows(document.root);
     }
 
-    /** Content with every edit so far. */
+    /** Content with every edit so far. While there is a draft, the last content that could be read. */
     get document(): JastriDocument {
-        return this.history.present;
+        const { present } = this.history;
+        return isDraft(present) ? present.document : present;
+    }
+
+    /** Text that is not JSON yet. Null when the text can be read. */
+    get draft(): Draft | null {
+        const { present } = this.history;
+        return isDraft(present) ? present : null;
+    }
+
+    /** Whole text of the file, with that of the draft. */
+    get text(): string {
+        const { present } = this.history;
+        if (this.writtenText?.state !== present) {
+            this.writtenText = { state: present, text: writeText(present) }; // slow for a large file
+        }
+        return this.writtenText.text;
     }
 
     /** Name to show on screen. */
@@ -159,13 +191,38 @@ export class OpenFile {
     }
 
     /**
-     * Record an edit.
+     * Record an edit. Does nothing while there is a draft, which the edit would replace.
      *
      * @param document - Document after the edit.
      * @param visit - Id of the visit. Edits in a row with the same id are one undo step.
      */
     edit(document: JastriDocument, visit?: number): void {
-        this.setHistory(recordEdit(this.history, document, visit));
+        if (this.draft === null) {
+            this.setHistory(recordEdit(this.history, document, visit));
+        }
+    }
+
+    /**
+     * Record an edit of the text. Text that is not JSON becomes a draft. Does nothing while the structure is locked.
+     *
+     * @param text - Whole text after the edit, with its own line endings.
+     * @param visit - Id of the visit. Edits in a row with the same id are one undo step.
+     */
+    editText(text: string, visit?: number): void {
+        const change = this.isLocked ? null : findTextChange(this.text, text);
+        if (change === null) {
+            return;
+        }
+        const typing = this.followTyping(change);
+        const state = readTextEdit(this.history.present, text, typing.start);
+        this.setHistory(recordEdit(this.history, state, visit));
+        this.typing = typing;
+        this.writtenText = { state, text };
+    }
+
+    /** Go back to the last content that could be read. Undo brings the draft back. Does nothing without one. */
+    discardDraft(): void {
+        this.setHistory(recordEdit(this.history, this.document));
     }
 
     /** Look for problems again. An edit does not, as that is slow for a large file. */
@@ -176,14 +233,14 @@ export class OpenFile {
         stop?.();
     }
 
-    /** Take back the last edit. Does nothing when there is none. */
+    /** Take back the last edit, or the last typing of a draft. Does nothing when there is none. */
     undo(): void {
-        this.setHistory(undo(this.history));
+        this.setHistory(this.moveInHistory(undo));
     }
 
     /** Bring back the last undone edit. Does nothing when there is none. */
     redo(): void {
-        this.setHistory(redo(this.history));
+        this.setHistory(this.moveInHistory(redo));
     }
 
     /** Bring the form on screen, beside the JSON when that is shown. */
@@ -217,6 +274,7 @@ export class OpenFile {
     /**
      * Save the data to the current place. Does nothing for a new file or data with nothing to save.
      *
+     * @throws JsonError when there is a draft, which Jastri could not open again.
      * @throws FileError when the file cannot be written, or another program changed it.
      */
     async save(): Promise<void> {
@@ -239,6 +297,7 @@ export class OpenFile {
      * Save the data to a path and work on that file from now on. Replaces any file at the path.
      *
      * @param path - File to write.
+     * @throws JsonError when there is a draft, which Jastri could not open again.
      * @throws FileError when the file cannot be written.
      */
     async saveAs(path: string): Promise<void> {
@@ -286,7 +345,7 @@ export class OpenFile {
         const [{ text, encoding, stamp }, sidecar] = await Promise.all([readTextFile(path), readSidecar(path)]);
         const document = this.resolveDocument(readJson(text), sidecar, this.document);
         this.setHistory(recordEdit(this.history, document));
-        this.savedRoot = document.root;
+        this.savedJson = document;
         this.place = { path, encoding, stamp };
         this.takeSidecar(sidecar);
         this.outsideChange = null;
@@ -306,7 +365,9 @@ export class OpenFile {
             return; // saved meanwhile
         }
         if (sidecar.kind === "read") {
-            this.setHistory(recordEdit(this.history, this.resolveDocument(this.document, sidecar)));
+            const document = this.resolveDocument(this.document, sidecar);
+            const state = this.draft === null ? document : { ...this.draft, document }; // the text is the same
+            this.setHistory(recordEdit(this.history, state));
         }
         this.takeSidecar(sidecar);
     }
@@ -333,16 +394,47 @@ export class OpenFile {
         this.sidecarChange = sidecarChange;
     }
 
-    private setHistory(history: History<JastriDocument>): void {
+    private setHistory(history: History<JastriDocument | Draft>): void {
         this.history = history;
+        this.typing = null;
         const isGone = this.document.schema.templates.every(({ key }) => key !== this.templateKey);
         if (isGone || this.isLocked) {
             this.showTemplate(null); // a page of a template is only for changing it
         }
     }
 
+    // a draft takes the form out of use, so without the text on screen a move goes past it to a document
+    private moveInHistory(move: typeof undo): History<JastriDocument | Draft> {
+        const oneStep = move(this.history);
+        if (this.view !== "form") {
+            return oneStep;
+        }
+        let history = oneStep;
+        while (isDraft(history.present)) {
+            const next = move(history);
+            if (next === history) {
+                return oneStep; // only drafts that way
+            }
+            history = next;
+        }
+        return history;
+    }
+
+    // a key that is typed letter by letter is renamed only once, from what it was before
+    private followTyping({ from, to, insert }: TextChange): Typing {
+        const addedLength = insert.length - (to - from);
+        if (this.typing === null || from > this.typing.to || to < this.typing.from) {
+            return { start: this.document, from, to: to + addedLength };
+        }
+        return {
+            start: this.typing.start,
+            from: Math.min(from, this.typing.from),
+            to: Math.max(to, this.typing.to) + addedLength,
+        };
+    }
+
     private get isDataUnsaved(): boolean {
-        return this.document.root !== this.savedRoot;
+        return this.draft !== null || !isSameJson(this.document, this.savedJson);
     }
 
     // document with the settings of the sidecar, or else with those of the old document
@@ -404,6 +496,9 @@ export class OpenFile {
     }
 
     private async write(path: string, expectedStamp: Stamp | null): Promise<void> {
+        if (this.draft !== null) {
+            throw this.draft.error;
+        }
         const document = this.document; // later edits stay unsaved
         const encoding = this.place?.encoding ?? "utf8";
         this.isSaving = true;
@@ -420,7 +515,7 @@ export class OpenFile {
                 this.meetSidecar(await readSidecar(path), document);
             }
             this.place = { path, encoding, stamp };
-            this.savedRoot = document.root;
+            this.savedJson = document;
             this.outsideChange = null;
         } finally {
             this.isSaving = false;

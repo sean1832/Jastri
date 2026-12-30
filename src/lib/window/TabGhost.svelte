@@ -16,13 +16,15 @@
         width: number;
         /** Height of the tab, in pixels. */
         height: number;
+        element?: HTMLElement;
     }
 
-    let { file, folderHint, left, top, width, height }: Props = $props();
+    let { file, folderHint, left, top, width, height, element = $bindable() }: Props = $props();
 </script>
 
 <!-- see-through, as it covers the tabs it may land between -->
 <div
+    bind:this={element}
     class="bg-background text-accent-foreground border-sidebar-border pointer-events-none fixed top-0 left-0 z-40 flex items-center gap-1.5 border pr-2 pl-3.5 opacity-80 shadow-md"
     style:width={`${width}px`}
     style:height={`${height}px`}

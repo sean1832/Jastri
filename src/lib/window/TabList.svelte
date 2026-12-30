@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { tick } from "svelte";
+    import { slideFrom, slideOnto } from "../controls/motion";
     import { findMovedIndex } from "../form/drop-place";
     import { findScrollSpeed } from "../form/edge-scroll";
     import type { OpenFile } from "./open-file.svelte";
@@ -36,23 +38,27 @@
 
     /** Where the tab would land. */
     interface DropTarget {
-        /** Index of the tab afterwards. */
+        /** Index of the tab before. */
+        readonly oldIndex: number;
+        /** Index of the tab afterwards. The same one where it would stay in place. */
         readonly index: number;
-        /** Distance of the line from the first tab, in pixels. */
-        readonly lineLeft: number;
+        /** Distance of the room for the tab from the left of the bar, in pixels. */
+        readonly slotLeft: number;
     }
 
     const MAIN_BUTTON = 0;
     const DRAG_START_PIXELS = 4;
-    const LINE_PIXELS = 2;
 
     let { files, shownFile, onShow, onClose, onReorder }: Props = $props();
 
     let bar: HTMLElement;
     let drag = $state.raw<Drag | null>(null);
-    let target = $state.raw<DropTarget | null>(null); // null where the tab would stay in place
+    let landing = $state.raw<Drag | null>(null); // dropped, its copy still slides to its place
+    let target = $state.raw<DropTarget | null>(null);
+    let ghost = $state.raw<HTMLElement>();
 
     const isMoving = $derived(drag?.isMoving === true);
+    const lifted = $derived(isMoving ? drag : landing);
 
     // also while the pointer rests, as the bar scrolls under it
     $effect(() => {
@@ -91,6 +97,7 @@
         if (button !== MAIN_BUTTON || pointerType === "touch") {
             return; // a finger scrolls the bar
         }
+        landing = null; // the last tab is in its place, only its copy still slides
         const start = { x: clientX, y: clientY };
         drag = { file, tabBox: tab.getBoundingClientRect(), start, pointer: start, isMoving: false };
     }
@@ -117,20 +124,68 @@
         if (drag === null) {
             return;
         }
-        const { file } = drag;
         if (isMoving) {
             updateTarget(); // the pointer may have moved since the last frame
         }
-        const index = target?.index;
-        cancelDrag();
-        if (index !== undefined) {
-            onReorder(file, index);
-        }
+        void land(target);
     }
 
     function cancelDrag(): void {
+        void land(null);
+    }
+
+    // all tabs slide from where they look to be now. Without a target, the dragged one goes back to its place
+    async function land(dropped: DropTarget | null): Promise<void> {
+        const landed = drag;
+        const wasMoving = isMoving;
+        if (landed === null) {
+            return;
+        }
+        const oldLefts = new Map(listTabs().map((tab) => [tab, tab.getBoundingClientRect().left]));
         drag = null;
         target = null;
+        if (!wasMoving) {
+            return; // a click
+        }
+
+        landing = landed;
+        if (dropped !== null && dropped.index !== dropped.oldIndex) {
+            onReorder(landed.file, dropped.index);
+        }
+        await tick();
+        const tabs = listTabs();
+        const boxes = tabs.map((tab) => tab.getBoundingClientRect());
+        const landedIndex = files.indexOf(landed.file);
+        for (const [index, tab] of tabs.entries()) {
+            const distance = (oldLefts.get(tab) ?? boxes[index].left) - boxes[index].left;
+            if (index !== landedIndex && Math.abs(distance) >= 1) {
+                slideFrom(tab, distance, 0);
+            }
+        }
+        if (ghost !== undefined && landedIndex !== -1) {
+            await slideOnto(ghost, boxes[landedIndex]);
+        }
+        if (landing === landed) {
+            landing = null;
+        }
+    }
+
+    function listTabs(): HTMLElement[] {
+        return [...bar.querySelectorAll<HTMLElement>("[data-tab]")];
+    }
+
+    function findShift(index: number): number | undefined {
+        if (target === null || drag === null) {
+            return undefined;
+        }
+        const { oldIndex, index: newIndex } = target;
+        if (index > oldIndex && index <= newIndex) {
+            return -drag.tabBox.width;
+        }
+        if (index < oldIndex && index >= newIndex) {
+            return drag.tabBox.width;
+        }
+        return 0;
     }
 
     // a shortcut could close or add a tab under the drag
@@ -169,22 +224,22 @@
             return;
         }
         const { file, pointer } = drag;
-        const index = files.indexOf(file);
-        if (index === -1) {
+        const oldIndex = files.indexOf(file);
+        if (oldIndex === -1) {
             cancelDrag(); // the tab is gone
             return;
         }
-        const tabRects = [...bar.querySelectorAll("[data-tab]")].map((tab) => tab.getBoundingClientRect());
-        const placeIndex = tabRects.filter(({ left, width }) => left + width / 2 <= pointer.x).length;
-        const newIndex = findMovedIndex(index, placeIndex);
-        if (newIndex === index) {
-            target = null;
+        const tabs = listTabs();
+        const barX = pointer.x - bar.getBoundingClientRect().left - bar.clientLeft + bar.scrollLeft;
+        // the offsets do not count the slides, which would move the tabs under the pointer
+        const placeIndex = tabs.filter(({ offsetLeft, offsetWidth }) => offsetLeft + offsetWidth / 2 <= barX).length;
+        const index = findMovedIndex(oldIndex, placeIndex);
+        if (index === target?.index) {
             return;
         }
-        const edgeX = tabRects[placeIndex]?.left ?? tabRects[tabRects.length - 1].right;
-        const lineLeft = edgeX - bar.getBoundingClientRect().left + bar.scrollLeft - LINE_PIXELS / 2;
-        const lineLeftMax = bar.scrollWidth - LINE_PIXELS; // past it, the line would make the bar scroll further
-        target = { index: newIndex, lineLeft: Math.min(Math.max(lineLeft, 0), lineLeftMax) };
+        const { offsetLeft, offsetWidth } = tabs[index];
+        const slotLeft = index > oldIndex ? offsetLeft + offsetWidth - tabs[oldIndex].offsetWidth : offsetLeft;
+        target = { oldIndex, index, slotLeft };
     }
 </script>
 
@@ -199,38 +254,40 @@
 <!-- lies over the bar line, which the tab on screen then covers -->
 <nav
     bind:this={bar}
-    class="relative -mb-px flex min-w-0 flex-1 [scrollbar-width:none] overflow-x-auto [&::-webkit-scrollbar]:hidden"
+    class="border-sidebar-border relative -mb-px flex min-w-0 flex-1 [scrollbar-width:none] overflow-x-auto border-l [&::-webkit-scrollbar]:hidden"
     aria-label="Open files"
     onwheel={scrollSideways}
     onlostpointercapture={cancelDrag}
 >
-    {#each files as file (file)}
+    {#each files as file, index (file)}
         <Tab
             {file}
             folderHint={findHint(file)}
             isShown={file === shownFile}
+            isLifted={file === lifted?.file}
+            shift={findShift(index)}
             onPress={(event, tab) => startDrag(file, tab, event)}
             onShow={() => onShow(file)}
             onClose={() => onClose(file)}
         />
     {/each}
-    {#if drag !== null && isMoving}
-        <TabGhost
-            file={drag.file}
-            folderHint={findHint(drag.file)}
-            left={drag.tabBox.left + drag.pointer.x - drag.start.x}
-            top={drag.tabBox.top + drag.pointer.y - drag.start.y}
-            width={drag.tabBox.width}
-            height={drag.tabBox.height}
-        />
-    {/if}
-    {#if target !== null}
-        <!-- over the ghost, which would hide it -->
+    {#if drag !== null && target !== null}
         <div
-            class="bg-ring pointer-events-none absolute inset-y-0 z-50"
-            style:left={`${target.lineLeft}px`}
-            style:width={`${LINE_PIXELS}px`}
-            data-drop-line
+            class="bg-accent pointer-events-none absolute inset-y-0 transition-[left] duration-150 ease-out motion-reduce:transition-none"
+            style:left={`${target.slotLeft}px`}
+            style:width={`${drag.tabBox.width}px`}
+            data-drop-slot
         ></div>
+    {/if}
+    {#if lifted !== null}
+        <TabGhost
+            bind:element={ghost}
+            file={lifted.file}
+            folderHint={findHint(lifted.file)}
+            left={lifted.tabBox.left + lifted.pointer.x - lifted.start.x}
+            top={lifted.tabBox.top + lifted.pointer.y - lifted.start.y}
+            width={lifted.tabBox.width}
+            height={lifted.tabBox.height}
+        />
     {/if}
 </nav>

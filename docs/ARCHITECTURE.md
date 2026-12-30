@@ -173,6 +173,7 @@ Jastri draws its own title bar, as VS Code does.
 - The close button takes the same way as Alt+F4, so unsaved files are asked about.
 - A dialog overlay starts below the bar. The window can be moved, minimised, and closed while a question is open.
 - `title-bar-menus.ts` lists what the menus hold. Their items run the same commands as the shortcuts.
+- The View menu holds the form, the JSON, or both, then the three panels, then the theme. A check mark shows what is on. The start screen shows no file and no panels, so only the theme works there.
 - Closing a menu puts the focus back where it was, then runs the picked item.
 - `MenuBar` and `Menu` draw their entries with `MenuEntries`.
 - A submenu opens on the right, or on the left when the right has no room. Its own submenus open on the side it ended on, away from the menu.

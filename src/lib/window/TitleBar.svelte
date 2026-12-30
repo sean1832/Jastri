@@ -14,7 +14,7 @@
     import type { ThemeChoice } from "../disk/window-theme";
     import { IS_MAC, SHORTCUT_KEY } from "../controls/shortcut-key";
     import type { FileCommand } from "./file-shortcuts";
-    import type { OpenFile } from "./open-file.svelte";
+    import type { FileView, OpenFile } from "./open-file.svelte";
     import { buildTitleBarMenus } from "./title-bar-menus";
 
     interface Props {
@@ -64,8 +64,12 @@
             file: shownFile,
             recentFiles,
             theme,
+            isTemplatePanelOpen,
+            isSidePanelOpen,
+            isProblemsPanelOpen,
             onRun,
             onOpen,
+            onChangeView: changeView,
             onChangeTheme,
             onExit: closeWindow,
             onShowProjectPage: openProjectPage,
@@ -80,6 +84,12 @@
             void stopFollowing();
         };
     });
+
+    function changeView(view: FileView): void {
+        if (shownFile !== null) {
+            shownFile.view = view;
+        }
+    }
 
     function keepFocus(event: MouseEvent): void {
         event.preventDefault(); // system buttons leave the focus in the box too

@@ -138,6 +138,11 @@
         jsonColumn?.expandAll();
     }
 
+    /** Look for values that could follow the template on screen. */
+    export function findMatches(): void {
+        form?.findMatches();
+    }
+
     /** Show the JSON with the cursor at a field or item. */
     async function goToValue(valueId: number): Promise<void> {
         file.showJson();

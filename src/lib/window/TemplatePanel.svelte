@@ -2,6 +2,7 @@
     import LayoutTemplateIcon from "@lucide/svelte/icons/layout-template";
     import PencilIcon from "@lucide/svelte/icons/pencil";
     import PlusIcon from "@lucide/svelte/icons/plus";
+    import SearchIcon from "@lucide/svelte/icons/search";
     import Trash2Icon from "@lucide/svelte/icons/trash-2";
     import { tick } from "svelte";
     import { buildMenuPoint } from "../controls/menu-point";
@@ -19,6 +20,8 @@
         file: OpenFile;
         /** Width in pixels. */
         width: number;
+        /** Look for values that could follow the template on screen. */
+        onFindMatches: () => void;
         /** Receives the new width in pixels. */
         onResize: (width: number) => void;
     }
@@ -32,7 +35,7 @@
     const MIN_WIDTH_PIXELS = 160;
     const MAX_WIDTH_PIXELS = 480;
 
-    let { file, width, onResize }: Props = $props();
+    let { file, width, onFindMatches, onResize }: Props = $props();
 
     let draggedWidth = $state<number | null>(null);
     let shownWidth = $state(0); // less than asked for in a narrow window
@@ -47,7 +50,10 @@
 
     function buildMenuGroups(index: number): MenuGroups {
         return [
-            [{ label: "Rename", icon: PencilIcon, hint: "F2", onSelect: () => rename(index) }],
+            [
+                { label: "Rename", icon: PencilIcon, hint: "F2", onSelect: () => rename(index) },
+                { label: "Find matches", icon: SearchIcon, onSelect: () => findMatches(index) },
+            ],
             [{ label: "Delete", icon: Trash2Icon, hint: "Del", isDestructive: true, onSelect: () => remove(index) }],
         ];
     }
@@ -61,6 +67,11 @@
     function rename(index: number): void {
         open(index);
         void focusFirst("template-title");
+    }
+
+    function findMatches(index: number): void {
+        open(index);
+        onFindMatches();
     }
 
     function remove(index: number): void {

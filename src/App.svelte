@@ -658,6 +658,7 @@
                 <TemplatePanel
                     file={tabs.shownFile}
                     width={templatePanel.width}
+                    onFindMatches={() => editor?.findMatches()}
                     onResize={(width) => void changeTemplatePanel({ ...templatePanel, width })}
                 />
             {/key}

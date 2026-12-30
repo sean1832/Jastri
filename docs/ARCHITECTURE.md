@@ -228,7 +228,7 @@ Jastri draws its own title bar, as VS Code does.
 
 A template opens on a page of its own, in the tab of its file.
 
-- A click on the tag of a template opens it. So do "Edit Dish" in the menu of a row that follows it, or whose items do, and "Edit template" in the last Add menu of the data.
+- A click on the tag of a template opens it. So does "Edit Dish" in the menu of a row that follows it, or whose items do. The template panel opens any template, also one that nothing follows.
 - The page is the same form with the default values of the template. `buildTemplatePage` shows a template as a document, and `editTemplatePage` writes an edit of it back. No edit needs to know about pages.
 - A list in a template starts empty in a new copy, so the page has no Add button for items.
 - `OpenFile` keeps the selected row and the scroll position of each page. An undo that removes the template on screen goes back to the data.
@@ -242,8 +242,7 @@ A panel at the left lists every template of the file on screen. The left side sh
 
 - A click on a template opens its page, as a click on its tag does. The template on screen is marked. With only the JSON on screen, the form comes back beside it.
 - "New template" turns into a box for the name, as a new file does in VS Code. Enter opens the page of the new template. Escape, or leaving the box, makes none. It starts as an empty group, and fields are added there as in the data. The data does not change.
-- A right-click offers Rename (F2) and Delete (Del). Rename goes to the name box on the page of the template. Delete does the same as on that page, and undo takes it back.
-- Planned: Find matches in that menu. "Edit template" then leaves the Add menu, as the panel does the same.
+- A right-click offers Rename (F2), Find matches, and Delete (Del). Rename goes to the name box on the page of the template, and Find matches opens its dialog over that page. Delete does the same as on the page, and undo takes it back.
 - While the structure is locked, the list shows but nothing in it can be opened or changed.
 - A button in the title bar and Ctrl+B open and close the panel, as in VS Code. Its width and open state are kept like those of the side panel.
 - The panel belongs to `window/` and gets its place from `App.svelte`, not from `DocumentForm`. The file tree of 0.2 goes in the same place, and panels that can move need all places at that level.

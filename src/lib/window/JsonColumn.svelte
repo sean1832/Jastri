@@ -5,9 +5,13 @@
     import { buildVisit } from "../form/visit";
     import JsonView from "../json-view/JsonView.svelte";
     import type { OpenFile } from "./open-file.svelte";
+    import { findFollowingTop, followScrolling, pickGuidingRows } from "./scroll-link";
+    import type { LinkedRow, ScrollLeader } from "./scroll-link";
 
     interface Props {
         file: OpenFile;
+        /** Area that scrolls the form. Undefined while the form is not on screen. */
+        formPage: HTMLElement | undefined;
         /** Part of the width that the column takes beside the form, in (0, 1). */
         widthFraction: number;
         /** Receives the new part of the width. */
@@ -20,7 +24,7 @@
     const MIN_WIDTH_PIXELS = 180;
     const FORM_MIN_WIDTH_PIXELS = 240;
 
-    let { file, widthFraction, onResize, onSelect }: Props = $props();
+    let { file, formPage, widthFraction, onResize, onSelect }: Props = $props();
 
     let column = $state.raw<HTMLElement>();
     let draggedFraction = $state<number | null>(null);
@@ -44,6 +48,16 @@
         return () => observer.disconnect();
     });
 
+    // the text is that of the data, so it does not follow the page of a template
+    $effect(() => {
+        const textScroller = jsonView?.getScroller();
+        if (formPage == null || textScroller === undefined || file.templateKey !== null) {
+            return;
+        }
+        const page = formPage;
+        return followScrolling(page, textScroller, (leader) => scrollOtherSide(leader, page, textScroller));
+    });
+
     /** Put the cursor where the draft must be fixed. Does nothing without a draft. */
     export function goToMistake(): void {
         jsonView?.goToMistake();
@@ -56,6 +70,31 @@
      */
     export function goToValue(valueId: number): void {
         jsonView?.goToValue(valueId);
+    }
+
+    function scrollOtherSide(leader: ScrollLeader, page: HTMLElement, textScroller: HTMLElement): void {
+        const rows = findLinkedRows(page);
+        if (rows.length === 0) {
+            return; // a draft, or no rows at all
+        }
+        if (leader === "form") {
+            jsonView?.scrollTo(findFollowingTop(rows, leader, page.scrollTop));
+        } else {
+            page.scrollTop = findFollowingTop(rows, leader, textScroller.scrollTop);
+        }
+    }
+
+    // rows of missing fields have no line in the text
+    function findLinkedRows(page: HTMLElement): LinkedRow[] {
+        const pageTop = page.getBoundingClientRect().top - page.scrollTop;
+        const rows: LinkedRow[] = [];
+        for (const row of page.querySelectorAll('[id^="row-"]')) {
+            const textTop = jsonView?.findTop(Number(row.id.slice("row-".length)));
+            if (textTop !== undefined) {
+                rows.push({ formTop: row.getBoundingClientRect().top - pageTop, textTop });
+            }
+        }
+        return pickGuidingRows(rows);
     }
 
     function type(readText: () => string, isNewStep: boolean): void {

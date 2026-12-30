@@ -147,6 +147,7 @@
     <JsonColumn
         bind:this={jsonColumn}
         {file}
+        formPage={page}
         widthFraction={jsonWidthFraction}
         onResize={onResizeJson}
         onSelect={selectPlace}

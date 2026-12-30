@@ -565,6 +565,15 @@ Partly built: the text has no find of its own yet. The form and the JSON view ed
 - While there is a draft the places are unknown. The mark then moves with the text, and the cursor selects nothing.
 - On the page of a template nothing is linked, as the text is that of the data.
 
+### Linking the scrolling
+
+- While the form and the JSON are side by side, scrolling one also scrolls the other. The value at the top of one is then at the top of the other, and between two rows both move evenly.
+- Only the side that the user scrolls leads, with the wheel, a scroll bar, or Page Up and Page Down in the form. Going to a selected row does not count, else the two sides would push each other.
+- Groups stay closed. While the text passes the lines of a closed group, the form waits at its row. When the form leads, the text waits at the first line of a group with more than a screen of lines. Rows behind "Show more" work the same way.
+- Of several rows on one line of the text, only the first one guides the scrolling.
+- `window/scroll-link.ts` holds the rules. `JsonColumn` pairs the rows on screen with their lines.
+- Nothing is linked on the page of a template, or while there is a draft.
+
 ### Matching text to rows
 
 `readJson` gives every value a new id. Open rows, the selection, and the settings of items hang on ids, so the new values are matched to the old ones:

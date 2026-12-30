@@ -1,4 +1,5 @@
 import { applyTextChange, findTextChange } from "../document/text-change";
+import type { ValueRange } from "../document/value-range";
 
 /**
  * Text as the editor holds it, with every line break as `\n`.
@@ -45,6 +46,27 @@ export function findEditorOffset(text: string, offset: number): number {
         lineBreak = text.indexOf("\r\n", lineBreak + 2);
     }
     return editorOffset;
+}
+
+/**
+ * Places in the editor where all fields and items start. Quicker than looking for them one by one.
+ *
+ * @param text - Text of the file.
+ * @param ranges - Ranges in it, in file order.
+ * @returns Offsets in the text of the editor, by the id of the value.
+ */
+export function findEditorStarts(text: string, ranges: readonly ValueRange[]): Map<number, number> {
+    const starts = new Map<number, number>();
+    let lineBreakCount = 0;
+    let lineBreak = text.indexOf("\r\n");
+    for (const { valueId, from } of ranges) {
+        while (lineBreak !== -1 && lineBreak < from) {
+            lineBreakCount += 1;
+            lineBreak = text.indexOf("\r\n", lineBreak + 2);
+        }
+        starts.set(valueId, from - lineBreakCount);
+    }
+    return starts;
 }
 
 /**

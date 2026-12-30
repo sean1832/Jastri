@@ -8,7 +8,7 @@
     import { findValueAt } from "../document/value-range";
     import type { ValuePlace, ValueRange } from "../document/value-range";
     import { findEntryColumn } from "./cursor-column";
-    import { findEditorOffset, findFileOffset, readEditorText, writeEditorText } from "./line-breaks";
+    import { findEditorOffset, findEditorStarts, findFileOffset, readEditorText, writeEditorText } from "./line-breaks";
     import { markSelection } from "./selection-mark";
     import { buildTextEditor, goToOffset, setReadOnly, showMistake, showText } from "./text-editor";
 
@@ -68,6 +68,7 @@
     let hasTyping = false; // that was not read yet
     let cursorTimer: ReturnType<typeof setTimeout> | undefined;
     let selectedAt = -Infinity; // when the cursor last selected a row
+    let foundStarts: { readonly document: JastriDocument; readonly starts: ReadonlyMap<number, number> } | undefined;
     let foundRanges: { readonly document: JastriDocument; readonly ranges: readonly ValueRange[] } | undefined;
 
     onMount(() => {
@@ -156,6 +157,41 @@
             goToOffset(editor, findEditorOffset(fileText, range.from));
             followCursor();
         }
+    }
+
+    /** Element that scrolls the text. Undefined before the text is on screen. */
+    export function getScroller(): HTMLElement | undefined {
+        return editor?.scrollDOM;
+    }
+
+    /**
+     * Scroll the text without moving the cursor.
+     *
+     * @param top - Distance from the top of the text, in pixels.
+     */
+    export function scrollTo(top: number): void {
+        if (editor !== undefined) {
+            editor.scrollDOM.scrollTop = top;
+            editor.requestMeasure(); // draws the new lines in this frame, not in the next one
+        }
+    }
+
+    /**
+     * Where a field or item starts.
+     *
+     * @param valueId - Id of the value.
+     * @returns Distance of its line from the top of the text, in pixels. Undefined for a value that is not in the text,
+     *     and for all of them while there is a draft or typing that was not read yet.
+     */
+    export function findTop(valueId: number): number | undefined {
+        if (editor === undefined || hasTyping || content !== shownContent || isDraft(content)) {
+            return undefined;
+        }
+        if (foundStarts?.document !== content) {
+            foundStarts = { document: content, starts: findEditorStarts(fileText, findRanges(content)) };
+        }
+        const start = foundStarts.starts.get(valueId);
+        return start === undefined ? undefined : editor.lineBlockAt(start).top;
     }
 
     function showNewContent(): void {

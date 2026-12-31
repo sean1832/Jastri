@@ -8,6 +8,14 @@ You need:
 - Rust, installed with [rustup](https://rustup.rs)
 - The [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system
 
+On macOS, the prerequisites are the Xcode Command Line Tools. The full Xcode is not needed:
+
+```bash
+xcode-select --install
+```
+
+Then get the code and start the app:
+
 ```bash
 git clone https://github.com/sean1832/Jastri.git
 cd Jastri
@@ -99,6 +107,17 @@ npm run tauri build
 ```
 
 It builds the app and its installers for the system that it runs on. The app is in `src-tauri/target/release/`, and the installers are in `bundle/` inside that folder.
+
+An app for macOS can only be built on a Mac, as it needs the tools of Apple. To build the app without its installer, and open it:
+
+```bash
+npm run tauri build -- --bundles app
+open src-tauri/target/release/bundle/macos/Jastri.app
+```
+
+To install it, drag `Jastri.app` into the Applications folder. It runs on Macs with the same kind of chip, Apple Silicon or Intel.
+
+The app is not signed with an Apple certificate. macOS opens it on the Mac that built it, but blocks it on a Mac that downloaded it. There, try to open it once, then choose "Open Anyway" in System Settings, under Privacy & Security.
 
 ## License
 

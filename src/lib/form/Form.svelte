@@ -566,6 +566,7 @@
                 isDefault={template !== undefined}
                 templateObject={template !== undefined && root.kind === "object" ? root : undefined}
                 templateName={template?.name}
+                takesUnique={template !== undefined}
             />
         {/key}
         <RowDrag

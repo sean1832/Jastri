@@ -2,7 +2,9 @@
     import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
     import Button from "../controls/Button.svelte";
     import { SHORTCUT_KEY } from "../controls/shortcut-key";
+    import type { FieldSettings } from "../document/shape";
     import type { FieldType } from "./field-types";
+    import FieldMarks from "./FieldMarks.svelte";
     import TypeButton from "./TypeButton.svelte";
 
     interface Props {
@@ -10,6 +12,8 @@
         valueId: number;
         /** Label of the row, for screen readers. */
         rowLabel: string;
+        /** Settings of the field, shown as marks before the buttons. None for an item. */
+        field: FieldSettings;
         type: FieldType;
         /** Name of the type, such as "List of Text". The one of the field type by default. */
         typeName?: string;
@@ -29,6 +33,7 @@
     let {
         valueId,
         rowLabel,
+        field,
         type,
         typeName,
         problem,
@@ -54,6 +59,7 @@
             <span class="truncate">{updateLabel}</span>
         </Button>
     {/if}
+    <FieldMarks label={rowLabel} {field} />
     <TypeButton
         id={`type-${valueId}`}
         {type}

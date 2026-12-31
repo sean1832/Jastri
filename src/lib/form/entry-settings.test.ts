@@ -1,12 +1,14 @@
 import { expect, test } from "vitest";
 import { buildDocument } from "../document/document";
 import { readJson } from "../document/json";
+import type { Shape } from "../document/shape";
 import { makeTemplate } from "../document/template-edits";
 import type { Entry } from "../document/value";
 import {
     findCopiesLabel,
     findEntryTemplate,
     findEntryTemplateObject,
+    findFieldSettings,
     findLinkedTemplate,
     findTypeName,
     findUpdateLabel,
@@ -79,4 +81,27 @@ test("offers to edit a field in every copy only when the template has it", () =>
 
     expect([isExtraField(rows, name), findCopiesLabel(rows, name)]).toEqual([false, "Edit in every Dish..."]);
     expect([isExtraField(rows, note), findCopiesLabel(rows, note)]).toEqual([true, undefined]);
+});
+
+test("tells that a field is unique only where the items are compared", () => {
+    const { root } = buildDocument(readJson('{ "code": "A1", "size": null, "parts": [] }'));
+    if (root.kind !== "object") {
+        throw new Error("The root must be an object.");
+    }
+    const [code, size, parts] = root.fields;
+    const unique: Shape = { isRequired: true, isUnique: true };
+    const shape: Shape = {
+        fields: new Map([
+            ["code", unique],
+            ["size", unique],
+            ["parts", unique],
+        ]),
+    };
+    const plain: EntryHolder = { container: root, shape, templates: [], itemShapes: new Map() };
+    const item: EntryHolder = { ...plain, takesUnique: true };
+
+    expect(findFieldSettings(item, code)).toEqual({ isRequired: true, isUnique: true });
+    expect(findFieldSettings(item, size).isUnique).toBe(true); // a cleared number
+    expect(findFieldSettings(item, parts)).toEqual({ isRequired: true });
+    expect(findFieldSettings(plain, code)).toEqual({ isRequired: true });
 });

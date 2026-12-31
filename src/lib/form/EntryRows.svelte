@@ -42,6 +42,7 @@
     import { buildNewName } from "./field-name";
     import { isCleared } from "./field-types";
     import type { FieldType } from "./field-types";
+    import FieldMarks from "./FieldMarks.svelte";
     import { getItemType } from "./item-type";
     import type { ItemType } from "./item-type";
     import { focusFirst, focusNewValue, focusValue } from "./focus";
@@ -75,6 +76,8 @@
         templateObject?: ObjectValue;
         /** Name of the template that holds that object. */
         templateName?: string;
+        /** Whether the fields of the object can be unique, as in an item of a list of one type and in a template. */
+        takesUnique: boolean;
         /** Whether the object or list is the root, which has no row of its own. */
         isRoot?: boolean;
         /** Whether the rows are the default values of a template. */
@@ -126,6 +129,7 @@
         isShared,
         templateObject,
         templateName,
+        takesUnique,
         isRoot = false,
         isDefault,
         isLocked,
@@ -167,6 +171,7 @@
         itemTemplate,
         templateObject,
         templateName,
+        takesUnique,
         templates,
         itemShapes,
     });
@@ -619,11 +624,6 @@
     }
 </script>
 
-<!-- keeps the boxes as wide as those of the other rows -->
-{#snippet noButtons()}
-    <div class="w-13"></div>
-{/snippet}
-
 {#snippet showMore(gap: RowRange | null)}
     {#if gap !== null}
         <button
@@ -644,6 +644,7 @@
                 field={entry}
                 object={container}
                 isRepeated={repeatedIds.has(entry.value.id)}
+                isRequired={findFieldSettings(holder, entry).isRequired === true}
                 {searchQuery}
                 {onEdit}
                 addVisit={newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
@@ -654,10 +655,18 @@
         {/if}
     {/snippet}
 
+    <!-- keeps the box as wide as those of the other rows -->
+    {#snippet missingMarks()}
+        <div class="flex h-7 items-center pr-13">
+            <FieldMarks label={getLabel(entry, shownRows.toIndex(place))} field={findFieldSettings(holder, entry)} />
+        </div>
+    {/snippet}
+
     {#snippet rowButtons()}
         <RowButtons
             valueId={entry.value.id}
             rowLabel={getLabel(entry, shownRows.toIndex(place))}
+            field={findFieldSettings(holder, entry)}
             type={findEntryType(holder, entry)}
             typeName={findTypeName(holder, entry)}
             problem={findTypeProblem(holder, entry, shownRows.toIndex(place))}
@@ -677,7 +686,7 @@
         <MissingRow
             valueId={entry.value.id}
             name={getLabel(entry, shownRows.toIndex(place))}
-            description={findFieldSettings(holder, entry).description}
+            field={findFieldSettings(holder, entry)}
             isRequired={!isDefault && findFieldSettings(holder, entry).isRequired}
             objectId={container.id}
             onAdd={() => void addMissing(entry)}
@@ -687,7 +696,7 @@
             <HeadingRow
                 valueId={entry.value.id}
                 label={getLabel(entry, shownRows.toIndex(place))}
-                description={findFieldSettings(holder, entry).description}
+                isRequired={findFieldSettings(holder, entry).isRequired === true}
                 summary={getSummary(entry, entry.value)}
                 templateName={findEntryTemplate(holder, entry)?.name}
                 onOpenTemplate={() => openLinkedTemplate(entry)}
@@ -718,6 +727,7 @@
                         isShared={isEntryShared || findEntryTemplate(holder, entry) !== undefined}
                         templateObject={findEntryTemplateObject(holder, entry)}
                         templateName={findEntryTemplate(holder, entry)?.name ?? templateName}
+                        takesUnique={isTypedList || findEntryTemplate(holder, entry) !== undefined}
                         {templates}
                         {itemShapes}
                         {openIds}
@@ -753,7 +763,7 @@
         >
             <ValueRow
                 label={getLabel(entry, shownRows.toIndex(place))}
-                description={findFieldSettings(holder, entry).description}
+                isRequired={findFieldSettings(holder, entry).isRequired === true}
                 isItem={isList}
                 value={entry.value}
                 isMissing={isMissing(entry)}
@@ -771,7 +781,7 @@
                 onOpenSettings={() => void openEntrySettings(entry)}
                 addVisit={isList && newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
                 nameBox={isList || isMissing(entry) || isLocked ? undefined : nameBox}
-                actions={isMissing(entry) ? noButtons : rowButtons}
+                actions={isMissing(entry) ? missingMarks : rowButtons}
             />
         </div>
     {/if}

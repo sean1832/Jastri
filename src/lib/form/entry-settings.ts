@@ -1,4 +1,4 @@
-import { checkItemKind } from "../document/checks";
+import { checkItemKind, isComparable } from "../document/checks";
 import { isFillable } from "../document/copy-fields";
 import { findExtraFields } from "../document/extra-fields";
 import { EMPTY_SHAPE, pickFieldSettings } from "../document/shape";
@@ -24,6 +24,8 @@ export interface EntryHolder {
     readonly templateObject?: ObjectValue;
     /** Name of the template that holds that object. */
     readonly templateName?: string;
+    /** Whether the fields of the object can be unique. Undefined for no and for a list. */
+    readonly takesUnique?: boolean;
     /** Templates of the file. */
     readonly templates: readonly Template[];
     /** Settings of the items of mixed lists, by the id of the item. */
@@ -72,10 +74,17 @@ export function isOtherItemType({ listType, itemTemplate }: EntryHolder, type: F
  *
  * @param holder - Object or list that holds the entry.
  * @param entry - Entry to look at.
- * @returns Settings of the field, none for an item.
+ * @returns Settings of the field, without a "Unique" that has no effect there. `EMPTY_SHAPE` for none and for an item.
  */
 export function findFieldSettings(holder: EntryHolder, entry: Entry): FieldSettings {
-    return "key" in entry ? pickFieldSettings(getOwnShape(holder, entry)) : EMPTY_SHAPE;
+    if (!("key" in entry)) {
+        return EMPTY_SHAPE;
+    }
+    const ownShape = getOwnShape(holder, entry);
+    if (holder.takesUnique && isComparable(entry.value)) {
+        return pickFieldSettings(ownShape);
+    }
+    return pickFieldSettings({ ...ownShape, isUnique: undefined });
 }
 
 /**

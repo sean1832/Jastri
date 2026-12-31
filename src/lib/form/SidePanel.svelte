@@ -1,5 +1,6 @@
 <script lang="ts">
     import ResizeHandle from "../controls/ResizeHandle.svelte";
+    import { isComparable } from "../document/checks";
     import type { Edit } from "../document/edits";
     import type { IdentifierStyle } from "../document/identifier-text";
     import type { Content } from "../document/shape-home";
@@ -71,11 +72,6 @@
     function isClearedNumber({ kind, id }: JsonValue): boolean {
         const focusedId = document.activeElement?.id ?? "";
         return kind === "null" && (focusedId === `value-${id}` || focusedId.startsWith(`settings-${id}-`));
-    }
-
-    // a null is often a cleared number
-    function isComparable({ kind }: JsonValue): boolean {
-        return kind === "text" || kind === "number" || kind === "null";
     }
 
     function resize(newWidth: number): void {

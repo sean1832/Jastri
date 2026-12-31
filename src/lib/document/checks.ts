@@ -105,6 +105,16 @@ export function findRepeatedValueIds(items: readonly Item[], itemShape: Shape): 
     return repeatedIds;
 }
 
+/**
+ * Whether a value can be in a unique field.
+ *
+ * @param value - Value of the field.
+ * @returns True for a text and a number, and for a null, as that is often a cleared number.
+ */
+export function isComparable({ kind }: JsonValue): boolean {
+    return kind === "text" || kind === "number" || kind === "null";
+}
+
 // the same for equal values, null for one that is not compared
 function buildComparedText(value: JsonValue): string | null {
     if (value.kind === "text") {

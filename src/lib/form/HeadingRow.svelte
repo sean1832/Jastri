@@ -2,18 +2,18 @@
     import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
     import type { Snippet } from "svelte";
     import type { SearchQuery } from "../document/search";
-    import DescriptionMark from "./DescriptionMark.svelte";
     import ExtraMark from "./ExtraMark.svelte";
     import { REPEATED_NAME_MESSAGE } from "./field-name";
     import MarkedKey from "./MarkedKey.svelte";
+    import RequiredMark from "./RequiredMark.svelte";
     import TemplateTag from "./TemplateTag.svelte";
 
     interface Props {
         /** Id of the object or list. */
         valueId: number;
         label: string;
-        /** Help text of the field. Undefined for none. */
-        description?: string;
+        /** Whether the field must not be blank. */
+        isRequired: boolean;
         /** Short text on the content, beside the label. */
         summary: string;
         /** Name of the template that the object or list follows. Undefined for none. */
@@ -47,7 +47,7 @@
     let {
         valueId,
         label,
-        description,
+        isRequired,
         summary,
         templateName,
         onOpenTemplate,
@@ -71,6 +71,7 @@
     const headingParts = $derived(
         [
             label,
+            isRequired ? "required" : undefined,
             summary,
             templateName,
             isExtra ? "extra" : undefined,
@@ -106,15 +107,20 @@
         {#if nameBox !== undefined}
             <div class="pointer-events-auto -ml-2 min-w-60">{@render nameBox()}</div>
         {:else if isItem || isLocked}
-            <span class={["text-accent-foreground truncate font-semibold", isRepeated && "text-destructive underline"]}>
-                <MarkedKey text={label} searchQuery={isItem ? null : searchQuery} />
+            <span class="text-accent-foreground flex min-w-0 font-semibold">
+                <span class={["truncate", isRepeated && "text-destructive underline"]}>
+                    <MarkedKey text={label} searchQuery={isItem ? null : searchQuery} />
+                </span>
+                {#if isRequired}
+                    <RequiredMark />
+                {/if}
             </span>
         {:else}
             <!-- same size and place as the name box -->
             <button
                 type="button"
                 class={[
-                    "text-accent-foreground pointer-events-auto -ml-2 h-7 cursor-text truncate rounded-sm border px-1.75 font-semibold",
+                    "text-accent-foreground pointer-events-auto -ml-2 flex h-7 min-w-0 cursor-text items-center rounded-sm border px-1.75 font-semibold",
                     isRepeated ? "border-destructive" : "hover:border-input border-transparent",
                 ]}
                 data-tooltip={isRepeated ? `${REPEATED_NAME_MESSAGE} Click to rename` : "Rename"}
@@ -122,16 +128,14 @@
                 tabindex={-1}
                 onclick={onRename}
             >
-                <MarkedKey text={label} {searchQuery} />
+                <span class="truncate"><MarkedKey text={label} {searchQuery} /></span>
+                {#if isRequired}
+                    <RequiredMark />
+                {/if}
             </button>
         {/if}
-        {#if nameBox === undefined}
-            {#if description !== undefined}
-                <DescriptionMark {label} text={description} />
-            {/if}
-            {#if isExtra}
-                <ExtraMark />
-            {/if}
+        {#if nameBox === undefined && isExtra}
+            <ExtraMark />
         {/if}
         {#if templateName !== undefined}
             <TemplateTag name={templateName} onclick={isLocked ? undefined : onOpenTemplate} />

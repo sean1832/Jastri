@@ -574,7 +574,11 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - The title bar button and Ctrl+Alt+B open and close the panel, as in VS Code. It starts closed.
 - In a narrow window the panel gives way first, so the form stays usable.
 - A field always shows its real key. It has no other name for the screen, as the key is what the file holds and what other programs read. A `title` that another tool gave a field stays in the sidecar and does not show.
-- A field with a description has a question mark beside its name. Pointing at it or reaching it with Tab shows the text in a tooltip. A click keeps the text open until a click elsewhere or Escape. Text in the row would show again in every copy of a template.
+- A required field has a `*` directly after its key, in the colour of the key, as red marks a problem. It stays visible when the key is cut.
+- The other marks of a field are in columns before its type icon: a "not equal" icon for a unique one, and a question mark for a description. There they take no room from the key. Every row keeps their place free, so the boxes are equally wide.
+- The marks show in a locked file and on the page of a template too.
+- The icon of a unique field only shows where "Unique" has an effect, as its checkbox does. The setting itself stays, such as after the field was pasted into an object outside a list.
+- Pointing at the question mark of a description or reaching it with Tab shows the text in a tooltip. A click keeps the text open until a click elsewhere or Escape. Text in the row would show again in every copy of a template.
 - A description, and whether a field is required or unique, belong to the field, not to its value. They stay when the field gets another type or key, or follows a template. A duplicate gets them too, and so does a pasted field.
 - A setting applies as it is typed. One visit to its box is one undo step.
 - A number can be limited to integers. `5.0` is one, as in JSON Schema, and stays as written.

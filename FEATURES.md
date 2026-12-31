@@ -19,7 +19,7 @@ From 0.2, a folder opened as a project keeps these in `.jastri/` instead.
 
 Versions read major, minor, patch, such as `0.1.0`.
 
-| Part | Goes up for |
+| Part | Responsible |
 | --- | --- |
 | Major | A change that breaks existing sidecars or `.jastri/` files. `1.0.0` is the first version with a stable format |
 | Minor | New features |
@@ -27,7 +27,7 @@ Versions read major, minor, patch, such as `0.1.0`.
 
 Before `1.0.0`, a minor version may also change the format of these files.
 
-## 0.1: separate files
+## 0.1: foundation
 
 ### 1. Files
 

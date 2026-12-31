@@ -31,7 +31,7 @@ See [FEATURES.md](FEATURES.md) for the full list and what is planned.
 
 ## Installation
 
-Download Jastri from the [releases page](https://github.com/sean1832/Jastri/releases/latest), or [build it yourself](CONTRIBUTING.md#building-a-release).
+Download Jastri from the [releases page](https://github.com/sean1832/Jastri/releases/latest), or [build it yourself](CONTRIBUTING.md#setup).
 
 ## Contributing
 

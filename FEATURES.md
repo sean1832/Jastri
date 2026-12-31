@@ -142,7 +142,8 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] Switch between the form, the JSON, and both side by side.
 - [x] Mark the selected field in the JSON, and select the field at the cursor.
 - [x] Scroll the form and the JSON together.
-- [x] Collapse objects and lists in the JSON one by one, and those in the form and the JSON all at once.
+- [x] Collapse objects and lists in the JSON one by one.
+- [x] Collapse all of them at once, in the form or in the JSON. The other side stays as it is.
 - [x] One undo history for the form and the JSON.
 - [x] Name the line to fix while the text is not JSON.
 - [x] Colours for keys, texts, numbers, `true`, `false`, `null`, and comments.

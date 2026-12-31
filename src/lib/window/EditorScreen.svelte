@@ -19,6 +19,8 @@
         onReload: (file: OpenFile) => void;
         /** Take the settings from the sidecar. */
         onReloadSidecar: (file: OpenFile) => void;
+        /** Put a file on one line. Not yet confirmed when it has comments. */
+        onMinify: (file: OpenFile) => void;
         /** Height of the problems panel, in pixels. Null while it is closed. */
         problemsHeight: number | null;
         /** Receives the new height of the problems panel, in pixels. */
@@ -50,6 +52,7 @@
         errorMessage,
         onReload,
         onReloadSidecar,
+        onMinify,
         problemsHeight,
         onResizeProblems,
         searchQuery,
@@ -126,22 +129,6 @@
         jsonColumn?.goToMistake();
     }
 
-    /** Collapse every object and list in the form and the JSON, whichever are on screen. The root stays open. */
-    export function collapseAll(): void {
-        if (isFormShown) {
-            void form?.collapseAll();
-        }
-        jsonColumn?.collapseAll();
-    }
-
-    /** Open every object and list in the form and the JSON, whichever are on screen. */
-    export function expandAll(): void {
-        if (isFormShown) {
-            void form?.expandAll();
-        }
-        jsonColumn?.expandAll();
-    }
-
     /**
      * Go to an object or list in the form, which comes back on screen for it.
      *
@@ -197,6 +184,7 @@
         formPage={page}
         widthFraction={jsonWidthFraction}
         onResize={onResizeJson}
+        {onMinify}
         onSelect={selectPlace}
         searchQuery={searchSide === "json" ? searchQuery : null}
         {onSearch}

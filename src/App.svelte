@@ -24,7 +24,7 @@
     import type { Draft } from "./lib/document/draft";
     import { toggleLock } from "./lib/document/lock";
     import type { SearchQuery } from "./lib/document/search";
-    import { applyIndentation, hasComments, minify } from "./lib/document/spacing";
+    import { hasComments, minify } from "./lib/document/spacing";
     import { focusFirst } from "./lib/form/focus";
     import EditorScreen from "./lib/window/EditorScreen.svelte";
     import { findSearchSide } from "./lib/window/search-side";
@@ -698,10 +698,6 @@
             onClose={closeTab}
             onReorder={(file, index) => tabs.reorder(file, index)}
             onToggleLock={(file) => file.edit(toggleLock(file.document))}
-            onCollapseAll={() => editor?.collapseAll()}
-            onExpandAll={() => editor?.expandAll()}
-            onIndent={(file, indentation) => file.edit(applyIndentation(file.document, indentation))}
-            onMinify={minifyFile}
         />
     {/if}
     <div class="gap-frame px-frame pb-frame flex min-h-0 flex-1">
@@ -743,6 +739,7 @@
                         errorMessage={openErrorMessage}
                         onReload={reloadFile}
                         onReloadSidecar={(file) => file.reloadSidecar()}
+                        onMinify={minifyFile}
                         problemsHeight={isProblemsPanelOpen ? problemsHeight : null}
                         onResizeProblems={(height) => (problemsHeight = height)}
                         searchQuery={isSearchOpen ? searchQuery : null}

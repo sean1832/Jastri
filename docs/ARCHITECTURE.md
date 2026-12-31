@@ -536,8 +536,10 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - `row-grid.ts` holds the columns. The rows are a subgrid of the element around them, which WebKit has since Safari 16.
 - A box changes the document on every key. A number, date, or time box keeps the last valid value until the typed text is one.
 - One guide line marks each open level. Width lost per level stays small, and no level draws a box.
-- A pinned heading stays at the top while the content of an open object or list scrolls. It names that object or list, after the ones around it. A click on a name goes to its heading, and the arrow collapses the innermost one.
-- `PinnedHeading` is one bar over the rows, as in the sticky scroll of VS Code. The headings themselves stay in place, as dragging, linked scrolling, and going to a row measure them.
+- The form and the JSON each have a header with their name and the buttons that act on that side only. It stays in place while the content scrolls. The buttons in the tab row are for the whole file: the view and the lock.
+- A pinned heading takes the place of the name "Form" while the content of an open object or list scrolls. It names that object or list, after the ones around it. A click on a name goes to its heading, and the arrow collapses the innermost one.
+- The page of a template has the name of the template and its buttons in the header. The pinned heading is then a bar over the first rows.
+- The headings themselves stay in place, as dragging, linked scrolling, and going to a row measure them.
 - Nothing that opens under a box moves the rows below it. Pickers and messages float.
 - A box with a problem has a red border. Its message shows while the box has the focus or the pointer is over it.
 - Every Add button opens a menu of field types. The chosen field appears in place, ready to name or fill.
@@ -706,7 +708,7 @@ The form and the JSON view edit the same document. Neither writes to the disk be
 ### Collapsing
 
 - An object or list on several lines collapses to one, by the arrow beside its line number. Ctrl+Shift+[ collapses the one at the cursor, and Ctrl+Shift+] opens it again.
-- Two buttons in the tab row collapse or expand everything on screen: the form, the JSON, or both. The root stays open, so its keys show.
+- Two buttons in the header of the form collapse or expand everything in the form, and two in the header of the JSON everything there. Neither changes the other side. The root stays open, so its keys show.
 - The JSON draws only the lines on screen, but the form draws every open row. "Expand all" opens the form one level after the other, and stops at 2,000 rows with a message. Drawing them takes about 0.4 s, and 4,000 rows more than 1 s. Rows behind "Show more" stay closed.
 - When "Collapse all" hides the selected row, the field or item of the root around it is selected instead.
 - `json-view/folding.ts` takes the places from `findValueRanges`. They move with the text while the user types, so collapsing also works in a draft.
@@ -715,8 +717,7 @@ The form and the JSON view edit the same document. Neither writes to the disk be
 
 ### Indentation
 
-- The buttons in the tab row are in three groups with a line between: layout (indentation, collapse, expand), view, and lock.
-- The indentation button shows only while the JSON does. It sets the indentation of the file to 2 or 4 spaces. A check mark shows the current one.
+- The indentation button is in the header of the JSON. It sets the indentation of the file to 2 or 4 spaces. A check mark shows the current one.
 - It changes only the space at the start of the lines. Line breaks, comments, short lists on one line, numbers, and the order of keys stay. A file on one line has no lines to follow, so every field and item gets its own.
 - "Minify" puts the data on one line, without comments, trailing commas, or spaces. When the file has comments, a red note in the menu says so, and Jastri asks first.
 - Both are one undo step of the file, not a preference. Saving an opened file never changes its indentation by itself.

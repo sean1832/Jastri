@@ -40,7 +40,6 @@
     import { findPlaceAtEnd, findPlaceBelow } from "./paste-place";
     import type { PastePlace } from "./paste-place";
     import PasteDialog from "./PasteDialog.svelte";
-    import PinnedHeading from "./PinnedHeading.svelte";
     import type { ProblemMarks } from "./problem-marks";
     import { buildClipboardText, readClipboardText } from "./row-clipboard";
     import type { PasteRequest, RowClipboard } from "./row-clipboard";
@@ -134,6 +133,17 @@
         onPaste: (id) => void pasteFromMenu(id),
         onAskForJson: (request) => (pasteRequest = request),
     };
+
+    /**
+     * Label of a row on screen.
+     *
+     * @param containerId - Id of the object or list that holds the value.
+     * @param valueId - Id of the value.
+     * @returns Label. Undefined for a row that is gone.
+     */
+    export function findLabel(containerId: number, valueId: number): string | undefined {
+        return clipboard.openRows.get(containerId)?.findLabel(valueId);
+    }
 
     /**
      * Open the objects and lists around a problem, and focus the box or row that has it.
@@ -534,13 +544,6 @@
     oncontextmenu={(event) => void openRowMenu(event)}
 >
     {#if root.kind === "object" || root.kind === "list"}
-        <PinnedHeading
-            {root}
-            {openIds}
-            {page}
-            isBelowHeader={template !== undefined}
-            findLabel={(containerId, valueId) => clipboard.openRows.get(containerId)?.findLabel(valueId)}
-        />
         <!-- another root is another file, start at its first rows -->
         {#key root.id}
             <div class={ROW_GRID} data-rows>

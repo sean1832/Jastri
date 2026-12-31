@@ -66,7 +66,9 @@
                 <div class="gap-8 sm:columns-2">
                     {#each shownGroups as { title, shortcuts } (title)}
                         <section class="mb-4 break-inside-avoid">
-                            <h3 class="text-muted-foreground mb-1 text-xs font-semibold">{title}</h3>
+                            <h3 class="text-muted-foreground mb-1 text-xs font-semibold tracking-wide uppercase">
+                                {title}
+                            </h3>
                             <dl>
                                 {#each shortcuts as { label, keys } (label)}
                                     <!-- the highlight leads the eye to the keys, and reaches past the text on both sides -->

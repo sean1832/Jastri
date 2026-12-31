@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Jastri: edit JSON as a form</title>
+    <meta
+      name="description"
+      content="Jastri is a free desktop app that shows any JSON file as a form. For Windows, macOS, and Linux."
+    />
+    <meta property="og:title" content="Jastri: edit JSON as a form" />
+    <meta property="og:description" content="A free desktop app that shows any JSON file as a form." />
+    <meta property="og:type" content="website" />
+    <link rel="canonical" href="https://jastri.zekezhang.com/" />
+    <link rel="icon" href="/favicon.png" />
+    <link rel="preload" href="./fonts/archivo.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./page.ts"></script>
+  </head>
+  <body>
+    <header class="top">
+      <a class="top-logo" href="./" aria-label="Jastri, home">
+        <picture>
+          <source
+            media="(prefers-color-scheme: dark)"
+            srcset="../src-tauri/icons/source/wordmark-on-dark.svg"
+          />
+          <img src="../src-tauri/icons/source/wordmark-on-light.svg" alt="" width="122" height="48" />
+        </picture>
+      </a>
+      <nav class="top-links" aria-label="Page">
+        <a href="#download">Download</a>
+        <a href="https://github.com/sean1832/Jastri">GitHub</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <h1 class="hero-title">Edit JSON<br />as a form.</h1>
+        <div class="hero-side">
+          <p>A free desktop app for viewing, editing, and creating JSON files.</p>
+          <div class="hero-actions">
+            <a id="hero-download" class="button" href="#download">Download</a>
+            <span>Version %VITE_VERSION% for Windows, macOS, and Linux</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="demo" aria-label="Demo">
+        <iframe class="demo-window" src="./demo.html" title="Jastri with a cafe's JSON file" loading="lazy"></iframe>
+        <img
+          class="demo-picture"
+          src="../docs/images/form-and-json.png"
+          alt="A cafe's JSON file in Jastri, as a form on the left and as text on the right."
+          width="2512"
+          height="1632"
+          loading="lazy"
+        />
+      </section>
+
+      <section class="features" aria-label="Features">
+        <article>
+          <h2>Pick colours, dates, and times.</h2>
+          <iframe class="demo-window" src="./demo.html?example=field-types" title="Fields for a colour, a date, a time, a number, and a choice" loading="lazy"></iframe>
+          <picture class="demo-picture">
+            <source media="(prefers-color-scheme: dark)" srcset="./features/picker-dark.webp" />
+            <img src="./features/picker-light.webp" alt="A colour picker, open below the color field of a cafe." width="1140" height="760" loading="lazy" />
+          </picture>
+        </article>
+        <article>
+          <h2>Turn an object into a template and add more like it.</h2>
+          <iframe class="demo-window" src="./demo.html?example=template" title="A menu of dishes that share a template" loading="lazy"></iframe>
+          <picture class="demo-picture">
+            <source media="(prefers-color-scheme: dark)" srcset="./features/template-dark.webp" />
+            <img src="./features/template-light.webp" alt="A menu of three dishes. Add item is open and offers another Dish." width="1140" height="760" loading="lazy" />
+          </picture>
+        </article>
+        <article>
+          <h2>Drag fields and items anywhere in the file.</h2>
+          <iframe class="demo-window" src="./demo.html?example=rearrange" title="A lunch and a dinner menu, to drag dishes between" loading="lazy"></iframe>
+          <picture class="demo-picture">
+            <source media="(prefers-color-scheme: dark)" srcset="./features/rearrange-dark.webp" />
+            <img src="./features/rearrange-light.webp" alt="Caesar salad on its way from the lunch list to the dinner list." width="1140" height="760" loading="lazy" />
+          </picture>
+        </article>
+        <article>
+          <h2>Find and replace in keys, values, or both.</h2>
+          <iframe class="demo-window" src="./demo.html?example=replace" title="A menu with the search bar open, to rename a key" loading="lazy"></iframe>
+          <picture class="demo-picture">
+            <source media="(prefers-color-scheme: dark)" srcset="./features/replace-dark.webp" />
+            <img src="./features/replace-light.webp" alt="A search for price in keys only, with cost as the new text." width="1140" height="760" loading="lazy" />
+          </picture>
+        </article>
+        <article>
+          <h2>Set constraints and validate values as you type.</h2>
+          <iframe class="demo-window demo-window-tall" src="./demo.html?example=rules" title="A menu with a repeated name and a wrong price, listed as problems" loading="lazy"></iframe>
+          <picture class="demo-picture">
+            <source media="(prefers-color-scheme: dark)" srcset="./features/rule-dark.webp" />
+            <img src="./features/rule-light.webp" alt="A price of -1, with the message: price must be 0 or more. Set to 0." width="1140" height="760" loading="lazy" />
+          </picture>
+        </article>
+      </section>
+
+      <section class="download" id="download" aria-labelledby="download-title">
+        <h2 id="download-title">Download</h2>
+        <div class="download-systems">
+          <section aria-labelledby="windows-title">
+            <h3 id="windows-title">Windows</h3>
+            <a class="button" data-system="Windows" href="https://github.com/sean1832/Jastri/releases/download/v%VITE_VERSION%/Jastri_%VITE_VERSION%_windows_x64-setup.exe">Installer (.exe)</a>
+            <a class="button" href="https://github.com/sean1832/Jastri/releases/download/v%VITE_VERSION%/Jastri_%VITE_VERSION%_windows_x64.zip">Portable (.zip)</a>
+            <p>If Windows shows a warning, choose "More info", then "Run anyway". The app is not signed yet.</p>
+          </section>
+          <section aria-labelledby="macos-title">
+            <h3 id="macos-title">macOS</h3>
+            <a class="button" data-system="macOS" href="https://github.com/sean1832/Jastri/releases/download/v%VITE_VERSION%/Jastri_%VITE_VERSION%_macos_universal.dmg">Apple Silicon and Intel (.dmg)</a>
+            <p>
+              If macOS blocks the app, go to System Settings, Privacy &amp; Security, and choose "Open Anyway". The app is
+              not signed yet.
+            </p>
+          </section>
+          <section aria-labelledby="linux-title">
+            <h3 id="linux-title">Linux</h3>
+            <a class="button" href="https://github.com/sean1832/Jastri/releases/download/v%VITE_VERSION%/Jastri_%VITE_VERSION%_linux_x64.deb">Debian, Ubuntu (.deb)</a>
+            <a class="button" href="https://github.com/sean1832/Jastri/releases/download/v%VITE_VERSION%/Jastri_%VITE_VERSION%_linux_x64.AppImage">Other systems (.AppImage)</a>
+            <p>The .deb needs Debian 12, Ubuntu 22.04, or later.</p>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <footer class="bottom">
+      <p>
+        Made by Zeke Zhang. Free software under the
+        <a href="https://github.com/sean1832/Jastri/blob/master/LICENSE">GPL, version 3 or later</a>.
+      </p>
+      <p>
+        <a href="https://github.com/sean1832/Jastri">Source code</a>
+        <a href="https://github.com/sean1832/Jastri/issues/new/choose">Report a problem</a>
+        <a href="https://github.com/sean1832/Jastri/blob/master/THIRD_PARTY_LICENSES.txt">Licences of libraries</a>
+      </p>
+    </footer>
+  </body>
+</html>

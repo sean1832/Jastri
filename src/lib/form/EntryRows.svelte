@@ -788,7 +788,7 @@
 
 {#if isDefault && isList}
     {#if entries.length === 0}
-        <EmptyNote containerId={container.id} text="Starts empty in a new copy" itemTypes={rootItemTypes} />
+        <EmptyNote containerId={container.id} text="Empty by default" itemTypes={rootItemTypes} />
     {/if}
 {:else if takesEntries}
     <AddButton

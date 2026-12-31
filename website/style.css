@@ -260,6 +260,12 @@ h2 {
     grid-template-columns: minmax(0, 4fr) minmax(0, 9fr);
     gap: 22px clamp(28px, 4vw, 56px);
     align-items: center;
+    transition: opacity 400ms;
+}
+
+/* set by page.ts */
+.features article:has(.demo-window[inert]) {
+    opacity: 0.35;
 }
 
 .features h2 {
@@ -383,6 +389,10 @@ h2 {
 
     .demo-window {
         display: none;
+    }
+
+    .features article:has(.demo-window[inert]) {
+        opacity: 1; /* a picture is always lit */
     }
 
     .demo-picture {

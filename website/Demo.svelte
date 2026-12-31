@@ -69,25 +69,29 @@
     let stage: HTMLElement;
     let hand = $state.raw<Hand | null>(null); // null while nothing plays
     let isOpening = $state(true);
-    let isInMiddle = $state(false); // of the screen
-    let isRequested = $state(false); // with Play, until the demo is off the screen
+    let isLit = $state(false); // page.ts lights one section at a time
+    let isOnScreen = $state(false);
     let isTaken = $state(matchMedia("(prefers-reduced-motion: reduce)").matches); // by the visitor, until Play
 
-    const isPlaying = $derived(example.steps.length > 0 && (isInMiddle || isRequested) && !isTaken);
+    const isPlaying = $derived(example.steps.length > 0 && isLit && isOnScreen && !isTaken);
 
     onMount(() => {
         const timer = setTimeout(() => (isOpening = false), OPENING_PAUSE_MILLISECONDS);
-        // only one demo at a time crosses the middle
-        const middleObserver = new IntersectionObserver(([entry]) => (isInMiddle = entry.isIntersecting), {
-            rootMargin: "-55% 0px -35% 0px",
-        });
-        const screenObserver = new IntersectionObserver(([entry]) => (isRequested &&= entry.isIntersecting));
-        middleObserver.observe(stage);
+        const screenObserver = new IntersectionObserver(([entry]) => (isOnScreen = entry.isIntersecting));
         screenObserver.observe(stage);
+        const frame = window.frameElement; // null when the demo is opened by itself
+        const readFrame = (): void => {
+            isLit = frame === null || !frame.hasAttribute("inert");
+        };
+        const frameObserver = new MutationObserver(readFrame);
+        if (frame !== null) {
+            frameObserver.observe(frame, { attributeFilter: ["inert"] });
+        }
+        readFrame();
         return () => {
             clearTimeout(timer);
-            middleObserver.disconnect();
             screenObserver.disconnect();
+            frameObserver.disconnect();
         };
     });
 
@@ -127,7 +131,6 @@
 
     function togglePlaying(): void {
         isTaken = isPlaying;
-        isRequested = !isTaken;
     }
 
     // the click that stops the demo does nothing else, or it would close an open window or menu. A pointer that only

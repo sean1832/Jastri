@@ -1,3 +1,6 @@
+/** Part of the screen to leave out above and below the middle, where a section is lit. */
+const MIDDLE_MARGIN = "-55% 0px -35% 0px";
+
 type Theme = "light" | "dark";
 
 /** System that the app runs on, as named on the page. */
@@ -72,5 +75,40 @@ function setUpThemeSwitch(): void {
     });
 }
 
+// one section at a time is lit. The demos of the others are inert: style.css dims them, and Demo.svelte stops them
+function lightSections(): void {
+    const sections = document.querySelectorAll(".features article");
+    const middleSections = new Set<Element>(); // in the order that they came to the middle
+
+    function light(litSection: Element | undefined): void {
+        for (const section of sections) {
+            const demo = section.querySelector("iframe");
+            demo?.toggleAttribute("inert", section !== litSection);
+            if (section !== litSection && demo === document.activeElement) {
+                demo?.blur(); // or keys would still go to it
+            }
+        }
+    }
+
+    function updateSections(entries: readonly IntersectionObserverEntry[]): void {
+        for (const { target, isIntersecting } of entries) {
+            middleSections.delete(target);
+            if (isIntersecting) {
+                middleSections.add(target);
+            }
+        }
+        if (middleSections.size > 0) {
+            light([...middleSections].at(-1)); // in the gap between two, the last one stays lit
+        }
+    }
+
+    light(undefined);
+    const observer = new IntersectionObserver(updateSections, { rootMargin: MIDDLE_MARGIN });
+    for (const section of sections) {
+        observer.observe(section);
+    }
+}
+
 showHeroButtons();
+lightSections();
 setUpThemeSwitch();

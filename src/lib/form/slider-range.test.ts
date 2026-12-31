@@ -5,6 +5,9 @@ import { findSliderRange } from "./slider-range";
 test.each<[string, Shape, string]>([
     ["1 for a wide range", { minimum: "1", maximum: "50" }, "1"],
     ["0.01 for a range of 1", { minimum: "0", maximum: "1" }, "0.01"],
+    ["0.01 for a min with decimals", { minimum: "0.5", maximum: "2" }, "0.01"],
+    ["0.01 for a max with decimals", { minimum: "0", maximum: "2.5" }, "0.01"],
+    ["1 for limits written with a zero decimal", { minimum: "0.0", maximum: "5.0" }, "1"],
     ["the one that is set", { minimum: "0", maximum: "1", step: "0.25" }, "0.25"],
     ["1 when the one that is set is 0", { minimum: "0", maximum: "50", step: "0" }, "1"],
     ["1 for integers in a range of 1", { minimum: "0", maximum: "1", isInteger: true }, "1"],

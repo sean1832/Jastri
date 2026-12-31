@@ -9,7 +9,7 @@
         maximum: string;
         /** Distance between two places, as text. Above 0. */
         step: string;
-        /** Number to show. One outside the range shows at the closest end. */
+        /** Number to show, at the closest place of the slider. */
         value: number;
         /** Runs when the pointer goes down, before the first change. */
         onDragStart: () => void;
@@ -19,8 +19,15 @@
 
     let { id, label, minimum, maximum, step, value, onDragStart, onInput }: Props = $props();
 
-    const limitedValue = $derived(Math.min(Number(maximum), Math.max(Number(minimum), value)));
-    const filledFraction = $derived((limitedValue - Number(minimum)) / (Number(maximum) - Number(minimum)));
+    // the browser moves the thumb to a place by itself, and the filled part has to end there too
+    const shownValue = $derived.by((): number => {
+        const start = Number(minimum);
+        const lastPlace = Math.floor((Number(maximum) - start) / Number(step) + 1e-9); // 0.3 / 0.1 is just below 3
+        const closestPlace = Math.round((value - start) / Number(step));
+        const place = Math.min(lastPlace, Math.max(0, closestPlace));
+        return Number((start + place * Number(step)).toPrecision(15)); // 0.3, not 0.30000000000000004
+    });
+    const filledFraction = $derived((shownValue - Number(minimum)) / (Number(maximum) - Number(minimum)));
 </script>
 
 <!-- the browser moves the value itself when a limit or the step changes, so that needs a new input -->
@@ -31,7 +38,7 @@
         min={minimum}
         max={maximum}
         {step}
-        value={limitedValue}
+        value={shownValue}
         aria-label={label}
         style:--filled={`${filledFraction * 100}%`}
         class={[

@@ -1,6 +1,7 @@
 <script lang="ts">
     import Button from "../controls/Button.svelte";
     import Input from "../controls/Input.svelte";
+    import { getShortcutHint } from "../controls/shortcuts";
     import ReplaceAllIcon from "../icons/replace-all.svelte";
     import ReplaceIcon from "../icons/replace.svelte";
 
@@ -9,8 +10,6 @@
         text: string;
         /** Whether there is nothing to replace, or nothing that may be replaced. */
         isDisabled: boolean;
-        /** Keys of "Replace all", for its tooltip. */
-        allKeys: string;
         /** Id of the text that says why nothing may be replaced. Undefined without one. */
         reasonId?: string;
         onType: (text: string) => void;
@@ -19,7 +18,7 @@
         onReplaceAll: () => void;
     }
 
-    let { text, isDisabled, allKeys, reasonId, onType, onReplace, onReplaceAll }: Props = $props();
+    let { text, isDisabled, reasonId, onType, onReplace, onReplaceAll }: Props = $props();
 
     let hasTyped = false; // since the last replace
 
@@ -85,7 +84,7 @@
         class="px-1"
         aria-label="Replace all"
         data-tooltip="Replace all"
-        data-tooltip-keys={allKeys}
+        data-tooltip-keys={getShortcutHint("replaceAll")}
         disabled={isDisabled}
         onclick={replaceAll}
     >

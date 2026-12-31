@@ -14,13 +14,9 @@
     import Button from "../controls/Button.svelte";
     import Input from "../controls/Input.svelte";
     import Select from "../controls/Select.svelte";
-    import { IS_MAC } from "../controls/shortcut-key";
+    import { findCommand, getShortcutHint } from "../controls/shortcuts";
     import type { SearchDirection, SearchQuery, SearchScope } from "../document/search";
     import ReplaceRow from "./ReplaceRow.svelte";
-
-    // as in VS Code
-    const TOGGLE_KEYS = IS_MAC ? "Cmd+Alt" : "Alt"; // held for the letters of the toggles
-    const REPLACE_ALL_KEYS = IS_MAC ? "Cmd+Enter" : "Ctrl+Alt+Enter";
 
     // `text` is the short form on the button
     const SCOPES: readonly { value: SearchScope; label: string; text: string }[] = [
@@ -132,26 +128,23 @@
             onClose();
             return;
         }
-        const isAllHeld = IS_MAC ? event.metaKey : event.ctrlKey && event.altKey;
-        if (event.key === "Enter" && isAllHeld) {
-            event.preventDefault();
-            replaceRow?.replaceAll();
+        const command = findCommand("search", event);
+        if (command === null) {
             return;
         }
-        const isHeld = event.altKey && !event.ctrlKey && !event.shiftKey && event.metaKey === IS_MAC;
-        if (!isHeld) {
-            return;
-        }
-        const key = event.key.toLowerCase(); // uppercase with Caps Lock
-        // Option+C types a c with a cedilla, and Option+W a sum sign
-        if (key === "c" || (IS_MAC && key === "\u00e7")) {
-            event.preventDefault();
-            toggleCase();
-            return;
-        }
-        if (key === "w" || (IS_MAC && key === "\u2211")) {
-            event.preventDefault();
-            toggleWholeWord();
+        event.preventDefault();
+        switch (command) {
+            case "toggleCase":
+                toggleCase();
+                break;
+            case "toggleWholeWord":
+                toggleWholeWord();
+                break;
+            case "replaceAll":
+                replaceRow?.replaceAll();
+                break;
+            default:
+                command satisfies never;
         }
     }
 
@@ -217,7 +210,7 @@
                 aria-label="Match case"
                 aria-pressed={query.isCaseSensitive}
                 data-tooltip="Match case"
-                data-tooltip-keys={`${TOGGLE_KEYS}+C`}
+                data-tooltip-keys={getShortcutHint("toggleCase")}
                 onclick={toggleCase}
             >
                 <CaseSensitiveIcon />
@@ -228,7 +221,7 @@
                 aria-label="Match whole word"
                 aria-pressed={query.isWholeWord}
                 data-tooltip="Match whole word"
-                data-tooltip-keys={`${TOGGLE_KEYS}+W`}
+                data-tooltip-keys={getShortcutHint("toggleWholeWord")}
                 onclick={toggleWholeWord}
             >
                 <WholeWordIcon />
@@ -284,7 +277,6 @@
             bind:this={replaceRow}
             text={replaceText}
             isDisabled={resultCount === 0 || replaceProblem !== null}
-            allKeys={REPLACE_ALL_KEYS}
             reasonId={replaceProblem === null ? undefined : "replace-problem"}
             onType={onReplaceTextChange}
             {onReplace}

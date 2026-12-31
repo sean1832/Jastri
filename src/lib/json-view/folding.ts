@@ -10,8 +10,11 @@ import {
 import { Compartment, EditorState, RangeSet, RangeValue, StateEffect, StateField } from "@codemirror/state";
 import type { Extension, Text } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
+import type { Command, KeyBinding } from "@codemirror/view";
 import ArrowIcon from "@lucide/svelte/icons/chevron-down";
 import { mount } from "svelte";
+import { getShortcutKeys } from "../controls/shortcuts";
+import type { CommandIn } from "../controls/shortcuts";
 import type { ValueRange } from "../document/value-range";
 import { buildEditorOffsetFinder } from "./line-breaks";
 
@@ -79,10 +82,7 @@ export const folding: Extension = [
     foldService.of(findFoldableOnLine),
     folds.of(FOLDS),
     EditorState.phrases.of({ unfold: "Expand", "folded code": "Collapsed" }),
-    keymap.of([
-        { key: "Ctrl-Shift-[", mac: "Cmd-Alt-[", run: collapseAtCursor },
-        { key: "Ctrl-Shift-]", mac: "Cmd-Alt-]", run: unfoldCode },
-    ]),
+    keymap.of([...buildKeyBindings("collapse", collapseAtCursor), ...buildKeyBindings("expand", unfoldCode)]),
     LOOK,
 ];
 
@@ -241,6 +241,11 @@ function findFoldableOnLine(state: EditorState, lineFrom: number, lineTo: number
         }
     });
     return found;
+}
+
+// the editor joins keys with a hyphen
+function buildKeyBindings(command: CommandIn<"json">, run: Command): KeyBinding[] {
+    return getShortcutKeys(command).map((keys) => ({ key: keys.replaceAll("+", "-"), run }));
 }
 
 // the value that opens on the line of the cursor, or else the innermost one around it

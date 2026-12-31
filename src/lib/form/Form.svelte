@@ -7,6 +7,7 @@
     import QuestionDialog from "../controls/QuestionDialog.svelte";
     import type { Question } from "../controls/QuestionDialog.svelte";
     import { IS_MAC } from "../controls/shortcut-key";
+    import { findCommand } from "../controls/shortcuts";
     import { findTextBox } from "../controls/text-box";
     import type { Clip } from "../document/clip";
     import { findItems, findParent, findValue, replaceValue, retypeValue } from "../document/edits";
@@ -45,7 +46,6 @@
     import type { PasteRequest, RowClipboard } from "./row-clipboard";
     import { ROW_GRID } from "./row-grid";
     import RowDrag from "./RowDrag.svelte";
-    import { findRowCommand } from "./row-shortcuts";
     import { buildTypeItems } from "./type-items";
     import TypeButton from "./TypeButton.svelte";
     import ValueRow from "./ValueRow.svelte";
@@ -508,7 +508,7 @@
     // the selected row takes its keys while the focus is elsewhere, such as on the Undo button
     function runSelectedRowKey(event: KeyboardEvent, target: Element): void {
         const isRowKey = target === document.body && ROW_KEYS.includes(event.key);
-        if (!isRowKey && findRowCommand(event) === null) {
+        if (!isRowKey && findCommand("row", event) === null) {
             return;
         }
         const row = document.getElementById(`row-${selectedId}`);

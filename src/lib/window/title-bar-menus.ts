@@ -1,9 +1,10 @@
 import type { BarMenu } from "../controls/MenuBar.svelte";
 import type { MenuGroups, MenuItem } from "../controls/MenuEntries.svelte";
-import { IS_MAC, SHORTCUT_KEY } from "../controls/shortcut-key";
+import { IS_MAC } from "../controls/shortcut-key";
+import { getShortcutHint } from "../controls/shortcuts";
+import type { FileCommand } from "../controls/shortcuts";
 import type { RecentFile } from "../disk/recent-files";
 import type { ThemeChoice } from "../disk/window-theme";
-import type { FileCommand } from "./file-shortcuts";
 import type { FileView, OpenFile } from "./open-file.svelte";
 import { splitPath } from "./path-parts";
 
@@ -56,20 +57,20 @@ export function buildTitleBarMenus(options: TitleBarMenuOptions): BarMenu[] {
             label: "File",
             groups: [
                 [
-                    { label: "New", hint: `${SHORTCUT_KEY}+N`, onSelect: () => onRun("new") },
-                    { label: "Open...", hint: `${SHORTCUT_KEY}+O`, onSelect: () => onRun("open") },
+                    { label: "New", hint: getShortcutHint("new"), onSelect: () => onRun("new") },
+                    { label: "Open...", hint: getShortcutHint("open"), onSelect: () => onRun("open") },
                     { label: "Open recent", groups: buildRecentGroups(options) },
                 ],
                 [
                     {
                         label: "Save",
-                        hint: `${SHORTCUT_KEY}+S`,
+                        hint: getShortcutHint("save"),
                         isDisabled: !file?.canSave,
                         onSelect: () => onRun("save"),
                     },
                     {
                         label: "Save as...",
-                        hint: `${SHORTCUT_KEY}+Shift+S`,
+                        hint: getShortcutHint("saveAs"),
                         isDisabled: hasNoFile,
                         onSelect: () => onRun("saveAs"),
                     },
@@ -77,7 +78,7 @@ export function buildTitleBarMenus(options: TitleBarMenuOptions): BarMenu[] {
                 [
                     {
                         label: "Close tab",
-                        hint: `${SHORTCUT_KEY}+W`,
+                        hint: getShortcutHint("close"),
                         isDisabled: hasNoFile,
                         onSelect: () => onRun("close"),
                     },
@@ -91,13 +92,13 @@ export function buildTitleBarMenus(options: TitleBarMenuOptions): BarMenu[] {
                 [
                     {
                         label: "Undo",
-                        hint: `${SHORTCUT_KEY}+Z`,
+                        hint: getShortcutHint("undo"),
                         isDisabled: !file?.canUndo,
                         onSelect: () => onRun("undo"),
                     },
                     {
                         label: "Redo",
-                        hint: `${SHORTCUT_KEY}+Y`,
+                        hint: getShortcutHint("redo"),
                         isDisabled: !file?.canRedo,
                         onSelect: () => onRun("redo"),
                     },
@@ -105,13 +106,13 @@ export function buildTitleBarMenus(options: TitleBarMenuOptions): BarMenu[] {
                 [
                     {
                         label: "Find",
-                        hint: `${SHORTCUT_KEY}+F`,
+                        hint: getShortcutHint("find"),
                         isDisabled: hasNoFile,
                         onSelect: () => onRun("find"),
                     },
                     {
                         label: "Replace",
-                        hint: IS_MAC ? "Cmd+Alt+F" : "Ctrl+H",
+                        hint: getShortcutHint("replace"),
                         isDisabled: hasNoFile,
                         onSelect: () => onRun("replace"),
                     },
@@ -156,21 +157,21 @@ function buildPanelItems(options: TitleBarMenuOptions): MenuItem[] {
     return [
         {
             label: "Outline and templates",
-            hint: `${SHORTCUT_KEY}+B`,
+            hint: getShortcutHint("toggleNavigationPanel"),
             isChecked: !hasNoFile && isNavigationPanelOpen,
             isDisabled: hasNoFile,
             onSelect: () => onRun("toggleNavigationPanel"),
         },
         {
             label: "Side panel",
-            hint: `${SHORTCUT_KEY}+Alt+B`,
+            hint: getShortcutHint("toggleSidePanel"),
             isChecked: !hasNoFile && isSidePanelOpen,
             isDisabled: hasNoFile,
             onSelect: () => onRun("toggleSidePanel"),
         },
         {
             label: "Problems",
-            hint: `${SHORTCUT_KEY}+Shift+M`,
+            hint: getShortcutHint("toggleProblemsPanel"),
             isChecked: !hasNoFile && isProblemsPanelOpen,
             isDisabled: hasNoFile,
             onSelect: () => onRun("toggleProblemsPanel"),

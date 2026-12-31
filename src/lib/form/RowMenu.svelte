@@ -21,6 +21,7 @@
     import type { MenuItem, Submenu } from "../controls/MenuEntries.svelte";
     import type { MenuPoint } from "../controls/menu-point";
     import { SHORTCUT_KEY } from "../controls/shortcut-key";
+    import { getShortcutHint } from "../controls/shortcuts";
     import type { Shape } from "../document/shape";
     import type { Template } from "../document/template";
     import type { JsonValue } from "../document/value";
@@ -96,7 +97,12 @@
 
     const groups = $derived.by((): (MenuItem | Submenu)[][] => {
         const { value, shape, templates, isShared, isAsking, onConvert } = props;
-        const rename: MenuItem = { label: "Rename", icon: PencilIcon, hint: "F2", onSelect: props.onRename };
+        const rename: MenuItem = {
+            label: "Rename",
+            icon: PencilIcon,
+            hint: getShortcutHint("rename"),
+            onSelect: props.onRename,
+        };
         const changeType: Submenu = {
             label: "Types",
             icon: ShapesIcon,
@@ -105,7 +111,7 @@
         const copyValue: MenuItem = {
             label: "Copy value",
             icon: BracesIcon,
-            hint: `${SHORTCUT_KEY}+Shift+C`,
+            hint: getShortcutHint("copyValue"),
             onSelect: props.onCopyValue,
         };
         const settings: MenuItem = {
@@ -201,14 +207,14 @@
                 {
                     label: "Move up",
                     icon: ArrowUpIcon,
-                    hint: "Alt+Up",
+                    hint: getShortcutHint("moveUp"),
                     isDisabled: props.isFirst,
                     onSelect: () => props.onMove(-1),
                 },
                 {
                     label: "Move down",
                     icon: ArrowDownIcon,
-                    hint: "Alt+Down",
+                    hint: getShortcutHint("moveDown"),
                     isDisabled: props.isLast,
                     onSelect: () => props.onMove(1),
                 },

@@ -1,5 +1,5 @@
+import { findCommand } from "../controls/shortcuts";
 import type { JsonValue } from "../document/value";
-import { findRowCommand } from "./row-shortcuts";
 
 /** Row of a field that its object lacks. It has a box, and nothing to rename, move, or remove. */
 export interface MissingKeyRow {
@@ -61,7 +61,7 @@ export function runMissingRowKey(event: KeyboardEvent, row: MissingKeyRow): void
 }
 
 /**
- * Run a key press in a row. F2 is as in file lists, Alt+Up and Ctrl+. are as in VS Code.
+ * Run a key press in a row.
  *
  * @param event - Key press, handled by the element of the row.
  * @param row - Row that has the focus.
@@ -70,7 +70,7 @@ export function runRowKey(event: KeyboardEvent, row: KeyRow): void {
     if (event.isComposing) {
         return;
     }
-    const command = findRowCommand(event);
+    const command = findCommand("row", event);
     if (command === null) {
         runPlainKey(event, row);
         return;

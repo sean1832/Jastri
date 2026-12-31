@@ -2,7 +2,7 @@
     import FileIcon from "@lucide/svelte/icons/file-braces";
     import LockIcon from "@lucide/svelte/icons/lock";
     import XIcon from "@lucide/svelte/icons/x";
-    import { SHORTCUT_KEY } from "../controls/shortcut-key";
+    import { getShortcutHint } from "../controls/shortcuts";
     import type { OpenFile } from "./open-file.svelte";
 
     interface Props {
@@ -92,7 +92,7 @@
             type="button"
             class="group/close hover:bg-accent absolute inset-y-0 right-1 my-auto grid size-5 cursor-pointer place-items-center rounded-sm opacity-0 group-hover:opacity-100 group-data-[shown=true]:opacity-100 focus-visible:opacity-100 data-[unsaved=true]:opacity-100 pointer-coarse:opacity-100"
             data-tooltip="Close"
-            data-tooltip-keys={`${SHORTCUT_KEY}+W`}
+            data-tooltip-keys={getShortcutHint("close")}
             aria-label={`Close ${file.name}`}
             data-unsaved={file.isUnsaved}
             onclick={onClose}

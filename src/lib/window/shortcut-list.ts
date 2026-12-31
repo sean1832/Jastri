@@ -1,4 +1,6 @@
 import { IS_MAC } from "../controls/shortcut-key";
+import { listShortcuts } from "../controls/shortcuts";
+import type { ShortcutTitle } from "../controls/shortcuts";
 
 /** Keys that do something, for showing on screen. */
 export interface Shortcut {
@@ -10,95 +12,39 @@ export interface Shortcut {
 
 /** Shortcuts that work in the same place. */
 export interface ShortcutGroup {
-    readonly title: string;
+    readonly title: ShortcutTitle;
     readonly shortcuts: readonly Shortcut[];
 }
 
 /**
- * All shortcuts of the app. A test presses those of `file-shortcuts.ts` and `row-shortcuts.ts`.
+ * All shortcuts of the app: the commands of `shortcuts.ts`, and the keys that never change.
  *
  * @param isMac - Whether Cmd takes the place of Ctrl.
  * @returns Groups in the order of the screen.
  */
 export function buildShortcutGroups(isMac: boolean = IS_MAC): ShortcutGroup[] {
     const held = isMac ? "Cmd" : "Ctrl";
+    const exit: Shortcut = { label: "Exit", keys: [isMac ? "Cmd+Q" : "Alt+F4"] }; // the system closes the app
+    const plainRowKeys: Shortcut[] = [
+        { label: "Select the row above", keys: ["Up"] },
+        { label: "Select the row below", keys: ["Down"] },
+        { label: "Open or close, or go into the box", keys: ["Enter", "Space"] },
+        { label: "Go to the name", keys: ["Left"] },
+        { label: "Go to the content", keys: ["Right"] },
+        { label: "Go back to the row", keys: ["Escape"] },
+        { label: "Cut", keys: [`${held}+X`] },
+        { label: "Copy", keys: [`${held}+C`] },
+        { label: "Paste", keys: [`${held}+V`] },
+        { label: "Remove", keys: ["Del"] },
+    ];
     return [
-        {
-            title: "File",
-            shortcuts: [
-                { label: "New file", keys: [`${held}+N`] },
-                { label: "Open file", keys: [`${held}+O`] },
-                { label: "Save", keys: [`${held}+S`] },
-                { label: "Save as", keys: [`${held}+Shift+S`] },
-                { label: "Close tab", keys: [`${held}+W`] },
-                { label: "Exit", keys: [isMac ? "Cmd+Q" : "Alt+F4"] },
-            ],
-        },
-        {
-            title: "Edit",
-            shortcuts: [
-                { label: "Undo", keys: [`${held}+Z`] },
-                { label: "Redo", keys: [`${held}+Y`, `${held}+Shift+Z`] },
-            ],
-        },
-        {
-            title: "Selected row",
-            shortcuts: [
-                { label: "Select the row above", keys: ["Up"] },
-                { label: "Select the row below", keys: ["Down"] },
-                { label: "Open or close, or go into the box", keys: ["Enter", "Space"] },
-                { label: "Go to the name", keys: ["Left"] },
-                { label: "Go to the content", keys: ["Right"] },
-                { label: "Go back to the row", keys: ["Escape"] },
-                { label: "Rename", keys: ["F2"] },
-                { label: "Cut", keys: [`${held}+X`] },
-                { label: "Copy", keys: [`${held}+C`] },
-                { label: "Copy value", keys: [`${held}+Shift+C`] },
-                { label: "Paste", keys: [`${held}+V`] },
-                { label: "Move up", keys: ["Alt+Up"] },
-                { label: "Move down", keys: ["Alt+Down"] },
-                { label: "Open the menu", keys: [`${held}+.`] },
-                { label: "Remove", keys: ["Del"] },
-            ],
-        },
-        {
-            title: "Search",
-            shortcuts: [
-                { label: "Find", keys: [`${held}+F`] },
-                { label: "Replace", keys: [isMac ? "Cmd+Alt+F" : "Ctrl+H"] },
-                { label: "Next result", keys: ["F3"] },
-                { label: "Previous result", keys: ["Shift+F3"] },
-                { label: "Match case", keys: [isMac ? "Cmd+Alt+C" : "Alt+C"] },
-                { label: "Match whole word", keys: [isMac ? "Cmd+Alt+W" : "Alt+W"] },
-                { label: "Replace all", keys: [isMac ? "Cmd+Enter" : "Ctrl+Alt+Enter"] },
-            ],
-        },
-        {
-            title: "Panels",
-            shortcuts: [
-                { label: "Outline and templates", keys: [`${held}+B`] },
-                { label: "Side panel", keys: [`${held}+Alt+B`] },
-                { label: "Problems", keys: [`${held}+Shift+M`] },
-            ],
-        },
-        {
-            title: "Tabs", // Ctrl on a Mac too
-            shortcuts: [
-                { label: "Tab used before", keys: ["Ctrl+Tab"] },
-                { label: "Tab used after", keys: ["Ctrl+Shift+Tab"] },
-                { label: "Tab on the left", keys: ["Ctrl+PageUp"] },
-                { label: "Tab on the right", keys: ["Ctrl+PageDown"] },
-                { label: "Move tab left", keys: ["Ctrl+Shift+PageUp"] },
-                { label: "Move tab right", keys: ["Ctrl+Shift+PageDown"] },
-            ],
-        },
-        {
-            title: "JSON",
-            shortcuts: [
-                { label: "Collapse", keys: [isMac ? "Cmd+Alt+[" : "Ctrl+Shift+["] },
-                { label: "Expand", keys: [isMac ? "Cmd+Alt+]" : "Ctrl+Shift+]"] },
-            ],
-        },
+        { title: "File", shortcuts: [...listShortcuts("File", isMac), exit] },
+        { title: "Edit", shortcuts: listShortcuts("Edit", isMac) },
+        { title: "Selected row", shortcuts: [...plainRowKeys, ...listShortcuts("Selected row", isMac)] },
+        { title: "Search", shortcuts: listShortcuts("Search", isMac) },
+        { title: "Panels", shortcuts: listShortcuts("Panels", isMac) },
+        { title: "Tabs", shortcuts: listShortcuts("Tabs", isMac) },
+        { title: "JSON", shortcuts: listShortcuts("JSON", isMac) },
     ];
 }
 

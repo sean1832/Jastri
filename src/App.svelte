@@ -4,6 +4,8 @@
     import HoverTooltip from "./lib/controls/HoverTooltip.svelte";
     import QuestionDialog from "./lib/controls/QuestionDialog.svelte";
     import type { Choice, Question } from "./lib/controls/QuestionDialog.svelte";
+    import { findCommand } from "./lib/controls/shortcuts";
+    import type { FileCommand } from "./lib/controls/shortcuts";
     import Toaster from "./lib/controls/Toaster.svelte";
     import TextMenu from "./lib/controls/TextMenu.svelte";
     import { readClipboard } from "./lib/disk/clipboard";
@@ -28,8 +30,6 @@
     import { findSearchSide } from "./lib/window/search-side";
     import type { SearchSide } from "./lib/window/search-side";
     import { buildOpenErrorMessage, buildSaveErrorMessage, buildSidecarErrorMessage } from "./lib/window/file-errors";
-    import { findFileCommand } from "./lib/window/file-shortcuts";
-    import type { FileCommand } from "./lib/window/file-shortcuts";
     import { buildNewFile, readOpenFile } from "./lib/window/open-file.svelte";
     import type { OpenFile } from "./lib/window/open-file.svelte";
     import { splitPath } from "./lib/window/path-parts";
@@ -415,7 +415,7 @@
     }
 
     function runShortcut(event: KeyboardEvent): void {
-        const command = findFileCommand(event);
+        const command = findCommand("file", event);
         if (command === null) {
             return;
         }

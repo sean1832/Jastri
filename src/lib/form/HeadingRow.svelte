@@ -1,6 +1,7 @@
 <script lang="ts">
     import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
     import type { Snippet } from "svelte";
+    import { getShortcutHint } from "../controls/shortcuts";
     import type { SearchQuery } from "../document/search";
     import type { FieldSettings } from "../document/shape";
     import ExtraMark from "./ExtraMark.svelte";
@@ -126,7 +127,7 @@
                     isRepeated ? "border-destructive" : "hover:border-input border-transparent",
                 ]}
                 data-tooltip={isRepeated ? `${REPEATED_NAME_MESSAGE} Click to rename` : "Rename"}
-                data-tooltip-keys="F2"
+                data-tooltip-keys={getShortcutHint("rename")}
                 tabindex={-1}
                 onclick={onRename}
             >

@@ -1,6 +1,8 @@
-import type { TabMove } from "./file-shortcuts";
 import type { OpenFile } from "./open-file.svelte";
 import { isSamePath } from "./path-parts";
+
+/** Way to another tab: by last use, or by place in the bar. */
+export type TabMove = "olderTab" | "newerTab" | "leftTab" | "rightTab";
 
 /** The open files, and which of them is on screen. */
 export class Tabs {

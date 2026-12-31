@@ -1,0 +1,53 @@
+name: Website
+
+on:
+    release:
+        types: [published] # download links need the files of the release
+    workflow_dispatch: # by hand, for a change between releases
+
+permissions:
+    contents: read
+
+concurrency:
+    group: website
+    cancel-in-progress: false # never stop halfway through publishing
+
+jobs:
+    build:
+        runs-on: ubuntu-24.04
+        timeout-minutes: 10
+
+        steps:
+        - uses: actions/checkout@v7
+          with:
+                  persist-credentials: false
+
+        - uses: actions/setup-node@v7
+          with:
+                  node-version: 26
+                  cache: npm
+
+        - name: Install npm packages
+          run: npm ci
+
+        - name: Build website
+          run: npm run website:build
+
+        - uses: actions/upload-pages-artifact@v5
+          with:
+                  path: build-website
+
+    publish:
+        needs: build
+        runs-on: ubuntu-24.04
+        timeout-minutes: 15
+        permissions: # only this job can publish
+                     pages: write
+                     id-token: write # proves to Pages which workflow is publishing
+        environment:
+            name: github-pages # GitHub's own name for it, keep it
+            url: ${{ steps.publish.outputs.page_url }}
+
+        steps:
+        - id: publish
+          uses: actions/deploy-pages@v5

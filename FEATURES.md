@@ -159,6 +159,8 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] macOS: Cmd+Z undoes the last edit in Jastri, and the system Edit menu does not take it.
 - [x] Own title bar with the window buttons. macOS keeps its system buttons.
 - [x] File, Edit, View, and Help menus in the title bar.
+- [x] List of all keyboard shortcuts, with a filter.
+- [x] Window with the version and the system, to copy or to send with an issue.
 - [x] Own menu for a right-click in a box for text. The one of the web view never shows.
 - [x] Light and dark theme.
 - [x] Choose the theme: as the system, light, or dark.

@@ -9,12 +9,16 @@
     import { onMount } from "svelte";
     import MenuBar from "../controls/MenuBar.svelte";
     import type { RecentFile } from "../disk/recent-files";
-    import { openProjectPage } from "../disk/web-page";
+    import { openNewIssue, openProjectPage } from "../disk/web-page";
     import { closeWindow, followMaximized, minimizeWindow, toggleMaximizedWindow } from "../disk/window-buttons";
     import type { ThemeChoice } from "../disk/window-theme";
     import { IS_MAC, SHORTCUT_KEY } from "../controls/shortcut-key";
+    import Logo from "../icons/logo.svelte";
+    import { buildIssueText, readAboutRows } from "./about";
+    import AboutDialog from "./AboutDialog.svelte";
     import type { FileCommand } from "./file-shortcuts";
     import type { FileView, OpenFile } from "./open-file.svelte";
+    import ShortcutDialog from "./ShortcutDialog.svelte";
     import { buildTitleBarMenus } from "./title-bar-menus";
 
     interface Props {
@@ -55,6 +59,8 @@
     }: Props = $props();
 
     let isMaximized = $state(false);
+    let isAboutOpen = $state(false);
+    let isShortcutListOpen = $state(false);
 
     const problemCount = $derived(shownFile?.problemList.problems.length ?? 0);
     const maximizeLabel = $derived(isMaximized ? "Restore" : "Maximise");
@@ -72,7 +78,10 @@
             onChangeView: changeView,
             onChangeTheme,
             onExit: closeWindow,
+            onShowShortcuts: () => (isShortcutListOpen = true),
+            onReportIssue: reportIssue,
             onShowProjectPage: openProjectPage,
+            onShowAbout: () => (isAboutOpen = true),
         }),
     );
 
@@ -91,6 +100,10 @@
         }
     }
 
+    async function reportIssue(): Promise<void> {
+        await openNewIssue(buildIssueText(await readAboutRows()));
+    }
+
     function keepFocus(event: MouseEvent): void {
         event.preventDefault(); // system buttons leave the focus in the box too
     }
@@ -106,11 +119,7 @@
         aria-current={shownFile === null ? "page" : undefined}
         onclick={onShowStart}
     >
-        <!-- src-tauri/icons/source/mark-on-light.svg. 16px, its edges fall on whole pixels -->
-        <svg viewBox="0 0 64 64" class="size-4" aria-hidden="true">
-            <path class="fill-logo" d="M16 4 H48 V16 H16 Z" />
-            <path class="fill-accent-foreground" d="M36 20 H48 V44 A16 16 0 0 1 16 44 V40 H28 V44 A4 4 0 0 0 36 44 Z" />
-        </svg>
+        <Logo class="size-4" />
     </button>
 
     <MenuBar {menus} />
@@ -206,3 +215,10 @@
         </div>
     {/if}
 </header>
+
+{#if isShortcutListOpen}
+    <ShortcutDialog onClose={() => (isShortcutListOpen = false)} />
+{/if}
+{#if isAboutOpen}
+    <AboutDialog onClose={() => (isAboutOpen = false)} />
+{/if}

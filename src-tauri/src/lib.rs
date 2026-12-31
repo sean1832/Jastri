@@ -1,6 +1,7 @@
 //! Rust side of Jastri. It reads and writes text files for the window.
 
 mod encoding;
+mod system_info;
 mod text_file;
 mod window_start;
 mod window_theme;
@@ -8,6 +9,7 @@ mod window_theme;
 use std::path::PathBuf;
 
 use encoding::Encoding;
+use system_info::SystemInfo;
 use tauri::{Manager, WebviewWindow, Window, WindowEvent};
 use text_file::{FileError, Stamp, TextFile};
 
@@ -29,6 +31,11 @@ fn write_text_file(
 #[tauri::command(async)]
 fn read_stamp(path: PathBuf) -> Result<Stamp, FileError> {
     text_file::read_stamp(&path)
+}
+
+#[tauri::command(async)]
+fn read_system_info() -> SystemInfo {
+    system_info::read()
 }
 
 /// Keep the background of a window in the theme on screen, which the user or the system can change.
@@ -56,7 +63,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             read_text_file,
             write_text_file,
-            read_stamp
+            read_stamp,
+            read_system_info
         ])
         .on_window_event(follow_theme)
         .setup(|app| {

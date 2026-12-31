@@ -18,8 +18,8 @@ export interface OutlineLine {
     readonly place: ValuePlace;
     /** Same name as in the form. */
     readonly label: string;
-    /** Number of items. Undefined for an object. */
-    readonly itemCount?: number;
+    /** The object or list itself, for the number of its fields or items. */
+    readonly value: ObjectValue | ListValue;
     /** Levels above it, 0 at the top. */
     readonly depth: number;
     /** Whether the lines inside it show. Undefined when it holds no object or list. */
@@ -88,7 +88,7 @@ function buildLines(
             kind: "value",
             place: { valueId: value.id, containerIds },
             label: buildLabel(entry, index, itemTemplate?.name, entryShape),
-            itemCount: value.kind === "list" ? value.items.length : undefined,
+            value,
             depth,
             isOpen: canOpen ? isOpen : undefined,
         });

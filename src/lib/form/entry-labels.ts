@@ -26,13 +26,26 @@ export function buildLabel(entry: Entry, index: number, itemName = "Item", shape
 }
 
 /**
- * Short look at what a closed object or list holds.
+ * Number of fields or items, in words.
+ *
+ * @param value - Object or list.
+ * @returns Such as `3 fields` or `1 item`.
+ */
+export function buildCount(value: ObjectValue | ListValue): string {
+    if (value.kind === "list") {
+        return countNoun(value.items.length, "item");
+    }
+    return countNoun(value.fields.length, "field");
+}
+
+/**
+ * Short look at what a closed object or list holds, beside the number of its fields or items.
  *
  * @param value - Object or list.
  * @param isItem - Whether it is an item. The first values then tell the items of a list apart.
  * @param templateName - Name of the template that a list follows. Undefined for none.
  * @param shape - Settings of the object or list.
- * @returns First values that are no ID, or the number of fields or items.
+ * @returns First values that are no ID, or the name of the template. Empty for neither.
  */
 export function buildSummary(
     value: ObjectValue | ListValue,
@@ -41,11 +54,12 @@ export function buildSummary(
     shape: Shape = EMPTY_SHAPE,
 ): string {
     if (value.kind === "list") {
-        const count = buildCount(value.items.length, "item");
-        return templateName === undefined ? count : `${count}, ${templateName}`;
+        return templateName ?? "";
     }
-    const preview = isItem ? buildPreview(value, shape) : "";
-    return preview || buildCount(value.fields.length, "field");
+    if (!isItem) {
+        return "";
+    }
+    return buildPreview(value, shape);
 }
 
 function findTitle(value: ObjectValue | ListValue, shape: Shape): string | undefined {
@@ -101,6 +115,6 @@ function readSingleValue(value: JsonValue): string | undefined {
     }
 }
 
-function buildCount(count: number, noun: string): string {
+function countNoun(count: number, noun: string): string {
     return count === 1 ? `1 ${noun}` : `${count} ${noun}s`;
 }

@@ -270,7 +270,7 @@ A panel at the left holds the outline of the page on screen, and below it every 
 
 The outline:
 
-- It lists objects and lists only, with the names that they have in the form. A list also shows its number of items. On the page of a template it lists those of the template.
+- It lists objects and lists only, with the names and counts that they have in the form. On the page of a template it lists those of the template.
 - A click opens the object or list in the form and brings its heading to the top. With only the JSON on screen, the form comes back beside it.
 - What is open in the outline is kept apart from the form, so looking around in one changes nothing in the other. It is not saved.
 - The mark follows the selected row, not the scroll position. When the row has no line on screen, the closest object or list around it gets the mark.
@@ -564,6 +564,8 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - A primitive value or an object that becomes a list is kept as its first item.
 - A type change that loses data has a red note in the menu, and asks first. Undo brings the data back.
 - Every field and item shows the icon of its type. A click on it opens the list of types.
+- The heading of an object shows its number of fields as `{6}`, and the one of a list its number of items as `[500]`. Pointing at it shows the number in words. `EntryCount` draws it, in the outline too.
+- Objects are purple and lists are teal, on the count and on the type icon. The brackets differ as well, so the colour is never the only sign. A type icon with a problem stays red.
 - A null shows as plain text. Enter or the right arrow on its row opens the same list.
 - The rows of an object or list share one row menu and one menu of types, so a long list stays quick to draw.
 - A right-click on a row, or on its drag handle, selects the row and opens the row menu at the pointer. A box the user is typing in has the menu for its text. A box without the focus gives the row menu, as the name and value boxes fill most of a row.

@@ -37,7 +37,19 @@
     const look = $derived(getFieldTypeLook(type));
     const name = $derived(typeName ?? look.label);
     const label = $derived(`Type of ${rowLabel}, ${name}${problem === null ? "" : `. ${problem}`}`);
-    const color = $derived(problem === null ? "text-muted-foreground" : "text-destructive");
+    const color = $derived.by(() => {
+        if (problem !== null) {
+            return "text-destructive";
+        }
+        switch (type) {
+            case "object":
+                return "text-object";
+            case "list":
+                return "text-list";
+            default:
+                return "text-muted-foreground";
+        }
+    });
 </script>
 
 {#if isLocked}

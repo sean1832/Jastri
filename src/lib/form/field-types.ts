@@ -1,10 +1,10 @@
 import BracesIcon from "@lucide/svelte/icons/braces";
-import BracketsIcon from "@lucide/svelte/icons/brackets";
 import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
 import CircleDotIcon from "@lucide/svelte/icons/circle-dot";
 import CircleSlashIcon from "@lucide/svelte/icons/circle-slash";
 import FingerprintIcon from "@lucide/svelte/icons/fingerprint-pattern";
 import HashIcon from "@lucide/svelte/icons/hash";
+import ListIcon from "@lucide/svelte/icons/list";
 import PaletteIcon from "@lucide/svelte/icons/palette";
 import TextAlignStartIcon from "@lucide/svelte/icons/text-align-start";
 import ToggleLeftIcon from "@lucide/svelte/icons/toggle-left";
@@ -62,7 +62,7 @@ export const FIELD_TYPES: readonly FieldTypeLook[] = [
     },
     { type: "boolean", label: "Boolean", icon: ToggleLeftIcon, kind: "boolean" },
     { type: "object", label: "Object", icon: BracesIcon, kind: "object" },
-    { type: "list", label: "List", icon: BracketsIcon, kind: "list" },
+    { type: "list", label: "List", icon: ListIcon, kind: "list" },
     { type: "null", label: "Null", icon: CircleSlashIcon, kind: "null" },
 ];
 

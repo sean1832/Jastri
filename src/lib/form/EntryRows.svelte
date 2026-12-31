@@ -687,7 +687,7 @@
     {:else if entry.value.kind === "object" || entry.value.kind === "list"}
         <section>
             <HeadingRow
-                valueId={entry.value.id}
+                value={entry.value}
                 label={getLabel(entry, shownRows.toIndex(place))}
                 field={findFieldSettings(holder, entry)}
                 summary={getSummary(entry, entry.value)}

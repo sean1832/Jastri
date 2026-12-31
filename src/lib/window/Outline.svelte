@@ -4,6 +4,8 @@
     import { SvelteMap, SvelteSet } from "svelte/reactivity";
     import { buildTemplatePage } from "../document/template-page";
     import type { ValuePlace } from "../document/value-range";
+    import { buildCount } from "../form/entry-labels";
+    import EntryCount from "../form/EntryCount.svelte";
     import type { OpenFile } from "./open-file.svelte";
     import { LINES_STEP, buildOutline, findPathIds } from "./outline";
     import type { MoreLine, OutlineLine } from "./outline";
@@ -127,7 +129,7 @@
                     id={`outline-${line.place.valueId}`}
                     role="treeitem"
                     class="focus:bg-muted absolute inset-0 cursor-pointer"
-                    aria-label={line.label}
+                    aria-label={`${line.label}, ${buildCount(line.value)}`}
                     aria-level={line.depth + 1}
                     aria-expanded={line.isOpen}
                     aria-selected={line.place.valueId === currentId}
@@ -157,11 +159,9 @@
                 >
                     {line.label}
                 </span>
-                {#if line.itemCount !== undefined}
-                    <span class="text-muted-foreground pointer-events-none relative ml-auto shrink-0 pr-4 pl-2 text-xs">
-                        {line.itemCount}
-                    </span>
-                {/if}
+                <span class="pointer-events-none relative ml-auto shrink-0 pr-4 pl-2 text-xs">
+                    <EntryCount value={line.value} />
+                </span>
             </div>
         {:else}
             <button

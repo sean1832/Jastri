@@ -4,6 +4,9 @@
     import { getShortcutHint } from "../controls/shortcuts";
     import type { SearchQuery } from "../document/search";
     import type { FieldSettings } from "../document/shape";
+    import type { ListValue, ObjectValue } from "../document/value";
+    import { buildCount } from "./entry-labels";
+    import EntryCount from "./EntryCount.svelte";
     import ExtraMark from "./ExtraMark.svelte";
     import { REPEATED_NAME_MESSAGE } from "./field-name";
     import FieldMarks from "./FieldMarks.svelte";
@@ -12,12 +15,12 @@
     import TemplateTag from "./TemplateTag.svelte";
 
     interface Props {
-        /** Id of the object or list. */
-        valueId: number;
+        /** Object or list below the heading. */
+        value: ObjectValue | ListValue;
         label: string;
         /** Settings of the field, shown as marks beside its key. None for an item. */
         field: FieldSettings;
-        /** Short text on the content, beside the label. */
+        /** Short text on the content, after the number of fields or items. Empty for none. */
         summary: string;
         /** Name of the template that the object or list follows. Undefined for none. */
         templateName?: string;
@@ -48,7 +51,7 @@
     }
 
     let {
-        valueId,
+        value,
         label,
         field,
         summary,
@@ -71,10 +74,12 @@
     }: Props = $props();
 
     const hasDot = $derived(hasInnerProblem && !isOpen); // an open one shows the problem itself
+    const count = $derived(buildCount(value));
     const headingParts = $derived(
         [
             label,
             field.isRequired ? "required" : undefined,
+            count,
             summary,
             templateName,
             isExtra ? "extra" : undefined,
@@ -86,7 +91,7 @@
 
 <div
     role="presentation"
-    id={`row-${valueId}`}
+    id={`row-${value.id}`}
     class={[
         "group/row hover:bg-accent relative -mr-6.5 -ml-3.5 flex h-9 items-center border-t pr-6.5 whitespace-nowrap outline-none",
         isSelected && "bg-muted",
@@ -99,7 +104,7 @@
     <!-- covers the heading, the name and the row buttons lie on top -->
     <button
         type="button"
-        id={`heading-${valueId}`}
+        id={`heading-${value.id}`}
         class="absolute inset-0 cursor-pointer"
         aria-label={headingParts.join(", ")}
         aria-expanded={isOpen}
@@ -143,6 +148,15 @@
             {/if}
             <FieldMarks {label} {field} />
         {/if}
+        <!-- lies on top of the heading, so it passes a click on -->
+        <span
+            role="presentation"
+            class="pointer-events-auto flex h-7 shrink-0 cursor-pointer items-center"
+            data-tooltip={count}
+            onclick={onToggle}
+        >
+            <EntryCount {value} />
+        </span>
         {#if templateName !== undefined}
             <TemplateTag name={templateName} onclick={isLocked ? undefined : onOpenTemplate} />
         {/if}

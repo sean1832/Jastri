@@ -22,6 +22,7 @@ docs/images/         pictures in the README
 examples/            JSON files to try the app with
 licenses/            licence texts that libraries lack, and the script that collects them all
 scripts/             scripts that npm runs, such as the one that builds the installers
+website/             public website, with the editor as a demo. It may import from src/, never the other way round
 prototypes/          local only, not in git
 ```
 

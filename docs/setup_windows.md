@@ -39,5 +39,5 @@ The files are in `src-tauri/target/installers/`:
 
 | File | Use |
 | --- | --- |
-| `Jastri_<version>_x64-setup.exe` | Installer |
-| `Jastri_<version>_x64.zip` | Runs without installing |
+| `Jastri_<version>_windows_x64-setup.exe` | Installer |
+| `Jastri_<version>_windows_x64.zip` | Runs without installing |

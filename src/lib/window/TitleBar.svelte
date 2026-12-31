@@ -18,6 +18,7 @@
     import AboutDialog from "./AboutDialog.svelte";
     import type { FileCommand } from "./file-shortcuts";
     import type { FileView, OpenFile } from "./open-file.svelte";
+    import ShortcutDialog from "./ShortcutDialog.svelte";
     import { buildTitleBarMenus } from "./title-bar-menus";
 
     interface Props {
@@ -59,6 +60,7 @@
 
     let isMaximized = $state(false);
     let isAboutOpen = $state(false);
+    let isShortcutListOpen = $state(false);
 
     const problemCount = $derived(shownFile?.problemList.problems.length ?? 0);
     const maximizeLabel = $derived(isMaximized ? "Restore" : "Maximise");
@@ -76,6 +78,7 @@
             onChangeView: changeView,
             onChangeTheme,
             onExit: closeWindow,
+            onShowShortcuts: () => (isShortcutListOpen = true),
             onReportIssue: reportIssue,
             onShowProjectPage: openProjectPage,
             onShowAbout: () => (isAboutOpen = true),
@@ -213,6 +216,9 @@
     {/if}
 </header>
 
+{#if isShortcutListOpen}
+    <ShortcutDialog onClose={() => (isShortcutListOpen = false)} />
+{/if}
 {#if isAboutOpen}
     <AboutDialog onClose={() => (isAboutOpen = false)} />
 {/if}

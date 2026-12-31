@@ -421,7 +421,8 @@
         }
         event.preventDefault(); // the web view has its own, such as saving the page
         const isHeld = event.repeat && !REPEATABLE_COMMANDS.includes(command);
-        const isAsking = document.querySelector("[role=alertdialog]") !== null; // the form asks questions too
+        // the form asks questions too. The windows of the Help menu cover the file, so nothing may change behind them
+        const isAsking = document.querySelector("[role=alertdialog], [data-blocks-shortcuts]") !== null;
         if (isAsking || isHeld) {
             return;
         }

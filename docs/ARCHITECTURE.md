@@ -179,8 +179,10 @@ Jastri draws its own title bar, as VS Code does.
 - A dialog overlay starts below the bar. The window can be moved, minimised, and closed while a question is open.
 - `title-bar-menus.ts` lists what the menus hold. Their items run the same commands as the shortcuts.
 - The View menu holds the form, the JSON, or both, then the three panels, then the theme. A check mark shows what is on. The start screen shows no file and no panels, so only the theme works there.
+- "Keyboard shortcuts" in the Help menu lists all keys, with a box to filter them. `shortcut-list.ts` holds the list, and its test presses the keys of `file-shortcuts.ts` and `row-shortcuts.ts`, so those cannot differ. The keys of the search bar and the JSON are only text there.
 - "About Jastri" in the Help menu shows the version of the app and the system, and copies both as text. "Report an issue" opens a new issue on GitHub with the same text in it. The user reads and sends it there, so the app itself still sends nothing.
 - The settings folder shows in the window but is not copied, as its path often holds the name of the user and an issue is public.
+- No file shortcut works while one of these two windows is open, as they cover the file.
 - Closing a menu puts the focus back where it was, then runs the picked item.
 - `MenuBar` and `Menu` draw their entries with `MenuEntries`.
 - A submenu opens on the right, or on the left when the right has no room. Its own submenus open on the side it ended on, away from the menu.
@@ -828,7 +830,7 @@ Jastri is under GPL-3.0-or-later. Most libraries in it ask to pass on their lice
 | Folder | One shared copy of the templates of a project, a Rust command that lists a folder, a file tree, and settings in `.jastri/` |
 | Folder as a table | A folder, and a table that takes each row from a different file |
 | Preferences | More values in `preferences.json`, which holds only the theme today, and a preferences screen |
-| Own shortcuts | One list of commands with their keys. Today the keys are in `file-shortcuts.ts` and `row-shortcuts.ts`, and again as text in menus and tooltips |
+| Own shortcuts | One list of commands with their keys. Today the keys are in `file-shortcuts.ts` and `row-shortcuts.ts`, and again as text in `shortcut-list.ts`, menus, and tooltips |
 | Own theme colours | Values from `preferences.json` for the CSS variables in `app.css`, and for the window colour in `window_theme.rs` |
 | Format file | A rule for which short lists stay on one line. `applyIndentation` already gives every entry of a file on one line its own |
 | Movable panels | The places of all panels at the level of `App.svelte`. The side panel and the problems panel are placed in `DocumentForm.svelte` today. They get their content as props, so only their places change |

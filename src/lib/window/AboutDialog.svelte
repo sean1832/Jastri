@@ -48,6 +48,7 @@
             bind:ref={content}
             tabindex={-1}
             aria-describedby={undefined}
+            data-blocks-shortcuts
             onOpenAutoFocus={focusWindow}
             class="bg-popover text-popover-foreground fixed top-1/2 left-1/2 z-50 w-120 max-w-[calc(100vw-32px)] -translate-1/2 rounded-lg border p-5 shadow-lg outline-none"
         >

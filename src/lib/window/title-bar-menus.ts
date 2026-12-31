@@ -24,6 +24,7 @@ export interface TitleBarMenuOptions {
     readonly onChangeView: (view: FileView) => void;
     readonly onChangeTheme: (theme: ThemeChoice) => void;
     readonly onExit: () => void;
+    readonly onShowShortcuts: () => void;
     readonly onReportIssue: () => void;
     readonly onShowProjectPage: () => void;
     readonly onShowAbout: () => void;
@@ -128,6 +129,7 @@ export function buildTitleBarMenus(options: TitleBarMenuOptions): BarMenu[] {
         {
             label: "Help",
             groups: [
+                [{ label: "Keyboard shortcuts", onSelect: options.onShowShortcuts }],
                 [
                     { label: "Report an issue", onSelect: options.onReportIssue },
                     { label: "GitHub page", onSelect: options.onShowProjectPage },

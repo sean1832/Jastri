@@ -16,6 +16,7 @@ function findItem(changes: Partial<TitleBarMenuOptions>, menuLabel: string, path
         onChangeView: () => {},
         onChangeTheme: () => {},
         onExit: () => {},
+        onShowShortcuts: () => {},
         onReportIssue: () => {},
         onShowProjectPage: () => {},
         onShowAbout: () => {},

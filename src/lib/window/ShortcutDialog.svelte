@@ -76,8 +76,12 @@
                                         class="hover:bg-accent -mx-2 flex min-h-6.5 items-center justify-between gap-3 rounded-sm px-2"
                                     >
                                         <dt>{label}</dt>
-                                        <dd class="text-muted-foreground flex shrink-0 gap-2">
-                                            {#each keys as combination (combination)}
+                                        <dd class="text-muted-foreground flex shrink-0 items-center gap-1.5">
+                                            {#each keys as combination, i (combination)}
+                                                {#if i > 0}
+                                                    <!-- a word, as a sign such as a slash looks like one more key -->
+                                                    <span class="text-xs">or</span>
+                                                {/if}
                                                 <Kbd keys={combination} />
                                             {/each}
                                         </dd>

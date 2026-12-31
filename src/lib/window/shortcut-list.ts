@@ -44,7 +44,8 @@ export function buildShortcutGroups(isMac: boolean = IS_MAC): ShortcutGroup[] {
         {
             title: "Selected row",
             shortcuts: [
-                { label: "Select the row above or below", keys: ["Up", "Down"] },
+                { label: "Select the row above", keys: ["Up"] },
+                { label: "Select the row below", keys: ["Down"] },
                 { label: "Open or close, or go into the box", keys: ["Enter", "Space"] },
                 { label: "Go to the name", keys: ["Left"] },
                 { label: "Go to the content", keys: ["Right"] },

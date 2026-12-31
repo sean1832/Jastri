@@ -69,13 +69,14 @@
     </button>
 {/snippet}
 
-<div class="bg-tab-bar relative flex h-9 shrink-0 pr-1">
+<!-- top of the box of the file. The part below it belongs to what is on screen -->
+<div class="bg-frame rounded-t-panel relative box-content flex h-9 overflow-hidden border border-b-0">
     <!-- line below the bar. An element, as the shown tab covers its part of it -->
     <div class="pointer-events-none absolute inset-x-0 bottom-0 border-b"></div>
     <TabList {files} {shownFile} {onShow} {onClose} {onReorder} />
     <!-- buttons for the file on screen, as the editor actions of VS Code. A press leaves the focus in the form -->
     {#if shownFile !== null}
-        <div class="flex shrink-0 items-center gap-1.5 px-1.5">
+        <div class="flex shrink-0 items-center gap-1.5 pr-2 pl-1.5">
             <div role="group" aria-label="View" class="flex gap-0.5">
                 {#each VIEW_BUTTONS as { view, label, Icon } (view)}
                     {@render button({

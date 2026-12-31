@@ -690,17 +690,7 @@
         onOpen={(path) => openPaths([path])}
         onChangeTheme={(theme) => void changeTheme(theme)}
     />
-    {#if tabs.files.length > 0}
-        <TabBar
-            files={tabs.files}
-            shownFile={tabs.shownFile}
-            onShow={showTab}
-            onClose={closeTab}
-            onReorder={(file, index) => tabs.reorder(file, index)}
-            onToggleLock={(file) => file.edit(toggleLock(file.document))}
-        />
-    {/if}
-    <div class={["gap-frame px-frame pb-frame flex min-h-0 flex-1", tabs.files.length > 0 && "pt-frame"]}>
+    <div class="gap-frame px-frame pb-frame flex min-h-0 flex-1">
         {#if tabs.shownFile !== null && navigationPanel.isOpen}
             {#key tabs.shownFile}
                 <NavigationPanel
@@ -717,20 +707,43 @@
                 />
             {/key}
         {/if}
-        <!-- the panel gives way in a narrow window -->
+        <!-- the tabs over the file, and the side panel beside both. The panels give way in a narrow window -->
+        <!-- the tabs stay while another file shows, as a dragged tab does -->
         <div
-            class={["min-w-105 flex-1 overflow-auto", tabs.shownFile === null && "bg-background rounded-panel border"]}
+            class={[
+                "gap-x-frame grid min-w-105 flex-1 grid-rows-[auto_minmax(0,1fr)] overflow-auto",
+                tabs.shownFile !== null && sidePanel.isOpen
+                    ? "grid-cols-[minmax(--spacing(105),1fr)_minmax(--spacing(55),auto)]"
+                    : "grid-cols-[minmax(--spacing(105),1fr)]",
+            ]}
         >
-            {#if tabs.shownFile === null}
-                <StartScreen
-                    {recentFiles}
-                    {isFileOver}
-                    errorMessage={openErrorMessage}
-                    onNew={openNewFile}
-                    onChoose={chooseFiles}
-                    onOpen={(path) => openPaths([path])}
-                    onForget={forgetPath}
+            {#if tabs.files.length > 0}
+                <TabBar
+                    files={tabs.files}
+                    shownFile={tabs.shownFile}
+                    onShow={showTab}
+                    onClose={closeTab}
+                    onReorder={(file, index) => tabs.reorder(file, index)}
+                    onToggleLock={(file) => file.edit(toggleLock(file.document))}
                 />
+            {/if}
+            {#if tabs.shownFile === null}
+                <div
+                    class={[
+                        "bg-background rounded-b-panel row-start-2 overflow-auto border",
+                        tabs.files.length > 0 ? "border-t-0" : "rounded-t-panel",
+                    ]}
+                >
+                    <StartScreen
+                        {recentFiles}
+                        {isFileOver}
+                        errorMessage={openErrorMessage}
+                        onNew={openNewFile}
+                        onChoose={chooseFiles}
+                        onOpen={(path) => openPaths([path])}
+                        onForget={forgetPath}
+                    />
+                </div>
             {:else}
                 {#key tabs.shownFile}
                     <EditorScreen

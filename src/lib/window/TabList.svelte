@@ -297,7 +297,7 @@
 
 <nav
     bind:this={bar}
-    class="relative isolate flex min-w-0 flex-1 [scrollbar-width:none] overflow-x-auto px-1 [&::-webkit-scrollbar]:hidden"
+    class="relative isolate flex min-w-0 flex-1 [scrollbar-width:none] overflow-x-auto pr-1 [&::-webkit-scrollbar]:hidden"
     aria-label="Open files"
     onscroll={updateHidden}
     onwheel={scrollSideways}
@@ -306,6 +306,7 @@
     {#each files as file, index (file)}
         <Tab
             {file}
+            isFirst={index === 0}
             folderHint={findHint(file)}
             isShown={file === shownFile}
             isLifted={file === lifted?.file}

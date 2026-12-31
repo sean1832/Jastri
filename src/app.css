@@ -64,9 +64,6 @@
     --color-window-close: #e81123; /* hovered, as on Windows */
     --spacing-title-bar: 32px; /* height, a dialog overlay starts below it */
 
-    /* tab bar. Darker than the frame, so that the shown tab and the panels below look like one piece */
-    --color-tab-bar: light-dark(#e0e0e6, #121314);
-
     /* frame, the part of the window around the panels */
     --color-frame: light-dark(#f0f0f3, #1c1d1e);
     --spacing-frame: 6px; /* between two panels, and to the edge of the window */

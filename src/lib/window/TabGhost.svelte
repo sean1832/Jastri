@@ -34,7 +34,7 @@
     data-tab-ghost
 >
     <!-- 1px less on both sides than in the tab, which has no border -->
-    <div class="bg-frame flex min-w-0 flex-1 items-center gap-1.5 rounded-md border pr-1.25 pl-1.75 shadow-md">
+    <div class="bg-background flex min-w-0 flex-1 items-center gap-1.5 rounded-md border pr-1.25 pl-1.75 shadow-md">
         <FileIcon class="text-muted-foreground size-4 shrink-0" />
         <span class="truncate">{file.name}</span>
         {#if folderHint !== ""}

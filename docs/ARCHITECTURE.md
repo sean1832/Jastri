@@ -790,10 +790,13 @@ Text that is not JSON yet is a draft. `document/draft.ts` keeps it as the last d
 - Bits UI supplies the behaviour of menus, dialogs, tooltips, drop-down lists, and the calendar: keyboard, focus, and position.
 - Tailwind supplies the style. `src/app.css` holds the theme: colours, sizes, and fonts.
 - Theme colours are named by role, with the names shadcn uses: `background`, `foreground`, `muted`, `border`, `primary`, `destructive`. `frame` is our own.
-- The outline, the form, the JSON, the problems, and the side panel are rounded panels with a gap between them. The start screen is one panel. All have the page colour, and the frame around them has its own.
-- The title bar lies on the frame. The tab bar below it is a darker band with a line under it, which also sets it apart from what moves the window. It runs over the whole width, as the outline and the side panel belong to the file on screen too.
-- The shown tab has the colour of the frame and opens that line, so it is one piece with the frame around all panels of its file. `TabShape` draws it.
-- The gap, the frame colour, and the corners are set once, in `app.css`. The handle that resizes a panel lies in the gap, and works with the arrow keys too. A panel cuts off what runs over its corners, so the handle and the search bar sit outside the cut-off part.
+- The window has three columns: the outline and templates, the file, and the side panel. Each is a rounded panel, with a gap between them. The problems are a panel of their own below the file. All have the page colour, and the frame around them has its own.
+- The panel of the file has the tab bar at its top, then the messages about the file, then the form and the JSON side by side. The start screen takes the place of the last two.
+- The line between the form and the JSON starts below their headers, as the tab on screen runs into that row.
+- The title bar and the tab bar have the colour of the frame. The tab bar lies inside the border of a panel, which sets it apart from what moves the window.
+- The tab on screen has the colour of the page and opens the line below the tab bar, so it is one piece with its file. `TabShape` draws it.
+- `App.svelte` lays out the tab bar, the file, and the side panel as cells of one grid. The tab bar stays while the file below it changes, as a tab can be dragged during that. The side panel starts beside the tab bar, although it belongs to `DocumentForm`.
+- The gap, the frame colour, and the corners are set once, in `app.css`. The handle that resizes a panel lies in the gap, or on the line between the form and the JSON, and works with the arrow keys too. A panel cuts off what runs over its corners, so the handle and the search bar sit outside the cut-off part.
 - Theme colours are CSS variables. A theme or one area can set them again.
 - The full Tailwind palette stays available, such as `bg-blue-500`.
 - A control has a default look and takes a `class` that overrides it.

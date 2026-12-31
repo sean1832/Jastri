@@ -91,7 +91,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <aside
     aria-label="Side panel"
-    class="relative min-w-55"
+    class="relative col-start-2 row-span-2 row-start-1 max-w-full min-w-55"
     style:width={`${draggedWidth ?? width}px`}
     bind:offsetWidth={shownWidth}
     onkeydown={runKey}
@@ -104,45 +104,48 @@
         onDrag={(newWidth) => (draggedWidth = newWidth)}
         onResize={resize}
     />
-    <div class="bg-background rounded-panel h-full overflow-auto border px-4 py-3.5" inert={isDisabled}>
-        {#if shownId === null}
-            <p class="text-muted-foreground">Select a field to see its settings.</p>
-        {:else if selected === undefined || type === undefined}
-            <p class="text-muted-foreground">This field is not in the file.</p>
-        {:else}
-            <h2 class="text-accent-foreground text-base font-semibold wrap-anywhere">{selected.name}</h2>
-            <p class="text-muted-foreground wrap-anywhere">{typeName}</p>
-            {#if content.schema.isLocked}
-                {#if selected.field?.description !== undefined}
-                    <p class="mt-4 wrap-anywhere whitespace-pre-line">{selected.field.description}</p>
-                {/if}
-                <p class="text-muted-foreground mt-4">The structure is locked.</p>
+    <div class="bg-background rounded-panel flex h-full flex-col overflow-hidden border">
+        <h2 class="flex h-9 shrink-0 items-center px-4">Settings</h2>
+        <div class="min-h-0 flex-1 overflow-auto px-4 pt-1 pb-3.5" inert={isDisabled}>
+            {#if shownId === null}
+                <p class="text-muted-foreground">Select a field to see its settings.</p>
+            {:else if selected === undefined || type === undefined}
+                <p class="text-muted-foreground">This field is not in the file.</p>
             {:else}
-                {#key selected.value.id}
-                    <div class="mt-4 grid gap-3">
-                        {#if selected.field !== undefined}
-                            <FieldSettingsForm
+                <h3 class="text-accent-foreground text-base font-semibold wrap-anywhere">{selected.name}</h3>
+                <p class="text-muted-foreground wrap-anywhere">{typeName}</p>
+                {#if content.schema.isLocked}
+                    {#if selected.field?.description !== undefined}
+                        <p class="mt-4 wrap-anywhere whitespace-pre-line">{selected.field.description}</p>
+                    {/if}
+                    <p class="text-muted-foreground mt-4">The structure is locked.</p>
+                {:else}
+                    {#key selected.value.id}
+                        <div class="mt-4 grid gap-3">
+                            {#if selected.field !== undefined}
+                                <FieldSettingsForm
+                                    valueId={selected.value.id}
+                                    field={selected.field}
+                                    takesUnique={selected.isItemField === true && isComparable(selected.value)}
+                                    {onEdit}
+                                />
+                            {/if}
+                            <SettingsForm
                                 valueId={selected.value.id}
-                                field={selected.field}
-                                takesUnique={selected.isItemField === true && isComparable(selected.value)}
+                                {type}
+                                shape={selected.shape}
                                 {onEdit}
+                                onChangeIdentifierStyle={(style) => onChangeIdentifierStyle(selected.value.id, style)}
                             />
-                        {/if}
-                        <SettingsForm
-                            valueId={selected.value.id}
-                            {type}
-                            shape={selected.shape}
-                            {onEdit}
-                            onChangeIdentifierStyle={(style) => onChangeIdentifierStyle(selected.value.id, style)}
-                        />
-                        {#if !hasSettings}
-                            <p class="text-muted-foreground">No settings for this type.</p>
-                        {:else if selected.reach !== undefined}
-                            <p class="text-muted-foreground text-xs wrap-anywhere">{selected.reach}</p>
-                        {/if}
-                    </div>
-                {/key}
+                            {#if !hasSettings}
+                                <p class="text-muted-foreground">No settings for this type.</p>
+                            {:else if selected.reach !== undefined}
+                                <p class="text-muted-foreground text-xs wrap-anywhere">{selected.reach}</p>
+                            {/if}
+                        </div>
+                    {/key}
+                {/if}
             {/if}
-        {/if}
+        </div>
     </div>
 </aside>

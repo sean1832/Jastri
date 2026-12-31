@@ -10,6 +10,8 @@
         file: OpenFile;
         /** Folder that tells the file from another one with the same name. Empty when the name is enough. */
         folderHint: string;
+        /** Whether it is the one at the left end. */
+        isFirst: boolean;
         /** Whether the file is on screen. */
         isShown: boolean;
         /** Whether a copy of the tab is dragged in its place. */
@@ -24,7 +26,7 @@
 
     const MIDDLE_BUTTON = 1;
 
-    let { file, folderHint, isShown, isLifted, shift, onPress, onShow, onClose }: Props = $props();
+    let { file, folderHint, isFirst, isShown, isLifted, shift, onPress, onShow, onClose }: Props = $props();
 
     let tab: HTMLElement;
 
@@ -64,7 +66,7 @@
     onauxclick={closeOnMiddleClick}
 >
     {#if isShown}
-        <TabShape />
+        <TabShape {isFirst} />
     {/if}
     <div
         class={[

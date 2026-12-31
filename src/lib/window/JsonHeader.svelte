@@ -54,7 +54,7 @@
     }
 </script>
 
-<div class="flex h-8 shrink-0 items-center gap-0.5 border-b pr-1.5 pl-3">
+<div class="flex h-8 shrink-0 items-center gap-0.5 pr-1.5 pl-3">
     <h2 class="text-muted-foreground min-w-0 flex-1 truncate text-xs">JSON</h2>
     <!-- a press leaves the focus in the text. An edit would replace a draft -->
     <Button

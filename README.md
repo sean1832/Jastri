@@ -18,13 +18,14 @@
 
 ## Features
 
-- **Form for any JSON file:** edit nested objects and lists on one page, with a box that fits each value, such as a date, a colour, a choice, or a slider.
-- **JSON beside it:** edit the text too. The form and the JSON follow each other and share one undo history.
-- **Templates:** turn an object into a template, and add more of the same. Change one field in every copy at once.
-- **Checks:** mark a field as required or unique, or give it options, a min, and a max. Problems show beside the field and in a list, and never stop you from saving.
-- **Your file stays yours:** only what you change is written. Comments, number formats, and the layout of the rest stay as they are.
-- **Plain JSON:** templates and settings go into a second file, `<name>.json.jastri`. The data file gets no extra keys.
-- **Offline:** Jastri never contacts the web.
+- Edit any JSON file as a form, including nested objects and lists.
+- Pick dates, times, and colours, choose from a list of options, or drag a slider.
+- Show the JSON next to the form and edit either one.
+- Turn an object into a template and reuse it. You can change a field in every copy at once.
+- Make fields required or unique, or limit a number to a range. Problems are listed, but you can still save.
+- Comments, number formats, and layout are kept when you save.
+- Templates and settings are saved in a separate `.jastri` file, so your JSON stays plain.
+- Works offline.
 
 See [FEATURES.md](FEATURES.md) for the full list and what is planned.
 

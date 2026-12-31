@@ -589,7 +589,8 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - A setting applies as it is typed. One visit to its box is one undo step.
 - A number can be limited to integers. `5.0` is one, as in JSON Schema, and stays as written.
 - A number with both limits can show a slider beside its box. Without both, the slider hides and its setting stays.
-- One drag of the slider is one undo step. The step only affects the slider, so any number can be typed.
+- One drag of the slider is one undo step. The step only affects the slider, so any number can be typed. The slider then shows the closest place it has.
+- Without a step, the slider moves by 1. It moves by 0.01 in a range of 1 or less, and where a limit has decimals.
 - A blank step is 1, or 0.01 when the range is 1 or less. For integers it is always 1.
 - Inside a list of one type, the panel and the types that change a setting say "Applies to every item". For a template the panel names it, such as "Applies to every Dish". An item of a mixed list has its own settings.
 - "Same as last" in a mixed list also copies the settings of the last item.

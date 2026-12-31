@@ -11,71 +11,30 @@
 
 <p align="center">
   <a href="#features">Features</a> &nbsp;|&nbsp;
-  <a href="#development">Development</a> &nbsp;|&nbsp;
-  <a href="#documentation">Documentation</a>
+  <a href="#installation">Installation</a> &nbsp;|&nbsp;
+  <a href="#contributing">Contributing</a> &nbsp;|&nbsp;
+  <a href="#license">License</a>
 </p>
-
-> [!NOTE]
-> Jastri is being rebuilt with Tauri and Svelte. It is not ready to use yet.
 
 ## Features
 
-Planned for 0.1, the first release:
+- **Form for any JSON file:** edit nested objects and lists on one page, with a box that fits each value, such as a date, a colour, a choice, or a slider.
+- **JSON beside it:** edit the text too. The form and the JSON follow each other and share one undo history.
+- **Templates:** turn an object into a template, and add more of the same. Change one field in every copy at once.
+- **Checks:** mark a field as required or unique, or give it options, a min, and a max. Problems show beside the field and in a list, and never stop you from saving.
+- **Your file stays yours:** only what you change is written. Comments, number formats, and the layout of the rest stay as they are.
+- **Plain JSON:** templates and settings go into a second file, `<name>.json.jastri`. The data file gets no extra keys.
+- **Offline:** Jastri never contacts the web.
 
-- Edit any JSON file in a clear form, including nested objects and lists.
-- Add fields freely, then turn an object you made into a template.
-- Set rules such as required, options, and ranges, and see problems beside the field.
-- Keep the data file plain JSON. Templates and rules are saved in a separate file.
-- Work fully offline.
+See [FEATURES.md](FEATURES.md) for the full list and what is planned.
 
-See [FEATURES.md](FEATURES.md) for the full list and build order.
+## Installation
 
-## Development
+Download Jastri from the [releases page](https://github.com/sean1832/Jastri/releases), or [build it yourself](CONTRIBUTING.md#building-a-release).
 
-### Prerequisites
+## Contributing
 
-- Node.js
-- Rust
-- The [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system
-
-### Installation
-
-```bash
-git clone https://github.com/sean1832/jastri.git
-cd jastri
-npm install
-```
-
-### Running the app
-
-```bash
-npm run tauri dev
-```
-
-### Measuring speed
-
-`npm run tauri dev` prints slow actions and steps to the console of the window. Right-click the window and choose Inspect to see it.
-
-```
-profile step="read JSON" ms=41.8
-profile action=keydown+input total_ms=64 wait_ms=4 code_ms=32 draw_ms=27
-```
-
-An action is timed from the key press or click until its result is on screen. Actions under 16 ms are not printed.
-
-Development is slower than the release. For the speed of the release, build a copy that keeps the timers and the console:
-
-```bash
-npm run profile
-```
-
-It writes `src-tauri/target/release/jastri-profile`, which is only for measuring. The release build has none of this code.
-
-### Documentation
-
-- [Glossary](GLOSSARY.md): what each term means
-- [Architecture](docs/ARCHITECTURE.md): how the app is built
-- [Conventions](docs/CONVENTIONS.md): where code lives and what to call it
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to run Jastri from its source code, check a change, and open a pull request.
 
 ## Credits
 

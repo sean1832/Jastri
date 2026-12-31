@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest a new feature or an improvement
+description: Suggest a feature or an improvement
 labels: [enhancement]
 body:
     - type: checkboxes
@@ -7,25 +7,25 @@ body:
       attributes:
           label: Before you start
           options:
-              - label: I searched the [existing issues](https://github.com/sean1832/Jastri/issues?q=is%3Aissue), and this one is not there.
+              - label: I searched the [existing issues](https://github.com/sean1832/Jastri/issues?q=is%3Aissue)
                 required: true
-              - label: It is not in [FEATURES.md](https://github.com/sean1832/Jastri/blob/master/FEATURES.md), which lists what is planned and what is not.
+              - label: It is not in [FEATURES.md](https://github.com/sean1832/Jastri/blob/master/FEATURES.md)
                 required: true
     - type: textarea
       id: problem
       attributes:
           label: Problem
-          description: What do you want to do, and what is in the way today?
+          description: What are you trying to do?
       validations:
           required: true
     - type: textarea
       id: proposal
       attributes:
-          label: Idea
-          description: How it could work. One feature per issue. Sketches and examples from other apps are welcome.
+          label: Suggestion
+          description: How should it work? One feature per issue.
       validations:
           required: true
     - type: textarea
       id: workaround
       attributes:
-          label: What you do now instead
+          label: Current workaround

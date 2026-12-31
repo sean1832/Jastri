@@ -18,7 +18,7 @@ Choose "Report an issue" in the Help menu of Jastri. It opens the form on GitHub
 2. Start a branch from `master`, named after the kind of change, the part, and the topic, such as `feat/window-outline` or `fix/form-drag-rows`.
 3. Keep to the [conventions](docs/CONVENTIONS.md). A fixed bug gets a test that failed before the fix.
 4. Update the docs in the same change: FEATURES.md for a finished feature, ARCHITECTURE.md for how it behaves, and GLOSSARY.md for a new term.
-5. Run the [checks](#checks).
+5. Run the [tests](#tests).
 6. Open a pull request to `master`. Say why the change is needed. Add a screenshot when something on screen changes.
 
 A commit message has the form of [Conventional Commits](https://www.conventionalcommits.org), with the part of the app in brackets:
@@ -28,7 +28,7 @@ feat(window): list the tabs that do not fit in the bar
 fix(form): line up a tall row with the first line of its text
 ```
 
-## Checks
+## Tests
 
 GitHub runs these on Windows, macOS, and Linux for every pull request that changes more than docs.
 

@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Jastri: open-source cross-platform JSON editor</title>
+    <meta
+      name="description"
+      content="Jastri is a free and open-source JSON editor for Windows, macOS, and Linux. It shows any file as a form, so you edit values, not syntax."
+    />
+    <!-- for a shared link. The picture needs a full address, vite.config.js copies it there -->
+    <meta property="og:title" content="Jastri: open-source cross-platform JSON editor" />
+    <meta
+      property="og:description"
+      content="Jastri is a free and open-source JSON editor for Windows, macOS, and Linux. It shows any file as a form, so you edit values, not syntax."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://jastri.zekezhang.com/" />
+    <meta property="og:image" content="https://jastri.zekezhang.com/social-preview.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Edit JSON as a form. Below it, a cafe's JSON file in Jastri." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="https://jastri.zekezhang.com/" />
+    <link rel="icon" href="/favicon.png" />
+    <link rel="preload" href="./fonts/archivo.woff2" as="font" type="font/woff2" crossorigin />
+    <script>
+      // before the first paint, for style.css. The theme switch is in page.ts
+      const page = document.documentElement;
+      page.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      const { userAgent, maxTouchPoints } = navigator;
+      const isTablet = maxTouchPoints > 1; // an iPad says that it is a Mac, an Android tablet that it is Linux
+      if (userAgent.includes("Windows NT")) {
+        page.dataset.system = "Windows";
+      } else if (userAgent.includes("Macintosh") && !isTablet) {
+        page.dataset.system = "macOS";
+      } else if (userAgent.includes("Linux x86_64") && !isTablet) {
+        page.dataset.system = "Linux";
+      }
+      page.dataset.theme = localStorage.getItem("theme") ?? page.dataset.theme; // last, as it throws without storage
+    </script>
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./page.ts"></script>
+  </head>
+  <body>
+    <header class="top">
+      <a class="top-logo" href="./" aria-label="Jastri, home">
+        <img class="in-light" src="../src-tauri/icons/source/wordmark-on-light.svg" alt="" width="122" height="48" />
+        <img class="in-dark" src="../src-tauri/icons/source/wordmark-on-dark.svg" alt="" width="122" height="48" />
+      </a>
+      <nav class="top-links" aria-label="Page">
+        <a href="#download">Download</a>
+        <a href="https://github.com/sean1832/Jastri">GitHub</a>
+        <button id="theme-switch" class="theme-switch" type="button" aria-label="Dark theme" title="Switch theme">
+          <!-- moon and sun of https://lucide.dev -->
+          <svg class="in-light" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" />
+          </svg>
+          <svg class="in-dark" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+        </button>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <h1 class="hero-title">Edit JSON<br />as a form.</h1>
+        <div class="hero-side">
+          <p>An open-source desktop JSON editor for viewing, editing, and creating files.</p>
+          <div class="hero-actions">
+            <!-- style.css shows the ones for the system of the visitor. The same files are in the download section -->
+            <div class="hero-buttons">
+              <a class="button" href="#download">Download</a>
+              <a class="button" data-system="Windows" href="https://github.com/sean1832/Jastri/releases/download/v%VITE_VERSION%/Jastri_%VITE_VERSION%_windows_x64-setup.exe">Download for Windows</a>
+              <a class="button" data-system="macOS" href="https://github.com/sean1832/Jastri/releases/download/v%VITE_VERSION%/Jastri_%VITE_VERSION%_macos_universal.dmg">Download for macOS</a>
+              <a class="button" data-system="Linux" href="https://github.com/sean1832/Jastri/releases/download/v%VITE_VERSION%/Jastri_%VITE_VERSION%_linux_x64.deb">Download .deb</a>
+              <a class="button" data-system="Linux" href="https://github.com/sean1832/Jastri/releases/download/v%VITE_VERSION%/Jastri_%VITE_VERSION%_linux_x64.AppImage">Download .AppImage</a>
+            </div>
+            <span>Version %VITE_VERSION% for Windows, macOS, and Linux</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="demo" aria-label="Demo">
+        <!-- lazy, so that a phone does not load it -->
+        <iframe
+          id="hero-demo"
+          class="demo-window"
+          src="./demo.html"
+          title="Jastri with a cafe's JSON file"
+          loading="lazy"
+          onload="this.classList.add('is-ready')"
+        ></iframe>
+        <img
+          class="demo-picture"
+          src="../docs/images/form-and-json.png"
+          alt="A cafe's JSON file in Jastri, as a form on the left and as text on the right."
+          width="2512"
+          height="1632"
+          loading="lazy"
+        />
+      </section>
+
+      <section class="features" aria-label="Features">
+        <article>
+          <h2>Pick colours, dates, and times.</h2>
+          <iframe class="demo-window" inert data-src="./demo.html?example=field-types" title="Fields for a colour, a date, a time, a number, and a choice" loading="lazy"></iframe>
+          <div class="demo-picture">
+            <img class="in-light" src="./features/picker-light.webp" alt="A colour picker, open below the color field of a cafe." width="1140" height="760" loading="lazy" />
+            <img class="in-dark" src="./features/picker-dark.webp" alt="A colour picker, open below the color field of a cafe." width="1140" height="760" loading="lazy" />
+          </div>
+        </article>
+        <article>
+          <h2>Turn any object into a reusable template.</h2>
+          <iframe class="demo-window" inert data-src="./demo.html?example=template" title="A menu of dishes that share a template" loading="lazy"></iframe>
+          <div class="demo-picture">
+            <img class="in-light" src="./features/template-light.webp" alt="A menu of three dishes. Add item is open and offers another Dish." width="1140" height="760" loading="lazy" />
+            <img class="in-dark" src="./features/template-dark.webp" alt="A menu of three dishes. Add item is open and offers another Dish." width="1140" height="760" loading="lazy" />
+          </div>
+        </article>
+        <article>
+          <h2>Drag fields and items anywhere in the file.</h2>
+          <iframe class="demo-window" inert data-src="./demo.html?example=rearrange" title="A lunch and a dinner menu, to drag dishes between" loading="lazy"></iframe>
+          <div class="demo-picture">
+            <img class="in-light" src="./features/rearrange-light.webp" alt="Caesar salad on its way from the lunch list to the dinner list." width="1140" height="760" loading="lazy" />
+            <img class="in-dark" src="./features/rearrange-dark.webp" alt="Caesar salad on its way from the lunch list to the dinner list." width="1140" height="760" loading="lazy" />
+          </div>
+        </article>
+        <article>
+          <h2>Find and replace in keys, values, or both.</h2>
+          <iframe class="demo-window" inert data-src="./demo.html?example=replace" title="A menu with the search bar open, to rename a key" loading="lazy"></iframe>
+          <div class="demo-picture">
+            <img class="in-light" src="./features/replace-light.webp" alt="A search for price in keys only, with cost as the new text." width="1140" height="760" loading="lazy" />
+            <img class="in-dark" src="./features/replace-dark.webp" alt="A search for price in keys only, with cost as the new text." width="1140" height="760" loading="lazy" />
+          </div>
+        </article>
+        <article>
+          <h2>Set constraints and validate values as you type.</h2>
+          <iframe class="demo-window demo-window-tall" inert data-src="./demo.html?example=rules" title="A menu with a repeated name and a wrong price, listed as problems" loading="lazy"></iframe>
+          <div class="demo-picture">
+            <img class="in-light" src="./features/rule-light.webp" alt="A price of -1, with the message: price must be 0 or more. Set to 0." width="1140" height="760" loading="lazy" />
+            <img class="in-dark" src="./features/rule-dark.webp" alt="A price of -1, with the message: price must be 0 or more. Set to 0." width="1140" height="760" loading="lazy" />
+          </div>
+        </article>
+      </section>
+
+      <section class="download" id="download" aria-labelledby="download-title">
+        <h2 id="download-title">Download</h2>
+        <div class="download-systems">
+          <section aria-labelledby="windows-title">
+            <h3 id="windows-title">Windows</h3>
+            <a class="button" href="https://github.com/sean1832/Jastri/releases/download/v%VITE_VERSION%/Jastri_%VITE_VERSION%_windows_x64-setup.exe">Installer (.exe)</a>
+            <a class="button" href="https://github.com/sean1832/Jastri/releases/download/v%VITE_VERSION%/Jastri_%VITE_VERSION%_windows_x64.zip">Portable (.zip)</a>
+            <p>If Windows shows a warning, choose "More info", then "Run anyway". The app is not signed yet.</p>
+          </section>
+          <section aria-labelledby="macos-title">
+            <h3 id="macos-title">macOS</h3>
+            <a class="button" href="https://github.com/sean1832/Jastri/releases/download/v%VITE_VERSION%/Jastri_%VITE_VERSION%_macos_universal.dmg">Apple Silicon and Intel (.dmg)</a>
+            <p>
+              If macOS blocks the app, go to System Settings, Privacy &amp; Security, and choose "Open Anyway". The app is
+              not signed yet.
+            </p>
+          </section>
+          <section aria-labelledby="linux-title">
+            <h3 id="linux-title">Linux</h3>
+            <a class="button" href="https://github.com/sean1832/Jastri/releases/download/v%VITE_VERSION%/Jastri_%VITE_VERSION%_linux_x64.deb">Debian, Ubuntu (.deb)</a>
+            <a class="button" href="https://github.com/sean1832/Jastri/releases/download/v%VITE_VERSION%/Jastri_%VITE_VERSION%_linux_x64.AppImage">Other systems (.AppImage)</a>
+            <p>The .deb needs Debian 12, Ubuntu 22.04, or later.</p>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <footer class="bottom">
+      <p>
+        Made by Zeke Zhang. Free software under the
+        <a href="https://github.com/sean1832/Jastri/blob/master/LICENSE">GPL, version 3 or later</a>.
+      </p>
+      <p>
+        <a href="https://github.com/sean1832/Jastri">Source code</a>
+        <a href="https://github.com/sean1832/Jastri/issues/new/choose">Report a problem</a>
+        <a href="https://github.com/sean1832/Jastri/blob/master/THIRD_PARTY_LICENSES.txt">Licences of libraries</a>
+      </p>
+    </footer>
+  </body>
+</html>

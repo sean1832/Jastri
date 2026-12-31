@@ -1,0 +1,434 @@
+@font-face {
+    font-family: "Archivo"; /* typeface of the wordmark */
+    src: url("./fonts/archivo.woff2") format("woff2");
+    font-weight: 100 900;
+    font-stretch: 62% 125%;
+    font-display: swap;
+}
+
+:root {
+    color-scheme: light;
+
+    /* from src/app.css, so that the page and the demo match */
+    --background: light-dark(#ffffff, #121314);
+    --frame: light-dark(#f0f0f3, #1c1d1e);
+    --foreground: light-dark(#1b1c1e, #ededed);
+    --muted-foreground: light-dark(#606060, #a0a0a0);
+    --border: light-dark(#d8d8dc, #333536);
+    --logo: #f0641e;
+    --ink: #1b1c1e; /* on the logo color, in both themes */
+
+    --margin: clamp(20px, 5vw, 80px);
+    --page-width: 1320px;
+    --edge: max(var(--margin), calc((100vw - var(--page-width)) / 2)); /* to the text, on both sides */
+    --demo-overlap: 150px; /* part of the demo that lies over the hero */
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+}
+
+*,
+::before,
+::after {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: var(--background);
+    color: var(--foreground);
+    font:
+        400 18px/1.55 "Archivo",
+        sans-serif;
+    overflow-x: clip;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+dl,
+dd,
+figure,
+pre {
+    margin: 0;
+    padding: 0;
+}
+
+ul {
+    list-style: none;
+}
+
+a {
+    color: inherit;
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1px;
+}
+
+a:hover {
+    text-decoration-thickness: 3px;
+}
+
+:focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 3px;
+}
+
+code {
+    font-family: Consolas, "SF Mono", Menlo, "Ubuntu Mono", monospace;
+    font-size: 0.92em;
+}
+
+h2 {
+    font-size: clamp(40px, 5.6vw, 76px);
+    font-weight: 900;
+    font-stretch: 80%;
+    line-height: 0.95;
+    letter-spacing: -0.02em;
+    word-spacing: 0.06em;
+}
+
+/* one of a pair, such as the two logos */
+:root[data-theme="dark"] .in-light,
+:root:not([data-theme="dark"]) .in-dark {
+    display: none;
+}
+
+/* ============ top ============ */
+
+.top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px var(--edge);
+}
+
+.top-logo img {
+    display: block;
+    width: auto;
+    height: 40px;
+}
+
+.top-links {
+    display: flex;
+    align-items: center;
+    gap: clamp(16px, 3vw, 36px);
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.top-links a {
+    text-decoration: none;
+}
+
+.top-links a:hover {
+    text-decoration: underline 3px var(--logo);
+}
+
+.theme-switch {
+    margin: -10px; /* larger to click than it looks */
+    padding: 10px;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+}
+
+.theme-switch:hover {
+    color: var(--logo);
+}
+
+.theme-switch svg {
+    display: block;
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* ============ hero ============ */
+
+/* a flat bar, as on top of the J in the logo */
+.hero {
+    display: grid;
+    grid-template-columns: auto minmax(280px, 400px);
+    gap: 32px clamp(32px, 6vw, 96px);
+    align-items: end;
+    justify-content: space-between;
+    padding: clamp(36px, 5vw, 64px) var(--edge) calc(var(--demo-overlap) + clamp(36px, 4vw, 56px));
+    background: var(--logo);
+    color: var(--ink);
+}
+
+.hero-title {
+    font-size: clamp(60px, 11.2vw, 168px);
+    font-weight: 900;
+    font-stretch: 80%;
+    line-height: 0.84;
+    letter-spacing: -0.03em;
+    word-spacing: 0.07em;
+    margin-left: -0.04em; /* the E lines up with the logo */
+}
+
+.hero-side {
+    font-size: 19px;
+    font-weight: 500;
+    line-height: 1.45;
+}
+
+.hero-actions {
+    display: grid;
+    gap: 10px;
+    justify-items: start;
+    margin-top: 22px;
+    font-size: 15px;
+}
+
+.hero-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+/* the page sets the system before the first paint, see index.html */
+.hero-buttons .button {
+    display: none;
+}
+
+:root:not([data-system]) .hero-buttons .button:not([data-system]),
+:root[data-system="Windows"] .hero-buttons [data-system="Windows"],
+:root[data-system="macOS"] .hero-buttons [data-system="macOS"],
+:root[data-system="Linux"] .hero-buttons [data-system="Linux"] {
+    display: block;
+}
+
+.button {
+    padding: 13px 24px;
+    background: var(--button, var(--ink));
+    color: var(--button-text, #ffffff);
+    font-size: 18px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+/* two fit next to each other */
+.hero-buttons [data-system="Linux"] {
+    padding-inline: 18px;
+}
+
+.button:hover {
+    background: var(--button-hover, #ffffff);
+    color: var(--ink);
+}
+
+/* ============ demo ============ */
+
+.demo {
+    position: relative;
+    margin-top: calc(-1 * var(--demo-overlap));
+    padding: 0 max(20px, calc(var(--edge) - 28px));
+}
+
+/* the window slides up over the hero once the editor in it is there, see index.html */
+#hero-demo {
+    opacity: 0;
+}
+
+#hero-demo.is-ready {
+    opacity: 1;
+    animation: rise 700ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes rise {
+    from {
+        transform: translateY(140px);
+    }
+}
+
+.demo-window {
+    display: block;
+    width: 100%;
+    height: min(720px, 86vh);
+    min-height: 520px;
+    border: 1px solid light-dark(#c9c9ce, #3a3c3d);
+    border-radius: 12px;
+    background: var(--frame);
+    box-shadow: 0 30px 70px -20px #00000059;
+}
+
+.demo-picture {
+    display: none;
+}
+
+/* ============ features ============ */
+
+.features {
+    display: grid;
+    gap: clamp(64px, 7vw, 104px);
+    padding: clamp(72px, 8vw, 120px) var(--edge);
+}
+
+.features article {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 9fr);
+    gap: 22px clamp(28px, 4vw, 56px);
+    align-items: center;
+    transition: opacity 400ms;
+}
+
+/* set by page.ts */
+.features article:has(.demo-window[inert]) {
+    opacity: 0.35;
+}
+
+.features h2 {
+    font-size: clamp(28px, 3vw, 44px);
+    line-height: 1.02;
+    text-wrap: balance;
+}
+
+.features .demo-window {
+    height: 460px;
+    min-height: 0;
+    box-shadow: 0 0 0 0 transparent;
+    transition:
+        border-color 400ms,
+        box-shadow 400ms;
+}
+
+/* set by Demo.svelte */
+.features .demo-window.is-playing {
+    border-color: var(--logo);
+    box-shadow: 0 0 48px 2px color-mix(in srgb, var(--logo) 40%, transparent);
+}
+
+.features .demo-window-tall {
+    height: 550px;
+}
+
+.features img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+/* ============ download ============ */
+
+.download {
+    padding: clamp(56px, 6vw, 88px) var(--edge) clamp(64px, 7vw, 104px);
+    background: var(--logo);
+    color: var(--ink);
+}
+
+.download-systems {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+    margin-top: 36px;
+}
+
+.download-systems section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 28px;
+    background: var(--background);
+    color: var(--foreground);
+    --button: var(--foreground);
+    --button-text: var(--background);
+    --button-hover: var(--logo);
+}
+
+.download-systems h3 {
+    margin-bottom: 12px;
+    font-size: 36px;
+    font-weight: 900;
+    font-stretch: 80%;
+    line-height: 1;
+}
+
+.download-systems .button {
+    padding: 13px 18px;
+    font-size: 17px;
+}
+
+.download-systems p {
+    margin-top: 8px;
+    color: var(--muted-foreground);
+    font-size: 15px;
+    line-height: 1.45;
+}
+
+/* ============ bottom ============ */
+
+.bottom {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 40px;
+    justify-content: space-between;
+    padding: 32px var(--edge);
+    background: var(--ink);
+    color: #d4d4d4;
+    font-size: 15px;
+}
+
+.bottom p:last-child {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+}
+
+/* ============ small screens ============ */
+
+@media (max-width: 900px) {
+    :root {
+        --demo-overlap: 90px;
+    }
+
+    .hero,
+    .features article,
+    .download-systems {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* narrower than the smallest window of the app */
+@media (max-width: 700px) {
+    :root {
+        --demo-overlap: 60px;
+    }
+
+    .demo-window {
+        display: none;
+    }
+
+    .features article:has(.demo-window[inert]) {
+        opacity: 1; /* a picture is always lit */
+    }
+
+    .demo-picture {
+        display: block;
+        width: 100%;
+        height: auto;
+    }
+}
+
+/* for the links to the download section */
+@media (prefers-reduced-motion: no-preference) {
+    :root {
+        scroll-behavior: smooth;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #hero-demo.is-ready {
+        animation: none;
+    }
+}

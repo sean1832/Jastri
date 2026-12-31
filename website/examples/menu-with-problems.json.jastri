@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Dish": {
+      "title": "Dish",
+      "default": {
+        "name": "",
+        "price": 0,
+        "category": ""
+      },
+      "properties": {
+        "name": { "x-unique": true },
+        "price": { "minimum": 0 },
+        "category": { "enum": ["Coffee", "Bakery", "Lunch"], "x-input": "choice" }
+      },
+      "required": ["name", "price"]
+    }
+  },
+  "properties": {
+    "menu": { "items": { "$ref": "#/$defs/Dish" } }
+  }
+}

@@ -12,6 +12,8 @@
     "check:watch": "svelte-check --tsconfig ./tsconfig.json --config ./vite.config.js --watch",
     "test": "vitest run",
     "test:watch": "vitest",
+    "website": "vite dev website",
+    "website:build": "vite build website",
     "licenses": "node licenses/collect.mjs",
     "release": "node scripts/build-release.mjs",
     "tauri": "tauri"

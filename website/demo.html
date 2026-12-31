@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="/favicon.png" />
+    <script>
+      // theme of the page around the demo, from before the first paint
+      const page = window.parent.document.documentElement;
+      function copyTheme() {
+        document.documentElement.dataset.theme = page.dataset.theme;
+      }
+      copyTheme();
+      new MutationObserver(copyTheme).observe(page, { attributeFilter: ["data-theme"] });
+    </script>
+    <link rel="stylesheet" href="./demo.css" />
+    <title>Jastri demo</title>
+  </head>
+  <body class="bg-frame text-sm text-foreground">
+    <div id="demo" class="contents"></div>
+    <script type="module" src="./demo.ts"></script>
+  </body>
+</html>

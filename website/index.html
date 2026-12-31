@@ -15,23 +15,34 @@
     <link rel="canonical" href="https://jastri.zekezhang.com/" />
     <link rel="icon" href="/favicon.png" />
     <link rel="preload" href="./fonts/archivo.woff2" as="font" type="font/woff2" crossorigin />
+    <script>
+      // before the first paint. The switch is in page.ts
+      const page = document.documentElement;
+      page.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      page.dataset.theme = localStorage.getItem("theme") ?? page.dataset.theme;
+    </script>
     <link rel="stylesheet" href="./style.css" />
     <script type="module" src="./page.ts"></script>
   </head>
   <body>
     <header class="top">
       <a class="top-logo" href="./" aria-label="Jastri, home">
-        <picture>
-          <source
-            media="(prefers-color-scheme: dark)"
-            srcset="../src-tauri/icons/source/wordmark-on-dark.svg"
-          />
-          <img src="../src-tauri/icons/source/wordmark-on-light.svg" alt="" width="122" height="48" />
-        </picture>
+        <img class="in-light" src="../src-tauri/icons/source/wordmark-on-light.svg" alt="" width="122" height="48" />
+        <img class="in-dark" src="../src-tauri/icons/source/wordmark-on-dark.svg" alt="" width="122" height="48" />
       </a>
       <nav class="top-links" aria-label="Page">
         <a href="#download">Download</a>
         <a href="https://github.com/sean1832/Jastri">GitHub</a>
+        <button id="theme-switch" class="theme-switch" type="button" aria-label="Dark theme" title="Switch theme">
+          <!-- moon and sun of https://lucide.dev -->
+          <svg class="in-light" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" />
+          </svg>
+          <svg class="in-dark" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+        </button>
       </nav>
     </header>
 
@@ -63,42 +74,42 @@
         <article>
           <h2>Pick colours, dates, and times.</h2>
           <iframe class="demo-window" src="./demo.html?example=field-types" title="Fields for a colour, a date, a time, a number, and a choice" loading="lazy"></iframe>
-          <picture class="demo-picture">
-            <source media="(prefers-color-scheme: dark)" srcset="./features/picker-dark.webp" />
-            <img src="./features/picker-light.webp" alt="A colour picker, open below the color field of a cafe." width="1140" height="760" loading="lazy" />
-          </picture>
+          <div class="demo-picture">
+            <img class="in-light" src="./features/picker-light.webp" alt="A colour picker, open below the color field of a cafe." width="1140" height="760" loading="lazy" />
+            <img class="in-dark" src="./features/picker-dark.webp" alt="A colour picker, open below the color field of a cafe." width="1140" height="760" loading="lazy" />
+          </div>
         </article>
         <article>
           <h2>Turn an object into a template and add more like it.</h2>
           <iframe class="demo-window" src="./demo.html?example=template" title="A menu of dishes that share a template" loading="lazy"></iframe>
-          <picture class="demo-picture">
-            <source media="(prefers-color-scheme: dark)" srcset="./features/template-dark.webp" />
-            <img src="./features/template-light.webp" alt="A menu of three dishes. Add item is open and offers another Dish." width="1140" height="760" loading="lazy" />
-          </picture>
+          <div class="demo-picture">
+            <img class="in-light" src="./features/template-light.webp" alt="A menu of three dishes. Add item is open and offers another Dish." width="1140" height="760" loading="lazy" />
+            <img class="in-dark" src="./features/template-dark.webp" alt="A menu of three dishes. Add item is open and offers another Dish." width="1140" height="760" loading="lazy" />
+          </div>
         </article>
         <article>
           <h2>Drag fields and items anywhere in the file.</h2>
           <iframe class="demo-window" src="./demo.html?example=rearrange" title="A lunch and a dinner menu, to drag dishes between" loading="lazy"></iframe>
-          <picture class="demo-picture">
-            <source media="(prefers-color-scheme: dark)" srcset="./features/rearrange-dark.webp" />
-            <img src="./features/rearrange-light.webp" alt="Caesar salad on its way from the lunch list to the dinner list." width="1140" height="760" loading="lazy" />
-          </picture>
+          <div class="demo-picture">
+            <img class="in-light" src="./features/rearrange-light.webp" alt="Caesar salad on its way from the lunch list to the dinner list." width="1140" height="760" loading="lazy" />
+            <img class="in-dark" src="./features/rearrange-dark.webp" alt="Caesar salad on its way from the lunch list to the dinner list." width="1140" height="760" loading="lazy" />
+          </div>
         </article>
         <article>
           <h2>Find and replace in keys, values, or both.</h2>
           <iframe class="demo-window" src="./demo.html?example=replace" title="A menu with the search bar open, to rename a key" loading="lazy"></iframe>
-          <picture class="demo-picture">
-            <source media="(prefers-color-scheme: dark)" srcset="./features/replace-dark.webp" />
-            <img src="./features/replace-light.webp" alt="A search for price in keys only, with cost as the new text." width="1140" height="760" loading="lazy" />
-          </picture>
+          <div class="demo-picture">
+            <img class="in-light" src="./features/replace-light.webp" alt="A search for price in keys only, with cost as the new text." width="1140" height="760" loading="lazy" />
+            <img class="in-dark" src="./features/replace-dark.webp" alt="A search for price in keys only, with cost as the new text." width="1140" height="760" loading="lazy" />
+          </div>
         </article>
         <article>
           <h2>Set constraints and validate values as you type.</h2>
           <iframe class="demo-window demo-window-tall" src="./demo.html?example=rules" title="A menu with a repeated name and a wrong price, listed as problems" loading="lazy"></iframe>
-          <picture class="demo-picture">
-            <source media="(prefers-color-scheme: dark)" srcset="./features/rule-dark.webp" />
-            <img src="./features/rule-light.webp" alt="A price of -1, with the message: price must be 0 or more. Set to 0." width="1140" height="760" loading="lazy" />
-          </picture>
+          <div class="demo-picture">
+            <img class="in-light" src="./features/rule-light.webp" alt="A price of -1, with the message: price must be 0 or more. Set to 0." width="1140" height="760" loading="lazy" />
+            <img class="in-dark" src="./features/rule-dark.webp" alt="A price of -1, with the message: price must be 0 or more. Set to 0." width="1140" height="760" loading="lazy" />
+          </div>
         </article>
       </section>
 

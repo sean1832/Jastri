@@ -1,3 +1,5 @@
+type Theme = "light" | "dark";
+
 /** System with one main installer, as named on the page. */
 type InstallerSystem = "Windows" | "macOS";
 
@@ -26,4 +28,39 @@ function linkHeroButton(): void {
     button.textContent = `Download for ${system}`;
 }
 
+// index.html sets the first theme
+function setUpThemeSwitch(): void {
+    const page = document.documentElement;
+    const button = document.querySelector<HTMLButtonElement>("#theme-switch");
+    const systemDark = matchMedia("(prefers-color-scheme: dark)");
+
+    function findSystemTheme(): Theme {
+        return systemDark.matches ? "dark" : "light";
+    }
+
+    function showTheme(theme: Theme): void {
+        page.dataset.theme = theme;
+        button?.setAttribute("aria-pressed", String(theme === "dark"));
+    }
+
+    function switchTheme(): void {
+        const theme = page.dataset.theme === "dark" ? "light" : "dark";
+        showTheme(theme);
+        if (theme === findSystemTheme()) {
+            localStorage.removeItem("theme"); // follows the system again
+            return;
+        }
+        localStorage.setItem("theme", theme);
+    }
+
+    showTheme(page.dataset.theme === "dark" ? "dark" : "light");
+    button?.addEventListener("click", switchTheme);
+    systemDark.addEventListener("change", () => {
+        if (localStorage.getItem("theme") === null) {
+            showTheme(findSystemTheme());
+        }
+    });
+}
+
 linkHeroButton();
+setUpThemeSwitch();

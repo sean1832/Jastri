@@ -7,7 +7,7 @@
 }
 
 :root {
-    color-scheme: light dark;
+    color-scheme: light;
 
     /* from src/app.css, so that the page and the demo match */
     --background: light-dark(#ffffff, #121314);
@@ -22,6 +22,10 @@
     --page-width: 1320px;
     --edge: max(var(--margin), calc((100vw - var(--page-width)) / 2)); /* to the text, on both sides */
     --demo-overlap: 150px; /* part of the demo that lies over the hero */
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
 }
 
 *,
@@ -86,6 +90,12 @@ h2 {
     word-spacing: 0.06em;
 }
 
+/* one of a pair, such as the two logos */
+:root[data-theme="dark"] .in-light,
+:root:not([data-theme="dark"]) .in-dark {
+    display: none;
+}
+
 /* ============ top ============ */
 
 .top {
@@ -103,6 +113,7 @@ h2 {
 
 .top-links {
     display: flex;
+    align-items: center;
     gap: clamp(16px, 3vw, 36px);
     font-size: 16px;
     font-weight: 600;
@@ -114,6 +125,30 @@ h2 {
 
 .top-links a:hover {
     text-decoration: underline 3px var(--logo);
+}
+
+.theme-switch {
+    margin: -10px; /* larger to click than it looks */
+    padding: 10px;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+}
+
+.theme-switch:hover {
+    color: var(--logo);
+}
+
+.theme-switch svg {
+    display: block;
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
 }
 
 /* ============ hero ============ */

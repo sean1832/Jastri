@@ -6,6 +6,15 @@
     --spacing-title-bar: 36px; /* bar of the demo, a dialog dims all below it */
 }
 
+/* over the system's theme, see demo.html */
+:root[data-theme="light"] {
+    color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+}
+
 /* the wheel moves the page around the demo until the visitor clicks into it */
 html:not(.is-focused) main {
     overflow: hidden;

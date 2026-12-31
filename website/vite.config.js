@@ -25,7 +25,7 @@ function serveOutsideImages() {
         name: "serve-outside-images",
         apply: "serve",
         transformIndexHtml: (html) =>
-            html.replaceAll(/(src|srcset)="\.\.\//g, `$1="/@fs${new URL("..", import.meta.url).pathname}`),
+            html.replaceAll(/src="\.\.\//g, `src="/@fs${new URL("..", import.meta.url).pathname}`),
     };
 }
 

@@ -69,7 +69,9 @@
     </button>
 {/snippet}
 
-<div class="flex h-9 shrink-0 px-1">
+<div class="bg-tab-bar relative flex h-9 shrink-0 pr-1">
+    <!-- line below the bar. An element, as the shown tab covers its part of it -->
+    <div class="pointer-events-none absolute inset-x-0 bottom-0 border-b"></div>
     <TabList {files} {shownFile} {onShow} {onClose} {onReorder} />
     <!-- buttons for the file on screen, as the editor actions of VS Code. A press leaves the focus in the form -->
     {#if shownFile !== null}

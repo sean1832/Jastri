@@ -700,7 +700,7 @@
             onToggleLock={(file) => file.edit(toggleLock(file.document))}
         />
     {/if}
-    <div class="gap-frame px-frame pb-frame flex min-h-0 flex-1">
+    <div class={["gap-frame px-frame pb-frame flex min-h-0 flex-1", tabs.files.length > 0 && "pt-frame"]}>
         {#if tabs.shownFile !== null && navigationPanel.isOpen}
             {#key tabs.shownFile}
                 <NavigationPanel

@@ -297,7 +297,7 @@
 
 <nav
     bind:this={bar}
-    class="relative flex min-w-0 flex-1 [scrollbar-width:none] overflow-x-auto [&::-webkit-scrollbar]:hidden"
+    class="relative isolate flex min-w-0 flex-1 [scrollbar-width:none] overflow-x-auto px-1 [&::-webkit-scrollbar]:hidden"
     aria-label="Open files"
     onscroll={updateHidden}
     onwheel={scrollSideways}
@@ -317,7 +317,7 @@
     {/each}
     {#if drag !== null && target !== null}
         <div
-            class="before:bg-accent pointer-events-none absolute inset-y-0 transition-[left] duration-150 ease-out before:absolute before:inset-x-0.5 before:inset-y-1 before:rounded-md motion-reduce:transition-none"
+            class="before:bg-accent pointer-events-none absolute inset-y-0 transition-[left] duration-150 ease-out before:absolute before:inset-x-1 before:inset-y-1 before:rounded-md motion-reduce:transition-none"
             style:left={`${target.slotLeft}px`}
             style:width={`${drag.tabBox.width}px`}
             data-drop-slot

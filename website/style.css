@@ -195,6 +195,18 @@ h2 {
     gap: 10px;
 }
 
+/* the page sets the system before the first paint, see index.html */
+.hero-buttons .button {
+    display: none;
+}
+
+:root:not([data-system]) .hero-buttons .button:not([data-system]),
+:root[data-system="Windows"] .hero-buttons [data-system="Windows"],
+:root[data-system="macOS"] .hero-buttons [data-system="macOS"],
+:root[data-system="Linux"] .hero-buttons [data-system="Linux"] {
+    display: block;
+}
+
 .button {
     padding: 13px 24px;
     background: var(--button, var(--ink));
@@ -205,7 +217,7 @@ h2 {
 }
 
 /* two fit next to each other */
-.hero-buttons .button:not(:only-child) {
+.hero-buttons [data-system="Linux"] {
     padding-inline: 18px;
 }
 

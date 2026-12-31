@@ -174,6 +174,7 @@ Jastri draws its own title bar, as VS Code does.
 - Windows and Linux: `decorations` is off in `tauri.conf.json`, and `TitleBar` draws the window buttons.
 - macOS: `tauri.macos.conf.json` keeps the system buttons and lays them over the bar. Tauri replaces the whole `windows` list with the one in that file, so a change to the window size goes in both files.
 - The window is created hidden. `window_start.rs` gives it the theme the user picked and the frame colour of that theme, then shows it, as an empty web view is white. The two colours in `window_theme.rs` match `frame` in `app.css`.
+- The bar is darker than the frame, as the tabs below it do not move the window. The colour is `title-bar` in `app.css`.
 - `data-tauri-drag-region` marks what moves the window. It does not reach child elements.
 - The close button takes the same way as Alt+F4, so unsaved files are asked about.
 - A dialog overlay starts below the bar. The window can be moved, minimised, and closed while a question is open.

@@ -1,7 +1,7 @@
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, expect, test, vi } from "vitest";
 import { version } from "../../../package.json";
-import { buildAboutText, buildIssueText, readAboutRows } from "./about";
+import { buildAboutText, readAboutRows } from "./about";
 
 vi.stubGlobal("window", globalThis); // Tauri keeps its calls on window, which Node lacks
 afterEach(clearMocks);
@@ -34,10 +34,4 @@ test("says so when the version of the web view is unknown", async () => {
 test("still has the version when the system cannot be read", async () => {
     mockIPC(() => Promise.reject("command read_system_info not found"));
     expect(await readAboutRows()).toEqual([{ label: "Version", value: version }]);
-});
-
-test("puts the system at the end of a new issue", () => {
-    const text = buildIssueText([{ label: "Version", value: "0.1.0" }]);
-    expect(text).toMatch(/^### What happened\n/);
-    expect(text).toMatch(/### System\n\n```\nAbout Jastri\nVersion: 0\.1\.0\n```\n$/);
 });

@@ -13,10 +13,10 @@ export function openReleasesPage(): Promise<void> {
 }
 
 /**
- * Open a new issue in the browser. The user reads and sends it there.
+ * Open the form for a bug report in the browser. The user fills in the rest and sends it there.
  *
- * @param text - Markdown to start with.
+ * @param system - Version of the app and the system, for the field "system" of `bug_report.yml`.
  */
-export function openNewIssue(text: string): Promise<void> {
-    return openUrl(`${PROJECT_PAGE}/issues/new?body=${encodeURIComponent(text)}`);
+export function openNewIssue(system: string): Promise<void> {
+    return openUrl(`${PROJECT_PAGE}/issues/new?template=bug_report.yml&system=${encodeURIComponent(system)}`);
 }

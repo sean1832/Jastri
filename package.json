@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "licenses": "node licenses/collect.mjs",
+    "release": "node scripts/build-release.mjs",
     "tauri": "tauri"
   },
   "license": "GPL-3.0-or-later",

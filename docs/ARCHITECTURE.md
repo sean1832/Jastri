@@ -818,6 +818,22 @@ Jastri is under GPL-3.0-or-later. Most libraries in it ask to pass on their lice
 - A library without a licence text stops the script. Its text then goes into `licenses/`, taken from the project of the library.
 - The installers put this file and `LICENSE` beside the app, through `resources` in `tauri.conf.json`.
 
+## Release
+
+- `scripts/build-release.mjs` builds the installers for the system that it runs on. It runs the same way on a computer and on GitHub, so it can be tried without a push. It is JavaScript, as every system already needs Node.
+- `.github/workflows/release.yml` only prepares the three systems, runs the script, and collects the installers.
+- The script stops when the version differs between `package.json`, `tauri.conf.json`, and `Cargo.toml`, when the tag does not fit it, or when `THIRD_PARTY_LICENSES.txt` is out of date.
+
+| System | Installer |
+| --- | --- |
+| Windows | `.exe`. It installs for one user, without administrator rights |
+| macOS | `.dmg` with one app for Intel and Apple Silicon |
+| Linux | `.deb`, and an `.AppImage` that runs without installing |
+
+- A tag puts them in a draft release. Nobody else sees it until it is published by hand.
+- Linux builds run on Ubuntu 22.04. An app built on a newer system needs its newer libraries, and does not start on an older one.
+- The app has no paid certificate. On macOS it gets an ad-hoc signature, one without a name behind it. Without any, macOS calls a downloaded app damaged on Apple Silicon.
+
 ## Room for later
 
 | Feature | What it needs |

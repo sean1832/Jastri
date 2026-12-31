@@ -11,6 +11,7 @@
     import { buildVisit } from "../form/visit";
     import JsonView from "../json-view/JsonView.svelte";
     import type { TextResults } from "../json-view/text-search";
+    import JsonHeader from "./JsonHeader.svelte";
     import type { OpenFile } from "./open-file.svelte";
     import { findFollowingTop, followScrolling, pickGuidingRows } from "./scroll-link";
     import type { LinkedRow, ScrollLeader } from "./scroll-link";
@@ -23,6 +24,8 @@
         widthFraction: number;
         /** Receives the new part of the width. */
         onResize: (widthFraction: number) => void;
+        /** Put the file on one line. Not yet confirmed when it has comments. */
+        onMinify: (file: OpenFile) => void;
         /** Receives the value at the cursor when the user moves it. Null for one without a row. */
         onSelect: (place: ValuePlace | null) => void;
         /** Null while the search bar is not over the JSON. */
@@ -44,6 +47,7 @@
         formPage,
         widthFraction,
         onResize,
+        onMinify,
         onSelect,
         searchQuery,
         onSearch,
@@ -122,16 +126,6 @@
         return jsonView?.getSelectedText() ?? "";
     }
 
-    /** Collapse every object and list inside the root. */
-    export function collapseAll(): void {
-        jsonView?.collapseAll();
-    }
-
-    /** Open every object and list. */
-    export function expandAll(): void {
-        jsonView?.expandAll();
-    }
-
     function scrollOtherSide(leader: ScrollLeader, page: HTMLElement, textScroller: HTMLElement): void {
         const rows = findLinkedRows(page);
         if (rows.length === 0) {
@@ -206,33 +200,41 @@
             onResize={resize}
         />
     {/if}
-    <div class="bg-background rounded-panel h-full overflow-hidden border">
-        <JsonView
-            bind:this={jsonView}
-            label={`JSON of ${file.name}`}
-            content={file.draft ?? file.document}
-            onReadText={() => file.text}
-            isChecked={file.isChecked}
-            isReadOnly={file.isLocked}
-            selectedId={file.selectedId}
-            markedId={file.jsonMarkedId}
-            onMark={(id) => (file.jsonMarkedId = id)}
-            {onSelect}
-            foldedIds={file.jsonFoldedIds}
-            onKeepFolds={(foldedIds) => (file.jsonFoldedIds = foldedIds)}
-            {searchQuery}
-            {searchSpace}
-            onFind={(newResults) => (results = newResults)}
-            topOffset={file.jsonTopOffset}
-            onScroll={(topOffset) => (file.jsonTopOffset = topOffset)}
-            onType={type}
-            onBlockedType={showLockMessage}
-            onLeave={() => file.takeTyping()}
+    <div class="bg-background rounded-panel flex h-full flex-col overflow-hidden border">
+        <JsonHeader
+            {file}
+            {onMinify}
+            onCollapseAll={() => jsonView?.collapseAll()}
+            onExpandAll={() => jsonView?.expandAll()}
         />
+        <div class="min-h-0 flex-1">
+            <JsonView
+                bind:this={jsonView}
+                label={`JSON of ${file.name}`}
+                content={file.draft ?? file.document}
+                onReadText={() => file.text}
+                isChecked={file.isChecked}
+                isReadOnly={file.isLocked}
+                selectedId={file.selectedId}
+                markedId={file.jsonMarkedId}
+                onMark={(id) => (file.jsonMarkedId = id)}
+                {onSelect}
+                foldedIds={file.jsonFoldedIds}
+                onKeepFolds={(foldedIds) => (file.jsonFoldedIds = foldedIds)}
+                {searchQuery}
+                {searchSpace}
+                onFind={(newResults) => (results = newResults)}
+                topOffset={file.jsonTopOffset}
+                onScroll={(topOffset) => (file.jsonTopOffset = topOffset)}
+                onType={type}
+                onBlockedType={showLockMessage}
+                onLeave={() => file.takeTyping()}
+            />
+        </div>
     </div>
     {#if searchQuery !== null}
-        <!-- floats beside the scroll bar. In a narrow column it runs over the form -->
-        <div class="absolute top-2 right-5 z-10 w-116">
+        <!-- floats below the header, beside the scroll bar. In a narrow column it runs over the form -->
+        <div class="absolute top-10 right-5 z-10 w-116">
             <SearchBar
                 query={searchQuery}
                 hasScopes={false}

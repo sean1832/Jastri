@@ -31,12 +31,14 @@
     import { changeIdentifierStyle } from "../document/identifiers";
     import type { IdentifierStyle } from "../document/identifier-text";
     import type { ValuePlace } from "../document/value-range";
+    import CollapseButtons from "./CollapseButtons.svelte";
     import CopiesDialog from "./CopiesDialog.svelte";
     import { focusFirst } from "./focus";
     import { buildIdentifierMessage } from "./identifier-message";
     import Form from "./Form.svelte";
     import { findRowsToClose, findRowsToOpen } from "./open-rows";
     import MatchesDialog from "./MatchesDialog.svelte";
+    import PinnedHeading from "./PinnedHeading.svelte";
     import { buildProblemMarks } from "./problem-marks";
     import ProblemsPanel from "./ProblemsPanel.svelte";
     import { buildReplaceMessage } from "./replace-message";
@@ -274,14 +276,11 @@
         await form?.showValue(place);
         const row = window.document.getElementById(`row-${place.valueId}`);
         row?.focus({ preventScroll: true });
-        row?.scrollIntoView({ block: "start" }); // clear of the pinned heading, by the scroll padding of the page
+        row?.scrollIntoView({ block: "start" }); // with a small gap, by the scroll padding of the page
     }
 
-    /**
-     * Close every object and list on the page. A selected row that goes with them hands its selection to the one it is
-     * in.
-     */
-    export async function collapseAll(): Promise<void> {
+    // a selected row that goes with them hands its selection to the one it is in
+    async function collapseAll(): Promise<void> {
         const { ids, holderId } = findRowsToClose(content.root, selectedId);
         const hasFocus = page?.contains(window.document.activeElement) === true;
         toast.dismiss("expand");
@@ -302,8 +301,8 @@
         scrollToRow(row);
     }
 
-    /** Open every object and list on the page, from the top until there are too many rows. */
-    export async function expandAll(): Promise<void> {
+    // from the top until there are too many rows
+    async function expandAll(): Promise<void> {
         const { ids, isCutShort } = findRowsToOpen(content.root, EXPANDED_ROWS_MAX);
         for (const id of ids) {
             openIds.add(id);
@@ -577,67 +576,101 @@
     }
 </script>
 
+{#snippet pinnedHeading(isOverRows: boolean)}
+    <PinnedHeading
+        root={content.root}
+        {openIds}
+        {page}
+        {isOverRows}
+        findLabel={(containerId, valueId) => form?.findLabel(containerId, valueId)}
+    />
+{/snippet}
+
 {#snippet rows()}
     <div class={["relative flex flex-1 flex-col", json === undefined ? "min-w-105" : "min-w-58.5"]}>
-        <!-- a row that is scrolled to stays clear of the pinned heading, and of the header of a template -->
-        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-        <main
-            bind:this={page}
-            class={[
-                "bg-background rounded-panel min-h-0 flex-1 overflow-auto border",
-                template === undefined ? "scroll-pt-10" : "scroll-pt-22",
-            ]}
-            onscroll={(event) => onScroll(event.currentTarget.scrollTop)}
-            onclick={showDraftMessage}
-        >
-            <div inert={hasDraft} class={["transition-opacity", hasDraft && "opacity-50 delay-800"]}>
-                {#if template !== undefined}
-                    {#key template.key}
-                        <TemplateHeader
-                            {fileName}
-                            {template}
-                            otherTemplates={templates.filter((other) => other !== template)}
-                            onBack={() => onShowTemplate(null)}
-                            onRename={(name, visit) =>
-                                editContent((page) => renameTemplate(page, template.key, name), visit)}
-                            onFindMatches={findMatches}
-                            onDelete={() => onEdit((current) => deleteTemplate(current, template.key))}
-                        />
-                    {/key}
-                {/if}
-                {#if searchQuery !== null}
-                    <!-- lets the first rows scroll clear of the search bar, as in VS Code -->
-                    <div style:height={`${searchSpacePixels}px`}></div>
-                {/if}
-                <Form
-                    bind:this={form}
-                    root={content.root}
-                    schema={content.schema}
-                    {page}
-                    indentation={document.indentation}
-                    {template}
-                    {openIds}
-                    {selectedId}
-                    {problemMarks}
-                    {searchQuery}
-                    {onSelect}
-                    onEdit={editContent}
-                    onExtendTemplate={extendTemplate}
-                    onEditCopies={editCopies}
-                    onOpenSettings={(id) => void openSettings(id)}
-                    onOpenTemplate={onShowTemplate}
-                    onFieldsSettled={settleFields}
-                    {onReadClipboard}
+        <div class="bg-background rounded-panel flex min-h-0 flex-1 flex-col overflow-hidden border">
+            <div
+                class={[
+                    "flex shrink-0 items-center gap-1.5 border-b pr-1.5 pl-3",
+                    template === undefined ? "h-8" : "h-11",
+                ]}
+            >
+                <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+                <div class="min-w-0 flex-1" onclick={showDraftMessage}>
+                    <div inert={hasDraft} class={["transition-opacity", hasDraft && "opacity-50 delay-800"]}>
+                        {#if template === undefined}
+                            {@render pinnedHeading(false)}
+                        {:else}
+                            {#key template.key}
+                                <TemplateHeader
+                                    {fileName}
+                                    {template}
+                                    otherTemplates={templates.filter((other) => other !== template)}
+                                    onBack={() => onShowTemplate(null)}
+                                    onRename={(name, visit) =>
+                                        editContent((page) => renameTemplate(page, template.key, name), visit)}
+                                    onFindMatches={findMatches}
+                                    onDelete={() => onEdit((current) => deleteTemplate(current, template.key))}
+                                />
+                            {/key}
+                        {/if}
+                    </div>
+                </div>
+                <CollapseButtons
+                    panel="form"
+                    onCollapseAll={() => void collapseAll()}
+                    onExpandAll={() => void expandAll()}
                 />
             </div>
-        </main>
+            <!-- a row that is scrolled to keeps a small gap, and stays clear of the pinned heading of a template -->
+            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+            <main
+                bind:this={page}
+                class={["min-h-0 flex-1 overflow-auto", template === undefined ? "scroll-pt-1" : "scroll-pt-10"]}
+                onscroll={(event) => onScroll(event.currentTarget.scrollTop)}
+                onclick={showDraftMessage}
+            >
+                {#if template !== undefined}
+                    <!-- takes no room, so the rows stay where they are -->
+                    <div inert={hasDraft} class="sticky top-0 z-1 h-0">
+                        {@render pinnedHeading(true)}
+                    </div>
+                {/if}
+                <div inert={hasDraft} class={["transition-opacity", hasDraft && "opacity-50 delay-800"]}>
+                    {#if searchQuery !== null}
+                        <!-- lets the first rows scroll clear of the search bar, as in VS Code -->
+                        <div style:height={`${searchSpacePixels}px`}></div>
+                    {/if}
+                    <Form
+                        bind:this={form}
+                        root={content.root}
+                        schema={content.schema}
+                        {page}
+                        indentation={document.indentation}
+                        {template}
+                        {openIds}
+                        {selectedId}
+                        {problemMarks}
+                        {searchQuery}
+                        {onSelect}
+                        onEdit={editContent}
+                        onExtendTemplate={extendTemplate}
+                        onEditCopies={editCopies}
+                        onOpenSettings={(id) => void openSettings(id)}
+                        onOpenTemplate={onShowTemplate}
+                        onFieldsSettled={settleFields}
+                        {onReadClipboard}
+                    />
+                </div>
+            </main>
+        </div>
         {#if searchQuery !== null}
-            <!-- floats, so the rows stay where they are. Below the buttons of a template, beside the scroll bar -->
+            <!-- floats, so the rows stay where they are. Below the header, beside the scroll bar -->
             <!-- in a narrow form it runs over the JSON. The rows left of it still take the pointer -->
             <div
                 class={[
                     "pointer-events-none absolute right-5 left-5 z-10 flex justify-end-safe",
-                    template === undefined ? "top-2" : "top-14",
+                    template === undefined ? "top-10" : "top-14",
                 ]}
             >
                 <div bind:this={searchBar} class="pointer-events-auto">

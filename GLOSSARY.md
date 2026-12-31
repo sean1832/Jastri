@@ -194,7 +194,7 @@ The line that shows where a dragged row will land.
 _Avoid_: Insertion line, placeholder, guide
 
 **Pinned heading**:
-The bar at the top of the form that names the **Object** or **List** the user is in, after the ones around it. It shows once their headings are out of view.
+The names at the top of the form that tell which **Object** or **List** the user is in, after the ones around it. They show once their headings are out of view.
 _Avoid_: Sticky header, breadcrumb, path bar
 
 **Visit**:

@@ -94,36 +94,34 @@
     }
 </script>
 
-<div class="bg-background sticky top-0 z-10 border-b">
-    <div class="mx-auto flex h-11 max-w-[900px] items-center gap-1.5 px-9.5">
-        <button
-            id="template-back"
-            type="button"
-            class="text-link max-w-60 cursor-pointer truncate rounded-sm hover:underline"
-            data-tooltip={`Back to ${fileName}`}
-            aria-label={`Back to ${fileName}`}
-            onclick={onBack}
-        >
-            {fileName}
-        </button>
-        <ChevronRightIcon class="text-muted-foreground size-3.5 shrink-0" aria-hidden="true" />
-        <ValidationMessage id="template-title-message" text={problem} class="w-60 min-w-0">
-            <Input
-                id="template-title"
-                class="text-accent-foreground hover:border-input focus:bg-box aria-invalid:border-destructive border-transparent bg-transparent font-semibold text-ellipsis"
-                value={shownName}
-                aria-label="Template name"
-                aria-invalid={problem !== null}
-                aria-describedby={problem === null ? undefined : "template-title-message"}
-                autocomplete="off"
-                spellcheck="false"
-                onfocus={startVisit}
-                onblur={endVisit}
-                oninput={(event) => update(event.currentTarget.value)}
-                onkeydown={runKey}
-            />
-        </ValidationMessage>
-        <Button id="template-matches" class="ml-auto shrink-0" onclick={onFindMatches}>Find matches</Button>
-        <Button variant="destructive" class="shrink-0" aria-label="Delete template" onclick={onDelete}>Delete</Button>
-    </div>
+<div class="flex items-center gap-1.5">
+    <button
+        id="template-back"
+        type="button"
+        class="text-link max-w-60 cursor-pointer truncate rounded-sm hover:underline"
+        data-tooltip={`Back to ${fileName}`}
+        aria-label={`Back to ${fileName}`}
+        onclick={onBack}
+    >
+        {fileName}
+    </button>
+    <ChevronRightIcon class="text-muted-foreground size-3.5 shrink-0" aria-hidden="true" />
+    <ValidationMessage id="template-title-message" text={problem} class="w-60 min-w-0">
+        <Input
+            id="template-title"
+            class="text-accent-foreground hover:border-input focus:bg-box aria-invalid:border-destructive border-transparent bg-transparent font-semibold text-ellipsis"
+            value={shownName}
+            aria-label="Template name"
+            aria-invalid={problem !== null}
+            aria-describedby={problem === null ? undefined : "template-title-message"}
+            autocomplete="off"
+            spellcheck="false"
+            onfocus={startVisit}
+            onblur={endVisit}
+            oninput={(event) => update(event.currentTarget.value)}
+            onkeydown={runKey}
+        />
+    </ValidationMessage>
+    <Button id="template-matches" class="ml-auto shrink-0" onclick={onFindMatches}>Find matches</Button>
+    <Button variant="destructive" class="shrink-0" aria-label="Delete template" onclick={onDelete}>Delete</Button>
 </div>

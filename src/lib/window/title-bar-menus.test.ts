@@ -16,7 +16,9 @@ function findItem(changes: Partial<TitleBarMenuOptions>, menuLabel: string, path
         onChangeView: () => {},
         onChangeTheme: () => {},
         onExit: () => {},
+        onReportIssue: () => {},
         onShowProjectPage: () => {},
+        onShowAbout: () => {},
         ...changes,
     };
     let groups = buildTitleBarMenus(options).find(({ label }) => label === menuLabel)?.groups ?? [];

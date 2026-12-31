@@ -2,6 +2,7 @@
     import { version } from "../../../package.json";
     import Button from "../controls/Button.svelte";
     import type { RecentFile } from "../disk/recent-files";
+    import Logo from "../icons/logo.svelte";
     import { formatOpenedTime } from "./opened-time";
     import { splitPath } from "./path-parts";
     import FilePlusIcon from "@lucide/svelte/icons/file-plus";
@@ -46,11 +47,8 @@
     class="mx-auto grid min-h-full max-w-[844px] grid-cols-[minmax(0,1fr)_220px] content-start gap-x-16 gap-y-9 px-8 pt-[clamp(32px,15vh,128px)] pb-8"
 >
     <header class="col-span-full flex items-center gap-3.5">
-        <!-- src-tauri/icons/source/mark-on-light.svg, without its empty margin. 24 x 42px, its edges fall on whole pixels -->
-        <svg viewBox="16 4 32 56" class="h-10.5 w-6 shrink-0" aria-hidden="true">
-            <path class="fill-logo" d="M16 4 H48 V16 H16 Z" />
-            <path class="fill-accent-foreground" d="M36 20 H48 V44 A16 16 0 0 1 16 44 V40 H28 V44 A4 4 0 0 0 36 44 Z" />
-        </svg>
+        <!-- without its empty margin. 24 x 42px, its edges fall on whole pixels -->
+        <Logo viewBox="16 4 32 56" class="h-10.5 w-6 shrink-0" />
         <div>
             <h1 class="text-accent-foreground text-lg">Jastri</h1>
             <p class="text-muted-foreground">Edit JSON files through a form (v{version})</p>

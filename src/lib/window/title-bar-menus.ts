@@ -1,4 +1,3 @@
-import { version } from "../../../package.json";
 import type { BarMenu } from "../controls/MenuBar.svelte";
 import type { MenuGroups, MenuItem } from "../controls/MenuEntries.svelte";
 import { IS_MAC, SHORTCUT_KEY } from "../controls/shortcut-key";
@@ -25,7 +24,9 @@ export interface TitleBarMenuOptions {
     readonly onChangeView: (view: FileView) => void;
     readonly onChangeTheme: (theme: ThemeChoice) => void;
     readonly onExit: () => void;
+    readonly onReportIssue: () => void;
     readonly onShowProjectPage: () => void;
+    readonly onShowAbout: () => void;
 }
 
 const VIEWS: readonly { readonly label: string; readonly view: FileView }[] = [
@@ -127,8 +128,11 @@ export function buildTitleBarMenus(options: TitleBarMenuOptions): BarMenu[] {
         {
             label: "Help",
             groups: [
-                [{ label: "GitHub page", onSelect: options.onShowProjectPage }],
-                [{ label: `Version ${version}`, isDisabled: true, onSelect: () => {} }],
+                [
+                    { label: "Report an issue", onSelect: options.onReportIssue },
+                    { label: "GitHub page", onSelect: options.onShowProjectPage },
+                ],
+                [{ label: "About Jastri", onSelect: options.onShowAbout }],
             ],
         },
     ];

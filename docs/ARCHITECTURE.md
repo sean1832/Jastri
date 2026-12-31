@@ -48,9 +48,10 @@ Rust reads and writes text. It never parses the JSON of the user.
 | `read_text_file` | Return the text, encoding, and stamp of a file |
 | `write_text_file` | Write text safely, return the new stamp |
 | `read_stamp` | Return the stamp of a file, to spot outside changes |
+| `read_system_info` | Return the version of the system, the web view, and Tauri |
 
 - A stamp is the modified time and the size of a file.
-- Every command takes the path it works on. Rust remembers no current file.
+- Every command for a file takes the path it works on. Rust remembers no current file.
 - A write goes to a temporary file in the same folder, then replaces the target. A crash cannot leave half a file.
 - A write creates the folders it needs.
 - A write takes the stamp from the last read. When the file on disk differs, the write is refused and the user decides.
@@ -178,6 +179,8 @@ Jastri draws its own title bar, as VS Code does.
 - A dialog overlay starts below the bar. The window can be moved, minimised, and closed while a question is open.
 - `title-bar-menus.ts` lists what the menus hold. Their items run the same commands as the shortcuts.
 - The View menu holds the form, the JSON, or both, then the three panels, then the theme. A check mark shows what is on. The start screen shows no file and no panels, so only the theme works there.
+- "About Jastri" in the Help menu shows the version of the app and the system, and copies both as text. "Report an issue" opens a new issue on GitHub with the same text in it. The user reads and sends it there, so the app itself still sends nothing.
+- The settings folder shows in the window but is not copied, as its path often holds the name of the user and an issue is public.
 - Closing a menu puts the focus back where it was, then runs the picked item.
 - `MenuBar` and `Menu` draw their entries with `MenuEntries`.
 - A submenu opens on the right, or on the left when the right has no room. Its own submenus open on the side it ended on, away from the menu.

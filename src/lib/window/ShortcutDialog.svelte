@@ -69,7 +69,10 @@
                             <h3 class="text-muted-foreground mb-1 text-xs font-semibold">{title}</h3>
                             <dl>
                                 {#each shortcuts as { label, keys } (label)}
-                                    <div class="flex min-h-6.5 items-center justify-between gap-3">
+                                    <!-- the highlight leads the eye to the keys, and reaches past the text on both sides -->
+                                    <div
+                                        class="hover:bg-accent -mx-2 flex min-h-6.5 items-center justify-between gap-3 rounded-sm px-2"
+                                    >
                                         <dt>{label}</dt>
                                         <dd class="text-muted-foreground flex shrink-0 gap-2">
                                             {#each keys as combination (combination)}

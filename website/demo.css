@@ -1,0 +1,47 @@
+@import "../src/app.css";
+@source "./Demo.svelte";
+@source "./demo.html";
+
+:root {
+    --spacing-title-bar: 36px; /* bar of the demo, a dialog dims all below it */
+}
+
+/* the wheel moves the page around the demo until the visitor clicks into it */
+html:not(.is-focused) main {
+    overflow: hidden;
+    scrollbar-gutter: stable;
+}
+
+html:not(.is-focused) #json-view {
+    pointer-events: none;
+}
+
+/* ============ focus while the demo plays, see moveFocus in playback.ts ============ */
+
+/* as :focus-visible in app.css. A box with controls holds the input */
+.bg-box:is([data-focused], :has(> [data-focused])) {
+    outline: 1px solid var(--color-ring);
+    outline-offset: -1px;
+}
+
+/* selected text. A real selection shows only with the focus */
+[data-focused] {
+    background-image: linear-gradient(Highlight, Highlight);
+    background-origin: content-box;
+    background-position: left center;
+    background-repeat: no-repeat;
+    background-size: var(--selection-width, 0) 1.3em;
+}
+
+[data-focused][style*="--selection-width"] {
+    color: HighlightText;
+}
+
+/* as in ValidationMessage.svelte */
+[class~="group/validation"]:has([data-focused]) > [role="status"] {
+    display: block;
+
+    & > button {
+        display: inline;
+    }
+}

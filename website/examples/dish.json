@@ -1,0 +1,9 @@
+{
+  "menu": [
+    {
+      "name": "Flat white",
+      "price": 5.50,
+      "isVegan": false
+    }
+  ]
+}

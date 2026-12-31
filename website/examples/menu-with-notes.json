@@ -1,0 +1,19 @@
+{
+  "menu": [
+    {
+      "name": "Flat white",
+      "price": 5.50,
+      "note": "Half price before 9"
+    },
+    {
+      "name": "Banana bread",
+      "price": 7.00,
+      "note": "Price per slice"
+    },
+    {
+      "name": "Fish burger",
+      "price": 19.50,
+      "note": "Comes with chips"
+    }
+  ]
+}

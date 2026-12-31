@@ -1,0 +1,19 @@
+{
+  "menu": [
+    {
+      "name": "Banana bread",
+      "price": -1,
+      "category": "Coffee"
+    },
+    {
+      "name": "Banana bread",
+      "price": 7.00,
+      "category": "Bakery"
+    },
+    {
+      "name": "Fish burger",
+      "price": 19.50,
+      "category": "Lunch"
+    }
+  ]
+}

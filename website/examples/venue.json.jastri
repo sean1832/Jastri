@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "color": { "x-input": "color" },
+    "openedOn": { "x-input": "date-time" },
+    "opensAt": { "x-input": "date-time" },
+    "seats": { "minimum": 0, "maximum": 100, "multipleOf": 1, "x-input": "slider" },
+    "status": { "enum": ["Open", "Closed", "Renovating"], "x-input": "choice" }
+  }
+}

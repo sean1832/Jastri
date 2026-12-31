@@ -6,13 +6,7 @@ You need:
 
 - Node.js 26, the version that the checks on GitHub use
 - Rust, installed with [rustup](https://rustup.rs)
-- The [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system
-
-On macOS, the prerequisites are the Xcode Command Line Tools. The full Xcode is not needed:
-
-```bash
-xcode-select --install
-```
+- The [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system. For a Mac, see [macOS](#macos) below
 
 Then get the code and start the app:
 
@@ -24,6 +18,14 @@ npm run tauri dev
 ```
 
 The first start takes a few minutes, as it compiles the Rust libraries. After that, a change in `src/` shows at once.
+
+### macOS
+
+The Tauri prerequisites are the Xcode Command Line Tools. The full Xcode is not needed.
+
+```bash
+xcode-select --install
+```
 
 ## Documentation Maps
 
@@ -108,16 +110,24 @@ npm run tauri build
 
 It builds the app and its installers for the system that it runs on. The app is in `src-tauri/target/release/`, and the installers are in `bundle/` inside that folder.
 
-An app for macOS can only be built on a Mac, as it needs the tools of Apple. To build the app without its installer, and open it:
+### macOS
+
+The app for macOS can only be built on a Mac. It runs on Macs with the same kind of chip, Apple Silicon or Intel.
+
+To build the app without its installer, and open it:
 
 ```bash
 npm run tauri build -- --bundles app
 open src-tauri/target/release/bundle/macos/Jastri.app
 ```
 
-To install it, drag `Jastri.app` into the Applications folder. It runs on Macs with the same kind of chip, Apple Silicon or Intel.
+To install it, drag `Jastri.app` into the Applications folder.
 
-The app is not signed with an Apple certificate. macOS opens it on the Mac that built it, but blocks it on a Mac that downloaded it. There, try to open it once, then choose "Open Anyway" in System Settings, under Privacy & Security.
+The app is not signed with an Apple certificate, so macOS blocks it on a Mac that downloaded it. To allow it there:
+
+1. Try to open the app once.
+2. Open System Settings, then Privacy & Security.
+3. Choose "Open Anyway".
 
 ## License
 

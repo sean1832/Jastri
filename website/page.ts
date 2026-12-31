@@ -75,6 +75,26 @@ function setUpThemeSwitch(): void {
     });
 }
 
+// the demo at the top opens first, as they all compete for the same processor
+function loadDemosInTurn(): void {
+    const heroDemo = document.querySelector<HTMLIFrameElement>("#hero-demo");
+    const demos = document.querySelectorAll<HTMLIFrameElement>("iframe[data-src]");
+
+    async function loadOthers(): Promise<void> {
+        const animations = heroDemo?.getAnimations() ?? [];
+        await Promise.allSettled(animations.map(({ finished }) => finished)); // the slide stays smooth
+        for (const demo of demos) {
+            demo.src = demo.dataset.src ?? "";
+        }
+    }
+
+    if (heroDemo?.classList.contains("is-ready")) {
+        void loadOthers();
+        return;
+    }
+    heroDemo?.addEventListener("load", () => void loadOthers(), { once: true });
+}
+
 // one section at a time is lit. The demos of the others are inert: style.css dims them, and Demo.svelte stops them
 function lightSections(): void {
     const sections = document.querySelectorAll(".features article");
@@ -110,5 +130,6 @@ function lightSections(): void {
 }
 
 showHeroButtons();
+loadDemosInTurn();
 lightSections();
 setUpThemeSwitch();

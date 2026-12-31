@@ -163,16 +163,6 @@ h2 {
     padding: clamp(36px, 5vw, 64px) var(--edge) calc(var(--demo-overlap) + clamp(36px, 4vw, 56px));
     background: var(--logo);
     color: var(--ink);
-    animation: draw-bar 600ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
-@keyframes draw-bar {
-    from {
-        clip-path: inset(0 100% 0 0);
-    }
-    to {
-        clip-path: inset(0);
-    }
 }
 
 .hero-title {
@@ -230,6 +220,22 @@ h2 {
     position: relative;
     margin-top: calc(-1 * var(--demo-overlap));
     padding: 0 max(20px, calc(var(--edge) - 28px));
+}
+
+/* the window slides up over the hero once the editor in it is there, see index.html */
+#hero-demo {
+    opacity: 0;
+}
+
+#hero-demo.is-ready {
+    opacity: 1;
+    animation: rise 700ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes rise {
+    from {
+        transform: translateY(140px);
+    }
 }
 
 .demo-window {
@@ -403,7 +409,7 @@ h2 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .hero {
+    #hero-demo.is-ready {
         animation: none;
     }
 }

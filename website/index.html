@@ -61,7 +61,15 @@
       </section>
 
       <section class="demo" aria-label="Demo">
-        <iframe class="demo-window" src="./demo.html" title="Jastri with a cafe's JSON file" loading="lazy"></iframe>
+        <!-- lazy, so that a phone does not load it -->
+        <iframe
+          id="hero-demo"
+          class="demo-window"
+          src="./demo.html"
+          title="Jastri with a cafe's JSON file"
+          loading="lazy"
+          onload="this.classList.add('is-ready')"
+        ></iframe>
         <img
           class="demo-picture"
           src="../docs/images/form-and-json.png"
@@ -75,7 +83,7 @@
       <section class="features" aria-label="Features">
         <article>
           <h2>Pick colours, dates, and times.</h2>
-          <iframe class="demo-window" src="./demo.html?example=field-types" title="Fields for a colour, a date, a time, a number, and a choice" loading="lazy"></iframe>
+          <iframe class="demo-window" data-src="./demo.html?example=field-types" title="Fields for a colour, a date, a time, a number, and a choice" loading="lazy"></iframe>
           <div class="demo-picture">
             <img class="in-light" src="./features/picker-light.webp" alt="A colour picker, open below the color field of a cafe." width="1140" height="760" loading="lazy" />
             <img class="in-dark" src="./features/picker-dark.webp" alt="A colour picker, open below the color field of a cafe." width="1140" height="760" loading="lazy" />
@@ -83,7 +91,7 @@
         </article>
         <article>
           <h2>Turn any object into a reusable template.</h2>
-          <iframe class="demo-window" src="./demo.html?example=template" title="A menu of dishes that share a template" loading="lazy"></iframe>
+          <iframe class="demo-window" data-src="./demo.html?example=template" title="A menu of dishes that share a template" loading="lazy"></iframe>
           <div class="demo-picture">
             <img class="in-light" src="./features/template-light.webp" alt="A menu of three dishes. Add item is open and offers another Dish." width="1140" height="760" loading="lazy" />
             <img class="in-dark" src="./features/template-dark.webp" alt="A menu of three dishes. Add item is open and offers another Dish." width="1140" height="760" loading="lazy" />
@@ -91,7 +99,7 @@
         </article>
         <article>
           <h2>Drag fields and items anywhere in the file.</h2>
-          <iframe class="demo-window" src="./demo.html?example=rearrange" title="A lunch and a dinner menu, to drag dishes between" loading="lazy"></iframe>
+          <iframe class="demo-window" data-src="./demo.html?example=rearrange" title="A lunch and a dinner menu, to drag dishes between" loading="lazy"></iframe>
           <div class="demo-picture">
             <img class="in-light" src="./features/rearrange-light.webp" alt="Caesar salad on its way from the lunch list to the dinner list." width="1140" height="760" loading="lazy" />
             <img class="in-dark" src="./features/rearrange-dark.webp" alt="Caesar salad on its way from the lunch list to the dinner list." width="1140" height="760" loading="lazy" />
@@ -99,7 +107,7 @@
         </article>
         <article>
           <h2>Find and replace in keys, values, or both.</h2>
-          <iframe class="demo-window" src="./demo.html?example=replace" title="A menu with the search bar open, to rename a key" loading="lazy"></iframe>
+          <iframe class="demo-window" data-src="./demo.html?example=replace" title="A menu with the search bar open, to rename a key" loading="lazy"></iframe>
           <div class="demo-picture">
             <img class="in-light" src="./features/replace-light.webp" alt="A search for price in keys only, with cost as the new text." width="1140" height="760" loading="lazy" />
             <img class="in-dark" src="./features/replace-dark.webp" alt="A search for price in keys only, with cost as the new text." width="1140" height="760" loading="lazy" />
@@ -107,7 +115,7 @@
         </article>
         <article>
           <h2>Set constraints and validate values as you type.</h2>
-          <iframe class="demo-window demo-window-tall" src="./demo.html?example=rules" title="A menu with a repeated name and a wrong price, listed as problems" loading="lazy"></iframe>
+          <iframe class="demo-window demo-window-tall" data-src="./demo.html?example=rules" title="A menu with a repeated name and a wrong price, listed as problems" loading="lazy"></iframe>
           <div class="demo-picture">
             <img class="in-light" src="./features/rule-light.webp" alt="A price of -1, with the message: price must be 0 or more. Set to 0." width="1140" height="760" loading="lazy" />
             <img class="in-dark" src="./features/rule-dark.webp" alt="A price of -1, with the message: price must be 0 or more. Set to 0." width="1140" height="760" loading="lazy" />

@@ -199,6 +199,12 @@ h2 {
     font-size: 15px;
 }
 
+.hero-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
 .button {
     padding: 13px 24px;
     background: var(--button, var(--ink));
@@ -206,6 +212,11 @@ h2 {
     font-size: 18px;
     font-weight: 700;
     text-decoration: none;
+}
+
+/* two fit next to each other */
+.hero-buttons .button:not(:only-child) {
+    padding-inline: 18px;
 }
 
 .button:hover {

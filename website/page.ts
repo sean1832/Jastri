@@ -1,31 +1,41 @@
 type Theme = "light" | "dark";
 
-/** System with one main installer, as named on the page. */
-type InstallerSystem = "Windows" | "macOS";
+/** System that the app runs on, as named on the page. */
+type AppSystem = "Windows" | "macOS" | "Linux";
 
-// null for Linux, which has two files, and for phones and tablets
-function findSystem(): InstallerSystem | null {
+// null for phones, tablets, and others that the app does not run on
+function findSystem(): AppSystem | null {
     const { userAgent, maxTouchPoints } = navigator;
     if (userAgent.includes("Windows NT")) {
         return "Windows";
     }
-    const isTablet = maxTouchPoints > 1; // an iPad says that it is a Mac
-    if (userAgent.includes("Macintosh") && !isTablet) {
+    if (maxTouchPoints > 1) {
+        return null; // an iPad says that it is a Mac, an Android tablet that it is Linux
+    }
+    if (userAgent.includes("Macintosh")) {
         return "macOS";
+    }
+    if (userAgent.includes("Linux x86_64")) {
+        return "Linux";
     }
     return null;
 }
 
 // without a known system, the button leads to the list of files
-function linkHeroButton(): void {
-    const system = findSystem();
-    const button = document.querySelector<HTMLAnchorElement>("#hero-download");
-    const installer = document.querySelector<HTMLAnchorElement>(`[data-system="${system}"]`);
-    if (button === null || installer === null) {
+function showHeroButtons(): void {
+    const buttons = document.querySelector("#hero-download");
+    const installers = document.querySelectorAll<HTMLAnchorElement>(`[data-system="${findSystem()}"]`);
+    if (buttons === null || installers.length === 0) {
         return;
     }
-    button.href = installer.href;
-    button.textContent = `Download for ${system}`;
+    buttons.replaceChildren();
+    for (const installer of installers) {
+        const button = document.createElement("a");
+        button.className = "button";
+        button.href = installer.href;
+        button.textContent = installer.dataset.heroText ?? "Download";
+        buttons.append(button);
+    }
 }
 
 // index.html sets the first theme
@@ -62,5 +72,5 @@ function setUpThemeSwitch(): void {
     });
 }
 
-linkHeroButton();
+showHeroButtons();
 setUpThemeSwitch();

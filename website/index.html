@@ -52,7 +52,9 @@
         <div class="hero-side">
           <p>A free desktop app for viewing, editing, and creating JSON files.</p>
           <div class="hero-actions">
-            <a id="hero-download" class="button" href="#download">Download</a>
+            <div id="hero-download" class="hero-buttons">
+              <a class="button" href="#download">Download</a>
+            </div>
             <span>Version %VITE_VERSION% for Windows, macOS, and Linux</span>
           </div>
         </div>
@@ -118,13 +120,13 @@
         <div class="download-systems">
           <section aria-labelledby="windows-title">
             <h3 id="windows-title">Windows</h3>
-            <a class="button" data-system="Windows" href="https://github.com/sean1832/Jastri/releases/download/v%VITE_VERSION%/Jastri_%VITE_VERSION%_windows_x64-setup.exe">Installer (.exe)</a>
+            <a class="button" data-system="Windows" data-hero-text="Download for Windows" href="https://github.com/sean1832/Jastri/releases/download/v%VITE_VERSION%/Jastri_%VITE_VERSION%_windows_x64-setup.exe">Installer (.exe)</a>
             <a class="button" href="https://github.com/sean1832/Jastri/releases/download/v%VITE_VERSION%/Jastri_%VITE_VERSION%_windows_x64.zip">Portable (.zip)</a>
             <p>If Windows shows a warning, choose "More info", then "Run anyway". The app is not signed yet.</p>
           </section>
           <section aria-labelledby="macos-title">
             <h3 id="macos-title">macOS</h3>
-            <a class="button" data-system="macOS" href="https://github.com/sean1832/Jastri/releases/download/v%VITE_VERSION%/Jastri_%VITE_VERSION%_macos_universal.dmg">Apple Silicon and Intel (.dmg)</a>
+            <a class="button" data-system="macOS" data-hero-text="Download for macOS" href="https://github.com/sean1832/Jastri/releases/download/v%VITE_VERSION%/Jastri_%VITE_VERSION%_macos_universal.dmg">Apple Silicon and Intel (.dmg)</a>
             <p>
               If macOS blocks the app, go to System Settings, Privacy &amp; Security, and choose "Open Anyway". The app is
               not signed yet.
@@ -132,8 +134,8 @@
           </section>
           <section aria-labelledby="linux-title">
             <h3 id="linux-title">Linux</h3>
-            <a class="button" href="https://github.com/sean1832/Jastri/releases/download/v%VITE_VERSION%/Jastri_%VITE_VERSION%_linux_x64.deb">Debian, Ubuntu (.deb)</a>
-            <a class="button" href="https://github.com/sean1832/Jastri/releases/download/v%VITE_VERSION%/Jastri_%VITE_VERSION%_linux_x64.AppImage">Other systems (.AppImage)</a>
+            <a class="button" data-system="Linux" data-hero-text="Download .deb" href="https://github.com/sean1832/Jastri/releases/download/v%VITE_VERSION%/Jastri_%VITE_VERSION%_linux_x64.deb">Debian, Ubuntu (.deb)</a>
+            <a class="button" data-system="Linux" data-hero-text="Download .AppImage" href="https://github.com/sean1832/Jastri/releases/download/v%VITE_VERSION%/Jastri_%VITE_VERSION%_linux_x64.AppImage">Other systems (.AppImage)</a>
             <p>The .deb needs Debian 12, Ubuntu 22.04, or later.</p>
           </section>
         </div>

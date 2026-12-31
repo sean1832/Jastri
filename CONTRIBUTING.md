@@ -119,7 +119,7 @@ It writes `src-tauri/target/release/jastri-profile`, which is only for measuring
 npm run release
 ```
 
-It builds the installers for the system that it runs on, and puts them in `src-tauri/target/installers/`. It stops when the version differs between files, or when `THIRD_PARTY_LICENSES.txt` is out of date.
+It builds the installers for the system that it runs on, and puts them in `src-tauri/target/installers/`. On Windows it also writes a `.zip`, for running the app without installing it. It stops when the version differs between files, or when `THIRD_PARTY_LICENSES.txt` is out of date.
 
 ### macOS
 

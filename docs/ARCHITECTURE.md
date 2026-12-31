@@ -826,12 +826,14 @@ Jastri is under GPL-3.0-or-later. Most libraries in it ask to pass on their lice
 
 | System | Installer |
 | --- | --- |
-| Windows | `.exe`. It installs for one user, without administrator rights |
+| Windows | `.exe`. It installs for one user, without administrator rights. A `.zip` holds the app alone, to run without installing |
 | macOS | `.dmg` with one app for Intel and Apple Silicon |
 | Linux | `.deb`, and an `.AppImage` that runs without installing |
 
 - A tag puts them in a draft release. Nobody else sees it until it is published by hand.
 - Linux builds run on Ubuntu 22.04. An app built on a newer system needs its newer libraries, and does not start on an older one.
+- The app for Windows is one file, and needs only the DLLs of Windows and WebView2. The installer adds WebView2 where it is missing, the zip does not.
+- The app from the zip keeps its settings in the same folder of the user as an installed one, not beside itself.
 - The app has no paid certificate. On macOS it gets an ad-hoc signature, one without a name behind it. Without any, macOS calls a downloaded app damaged on Apple Silicon.
 
 ## Room for later

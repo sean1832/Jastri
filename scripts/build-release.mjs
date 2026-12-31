@@ -1,5 +1,5 @@
-// Builds the installers for the system that it runs on. Run it with "npm run release", or with the tag to check:
-// "npm run release -- v0.1.0".
+// Builds the installers for the system that it runs on, and a zip on Windows. Run it with "npm run release", or with
+// the tag to check: "npm run release -- v0.1.0".
 import { execFileSync } from "node:child_process";
 import { copyFileSync, globSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -70,6 +70,29 @@ function readLicenses() {
     return readFileSync(LICENSES_PATH, "utf8").replaceAll("\r\n", "\n");
 }
 
+/**
+ * Write a zip with the app for Windows, which runs without installing. It has the same license files as the installer.
+ *
+ * @param {string} version - Version of the app.
+ * @returns {string} Path of the zip.
+ */
+function writeZip(version) {
+    const name = `Jastri_${version}_${process.arch}`;
+    const parentFolder = join(TARGET_FOLDER, "zip");
+    const folder = join(parentFolder, name); // unpacks into one folder
+    rmSync(parentFolder, { recursive: true, force: true });
+    mkdirSync(folder, { recursive: true });
+    copyFileSync(join(TARGET_FOLDER, "release", "jastri.exe"), join(folder, "jastri.exe"));
+    copyFileSync(join(PROJECT_FOLDER, "LICENSE"), join(folder, "LICENSE.txt"));
+    copyFileSync(LICENSES_PATH, join(folder, basename(LICENSES_PATH)));
+
+    // the tar of Windows writes zips. The one of Git, which may come first in PATH, does not
+    const tarPath = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
+    const zipPath = join(OUTPUT_FOLDER, `${name}.zip`);
+    execFileSync(tarPath, ["-a", "-c", "-f", zipPath, "-C", parentFolder, name]);
+    return zipPath;
+}
+
 const installers = INSTALLERS[process.platform];
 if (installers === undefined) {
     throw new Error(`System must be one of ${Object.keys(INSTALLERS).join(", ")}. It is ${process.platform}.`);
@@ -107,4 +130,8 @@ for (const ending of installers.endings) {
     const installerPath = join(OUTPUT_FOLDER, basename(path));
     copyFileSync(join(bundleFolder, path), installerPath);
     console.log(`installer=${installerPath}`);
+}
+
+if (process.platform === "win32") {
+    console.log(`zip=${writeZip(version)}`);
 }

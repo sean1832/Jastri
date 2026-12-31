@@ -131,14 +131,12 @@ const RULES: Example = {
             target: { selector: "#problems button[data-line]" },
             focused: { row: "name", selector: '[id^="value-"]' },
         },
-        { kind: "wait", milliseconds: 1000 }, // to read the message
         { kind: "type", target: { row: "name", selector: '[id^="value-"]' }, text: "Flat white" },
         {
             kind: "click",
             target: { selector: "#problems button[data-line]" }, // the next one is first now
             focused: { row: "price", selector: '[id^="value-"]' },
         },
-        { kind: "wait", milliseconds: 1000 },
         { kind: "type", target: { row: "price", selector: '[id^="value-"]' }, text: "6.00" },
         { kind: "type", target: { selector: 'aside [id$="-maximum"]' }, text: "20" },
         { kind: "click", target: { selector: "aside label", text: "Show as slider" } },

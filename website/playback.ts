@@ -10,7 +10,7 @@ export interface Target {
 }
 
 /** One action of the hand. */
-export type Step = Click | Typing | Slide | Drag | Wait;
+export type Step = Click | Typing | Slide | Drag;
 
 interface Click {
     readonly kind: "click";
@@ -39,11 +39,6 @@ interface Drag {
     readonly row: Target;
     /** Row that it lands above. */
     readonly above: Target;
-}
-
-interface Wait {
-    readonly kind: "wait";
-    readonly milliseconds: number;
 }
 
 /** Point in a demo. */
@@ -123,7 +118,9 @@ async function playStep(step: Step, onMove: (hand: Hand) => void, signal: AbortS
             }
             break;
         case "type":
-            if (!findElement(step.target).hasAttribute(FOCUS_MARK)) {
+            if (findElement(step.target).hasAttribute(FOCUS_MARK)) {
+                await follow(findInput(step.target), onMove, signal);
+            } else {
                 await press(step.target, onMove, signal);
             }
             await typeText(step, signal);
@@ -133,9 +130,6 @@ async function playStep(step: Step, onMove: (hand: Hand) => void, signal: AbortS
             break;
         case "drag":
             await drag(step, onMove, signal);
-            break;
-        case "wait":
-            await pause(step.milliseconds, signal);
             break;
         default:
             step satisfies never;
@@ -157,6 +151,13 @@ async function press(target: Target, onMove: (hand: Hand) => void, signal: Abort
         return;
     }
     element.click();
+}
+
+// the app went to the box by itself, and a click would drop the selection. Beside the text, to leave it readable
+async function follow(input: HTMLInputElement, onMove: (hand: Hand) => void, signal: AbortSignal): Promise<void> {
+    const { left, top, height } = input.getBoundingClientRect();
+    onMove({ leftPixels: left + measureText(input) + 30, topPixels: top + height / 2, isPressed: false });
+    await pause(MOVE_MILLISECONDS, signal);
 }
 
 // the demo takes no real focus while it plays, or the page around it would lose the keyboard. The app selects the row

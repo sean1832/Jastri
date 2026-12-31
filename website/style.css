@@ -420,6 +420,13 @@ h2 {
     }
 }
 
+/* for the links to the download section */
+@media (prefers-reduced-motion: no-preference) {
+    :root {
+        scroll-behavior: smooth;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     #hero-demo.is-ready {
         animation: none;

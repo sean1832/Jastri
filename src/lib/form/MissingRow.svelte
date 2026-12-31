@@ -9,7 +9,7 @@
         valueId: number;
         /** Name of the field that the item lacks. */
         name: string;
-        /** Settings of the field, shown as marks. */
+        /** Settings of the field, shown as marks beside its key. */
         field: FieldSettings;
         /** Whether the field must not be missing. */
         isRequired?: boolean;
@@ -23,7 +23,7 @@
 </script>
 
 <!-- lines up with the heading of an object or list -->
-<div class="relative -mx-3.5 h-9 border-t whitespace-nowrap">
+<div class="relative -mr-6.5 -ml-3.5 h-9 border-t whitespace-nowrap">
     <!-- covers the row, the question mark lies on top -->
     <button
         type="button"
@@ -43,12 +43,11 @@
                 <RequiredMark />
             {/if}
         </span>
+        <FieldMarks label={name} {field} />
         {#if isRequired}
             <span class="text-destructive">Required, not set</span>
         {:else}
             <span>Not set</span>
         {/if}
-        <!-- over those of the other rows, which have two buttons after them -->
-        <div class="mr-13 ml-auto"><FieldMarks label={name} {field} /></div>
     </div>
 </div>

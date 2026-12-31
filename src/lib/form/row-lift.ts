@@ -1,9 +1,11 @@
 import { slideFrom, slideOnto } from "../controls/motion";
 
 const HANDLE_PIXELS = 16; // left of the row
-const ROW_PADDING_PIXELS = 14; // the hover color of a row reaches past its text by this much
+// the hover color of a row reaches past its text by this much. On the right it is behind the menu button
+const LEFT_PADDING_PIXELS = 14;
+const RIGHT_PADDING_PIXELS = 26;
 const GHOST_CLASS =
-    "bg-popover text-foreground pointer-events-none fixed z-50 overflow-hidden rounded-sm opacity-85 shadow-lg";
+    "bg-popover text-foreground pointer-events-none fixed z-50 grid gap-x-2.5 overflow-hidden [&>:first-child]:col-span-full rounded-sm opacity-85 shadow-lg";
 
 /** Row that is picked up. A copy of it follows the pointer, and the row itself is invisible. */
 export class RowLift {
@@ -93,8 +95,11 @@ function buildGhost(row: HTMLElement, handle: Element): HTMLElement {
     ghost.style.left = `${left}px`;
     ghost.style.top = `${top}px`;
     ghost.style.width = `${width}px`;
-    ghost.style.paddingLeft = `${HANDLE_PIXELS + ROW_PADDING_PIXELS}px`;
-    ghost.style.paddingRight = `${ROW_PADDING_PIXELS}px`;
+    ghost.style.paddingLeft = `${HANDLE_PIXELS + LEFT_PADDING_PIXELS}px`;
+    ghost.style.paddingRight = `${RIGHT_PADDING_PIXELS}px`;
+    // the columns of a row are those of the element around it
+    ghost.style.gridTemplateColumns =
+        row.parentElement === null ? "" : getComputedStyle(row.parentElement).gridTemplateColumns;
     const copy = row.cloneNode(true) as HTMLElement; // a clone has the type of its source
     const handleCopy = handle.cloneNode(true) as HTMLElement;
     handleCopy.style.left = "0px";

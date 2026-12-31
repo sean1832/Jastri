@@ -2,8 +2,10 @@
     import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
     import type { Snippet } from "svelte";
     import type { SearchQuery } from "../document/search";
+    import type { FieldSettings } from "../document/shape";
     import ExtraMark from "./ExtraMark.svelte";
     import { REPEATED_NAME_MESSAGE } from "./field-name";
+    import FieldMarks from "./FieldMarks.svelte";
     import MarkedKey from "./MarkedKey.svelte";
     import RequiredMark from "./RequiredMark.svelte";
     import TemplateTag from "./TemplateTag.svelte";
@@ -12,8 +14,8 @@
         /** Id of the object or list. */
         valueId: number;
         label: string;
-        /** Whether the field must not be blank. */
-        isRequired: boolean;
+        /** Settings of the field, shown as marks beside its key. None for an item. */
+        field: FieldSettings;
         /** Short text on the content, beside the label. */
         summary: string;
         /** Name of the template that the object or list follows. Undefined for none. */
@@ -47,7 +49,7 @@
     let {
         valueId,
         label,
-        isRequired,
+        field,
         summary,
         templateName,
         onOpenTemplate,
@@ -71,7 +73,7 @@
     const headingParts = $derived(
         [
             label,
-            isRequired ? "required" : undefined,
+            field.isRequired ? "required" : undefined,
             summary,
             templateName,
             isExtra ? "extra" : undefined,
@@ -85,7 +87,7 @@
     role="presentation"
     id={`row-${valueId}`}
     class={[
-        "hover:bg-accent relative -mx-3.5 flex h-9 items-center border-t pr-3.5 whitespace-nowrap outline-none",
+        "group/row hover:bg-accent relative -mr-6.5 -ml-3.5 flex h-9 items-center border-t pr-6.5 whitespace-nowrap outline-none",
         isSelected && "bg-muted",
     ]}
     tabindex="-1"
@@ -111,7 +113,7 @@
                 <span class={["truncate", isRepeated && "text-destructive underline"]}>
                     <MarkedKey text={label} searchQuery={isItem ? null : searchQuery} />
                 </span>
-                {#if isRequired}
+                {#if field.isRequired}
                     <RequiredMark />
                 {/if}
             </span>
@@ -129,13 +131,16 @@
                 onclick={onRename}
             >
                 <span class="truncate"><MarkedKey text={label} {searchQuery} /></span>
-                {#if isRequired}
+                {#if field.isRequired}
                     <RequiredMark />
                 {/if}
             </button>
         {/if}
-        {#if nameBox === undefined && isExtra}
-            <ExtraMark />
+        {#if nameBox === undefined}
+            {#if isExtra}
+                <ExtraMark />
+            {/if}
+            <FieldMarks {label} {field} />
         {/if}
         {#if templateName !== undefined}
             <TemplateTag name={templateName} onclick={isLocked ? undefined : onOpenTemplate} />

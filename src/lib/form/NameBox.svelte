@@ -11,6 +11,7 @@
     import { findNameProblem, REPEATED_NAME_MESSAGE } from "./field-name";
     import MarkedKey from "./MarkedKey.svelte";
     import RequiredMark from "./RequiredMark.svelte";
+    import { holdNameWidth } from "./row-grid";
     import { buildVisit } from "./visit";
 
     interface Props {
@@ -48,6 +49,7 @@
     let visit = 0;
     let start: Field | null = null; // as it was when the visit started
     let startShape = EMPTY_SHAPE; // its settings, as a key typed on the way may belong to other fields
+    let releaseNameWidth: (() => void) | null = null;
     let draft = $state.raw<Draft | null>(null);
 
     // an undo changes the key, the typed text is then out of date
@@ -58,14 +60,20 @@
     const boxId = $derived(`name-${field.value.id}`);
     const isMarked = $derived(splitKey(shownName, searchQuery).some((part) => part.isMarked));
 
-    onDestroy(() => onLeave?.()); // an undo can remove the field while its name is open
+    // an undo can remove the field while its name is open
+    onDestroy(() => {
+        releaseNameWidth?.();
+        onLeave?.();
+    });
 
-    function startVisit(): void {
+    function startVisit(event: FocusEvent & { currentTarget: HTMLElement }): void {
         if (start !== null) {
             return; // back from another window
         }
         visit = addVisit ?? buildVisit();
         start = field;
+        const rows = event.currentTarget.closest<HTMLElement>("[data-rows]");
+        releaseNameWidth = rows === null ? null : holdNameWidth(rows);
     }
 
     function endVisit(event: FocusEvent): void {
@@ -77,6 +85,8 @@
         }
         draft = null;
         start = null;
+        releaseNameWidth?.();
+        releaseNameWidth = null;
         onLeave?.();
     }
 

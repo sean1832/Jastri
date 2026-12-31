@@ -46,7 +46,9 @@
     const timeId = $derived(isTimeFirst ? id : `${id}-time`);
 
     const blankMessageId = $derived(buttonProblem === null ? undefined : `${id}-blank-message`);
-    const buttonLook = $derived(buttonProblem === null ? "h-7" : "border-destructive h-7");
+    const buttonLook = $derived(
+        ["h-7 max-w-full overflow-clip", buttonProblem !== null && "border-destructive"].filter(Boolean).join(" "),
+    );
 
     function change(newParts: { date?: string; time?: string }): void {
         if (parts === null) {

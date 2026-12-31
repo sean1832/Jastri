@@ -13,23 +13,16 @@
     let { label, field }: Props = $props();
 </script>
 
-<!-- each mark keeps its place in every row, so the marks line up and the boxes are equally wide -->
-<div class="flex shrink-0 items-center">
-    <div class="grid size-5 place-items-center">
-        {#if field.isUnique}
-            <span
-                role="img"
-                class="text-muted-foreground"
-                data-tooltip="Unique: no two items may have the same value"
-                aria-label="Unique"
-            >
-                <EqualNotIcon class="size-3.5" />
-            </span>
-        {/if}
-    </div>
-    <div class="size-5">
-        {#if field.description !== undefined}
-            <DescriptionMark {label} text={field.description} />
-        {/if}
-    </div>
-</div>
+{#if field.isUnique}
+    <span
+        role="img"
+        class="text-muted-foreground grid size-5 shrink-0 place-items-center"
+        data-tooltip="Unique: no two items may have the same value"
+        aria-label="Unique"
+    >
+        <EqualNotIcon class="size-3.5" />
+    </span>
+{/if}
+{#if field.description !== undefined}
+    <DescriptionMark {label} text={field.description} />
+{/if}

@@ -2,9 +2,7 @@
     import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
     import Button from "../controls/Button.svelte";
     import { SHORTCUT_KEY } from "../controls/shortcut-key";
-    import type { FieldSettings } from "../document/shape";
     import type { FieldType } from "./field-types";
-    import FieldMarks from "./FieldMarks.svelte";
     import TypeButton from "./TypeButton.svelte";
 
     interface Props {
@@ -12,8 +10,6 @@
         valueId: number;
         /** Label of the row, for screen readers. */
         rowLabel: string;
-        /** Settings of the field, shown as marks before the buttons. None for an item. */
-        field: FieldSettings;
         type: FieldType;
         /** Name of the type, such as "List of Text". The one of the field type by default. */
         typeName?: string;
@@ -25,6 +21,8 @@
         isLocked: boolean;
         isTypeMenuOpen: boolean;
         isMenuOpen: boolean;
+        /** Whether the row is selected. The menu button of any other row only shows under the pointer. */
+        isSelected: boolean;
         onUpdateTemplate: () => void;
         onToggleTypeMenu: () => void;
         onToggleMenu: () => void;
@@ -33,7 +31,6 @@
     let {
         valueId,
         rowLabel,
-        field,
         type,
         typeName,
         problem,
@@ -41,6 +38,7 @@
         isLocked,
         isTypeMenuOpen,
         isMenuOpen,
+        isSelected,
         onUpdateTemplate,
         onToggleTypeMenu,
         onToggleMenu,
@@ -59,7 +57,6 @@
             <span class="truncate">{updateLabel}</span>
         </Button>
     {/if}
-    <FieldMarks label={rowLabel} {field} />
     <TypeButton
         id={`type-${valueId}`}
         {type}
@@ -70,10 +67,16 @@
         isOpen={isTypeMenuOpen}
         onclick={onToggleTypeMenu}
     />
+    <!-- in the margin of the form, so it takes no room from the box -->
     <Button
         id={`menu-${valueId}`}
         variant="ghost"
-        class="text-muted-foreground size-6.5 p-0"
+        class={[
+            "text-muted-foreground absolute left-full size-6.5 p-0",
+            !isSelected && !isMenuOpen && "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100",
+        ]
+            .filter(Boolean)
+            .join(" ")}
         data-tooltip="More actions"
         data-tooltip-keys={`${SHORTCUT_KEY}+.`}
         aria-label={`Actions for ${rowLabel}`}

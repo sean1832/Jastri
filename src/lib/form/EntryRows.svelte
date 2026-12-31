@@ -42,7 +42,6 @@
     import { buildNewName } from "./field-name";
     import { isCleared } from "./field-types";
     import type { FieldType } from "./field-types";
-    import FieldMarks from "./FieldMarks.svelte";
     import { getItemType } from "./item-type";
     import type { ItemType } from "./item-type";
     import { focusFirst, focusNewValue, focusValue } from "./focus";
@@ -55,6 +54,7 @@
     import type { RowClipboard } from "./row-clipboard";
     import { runMissingRowKey, runRowKey } from "./row-keys";
     import { buildRowPopups } from "./row-popup.svelte";
+    import { ROW_GRID } from "./row-grid";
     import RowButtons from "./RowButtons.svelte";
     import RowPopups from "./RowPopups.svelte";
     import { ShownRows } from "./shown-rows.svelte";
@@ -628,7 +628,7 @@
     {#if gap !== null}
         <button
             type="button"
-            class="text-link hover:bg-accent -mx-3.5 h-8 cursor-pointer rounded-sm px-3.5"
+            class="text-link hover:bg-accent -mx-3.5 h-8 cursor-pointer justify-self-start rounded-sm px-3.5"
             data-stop
             onclick={() => shownRows.showMore(gap)}
         >
@@ -655,18 +655,10 @@
         {/if}
     {/snippet}
 
-    <!-- keeps the box as wide as those of the other rows -->
-    {#snippet missingMarks()}
-        <div class="flex h-7 items-center pr-13">
-            <FieldMarks label={getLabel(entry, shownRows.toIndex(place))} field={findFieldSettings(holder, entry)} />
-        </div>
-    {/snippet}
-
     {#snippet rowButtons()}
         <RowButtons
             valueId={entry.value.id}
             rowLabel={getLabel(entry, shownRows.toIndex(place))}
-            field={findFieldSettings(holder, entry)}
             type={findEntryType(holder, entry)}
             typeName={findTypeName(holder, entry)}
             problem={findTypeProblem(holder, entry, shownRows.toIndex(place))}
@@ -674,6 +666,7 @@
             {isLocked}
             isTypeMenuOpen={popups.typeMenu.isOpen(entry.value.id)}
             isMenuOpen={popups.menu.isOpen(entry.value.id)}
+            isSelected={selectedId === entry.value.id}
             onUpdateTemplate={() => extendTemplate(entry)}
             onToggleTypeMenu={() => toggleTypeMenu(entry.value.id)}
             onToggleMenu={() => popups.menu.toggle(entry.value.id)}
@@ -696,7 +689,7 @@
             <HeadingRow
                 valueId={entry.value.id}
                 label={getLabel(entry, shownRows.toIndex(place))}
-                isRequired={findFieldSettings(holder, entry).isRequired === true}
+                field={findFieldSettings(holder, entry)}
                 summary={getSummary(entry, entry.value)}
                 templateName={findEntryTemplate(holder, entry)?.name}
                 onOpenTemplate={() => openLinkedTemplate(entry)}
@@ -718,8 +711,12 @@
             {#if openIds.has(entry.value.id)}
                 <!-- guide line under the chevron, 17px per level. While rows make room for a dragged one, it changes its length -->
                 <div
-                    class="before:bg-border @container relative mb-3 ml-0.5 pl-3.75 before:absolute before:top-(--guide-top,0px) before:bottom-(--guide-bottom,0px) before:left-0 before:w-px before:transition-[top,bottom] before:duration-150 before:ease-out motion-reduce:before:transition-none"
+                    class={[
+                        "before:bg-border @container relative mb-3 ml-0.5 pl-3.75 before:absolute before:top-(--guide-top,0px) before:bottom-(--guide-bottom,0px) before:left-0 before:w-px before:transition-[top,bottom] before:duration-150 before:ease-out motion-reduce:before:transition-none",
+                        ROW_GRID,
+                    ]}
                     data-guide
+                    data-rows
                 >
                     <EntryRows
                         container={entry.value}
@@ -753,7 +750,7 @@
         <div
             role="presentation"
             id={`row-${entry.value.id}`}
-            class="outline-none"
+            class="grid grid-cols-subgrid outline-none"
             tabindex="-1"
             data-stop
             data-container={isMissing(entry) ? container.id : undefined}
@@ -763,7 +760,7 @@
         >
             <ValueRow
                 label={getLabel(entry, shownRows.toIndex(place))}
-                isRequired={findFieldSettings(holder, entry).isRequired === true}
+                field={findFieldSettings(holder, entry)}
                 isItem={isList}
                 value={entry.value}
                 isMissing={isMissing(entry)}
@@ -781,7 +778,7 @@
                 onOpenSettings={() => void openEntrySettings(entry)}
                 addVisit={isList && newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
                 nameBox={isList || isMissing(entry) || isLocked ? undefined : nameBox}
-                actions={isMissing(entry) ? missingMarks : rowButtons}
+                actions={isMissing(entry) ? undefined : rowButtons}
             />
         </div>
     {/if}

@@ -14,7 +14,7 @@
     import type { PagePlace } from "./rows-between";
 
     interface Props {
-        /** Root value of the rows. The element around this component holds them. */
+        /** Root value of the rows. The element before this component holds them. */
         root: JsonValue;
         /** Ids of the open objects and lists. */
         openIds: SvelteSet<number>;
@@ -496,7 +496,7 @@
     }
 
     function findRootContainer(): OpenContainer | undefined {
-        const rows = area.parentElement;
+        const rows = area.previousElementSibling;
         return isPrimitive(root) || rows === null ? undefined : { container: root, rows };
     }
 

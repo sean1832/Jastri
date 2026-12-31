@@ -12,11 +12,12 @@
     import { openNewIssue, openProjectPage } from "../disk/web-page";
     import { closeWindow, followMaximized, minimizeWindow, toggleMaximizedWindow } from "../disk/window-buttons";
     import type { ThemeChoice } from "../disk/window-theme";
-    import { IS_MAC, SHORTCUT_KEY } from "../controls/shortcut-key";
+    import { IS_MAC } from "../controls/shortcut-key";
+    import { getShortcutHint } from "../controls/shortcuts";
+    import type { FileCommand } from "../controls/shortcuts";
     import Logo from "../icons/logo.svelte";
     import { buildIssueText, readAboutRows } from "./about";
     import AboutDialog from "./AboutDialog.svelte";
-    import type { FileCommand } from "./file-shortcuts";
     import type { FileView, OpenFile } from "./open-file.svelte";
     import ShortcutDialog from "./ShortcutDialog.svelte";
     import { buildTitleBarMenus } from "./title-bar-menus";
@@ -137,7 +138,7 @@
                     isProblemsPanelOpen ? "bg-accent text-accent-foreground" : "text-muted-foreground",
                 ]}
                 data-tooltip="Problems"
-                data-tooltip-keys={`${SHORTCUT_KEY}+Shift+M`}
+                data-tooltip-keys={getShortcutHint("toggleProblemsPanel")}
                 aria-label={`Problems, ${problemCount}`}
                 aria-pressed={isProblemsPanelOpen}
                 onmousedown={keepFocus}
@@ -151,7 +152,7 @@
             type="button"
             class={[PANEL_BUTTON_LOOK, "ml-1"]}
             data-tooltip="Outline and templates"
-            data-tooltip-keys={`${SHORTCUT_KEY}+B`}
+            data-tooltip-keys={getShortcutHint("toggleNavigationPanel")}
             aria-label="Outline and templates"
             aria-pressed={isNavigationPanelOpen}
             onmousedown={keepFocus}
@@ -163,7 +164,7 @@
             type="button"
             class={[PANEL_BUTTON_LOOK, "mx-1"]}
             data-tooltip="Side panel"
-            data-tooltip-keys={`${SHORTCUT_KEY}+Alt+B`}
+            data-tooltip-keys={getShortcutHint("toggleSidePanel")}
             aria-label="Side panel"
             aria-pressed={isSidePanelOpen}
             onmousedown={keepFocus}

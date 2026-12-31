@@ -179,7 +179,9 @@ Jastri draws its own title bar, as VS Code does.
 - A dialog overlay starts below the bar. The window can be moved, minimised, and closed while a question is open.
 - `title-bar-menus.ts` lists what the menus hold. Their items run the same commands as the shortcuts.
 - The View menu holds the form, the JSON, or both, then the three panels, then the theme. A check mark shows what is on. The start screen shows no file and no panels, so only the theme works there.
-- "Keyboard shortcuts" in the Help menu lists all keys, with a box to filter them. `shortcut-list.ts` holds the list, and its test presses the keys of `file-shortcuts.ts` and `row-shortcuts.ts`, so those cannot differ. The keys of the search bar and the JSON are only text there.
+- "Keyboard shortcuts" in the Help menu lists all keys, with a box to filter them. The commands come from the table in `controls/shortcuts.ts`. `shortcut-list.ts` adds the keys that never change: the arrow keys, Enter, Escape, Delete, cut, copy, paste, and exit.
+- That table has one line for each command, with its keys. Key presses, menus, tooltips, and the list all read it, so a shortcut changes in one place. A command works in one of four places: everywhere, on the selected row, in the search bar, or in the JSON.
+- A press must match the keys exactly, so Shift+F2 does not rename. A sign such as a full stop may come with Shift, as some keyboards need it.
 - "About Jastri" in the Help menu shows the version of the app and the system, and copies both as text. "Report an issue" opens a new issue on GitHub with the same text in it. The user reads and sends it there, so the app itself still sends nothing.
 - The settings folder shows in the window but is not copied, as its path often holds the name of the user and an issue is public.
 - No file shortcut works while one of these two windows is open, as they cover the file.
@@ -848,7 +850,7 @@ Jastri is under GPL-3.0-or-later. Most libraries in it ask to pass on their lice
 | Folder | One shared copy of the templates of a project, a Rust command that lists a folder, a file tree, and settings in `.jastri/` |
 | Folder as a table | A folder, and a table that takes each row from a different file |
 | Preferences | More values in `preferences.json`, which holds only the theme today, and a preferences screen |
-| Own shortcuts | One list of commands with their keys. Today the keys are in `file-shortcuts.ts` and `row-shortcuts.ts`, and again as text in `shortcut-list.ts`, menus, and tooltips |
+| Own shortcuts | The keys of the user from `preferences.json`, put over those of the table in `controls/shortcuts.ts`, and a screen to change them that warns when two commands get the same keys |
 | Own theme colours | Values from `preferences.json` for the CSS variables in `app.css`, and for the window colour in `window_theme.rs` |
 | Format file | A rule for which short lists stay on one line. `applyIndentation` already gives every entry of a file on one line its own |
 | Movable panels | The places of all panels at the level of `App.svelte`. The side panel and the problems panel are placed in `DocumentForm.svelte` today. They get their content as props, so only their places change |

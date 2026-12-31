@@ -36,15 +36,3 @@ export async function readAboutRows(): Promise<AboutRow[]> {
 export function buildAboutText(rows: readonly AboutRow[]): string {
     return ["About Jastri", ...rows.map(({ label, value }) => `${label}: ${value}`)].join("\n");
 }
-
-/**
- * Start of a new issue, for the user to fill in.
- *
- * @param rows - Rows from `readAboutRows`.
- * @returns Markdown with a heading for each answer.
- */
-export function buildIssueText(rows: readonly AboutRow[]): string {
-    const headings = ["What happened", "What should happen", "Steps to see it"];
-    const sections = headings.map((heading) => `### ${heading}\n\n\n`);
-    return `${sections.join("\n")}\n### System\n\n\`\`\`\n${buildAboutText(rows)}\n\`\`\`\n`;
-}

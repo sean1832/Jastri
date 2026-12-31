@@ -8,7 +8,7 @@
     import { readSettingsFolder } from "../disk/system-info";
     import { openNewIssue, openProjectPage, openReleasesPage } from "../disk/web-page";
     import Logo from "../icons/logo.svelte";
-    import { buildAboutText, buildIssueText, readAboutRows } from "./about";
+    import { buildAboutText, readAboutRows } from "./about";
     import type { AboutRow } from "./about";
 
     interface Props {
@@ -73,7 +73,7 @@
                         {/if}
                     </dl>
                     <div class="flex flex-wrap gap-x-5 gap-y-1">
-                        <button type="button" class={LINK_LOOK} onclick={() => openNewIssue(buildIssueText(rows))}>
+                        <button type="button" class={LINK_LOOK} onclick={() => openNewIssue(buildAboutText(rows))}>
                             Report an issue
                         </button>
                         <button type="button" class={LINK_LOOK} onclick={openReleasesPage}>Releases</button>

@@ -182,7 +182,7 @@ Jastri draws its own title bar, as VS Code does.
 - "Keyboard shortcuts" in the Help menu lists all keys, with a box to filter them. The commands come from the table in `controls/shortcuts.ts`. `shortcut-list.ts` adds the keys that never change: the arrow keys, Enter, Escape, Delete, cut, copy, paste, and exit.
 - That table has one line for each command, with its keys. Key presses, menus, tooltips, and the list all read it, so a shortcut changes in one place. A command works in one of four places: everywhere, on the selected row, in the search bar, or in the JSON.
 - A press must match the keys exactly, so Shift+F2 does not rename. A sign such as a full stop may come with Shift, as some keyboards need it.
-- "About Jastri" in the Help menu shows the version of the app and the system, and copies both as text. "Report an issue" opens a new issue on GitHub with the same text in it. The user reads and sends it there, so the app itself still sends nothing.
+- "About Jastri" in the Help menu shows the version of the app and the system, and copies both as text. "Report an issue" opens the form for a bug report on GitHub with the same text in its "System" field. It finds the form by the name of its file, `bug_report.yml`. The user reads and sends it there, so the app itself still sends nothing.
 - The settings folder shows in the window but is not copied, as its path often holds the name of the user and an issue is public.
 - No file shortcut works while one of these two windows is open, as they cover the file.
 - Closing a menu puts the focus back where it was, then runs the picked item.

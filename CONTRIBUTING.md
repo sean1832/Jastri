@@ -8,9 +8,13 @@ Follow the guide for your system. It covers the tools to install, how to run Jas
 - [macOS](docs/setup_macos.md)
 - [Linux](docs/setup_linux.md)
 
+## Reporting a bug
+
+Choose "Report an issue" in the Help menu of Jastri. It opens the form on GitHub with your version and system filled in.
+
 ## Making a change
 
-1. For a new feature, open an issue first. It may be planned already, or listed under "Not planned" in [FEATURES.md](FEATURES.md).
+1. For a new feature, open an [issue](https://github.com/sean1832/Jastri/issues/new/choose) first. It may be planned already, or listed under "Not planned" in [FEATURES.md](FEATURES.md).
 2. Start a branch from `master`, named after the kind of change, the part, and the topic, such as `feat/window-outline` or `fix/form-drag-rows`.
 3. Keep to the [conventions](docs/CONVENTIONS.md). A fixed bug gets a test that failed before the fix.
 4. Update the docs in the same change: FEATURES.md for a finished feature, ARCHITECTURE.md for how it behaves, and GLOSSARY.md for a new term.

@@ -16,7 +16,7 @@
     import { getShortcutHint } from "../controls/shortcuts";
     import type { FileCommand } from "../controls/shortcuts";
     import Logo from "../icons/logo.svelte";
-    import { buildIssueText, readAboutRows } from "./about";
+    import { buildAboutText, readAboutRows } from "./about";
     import AboutDialog from "./AboutDialog.svelte";
     import type { FileView, OpenFile } from "./open-file.svelte";
     import ShortcutDialog from "./ShortcutDialog.svelte";
@@ -102,7 +102,7 @@
     }
 
     async function reportIssue(): Promise<void> {
-        await openNewIssue(buildIssueText(await readAboutRows()));
+        await openNewIssue(buildAboutText(await readAboutRows()));
     }
 
     function keepFocus(event: MouseEvent): void {

@@ -1,0 +1,55 @@
+# "Report an issue" in Jastri opens this file by its name and fills in the field "system"
+name: Bug report
+description: Something in Jastri does not work as it should
+labels: [bug]
+body:
+    - type: checkboxes
+      id: checks
+      attributes:
+          label: Before you start
+          options:
+              - label: I searched the [existing issues](https://github.com/sean1832/Jastri/issues?q=is%3Aissue), and this one is not there.
+                required: true
+              - label: I use the [latest version](https://github.com/sean1832/Jastri/releases/latest), or say below why not.
+                required: true
+    - type: textarea
+      id: actual
+      attributes:
+          label: What happened
+          description: One problem per issue. Copy a message exactly as it shows. Screenshots help.
+      validations:
+          required: true
+    - type: textarea
+      id: expected
+      attributes:
+          label: What should happen
+      validations:
+          required: true
+    - type: textarea
+      id: steps
+      attributes:
+          label: Steps to see it
+          placeholder: |
+              1. Open the file below
+              2. Drag "price" above "name"
+              3. ...
+      validations:
+          required: true
+    - type: textarea
+      id: json
+      attributes:
+          label: JSON file
+          description: The smallest JSON that shows the problem, and its `.jastri` file when templates or settings are part of it. Remove private data, as issues are public.
+          render: json
+    - type: textarea
+      id: system
+      attributes:
+          label: System
+          description: In Jastri, open Help, then About Jastri, and choose the copy button. "Report an issue" in Jastri fills this in for you.
+          render: text
+          placeholder: |
+              About Jastri
+              Version: 0.1.0
+              System: Windows 11, build 26100, x86_64
+      validations:
+          required: true

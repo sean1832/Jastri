@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+    - name: Latest version
+      url: https://github.com/sean1832/Jastri/releases/latest
+      about: The problem may be fixed already.
+    - name: Planned features
+      url: https://github.com/sean1832/Jastri/blob/master/FEATURES.md
+      about: What Jastri does, what is planned, and what is not.

@@ -16,6 +16,10 @@
   <a href="#license">License</a>
 </p>
 
+<p align="center">
+  <img src="docs/images/form-and-json.png" alt="A cafe's JSON file in Jastri, as a form on the left and as text on the right. Half of the window is in the light theme, half in the dark one." width="900">
+</p>
+
 ## Features
 
 - Edit any JSON file as a form, including nested objects and lists.

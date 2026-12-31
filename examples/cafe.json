@@ -1,0 +1,32 @@
+{
+  "name": "Harbour Cafe",
+  "status": "Open",
+  "color": "#e4572e",
+  "opensAt": "07:30:00",
+  "seats": 48,
+  "hasTerrace": true,
+  "address": {
+    "street": "12 Wharf Road",
+    "city": "Fremantle"
+  },
+  "menu": [
+    {
+      "name": "Flat white",
+      "price": 5.50,
+      "category": "Coffee",
+      "isVegan": false
+    },
+    {
+      "name": "Banana bread",
+      "price": 7.00,
+      "category": "Bakery",
+      "isVegan": true
+    },
+    {
+      "name": "Fish burger",
+      "price": 19.50,
+      "category": "Lunch",
+      "isVegan": false
+    }
+  ]
+}

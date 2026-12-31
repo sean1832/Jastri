@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Dish": {
+      "title": "Dish",
+      "default": { "name": "", "price": 0, "category": "", "isVegan": false },
+      "properties": {
+        "name": {
+          "x-unique": true
+        },
+        "price": {
+          "description": "In Australian dollars, tax included.",
+          "minimum": 0
+        },
+        "category": {
+          "enum": [
+            "Coffee",
+            "Bakery",
+            "Lunch"
+          ],
+          "x-input": "choice"
+        }
+      },
+      "required": [
+        "name",
+        "price"
+      ]
+    }
+  },
+  "properties": {
+    "status": {
+      "enum": [
+        "Open",
+        "Closed",
+        "Renovating"
+      ],
+      "x-input": "choice"
+    },
+    "color": {
+      "description": "Used on the sign and the website.",
+      "x-input": "color"
+    },
+    "opensAt": {
+      "x-input": "date-time"
+    },
+    "seats": {
+      "minimum": 0,
+      "maximum": 100,
+      "multipleOf": 1,
+      "x-input": "slider"
+    },
+    "menu": {
+      "items": {
+        "$ref": "#/$defs/Dish"
+      }
+    }
+  },
+  "required": [
+    "name"
+  ]
+}

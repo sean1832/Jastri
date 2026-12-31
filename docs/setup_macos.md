@@ -42,7 +42,7 @@ Then build it:
 npm run release
 ```
 
-The installer is `src-tauri/target/installers/Jastri_<version>_universal.dmg`. Open it and drag Jastri into the Applications folder.
+The installer is `src-tauri/target/installers/Jastri_<version>_macos_universal.dmg`. Open it and drag Jastri into the Applications folder.
 
 ### Open a downloaded copy
 

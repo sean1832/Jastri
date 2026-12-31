@@ -47,20 +47,20 @@ The files are in `src-tauri/target/installers/`:
 
 | File | Use |
 | --- | --- |
-| `Jastri_<version>_amd64.deb` | Installer for Debian and Ubuntu |
-| `Jastri_<version>_amd64.AppImage` | Runs on other distributions without installing |
+| `Jastri_<version>_linux_x64.deb` | Installer for Debian and Ubuntu |
+| `Jastri_<version>_linux_x64.AppImage` | Runs on other distributions without installing |
 
 To install the `.deb`:
 
 ```bash
-sudo apt install ./src-tauri/target/installers/Jastri_*_amd64.deb
+sudo apt install ./src-tauri/target/installers/Jastri_*_linux_x64.deb
 ```
 
 To run the `.AppImage`:
 
 ```bash
-chmod +x src-tauri/target/installers/Jastri_*_amd64.AppImage
-./src-tauri/target/installers/Jastri_*_amd64.AppImage
+chmod +x src-tauri/target/installers/Jastri_*_linux_x64.AppImage
+./src-tauri/target/installers/Jastri_*_linux_x64.AppImage
 ```
 
 A build only runs on systems as new as the one that made it, or newer.

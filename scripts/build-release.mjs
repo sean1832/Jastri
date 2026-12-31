@@ -9,6 +9,8 @@ import { fileURLToPath } from "node:url";
  * What to build on one system.
  *
  * @typedef {object} Installers
+ * @property {string} system - System in the file names.
+ * @property {string} architecture - Processor in the file names.
  * @property {readonly string[]} bundles - Kinds of installers, as Tauri calls them.
  * @property {readonly string[]} endings - File ending of each kind.
  * @property {string} [target] - Rust target. The system itself without one.
@@ -26,10 +28,21 @@ const LICENSES_PATH = join(PROJECT_FOLDER, "THIRD_PARTY_LICENSES.txt");
  * @type {Readonly<Record<string, Installers>>}
  */
 const INSTALLERS = {
-    win32: { bundles: ["nsis"], endings: [".exe"] },
+    win32: { system: "windows", architecture: process.arch, bundles: ["nsis"], endings: ["-setup.exe"] },
     // one app for Intel and Apple Silicon
-    darwin: { bundles: ["dmg"], endings: [".dmg"], target: "universal-apple-darwin" },
-    linux: { bundles: ["deb", "appimage"], endings: [".deb", ".AppImage"] },
+    darwin: {
+        system: "macos",
+        architecture: "universal",
+        bundles: ["dmg"],
+        endings: [".dmg"],
+        target: "universal-apple-darwin",
+    },
+    linux: {
+        system: "linux",
+        architecture: process.arch,
+        bundles: ["deb", "appimage"],
+        endings: [".deb", ".AppImage"],
+    },
 };
 
 /**
@@ -73,11 +86,10 @@ function readLicenses() {
 /**
  * Write a zip with the app for Windows, which runs without installing. It has the same license files as the installer.
  *
- * @param {string} version - Version of the app.
+ * @param {string} name - File name without ".zip".
  * @returns {string} Path of the zip.
  */
-function writeZip(version) {
-    const name = `Jastri_${version}_${process.arch}`;
+function writeZip(name) {
     const parentFolder = join(TARGET_FOLDER, "zip");
     const folder = join(parentFolder, name); // unpacks into one folder
     rmSync(parentFolder, { recursive: true, force: true });
@@ -122,16 +134,18 @@ runScript("node_modules/@tauri-apps/cli/tauri.js", [
 rmSync(OUTPUT_FOLDER, { recursive: true, force: true });
 mkdirSync(OUTPUT_FOLDER, { recursive: true });
 const bundleFolder = join(TARGET_FOLDER, installers.target ?? "", "release", "bundle");
+// Tauri leaves out the system, and names the processor differently on each
+const releaseName = `Jastri_${version}_${installers.system}_${installers.architecture}`;
 for (const ending of installers.endings) {
     const [path] = globSync(`*/*_${version}_*${ending}`, { cwd: bundleFolder });
     if (path === undefined) {
         throw new Error(`${bundleFolder} must have an installer that ends in ${ending}.`);
     }
-    const installerPath = join(OUTPUT_FOLDER, basename(path));
+    const installerPath = join(OUTPUT_FOLDER, `${releaseName}${ending}`);
     copyFileSync(join(bundleFolder, path), installerPath);
     console.log(`installer=${installerPath}`);
 }
 
 if (process.platform === "win32") {
-    console.log(`zip=${writeZip(version)}`);
+    console.log(`zip=${writeZip(releaseName)}`);
 }

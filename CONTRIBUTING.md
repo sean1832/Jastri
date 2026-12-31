@@ -25,7 +25,7 @@ npm run tauri dev
 
 The first start takes a few minutes, as it compiles the Rust libraries. After that, a change in `src/` shows at once.
 
-## Where things are
+## Documentation Maps
 
 | File | Holds |
 | --- | --- |

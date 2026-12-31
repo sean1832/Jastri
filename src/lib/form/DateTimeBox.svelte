@@ -45,6 +45,15 @@
     const dateId = $derived(isTimeFirst ? `${id}-date` : id);
     const timeId = $derived(isTimeFirst ? id : `${id}-time`);
 
+    // fits the text, the offset, and the buttons, with some room for a wider system font
+    const timeWidth = $derived.by((): string => {
+        const hasFraction = parts !== null && parts.time.length > "14:30:00".length;
+        if (parts === null || parts.offset === null) {
+            return hasFraction ? "w-42" : "w-34";
+        }
+        return hasFraction ? "w-60" : "w-52";
+    });
+
     const blankMessageId = $derived(buttonProblem === null ? undefined : `${id}-blank-message`);
     const buttonLook = $derived(
         ["h-7 max-w-full overflow-clip", buttonProblem !== null && "border-destructive"].filter(Boolean).join(" "),
@@ -151,7 +160,7 @@
                     id={dateId}
                     {label}
                     part="date"
-                    class="w-50"
+                    class="w-39"
                     text={parts.date}
                     placeholder="YYYY-MM-DD"
                     message="Date must be a day that exists, such as 2026-12-28."
@@ -190,7 +199,7 @@
                     id={timeId}
                     {label}
                     part="time"
-                    class={parts.offset === null ? "w-36" : "w-56"}
+                    class={timeWidth}
                     text={parts.time}
                     placeholder="hh:mm:ss"
                     message="Time must be from 00:00 to 23:59, such as 14:30."

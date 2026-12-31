@@ -46,6 +46,7 @@
     }
 
     const CHECK_PAUSE_MILLISECONDS = 300;
+    const NOTICE_LOOK = "mx-2 mt-2 rounded-md border px-3 py-1.5 wrap-anywhere";
 
     let {
         file,
@@ -195,22 +196,17 @@
     />
 {/snippet}
 
-<!-- a press may run an edit, which must see what was typed before it -->
-<svelte:window onfocus={() => void file.checkDisk()} onpointerdowncapture={() => file.takeTyping()} />
-
-<div class="gap-frame flex h-full flex-col">
-    <h1 class="sr-only">{file.name}</h1>
-
+{#snippet notices()}
     {#each [errorMessage, file.errorMessage] as message, index (index)}
         {#if message !== ""}
-            <p role="alert" class="border-destructive bg-destructive/10 rounded-panel border px-4 py-2 wrap-anywhere">
+            <p role="alert" class={[NOTICE_LOOK, "border-destructive bg-destructive/10"]}>
                 {message}
             </p>
         {/if}
     {/each}
 
     {#if file.outsideChange === "changed"}
-        <div role="status" class="bg-background rounded-panel flex items-center gap-3 border px-4 py-1.5">
+        <div role="status" class={[NOTICE_LOOK, "flex items-center gap-3"]}>
             <p class="min-w-0 flex-1 wrap-anywhere">
                 Another program changed {file.name}.
                 {#if file.isUnsaved}
@@ -220,13 +216,13 @@
             <Button onclick={() => onReload(file)}>Reload</Button>
         </div>
     {:else if file.outsideChange === "missing"}
-        <p role="status" class="bg-background rounded-panel border px-4 py-2 wrap-anywhere">
+        <p role="status" class={NOTICE_LOOK}>
             {file.name} was moved or deleted. Save to put it back.
         </p>
     {/if}
 
     {#if file.resetKeys.length > 0}
-        <div role="status" class="bg-background rounded-panel flex items-center gap-3 border px-4 py-1.5">
+        <div role="status" class={[NOTICE_LOOK, "flex items-center gap-3"]}>
             <p class="min-w-0 flex-1 wrap-anywhere">
                 Some settings in {file.resetKeys.map((key) => key || "the list").join(", ")} were reset because the file was
                 changed outside Jastri.
@@ -237,7 +233,7 @@
 
     <!-- reloading a changed data file takes the sidecar too -->
     {#if file.sidecarChange === "changed" && file.outsideChange !== "changed"}
-        <div role="status" class="bg-background rounded-panel flex items-center gap-3 border px-4 py-1.5">
+        <div role="status" class={[NOTICE_LOOK, "flex items-center gap-3"]}>
             <p class="min-w-0 flex-1 wrap-anywhere">
                 {file.sidecarName} holds other field settings.
                 {#if file.isSidecarUnsaved}
@@ -247,45 +243,51 @@
             <Button onclick={() => onReloadSidecar(file)}>Reload</Button>
         </div>
     {:else if file.sidecarChange === "missing" && file.isSidecarUnsaved}
-        <p role="status" class="bg-background rounded-panel border px-4 py-2 wrap-anywhere">
+        <p role="status" class={NOTICE_LOOK}>
             {file.sidecarName} was moved or deleted. Save to put it back.
         </p>
     {:else if file.sidecar.kind === "unreadable"}
-        <p role="status" class="bg-background rounded-panel border px-4 py-2 wrap-anywhere">
+        <p role="status" class={NOTICE_LOOK}>
             Field settings were not loaded. {file.sidecar.errorMessage}
         </p>
     {/if}
+{/snippet}
 
-    <DocumentForm
-        bind:this={form}
-        bind:page
-        fileName={file.name}
-        document={file.document}
-        templateKey={file.templateKey}
-        openIds={file.openIds}
-        {isFormShown}
-        onShowForm={() => file.showForm()}
-        json={file.view === "form" ? undefined : json}
-        hasDraft={file.draft !== null}
-        onGoToMistake={() => void goToMistake()}
-        onGoToValue={(valueId) => void goToValue(valueId)}
-        selectedId={file.selectedId}
-        problemList={file.problemList}
-        {problemsHeight}
-        {onResizeProblems}
-        searchQuery={searchSide === "form" ? searchQuery : null}
-        {onSearch}
-        {onCloseSearch}
-        {replaceText}
-        {onToggleReplace}
-        {onReplaceTextChange}
-        {panelWidth}
-        onSelect={(id) => (file.selectedId = id)}
-        onScroll={(scrollTop) => (file.scrollTop = scrollTop)}
-        onEdit={runEdit}
-        onShowTemplate={(key) => file.showTemplate(key)}
-        onReadClipboard={readClipboard}
-        {onOpenPanel}
-        {onResizePanel}
-    />
-</div>
+<!-- a press may run an edit, which must see what was typed before it -->
+<svelte:window onfocus={() => void file.checkDisk()} onpointerdowncapture={() => file.takeTyping()} />
+
+<h1 class="sr-only">{file.name}</h1>
+
+<DocumentForm
+    bind:this={form}
+    bind:page
+    fileName={file.name}
+    document={file.document}
+    templateKey={file.templateKey}
+    openIds={file.openIds}
+    {isFormShown}
+    onShowForm={() => file.showForm()}
+    {notices}
+    json={file.view === "form" ? undefined : json}
+    hasDraft={file.draft !== null}
+    onGoToMistake={() => void goToMistake()}
+    onGoToValue={(valueId) => void goToValue(valueId)}
+    selectedId={file.selectedId}
+    problemList={file.problemList}
+    {problemsHeight}
+    {onResizeProblems}
+    searchQuery={searchSide === "form" ? searchQuery : null}
+    {onSearch}
+    {onCloseSearch}
+    {replaceText}
+    {onToggleReplace}
+    {onReplaceTextChange}
+    {panelWidth}
+    onSelect={(id) => (file.selectedId = id)}
+    onScroll={(scrollTop) => (file.scrollTop = scrollTop)}
+    onEdit={runEdit}
+    onShowTemplate={(key) => file.showTemplate(key)}
+    onReadClipboard={readClipboard}
+    {onOpenPanel}
+    {onResizePanel}
+/>

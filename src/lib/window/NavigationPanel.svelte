@@ -34,7 +34,7 @@
     const MIN_WIDTH_PIXELS = 160;
     const MAX_WIDTH_PIXELS = 480;
     const MIN_PART_PIXELS = 90; // header and two lines
-    const CLOSED_PART_PIXELS = 33; // header and the line above it
+    const CLOSED_PART_PIXELS = 37; // header and the line above it
     const PARTS: readonly NavigationPart[] = ["outline", "templates"];
     const MOTION = "duration-150 ease-out motion-reduce:transition-none"; // as the views of VS Code
 
@@ -142,7 +142,7 @@
     <h2>
         <button
             type="button"
-            class="text-muted-foreground hover:text-foreground focus:bg-muted flex h-8 w-full cursor-pointer items-center px-2 text-xs"
+            class="hover:text-accent-foreground focus:bg-muted flex h-9 w-full cursor-pointer items-center px-2"
             aria-expanded={isOpen}
             aria-controls={`navigation-${part}`}
             onclick={() => void togglePart(part)}
@@ -198,7 +198,7 @@
         >
             <div
                 class={[
-                    "grid min-h-8 shrink-0 basis-8 grid-rows-[auto_1fr] transition-[flex-grow]",
+                    "grid min-h-9 shrink-0 basis-9 grid-rows-[auto_1fr] transition-[flex-grow]",
                     MOTION,
                     isOutlineOpen ? "grow" : "grow-0",
                 ]}

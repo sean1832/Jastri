@@ -4,11 +4,14 @@
     import XIcon from "@lucide/svelte/icons/x";
     import { getShortcutHint } from "../controls/shortcuts";
     import type { OpenFile } from "./open-file.svelte";
+    import TabShape from "./TabShape.svelte";
 
     interface Props {
         file: OpenFile;
         /** Folder that tells the file from another one with the same name. Empty when the name is enough. */
         folderHint: string;
+        /** Whether it is the one at the left end. */
+        isFirst: boolean;
         /** Whether the file is on screen. */
         isShown: boolean;
         /** Whether a copy of the tab is dragged in its place. */
@@ -23,7 +26,7 @@
 
     const MIDDLE_BUTTON = 1;
 
-    let { file, folderHint, isShown, isLifted, shift, onPress, onShow, onClose }: Props = $props();
+    let { file, folderHint, isFirst, isShown, isLifted, shift, onPress, onShow, onClose }: Props = $props();
 
     let tab: HTMLElement;
 
@@ -51,7 +54,8 @@
     bind:this={tab}
     role="presentation"
     class={[
-        "group flex max-w-65 shrink-0 px-0.5 py-1",
+        // the curves of the shown tab reach over its neighbors
+        "group relative flex max-w-66 shrink-0 scroll-mx-1 px-1 py-1 data-[shown=true]:z-1",
         shift !== undefined && "transition-[translate] duration-150 ease-out motion-reduce:transition-none",
         isLifted && "opacity-0",
     ]}
@@ -61,8 +65,14 @@
     onmousedown={stopMiddleScroll}
     onauxclick={closeOnMiddleClick}
 >
+    {#if isShown}
+        <TabShape {isFirst} />
+    {/if}
     <div
-        class="text-muted-foreground hover:bg-accent group-data-[shown=true]:bg-background group-data-[shown=true]:border-border group-data-[shown=true]:text-accent-foreground relative flex min-w-0 rounded-md border border-transparent"
+        class={[
+            "relative flex min-w-0 rounded-md",
+            isShown ? "text-accent-foreground" : "text-muted-foreground hover:bg-accent",
+        ]}
     >
         <button
             type="button"

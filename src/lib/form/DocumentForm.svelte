@@ -62,6 +62,8 @@
         onShowForm: () => void;
         /** The file as text, right of the rows. */
         json?: Snippet;
+        /** Messages about the file, above the form and the JSON. */
+        notices: Snippet;
         /** Whether the JSON holds a draft. The form then shows the last document, and cannot be edited. */
         hasDraft: boolean;
         /** Go to the line of the draft that must be fixed. */
@@ -141,6 +143,7 @@
         isFormShown,
         onShowForm,
         json,
+        notices,
         hasDraft,
         onGoToMistake,
         onGoToValue,
@@ -588,13 +591,8 @@
 
 {#snippet rows()}
     <div class={["relative flex flex-1 flex-col", json === undefined ? "min-w-105" : "min-w-58.5"]}>
-        <div class="bg-background rounded-panel flex min-h-0 flex-1 flex-col overflow-hidden border">
-            <div
-                class={[
-                    "flex shrink-0 items-center gap-1.5 border-b pr-1.5 pl-3",
-                    template === undefined ? "h-8" : "h-11",
-                ]}
-            >
+        <div class="flex min-h-0 flex-1 flex-col">
+            <div class={["flex shrink-0 items-center gap-1.5 pr-1.5 pl-3", template === undefined ? "h-8" : "h-11"]}>
                 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
                 <div class="min-w-0 flex-1" onclick={showDraftMessage}>
                     <div inert={hasDraft} class={["transition-opacity", hasDraft && "opacity-50 delay-800"]}>
@@ -695,38 +693,40 @@
     </div>
 {/snippet}
 
-<div class="gap-frame flex min-h-0 flex-1">
-    <!-- the side panel gives way in a narrow window -->
-    <div class="gap-frame flex min-w-105 flex-1 flex-col">
-        <div class="gap-frame flex min-h-0 flex-1">
+<!-- cells of the grid in App.svelte, below the tabs and beside both -->
+<div class="gap-frame row-start-2 flex min-w-0 flex-col">
+    <!-- the tab bar is the top of this box -->
+    <div class="bg-background rounded-b-panel flex min-h-0 flex-1 flex-col overflow-hidden border border-t-0">
+        {@render notices()}
+        <div class="flex min-h-0 flex-1">
             {#if isFormShown}
                 {@render rows()}
             {/if}
             {@render json?.()}
         </div>
-        {#if problemsHeight !== null}
-            <ProblemsPanel
-                {problemList}
-                height={problemsHeight}
-                onResize={onResizeProblems}
-                onChoose={(problem) => void goToProblem(problem)}
-                onLeave={() => void focusFirst(`row-${selectedId}`, `add-${content.root.id}`)}
-            />
-        {/if}
     </div>
-    {#if panelWidth !== null}
-        <SidePanel
-            {content}
-            {template}
-            {selectedId}
-            isDisabled={hasDraft}
-            width={panelWidth}
-            onEdit={editContent}
-            onChangeIdentifierStyle={restyleIdentifiers}
-            onResize={onResizePanel}
+    {#if problemsHeight !== null}
+        <ProblemsPanel
+            {problemList}
+            height={problemsHeight}
+            onResize={onResizeProblems}
+            onChoose={(problem) => void goToProblem(problem)}
+            onLeave={() => void focusFirst(`row-${selectedId}`, `add-${content.root.id}`)}
         />
     {/if}
 </div>
+{#if panelWidth !== null}
+    <SidePanel
+        {content}
+        {template}
+        {selectedId}
+        isDisabled={hasDraft}
+        width={panelWidth}
+        onEdit={editContent}
+        onChangeIdentifierStyle={restyleIdentifiers}
+        onResize={onResizePanel}
+    />
+{/if}
 
 <QuestionDialog {question} />
 {#if isFindingMatches && template !== undefined}

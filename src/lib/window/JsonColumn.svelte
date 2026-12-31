@@ -40,7 +40,7 @@
 
     // the smallest window has room for both and the side panel
     const MIN_WIDTH_PIXELS = 180;
-    const FORM_MIN_WIDTH_PIXELS = 240; // with the gap between the two
+    const FORM_MIN_WIDTH_PIXELS = 234; // as in DocumentForm
 
     let {
         file,
@@ -198,9 +198,12 @@
             maxSize={fullWidth - FORM_MIN_WIDTH_PIXELS}
             onDrag={(width) => (draggedFraction = width / fullWidth)}
             onResize={resize}
+            class="top-8 -left-0.75"
         />
+        <!-- starts below the header, as the shown tab runs into that row -->
+        <div class="pointer-events-none absolute top-8 bottom-0 left-0 border-l"></div>
     {/if}
-    <div class="bg-background rounded-panel flex h-full flex-col overflow-hidden border">
+    <div class={["flex h-full flex-col", isBesideForm && "pl-px"]}>
         <JsonHeader
             {file}
             {onMinify}

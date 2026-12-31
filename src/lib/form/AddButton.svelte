@@ -73,7 +73,7 @@
     bind:this={button}
     type="button"
     id={`add-${container.id}`}
-    class="text-link hover:bg-accent focus:bg-muted aria-expanded:bg-accent -mx-3.5 flex h-8 cursor-pointer items-center gap-2 rounded-sm pr-3.5 pl-2"
+    class="text-link hover:bg-accent focus:bg-muted aria-expanded:bg-accent -mx-3.5 flex h-8 cursor-pointer items-center gap-2 justify-self-start rounded-sm pr-3.5 pl-2"
     data-stop
     data-container={container.id}
     aria-haspopup="menu"

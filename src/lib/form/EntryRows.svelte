@@ -54,6 +54,7 @@
     import type { RowClipboard } from "./row-clipboard";
     import { runMissingRowKey, runRowKey } from "./row-keys";
     import { buildRowPopups } from "./row-popup.svelte";
+    import { ROW_GRID } from "./row-grid";
     import RowButtons from "./RowButtons.svelte";
     import RowPopups from "./RowPopups.svelte";
     import { ShownRows } from "./shown-rows.svelte";
@@ -75,6 +76,8 @@
         templateObject?: ObjectValue;
         /** Name of the template that holds that object. */
         templateName?: string;
+        /** Whether the fields of the object can be unique, as in an item of a list of one type and in a template. */
+        takesUnique: boolean;
         /** Whether the object or list is the root, which has no row of its own. */
         isRoot?: boolean;
         /** Whether the rows are the default values of a template. */
@@ -126,6 +129,7 @@
         isShared,
         templateObject,
         templateName,
+        takesUnique,
         isRoot = false,
         isDefault,
         isLocked,
@@ -167,6 +171,7 @@
         itemTemplate,
         templateObject,
         templateName,
+        takesUnique,
         templates,
         itemShapes,
     });
@@ -619,16 +624,11 @@
     }
 </script>
 
-<!-- keeps the boxes as wide as those of the other rows -->
-{#snippet noButtons()}
-    <div class="w-13"></div>
-{/snippet}
-
 {#snippet showMore(gap: RowRange | null)}
     {#if gap !== null}
         <button
             type="button"
-            class="text-link hover:bg-accent -mx-3.5 h-8 cursor-pointer rounded-sm px-3.5"
+            class="text-link hover:bg-accent -mx-3.5 h-8 cursor-pointer justify-self-start rounded-sm px-3.5"
             data-stop
             onclick={() => shownRows.showMore(gap)}
         >
@@ -644,6 +644,7 @@
                 field={entry}
                 object={container}
                 isRepeated={repeatedIds.has(entry.value.id)}
+                isRequired={findFieldSettings(holder, entry).isRequired === true}
                 {searchQuery}
                 {onEdit}
                 addVisit={newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
@@ -665,6 +666,7 @@
             {isLocked}
             isTypeMenuOpen={popups.typeMenu.isOpen(entry.value.id)}
             isMenuOpen={popups.menu.isOpen(entry.value.id)}
+            isSelected={selectedId === entry.value.id}
             onUpdateTemplate={() => extendTemplate(entry)}
             onToggleTypeMenu={() => toggleTypeMenu(entry.value.id)}
             onToggleMenu={() => popups.menu.toggle(entry.value.id)}
@@ -677,7 +679,7 @@
         <MissingRow
             valueId={entry.value.id}
             name={getLabel(entry, shownRows.toIndex(place))}
-            description={findFieldSettings(holder, entry).description}
+            field={findFieldSettings(holder, entry)}
             isRequired={!isDefault && findFieldSettings(holder, entry).isRequired}
             objectId={container.id}
             onAdd={() => void addMissing(entry)}
@@ -687,7 +689,7 @@
             <HeadingRow
                 valueId={entry.value.id}
                 label={getLabel(entry, shownRows.toIndex(place))}
-                description={findFieldSettings(holder, entry).description}
+                field={findFieldSettings(holder, entry)}
                 summary={getSummary(entry, entry.value)}
                 templateName={findEntryTemplate(holder, entry)?.name}
                 onOpenTemplate={() => openLinkedTemplate(entry)}
@@ -709,8 +711,12 @@
             {#if openIds.has(entry.value.id)}
                 <!-- guide line under the chevron, 17px per level. While rows make room for a dragged one, it changes its length -->
                 <div
-                    class="before:bg-border @container relative mb-3 ml-0.5 pl-3.75 before:absolute before:top-(--guide-top,0px) before:bottom-(--guide-bottom,0px) before:left-0 before:w-px before:transition-[top,bottom] before:duration-150 before:ease-out motion-reduce:before:transition-none"
+                    class={[
+                        "before:bg-border @container relative mb-3 ml-0.5 pl-3.75 before:absolute before:top-(--guide-top,0px) before:bottom-(--guide-bottom,0px) before:left-0 before:w-px before:transition-[top,bottom] before:duration-150 before:ease-out motion-reduce:before:transition-none",
+                        ROW_GRID,
+                    ]}
                     data-guide
+                    data-rows
                 >
                     <EntryRows
                         container={entry.value}
@@ -718,6 +724,7 @@
                         isShared={isEntryShared || findEntryTemplate(holder, entry) !== undefined}
                         templateObject={findEntryTemplateObject(holder, entry)}
                         templateName={findEntryTemplate(holder, entry)?.name ?? templateName}
+                        takesUnique={isTypedList || findEntryTemplate(holder, entry) !== undefined}
                         {templates}
                         {itemShapes}
                         {openIds}
@@ -743,7 +750,7 @@
         <div
             role="presentation"
             id={`row-${entry.value.id}`}
-            class="outline-none"
+            class="grid grid-cols-subgrid outline-none"
             tabindex="-1"
             data-stop
             data-container={isMissing(entry) ? container.id : undefined}
@@ -753,7 +760,7 @@
         >
             <ValueRow
                 label={getLabel(entry, shownRows.toIndex(place))}
-                description={findFieldSettings(holder, entry).description}
+                field={findFieldSettings(holder, entry)}
                 isItem={isList}
                 value={entry.value}
                 isMissing={isMissing(entry)}
@@ -771,7 +778,7 @@
                 onOpenSettings={() => void openEntrySettings(entry)}
                 addVisit={isList && newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
                 nameBox={isList || isMissing(entry) || isLocked ? undefined : nameBox}
-                actions={isMissing(entry) ? noButtons : rowButtons}
+                actions={isMissing(entry) ? undefined : rowButtons}
             />
         </div>
     {/if}

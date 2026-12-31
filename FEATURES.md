@@ -19,7 +19,7 @@ From 0.2, a folder opened as a project keeps these in `.jastri/` instead.
 
 Versions read major, minor, patch, such as `0.1.0`.
 
-| Part | Goes up for |
+| Part | Responsible |
 | --- | --- |
 | Major | A change that breaks existing sidecars or `.jastri/` files. `1.0.0` is the first version with a stable format |
 | Minor | New features |
@@ -27,7 +27,7 @@ Versions read major, minor, patch, such as `0.1.0`.
 
 Before `1.0.0`, a minor version may also change the format of these files.
 
-## 0.1: separate files
+## 0.1: foundation
 
 ### 1. Files
 
@@ -110,9 +110,10 @@ Before `1.0.0`, a minor version may also change the format of these files.
 - [x] Side panel that follows the selected field.
 - [x] Drag the edges of the panels to change their width or height.
 - [x] Options, min, and max.
-- [x] Description of a field, shown by a question mark beside its name.
+- [x] Description of a field, shown by a question mark in its row.
 - [x] Required field, with a message while it is blank.
 - [x] Unique field, with a message where items of a list repeat a value.
+- [x] Mark for a required field, and one for a unique field.
 - [x] Message beside the field, and a list of all problems.
 - [x] Lock structure.
 - [x] Leave out a blank value that a template remembers.

@@ -21,6 +21,8 @@
         isLocked: boolean;
         isTypeMenuOpen: boolean;
         isMenuOpen: boolean;
+        /** Whether the row is selected. The menu button of any other row only shows under the pointer. */
+        isSelected: boolean;
         onUpdateTemplate: () => void;
         onToggleTypeMenu: () => void;
         onToggleMenu: () => void;
@@ -36,6 +38,7 @@
         isLocked,
         isTypeMenuOpen,
         isMenuOpen,
+        isSelected,
         onUpdateTemplate,
         onToggleTypeMenu,
         onToggleMenu,
@@ -64,10 +67,16 @@
         isOpen={isTypeMenuOpen}
         onclick={onToggleTypeMenu}
     />
+    <!-- in the margin of the form, so it takes no room from the box -->
     <Button
         id={`menu-${valueId}`}
         variant="ghost"
-        class="text-muted-foreground size-6.5 p-0"
+        class={[
+            "text-muted-foreground absolute left-full size-6.5 p-0",
+            !isSelected && !isMenuOpen && "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100",
+        ]
+            .filter(Boolean)
+            .join(" ")}
         data-tooltip="More actions"
         data-tooltip-keys={`${SHORTCUT_KEY}+.`}
         aria-label={`Actions for ${rowLabel}`}

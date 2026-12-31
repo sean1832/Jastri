@@ -10,6 +10,8 @@
     import type { Field, ObjectValue } from "../document/value";
     import { findNameProblem, REPEATED_NAME_MESSAGE } from "./field-name";
     import MarkedKey from "./MarkedKey.svelte";
+    import RequiredMark from "./RequiredMark.svelte";
+    import { holdNameWidth } from "./row-grid";
     import { buildVisit } from "./visit";
 
     interface Props {
@@ -19,6 +21,8 @@
         object: ObjectValue;
         /** Whether an earlier field of the object has the same name. */
         isRepeated: boolean;
+        /** Whether the field must not be blank. */
+        isRequired: boolean;
         /** Text to mark in the name while it is not edited. Null marks nothing. */
         searchQuery: SearchQuery | null;
         /** Edits with the same visit are one undo step. */
@@ -39,11 +43,13 @@
         readonly problem: string | null;
     }
 
-    let { field, object, isRepeated, searchQuery, onEdit, addVisit, onDone, onCancel, onLeave }: Props = $props();
+    let { field, object, isRepeated, isRequired, searchQuery, onEdit, addVisit, onDone, onCancel, onLeave }: Props =
+        $props();
 
     let visit = 0;
     let start: Field | null = null; // as it was when the visit started
     let startShape = EMPTY_SHAPE; // its settings, as a key typed on the way may belong to other fields
+    let releaseNameWidth: (() => void) | null = null;
     let draft = $state.raw<Draft | null>(null);
 
     // an undo changes the key, the typed text is then out of date
@@ -54,14 +60,20 @@
     const boxId = $derived(`name-${field.value.id}`);
     const isMarked = $derived(splitKey(shownName, searchQuery).some((part) => part.isMarked));
 
-    onDestroy(() => onLeave?.()); // an undo can remove the field while its name is open
+    // an undo can remove the field while its name is open
+    onDestroy(() => {
+        releaseNameWidth?.();
+        onLeave?.();
+    });
 
-    function startVisit(): void {
+    function startVisit(event: FocusEvent & { currentTarget: HTMLElement }): void {
         if (start !== null) {
             return; // back from another window
         }
         visit = addVisit ?? buildVisit();
         start = field;
+        const rows = event.currentTarget.closest<HTMLElement>("[data-rows]");
+        releaseNameWidth = rows === null ? null : holdNameWidth(rows);
     }
 
     function endVisit(event: FocusEvent): void {
@@ -73,6 +85,8 @@
         }
         draft = null;
         start = null;
+        releaseNameWidth?.();
+        releaseNameWidth = null;
         onLeave?.();
     }
 
@@ -141,8 +155,9 @@
     <!-- shows the marks too, as a box cannot. The background of the focused box covers it -->
     <span
         class={[
-            "col-start-1 row-start-1 flex h-7 items-center border border-transparent pr-3 pl-1.75 font-semibold whitespace-pre",
-            isMarked ? "text-accent-foreground" : "invisible",
+            "text-accent-foreground col-start-1 row-start-1 flex h-7 items-center border border-transparent pl-1.75 font-semibold whitespace-pre",
+            isRequired ? "pr-2.25" : "pr-3",
+            !isMarked && "invisible",
         ]}
         aria-hidden="true"
     >
@@ -150,6 +165,9 @@
         <span class="min-w-0 overflow-hidden leading-[normal] text-ellipsis">
             <MarkedKey text={shownName} {searchQuery} />
         </span>
+        {#if isRequired}
+            <RequiredMark />
+        {/if}
     </span>
     <Input
         id={boxId}
@@ -157,12 +175,13 @@
         class={[
             "text-accent-foreground hover:border-input focus:bg-box aria-invalid:border-destructive col-start-1 row-start-1 border-transparent bg-transparent font-semibold text-ellipsis",
             isMarked && "not-focus:text-transparent",
+            isRequired && "not-focus:pr-4", // the mark shows there
         ]
             .filter(Boolean)
             .join(" ")}
         value={shownName}
         placeholder={'""'}
-        data-tooltip={field.key}
+        data-tooltip={isRequired ? `${field.key}, required` : field.key}
         aria-label={`Name of ${field.key}`}
         aria-invalid={problem !== null}
         aria-describedby={problem === null ? undefined : `${boxId}-message`}

@@ -43,6 +43,7 @@
     import type { ProblemMarks } from "./problem-marks";
     import { buildClipboardText, readClipboardText } from "./row-clipboard";
     import type { PasteRequest, RowClipboard } from "./row-clipboard";
+    import { ROW_GRID } from "./row-grid";
     import RowDrag from "./RowDrag.svelte";
     import { findRowCommand } from "./row-shortcuts";
     import { buildTypeItems } from "./type-items";
@@ -542,31 +543,34 @@
         />
         <!-- another root is another file, start at its first rows -->
         {#key root.id}
-            <EntryRows
-                container={root}
-                shape={rootShape}
-                isShared={false}
-                isRoot
-                {isLocked}
-                {templates}
-                {itemShapes}
-                {openIds}
-                {selectedId}
-                {problemMarks}
-                {searchQuery}
-                {clipboard}
-                {onSelect}
-                onConvert={convert}
-                {onEdit}
-                {onExtendTemplate}
-                {onEditCopies}
-                {onOpenSettings}
-                {onOpenTemplate}
-                {onFieldsSettled}
-                isDefault={template !== undefined}
-                templateObject={template !== undefined && root.kind === "object" ? root : undefined}
-                templateName={template?.name}
-            />
+            <div class={ROW_GRID} data-rows>
+                <EntryRows
+                    container={root}
+                    shape={rootShape}
+                    isShared={false}
+                    isRoot
+                    {isLocked}
+                    {templates}
+                    {itemShapes}
+                    {openIds}
+                    {selectedId}
+                    {problemMarks}
+                    {searchQuery}
+                    {clipboard}
+                    {onSelect}
+                    onConvert={convert}
+                    {onEdit}
+                    {onExtendTemplate}
+                    {onEditCopies}
+                    {onOpenSettings}
+                    {onOpenTemplate}
+                    {onFieldsSettled}
+                    isDefault={template !== undefined}
+                    templateObject={template !== undefined && root.kind === "object" ? root : undefined}
+                    templateName={template?.name}
+                    takesUnique={template !== undefined}
+                />
+            </div>
         {/key}
         <RowDrag
             {root}
@@ -589,20 +593,22 @@
                 />
             </div>
         {/snippet}
-        <ValueRow
-            label="Value"
-            isItem={false}
-            isDefault={false}
-            value={root}
-            type={getFieldType(root, rootShape)}
-            shape={rootShape}
-            isSelected={false}
-            {searchQuery}
-            {isLocked}
-            onChange={(newValue, visit) => onEdit((document) => replaceValue(document, root.id, newValue), visit)}
-            onOpenSettings={() => onOpenSettings(root.id)}
-            actions={typeButton}
-        />
+        <div class={ROW_GRID}>
+            <ValueRow
+                label="Value"
+                isItem={false}
+                isDefault={false}
+                value={root}
+                type={getFieldType(root, rootShape)}
+                shape={rootShape}
+                isSelected={false}
+                {searchQuery}
+                {isLocked}
+                onChange={(newValue, visit) => onEdit((document) => replaceValue(document, root.id, newValue), visit)}
+                onOpenSettings={() => onOpenSettings(root.id)}
+                actions={typeButton}
+            />
+        </div>
         <Menu
             anchor={typeMenuAnchor}
             groups={[

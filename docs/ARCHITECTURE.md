@@ -450,6 +450,7 @@ A Date and time holds a date, a time, or both, in ISO 8601 form. The text alone 
 - JSON Schema has a format for each of the three and none for all, so Jastri uses its own keyword.
 - A date and time together take the UTC offset that the computer has on that date. It follows daylight saving when the date changes. A time alone takes none.
 - Any other offset in the file stays through a change, and so does the lack of one.
+- The date and time boxes are only as wide as their text and buttons, so both fit on one line more often. A time with fractions of a second gets a wider box.
 - A list inside the time box shows the offset and changes it. The time on the clock stays, so the text then means another moment.
 
 A Colour holds text in hex or RGB form:
@@ -521,6 +522,11 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 ## Form
 
 - The whole file is one page. Objects and lists open in place.
+- The name column of an object or list is as wide as its longest key with its marks, up to 180 px or 35% of the row. A longer key is cut, or wraps in a locked file. The numbers of a list take only a few pixels. So the boxes of two objects may start at different places, but each gets all the room there is.
+- The name column keeps its width while a name is typed, and fits again when the box loses the focus.
+- In a narrow form a box keeps room for a few letters, and nothing reaches past its edge. The buttons that do not fit are hidden, the last one first, and so is a slider. Where even the few letters do not fit, the form scrolls sideways.
+- The menu button of a row is in the right margin of the form, as the drag handle is in the left one. It shows under the pointer and on the selected row.
+- `row-grid.ts` holds the columns. The rows are a subgrid of the element around them, which WebKit has since Safari 16.
 - A box changes the document on every key. A number, date, or time box keeps the last valid value until the typed text is one.
 - One guide line marks each open level. Width lost per level stays small, and no level draws a box.
 - A pinned heading stays at the top while the content of an open object or list scrolls. It names that object or list, after the ones around it. A click on a name goes to its heading, and the arrow collapses the innermost one.
@@ -561,7 +567,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - A closed object or list with a problem inside has a red dot at the end of its row. An open one has none, as the rows inside show where the problem is.
 - A repeated key has a red border around its name, on every field but the first. Its problem goes to the name, not to the value.
 - The problems panel below the form lists every problem of the data. Choosing one goes to it, and the panel stays open. A template on screen makes way for the data.
-- The count in the title bar and Ctrl+Shift+M open and close the problems panel, as in VS Code. It starts closed. The count hides when there is no problem. Its icon is yellow while there is one, as a problem never stops the user. Red marks the exact box or row.
+- The count in the title bar and Ctrl+Shift+M open and close the problems panel, as in VS Code. It starts closed. The count hides when there is no problem. Its icon is yellow while there is one, as a problem never stops the user. Red marks the exact box or row. The `*` of a required field is the one red mark that is no problem.
 - Dragging the gap above the problems panel changes its height. It lasts until the app closes, as the width of the JSON does. The form always keeps a part of the height.
 - The up and down arrows move through the list, Enter goes to the problem, and Escape goes back to the form. It draws the first 200 problems, until the user asks for more.
 - Each line starts with its number in the list. A right-click offers to copy the message, alone or with its path. Ctrl+C copies the message.
@@ -574,7 +580,11 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - The title bar button and Ctrl+Alt+B open and close the panel, as in VS Code. It starts closed.
 - In a narrow window the panel gives way first, so the form stays usable.
 - A field always shows its real key. It has no other name for the screen, as the key is what the file holds and what other programs read. A `title` that another tool gave a field stays in the sidecar and does not show.
-- A field with a description has a question mark beside its name. Pointing at it or reaching it with Tab shows the text in a tooltip. A click keeps the text open until a click elsewhere or Escape. Text in the row would show again in every copy of a template.
+- A required field has a `*` directly after its key. It is red, as in most forms, also when the field is filled in. It stays visible when the key is cut.
+- A unique field has a "not equal" icon, and one with a description a question mark. In a row with a box they line up before the box, where a shorter key leaves room.
+- The marks show in a locked file and on the page of a template too.
+- The icon of a unique field only shows where "Unique" has an effect, as its checkbox does. The setting itself stays, such as after the field was pasted into an object outside a list.
+- Pointing at the question mark of a description or reaching it with Tab shows the text in a tooltip. A click keeps the text open until a click elsewhere or Escape. Text in the row would show again in every copy of a template.
 - A description, and whether a field is required or unique, belong to the field, not to its value. They stay when the field gets another type or key, or follows a template. A duplicate gets them too, and so does a pasted field.
 - A setting applies as it is typed. One visit to its box is one undo step.
 - A number can be limited to integers. `5.0` is one, as in JSON Schema, and stays as written.

@@ -1,14 +1,16 @@
 <script lang="ts">
     import PlusIcon from "@lucide/svelte/icons/plus";
-    import DescriptionMark from "./DescriptionMark.svelte";
+    import type { FieldSettings } from "../document/shape";
+    import FieldMarks from "./FieldMarks.svelte";
+    import RequiredMark from "./RequiredMark.svelte";
 
     interface Props {
         /** Id of the value that the field would get. */
         valueId: number;
         /** Name of the field that the item lacks. */
         name: string;
-        /** Help text of the field. Undefined for none. */
-        description?: string;
+        /** Settings of the field, shown as marks beside its key. */
+        field: FieldSettings;
         /** Whether the field must not be missing. */
         isRequired?: boolean;
         /** Id of the object that lacks it. */
@@ -17,11 +19,11 @@
         onAdd: () => void;
     }
 
-    let { valueId, name, description, isRequired = false, objectId, onAdd }: Props = $props();
+    let { valueId, name, field, isRequired = false, objectId, onAdd }: Props = $props();
 </script>
 
 <!-- lines up with the heading of an object or list -->
-<div class="relative -mx-3.5 h-9 border-t whitespace-nowrap">
+<div class="relative -mr-6.5 -ml-3.5 h-9 border-t whitespace-nowrap">
     <!-- covers the row, the question mark lies on top -->
     <button
         type="button"
@@ -35,10 +37,13 @@
     ></button>
     <div class="text-muted-foreground pointer-events-none relative flex h-full items-center gap-1.5 pr-3.5 pl-1.5">
         <PlusIcon class="size-4 shrink-0" />
-        <span class="truncate font-semibold">{name}</span>
-        {#if description !== undefined}
-            <DescriptionMark label={name} text={description} />
-        {/if}
+        <span class="flex min-w-0 font-semibold">
+            <span class="truncate">{name}</span>
+            {#if field.isRequired}
+                <RequiredMark />
+            {/if}
+        </span>
+        <FieldMarks label={name} {field} />
         {#if isRequired}
             <span class="text-destructive">Required, not set</span>
         {:else}

@@ -6,7 +6,7 @@
     import type { JsonValue } from "../document/value";
 
     interface Props {
-        /** Root value of the rows. The element around this component holds them. */
+        /** Root value of the rows. The element after this component holds them. */
         root: JsonValue;
         /** Ids of the open objects and lists. */
         openIds: SvelteSet<number>;
@@ -80,7 +80,7 @@
     function findPathIds(): number[] {
         const barTop = place.getBoundingClientRect().top;
         const ids: number[] = [];
-        let rows = place.parentElement;
+        let rows = place.nextElementSibling;
         while (rows !== null) {
             // the first bar appears exactly over the heading. Inside it, a name joins once the bar covers half of the heading
             const edge = ids.length === 0 ? barTop : barTop + BAR_PIXELS / 2;

@@ -121,7 +121,7 @@
         <div class="flex items-center gap-3">
             <NumberBox
                 id={boxId}
-                class={sliderRange === null ? "w-full" : "w-24 shrink-0"}
+                class={sliderRange === null ? "w-full" : "w-24 shrink-0 @max-[280px]:w-full @max-[280px]:shrink"}
                 messageClass={sliderRange === null ? undefined : "max-w-[min(20rem,50cqw)]"}
                 {label}
                 text={numberText}
@@ -134,14 +134,17 @@
             />
             {#if sliderRange !== null}
                 <!-- a cleared number shows at the min. Every drag is an undo step of its own -->
-                <Slider
-                    id={`${boxId}-slider`}
-                    label={`${label}, slider`}
-                    {...sliderRange}
-                    value={Number(numberText || sliderRange.minimum)}
-                    onDragStart={startVisit}
-                    onInput={replaceNumber}
-                />
+                <!-- a narrow form has no room for it -->
+                <div class="contents @max-[280px]:hidden">
+                    <Slider
+                        id={`${boxId}-slider`}
+                        label={`${label}, slider`}
+                        {...sliderRange}
+                        value={Number(numberText || sliderRange.minimum)}
+                        onDragStart={startVisit}
+                        onInput={replaceNumber}
+                    />
+                </div>
             {/if}
         </div>
     {:else if value.kind === "text" && type === "dateTime"}

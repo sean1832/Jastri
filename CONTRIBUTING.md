@@ -6,7 +6,7 @@ You need:
 
 - Node.js 26, the version that the checks on GitHub use
 - Rust, installed with [rustup](https://rustup.rs)
-- The [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system. For a Mac, see [macOS](#macos) below
+- The [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system. See [macOS](#macos) and [Linux](#linux) below
 
 Then get the code and start the app:
 
@@ -26,6 +26,17 @@ The Tauri prerequisites are the Xcode Command Line Tools. The full Xcode is not 
 ```bash
 xcode-select --install
 ```
+
+### Linux
+
+The Tauri prerequisites are WebKitGTK 4.1 and some build tools. On Ubuntu 22.04 or later, and on Debian 12 or later:
+
+```bash
+sudo apt update
+sudo apt install build-essential file libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev patchelf xdg-utils
+```
+
+The Tauri page lists the packages of other distributions.
 
 ## Documentation Maps
 
@@ -83,7 +94,7 @@ npm run licenses
 
 It writes `THIRD_PARTY_LICENSES.txt` again, which the installers include. It stops when a library has no license text, and says where to add one.
 
-## Measuring speed
+## Performance Measurement
 
 `npm run tauri dev` prints slow actions and steps to the console of the window. Open it with Ctrl+Shift+I, or with Cmd+Option+I on macOS.
 
@@ -105,16 +116,21 @@ It writes `src-tauri/target/release/jastri-profile`, which is only for measuring
 ## Building a release
 
 ```bash
-npm run tauri build
+npm run release
 ```
 
-It builds the app and its installers for the system that it runs on. The app is in `src-tauri/target/release/`, and the installers are in `bundle/` inside that folder.
+It builds the installers for the system that it runs on, and puts them in `src-tauri/target/installers/`. On Windows it also writes a `.zip`, for running the app without installing it. It stops when the version differs between files, or when `THIRD_PARTY_LICENSES.txt` is out of date.
 
 ### macOS
 
-The app for macOS can only be built on a Mac. It runs on Macs with the same kind of chip, Apple Silicon or Intel.
+The app for macOS can only be built on a Mac. The installer has one app for both kinds of chip, Apple Silicon and Intel, so it needs the Rust targets of both:
 
-To build the app without its installer, and open it:
+```bash
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+npm run release
+```
+
+To build only the app, for the chip of your Mac, and open it:
 
 ```bash
 npm run tauri build -- --bundles app
@@ -128,6 +144,40 @@ The app is not signed with an Apple certificate, so macOS blocks it on a Mac tha
 1. Try to open the app once.
 2. Open System Settings, then Privacy & Security.
 3. Choose "Open Anyway".
+
+### Linux
+
+`npm run release` builds a `.deb` for Debian and Ubuntu, and an `.AppImage` for other distributions. In `src-tauri/target/installers/`:
+
+```bash
+sudo apt install ./Jastri_0.1.0_amd64.deb
+```
+
+The `.AppImage` runs without installing, once it is allowed to:
+
+```bash
+chmod +x Jastri_0.1.0_amd64.AppImage
+./Jastri_0.1.0_amd64.AppImage
+```
+
+An app only runs on systems as new as the one that built it, or newer. GitHub builds the release on Ubuntu 22.04.
+
+## Publishing a release
+
+1. Set the new version in `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml`.
+2. Write it to both lock files: run `npm install` in the project folder, and `cargo update --workspace` in `src-tauri/`.
+3. Merge the change to `master`, once its checks have passed.
+4. Push a tag with that version:
+
+   ```bash
+   git tag v0.1.0
+   git push origin v0.1.0
+   ```
+
+5. GitHub builds the installers for all three systems and puts them in a draft on the releases page.
+6. Try the installers, edit the notes, and publish the draft.
+
+To try the installers without a release, run the "Release" workflow by hand on the Actions page. They are under "Artifacts" of that run for 7 days.
 
 ## License
 

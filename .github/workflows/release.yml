@@ -1,0 +1,87 @@
+name: Release
+
+on:
+    push:
+        tags: ["v*"] # builds the installers and puts them in a draft release
+    pull_request: # builds them without a release, to try a change of the release itself
+        paths: [scripts/build-release.mjs, .github/workflows/release.yml]
+    workflow_dispatch: # the same by hand
+
+permissions:
+    contents: read
+
+concurrency:
+    group: release-${{ github.ref }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+    build:
+        strategy:
+            fail-fast: false # one failure does not stop the others
+            matrix:
+                # the oldest Ubuntu with WebKitGTK 4.1. An app built on a newer one does not start on it
+                system: [windows-2025, macos-26, ubuntu-22.04]
+        runs-on: ${{ matrix.system }}
+        timeout-minutes: 60
+
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  persist-credentials: false
+
+            - name: Install Linux packages
+              if: runner.os == 'Linux'
+              run: |
+                  sudo apt-get update
+                  sudo apt-get install -y \
+                    libwebkit2gtk-4.1-dev \
+                    libayatana-appindicator3-dev \
+                    librsvg2-dev \
+                    libxdo-dev \
+                    patchelf \
+                    xdg-utils
+
+            - name: Install Rust targets
+              if: runner.os == 'macOS'
+              run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 26
+                  cache: npm
+
+            - name: Install npm packages
+              run: npm ci
+
+            - name: Build installers
+              shell: bash
+              env:
+                  TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+              run: npm run release -- "$TAG"
+
+            - uses: actions/upload-artifact@v7
+              with:
+                  name: installers-${{ matrix.system }}
+                  path: src-tauri/target/installers/
+                  if-no-files-found: error
+                  retention-days: 7
+
+    draft:
+        if: github.ref_type == 'tag'
+        needs: build
+        runs-on: ubuntu-24.04
+        permissions:
+            contents: write # only this job can write a release
+
+        steps:
+            - uses: actions/download-artifact@v8
+              with:
+                  pattern: installers-*
+                  merge-multiple: true
+                  path: installers
+
+            - name: Write draft release
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  TAG: ${{ github.ref_name }}
+              run: gh release create "$TAG" installers/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag --generate-notes --title "Jastri $TAG"

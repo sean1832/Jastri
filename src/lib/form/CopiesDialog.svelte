@@ -26,7 +26,7 @@
     import type { JsonValue } from "../document/value";
     import { findCopyNames } from "./copy-names";
     import type { CopyName } from "./copy-names";
-    import { buildSummary } from "./entry-labels";
+    import { buildCount } from "./entry-labels";
     import { getFieldType, isCleared } from "./field-types";
     import type { FieldType } from "./field-types";
     import { focusFirst } from "./focus";
@@ -286,6 +286,6 @@
             onChange={(newValue, visit) => changeCopy(copyId, value, newValue, visit)}
         />
     {:else}
-        <span class="text-muted-foreground flex min-h-7 items-center px-1.75">{buildSummary(value, false)}</span>
+        <span class="text-muted-foreground flex min-h-7 items-center px-1.75">{buildCount(value)}</span>
     {/if}
 {/snippet}

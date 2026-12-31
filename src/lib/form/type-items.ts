@@ -1,4 +1,4 @@
-import BracketsIcon from "@lucide/svelte/icons/brackets";
+import ListIcon from "@lucide/svelte/icons/list";
 import LayoutTemplateIcon from "@lucide/svelte/icons/layout-template";
 import ShapesIcon from "@lucide/svelte/icons/shapes";
 import type { MenuGroups, MenuItem, Submenu } from "../controls/MenuEntries.svelte";
@@ -210,7 +210,7 @@ function buildItemTypeEntries(
     templates: readonly Template[],
     buildItem: (itemType: ItemType, look: EntryLook) => MenuItem,
 ): MenuGroups {
-    const mixedItems = currentType === "mixed" ? [] : [buildItem("mixed", { label: "Mixed", icon: BracketsIcon })];
+    const mixedItems = currentType === "mixed" ? [] : [buildItem("mixed", { label: "Mixed", icon: ListIcon })];
     const isFieldType = typeof currentType === "string" && currentType !== "mixed";
     const typeEntries = buildEntries(
         isFieldType ? currentType : undefined,

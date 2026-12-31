@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { readJson } from "../document/json";
 import type { Shape } from "../document/shape";
 import type { Entry, ListValue, ObjectValue } from "../document/value";
-import { buildLabel, buildSummary } from "./entry-labels";
+import { buildCount, buildLabel, buildSummary } from "./entry-labels";
 
 function readContainer(text: string): ObjectValue | ListValue {
     const { root } = readJson(text);
@@ -31,7 +31,7 @@ test("leaves a UUID out of the label and the preview of an item", () => {
     const id = '"id": "0b9d3c5e-7a41-4f26-9c8d-2e6f1a3b5c70"';
     expect(readLabels(`[{ ${id}, "name": "Pie" }, { ${id} }]`)).toEqual(["Pie", "Item 2"]);
     expect(buildSummary(readContainer(`{ ${id}, "name": "Pie", "price": 4 }`), true)).toBe("price: 4");
-    expect(buildSummary(readContainer(`{ ${id} }`), true)).toBe("1 field");
+    expect(buildSummary(readContainer(`{ ${id} }`), true)).toBe("");
 });
 
 test("leaves any field with the type ID out too", () => {
@@ -49,17 +49,18 @@ test("numbers an item by the name of its template", () => {
 });
 
 test("names the template that a list follows", () => {
-    expect(buildSummary(readContainer("[1, 2]"), false, "Dish")).toBe("2 items, Dish");
+    expect(buildSummary(readContainer("[1, 2]"), false, "Dish")).toBe("Dish");
 });
 
 test("counts the fields and items of an object or list", () => {
-    expect(buildSummary(readContainer('{"a": 1}'), false)).toBe("1 field");
-    expect(buildSummary(readContainer("[1, 2]"), false)).toBe("2 items");
-    expect(buildSummary(readContainer("[]"), true)).toBe("0 items");
+    expect(buildCount(readContainer('{"a": 1}'))).toBe("1 field");
+    expect(buildCount(readContainer("[1, 2]"))).toBe("2 items");
+    expect(buildCount(readContainer("[]"))).toBe("0 items");
 });
 
 test("previews the first values of an item, without its label", () => {
     const text = '{"name": "Tee", "price": 39.0, "tags": [1], "gone": null, "isNew": true, "size": "S", "sku": "T-1"}';
     expect(buildSummary(readContainer(text), true)).toBe("price: 39.0, isNew: true, size: S");
-    expect(buildSummary(readContainer('{"tags": []}'), true)).toBe("1 field");
+    expect(buildSummary(readContainer('{"tags": []}'), true)).toBe("");
+    expect(buildSummary(readContainer(text), false)).toBe("");
 });

@@ -37,7 +37,7 @@ function draw(lines: readonly (OutlineLine | MoreLine)[]): string[] {
             [false, "> "],
         ]);
         const chevron = line.isOpen === undefined ? "" : chevrons.get(line.isOpen);
-        const count = line.itemCount === undefined ? "" : ` ${line.itemCount}`;
+        const count = line.value.kind === "list" ? ` ${line.value.items.length}` : "";
         return `${indentation}${chevron}${line.label}${count}`;
     });
 }

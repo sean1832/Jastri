@@ -44,6 +44,10 @@
     /* problems. The yellow of the older light theme is too pale on the frame */
     --color-warning: light-dark(#a37100, #cca700);
 
+    /* types that hold other values. Not the blue of links, the yellow of warnings, or the red of problems */
+    --color-object: light-dark(#7a3fc4, #c3a0f5);
+    --color-list: light-dark(#0b7468, #55c9b5);
+
     /* lines */
     --color-border: light-dark(#e2e2e5, #2a2b2c);
     --color-input: light-dark(#d8d8d8, #333536); /* box border */

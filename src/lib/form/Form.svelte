@@ -23,7 +23,7 @@
     import type { JsonValue } from "../document/value";
     import type { ValuePlace } from "../document/value-range";
     import type { Conversion, TypedList } from "./conversion";
-    import { buildSummary } from "./entry-labels";
+    import { buildCount } from "./entry-labels";
     import EntryRows from "./EntryRows.svelte";
     import { buildFirstValue, convertValue, getFieldType, getFieldTypeLook, setFieldType } from "./field-types";
     import { focusFirst } from "./focus";
@@ -251,7 +251,7 @@
             return;
         }
         const isContainer = value.kind === "object" || value.kind === "list";
-        const loss = isContainer ? `everything in it (${buildSummary(value, false)})` : "its current value";
+        const loss = isContainer ? `everything in it (${buildCount(value)})` : "its current value";
         const newName = itemType === undefined ? getFieldTypeLook(type).label : buildListName(itemType);
         askToLoseData({
             title: `Change ${getFieldTypeLook(getFieldType(value, shape)).label} to ${newName}?`,

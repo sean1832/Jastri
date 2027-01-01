@@ -10,6 +10,7 @@ src/
   App.svelte         picks the page to show
   app.css            Tailwind theme
   lib/disk/          calls to Rust
+  lib/formula/       plain TypeScript
   lib/document/      plain TypeScript
   lib/form/          Svelte components
   lib/json-view/     Svelte components
@@ -135,7 +136,7 @@ One verb has one meaning:
 
 ## Tests
 
-- `document/` is tested in full with Vitest, with no window.
+- `document/` and `formula/` are tested in full with Vitest, with no window.
 - Rust file code is tested against real temporary folders.
 - Components are tested through what the user does and sees, for flows that can break.
 - A test name is a sentence about behaviour: "keeps key order when a field is renamed".

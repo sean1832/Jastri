@@ -14,6 +14,7 @@ Jastri is a desktop app that edits a JSON file through a form. Terms are defined
 
 ```
 src/lib/disk/       calls to Rust
+src/lib/formula/    reads and calculates formulas
 src/lib/document/   data, edits, undo, templates, schema, checks
 src/lib/form/       rows, boxes, add menu
 src/lib/json-view/  the file as text
@@ -27,7 +28,8 @@ Imports go one way:
 
 | Part | May import |
 | --- | --- |
-| `document/` | nothing |
+| `formula/` | nothing |
+| `document/` | `formula/` |
 | `disk/` | nothing |
 | `icons/` | nothing |
 | `controls/` | nothing |

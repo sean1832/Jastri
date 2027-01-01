@@ -20,6 +20,7 @@
     } from "../document/copy-fields";
     import type { TemplateField } from "../document/copy-fields";
     import type { JastriDocument } from "../document/document";
+    import { findParent } from "../document/edits";
     import type { Edit } from "../document/edits";
     import type { FoundProblem, ProblemList } from "../document/problems";
     import { replaceInResults } from "../document/replace";
@@ -44,6 +45,7 @@
     import MatchesDialog from "./MatchesDialog.svelte";
     import PinnedHeading from "./PinnedHeading.svelte";
     import { buildProblemMarks } from "./problem-marks";
+    import { leaveOutBlankField } from "./remembered-field";
     import ProblemsPanel from "./ProblemsPanel.svelte";
     import { buildReplaceMessage } from "./replace-message";
     import { findShownSelection } from "./row-selection";
@@ -445,6 +447,19 @@
         editedDocument = document;
     }
 
+    // the side panel keeps the box of a cleared value while it is in use
+    function leaveOutBlank(valueId: number, visit: number | undefined): void {
+        editContent((current) => {
+            const object = findParent(current.root, valueId);
+            const clearing = leaveOutBlankField(current, valueId, templateKey ?? undefined);
+            if (object === undefined || clearing === null) {
+                return current;
+            }
+            form?.keepRow(object.id, clearing.clearedField);
+            return clearing.document;
+        }, visit);
+    }
+
     function selectRows(selection: RowSelection | null): void {
         rowSelection = selection;
         if (selection !== null) {
@@ -789,8 +804,12 @@
         {selectedIds}
         countLabel={selectedRows?.countLabel}
         isDisabled={hasDraft}
+        repeatMessages={problemMarks.repeatMessages}
+        {systemAccess}
         width={panelWidth}
         onEdit={editContent}
+        onLeaveValue={leaveOutBlank}
+        onLeaveName={(valueId) => settleFields([valueId])}
         onChangeIdentifierStyles={restyleIdentifiers}
         onChangePathStyle={restylePaths}
         onLeave={() => void focusFirst(`row-${selectedId}`, `value-${content.root.id}`)}

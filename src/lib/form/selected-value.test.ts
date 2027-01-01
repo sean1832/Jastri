@@ -50,6 +50,16 @@ test("gives the name and settings of a field", () => {
     expect(selected?.reach).toBeUndefined();
 });
 
+test("gives the field and its object, for a field only", () => {
+    const { root, schema } = openJson('{ "port": 80, "sizes": [1] }');
+    const port = findSelectedValue({ root, schema }, findAt(root, "port").id);
+
+    expect(port?.placedField?.field.key).toBe("port");
+    expect(port?.placedField?.object).toBe(root);
+    expect(findSelectedValue({ root, schema }, findAt(root, "sizes", 0).id)?.placedField).toBeUndefined();
+    expect(findSelectedValue({ root, schema }, root.id)?.placedField).toBeUndefined();
+});
+
 test("gives several values in file order, without the ones that are gone", () => {
     const { root, schema } = openJson('{ "host": "x", "sizes": [1, 2], "port": 80 }');
     const ids = new Set([findAt(root, "port").id, -1, findAt(root, "sizes", 1).id, findAt(root, "host").id]);

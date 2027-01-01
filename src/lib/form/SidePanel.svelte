@@ -1,20 +1,29 @@
 <script lang="ts">
+    import { onDestroy } from "svelte";
     import ResizeHandle from "../controls/ResizeHandle.svelte";
     import { SHORTCUT_KEY } from "../controls/shortcut-key";
-    import { isComparable } from "../document/checks";
+    import { findRepeatedIds, isComparable } from "../document/checks";
+    import { replaceValue } from "../document/edits";
     import type { Edit } from "../document/edits";
     import type { PathStyle } from "../document/file-path-text";
     import type { IdentifierStyle } from "../document/identifier-text";
+    import { dropFieldSettings } from "../document/shape";
     import type { Content } from "../document/shape-home";
     import type { Template } from "../document/template";
+    import { isPrimitive } from "../document/value";
     import type { JsonValue } from "../document/value";
     import { getFieldType, getFieldTypeLook } from "./field-types";
     import type { FieldType } from "./field-types";
     import FieldSettingsForm from "./FieldSettingsForm.svelte";
+    import { focusFirst } from "./focus";
     import { buildListName, getItemType } from "./item-type";
+    import NameBox from "./NameBox.svelte";
+    import { isRememberedField } from "./remembered-field";
     import { findSelectedValues } from "./selected-value";
     import type { SelectedValue } from "./selected-value";
     import SettingsForm from "./SettingsForm.svelte";
+    import type { SystemAccess } from "./system-access";
+    import ValueBox from "./ValueBox.svelte";
 
     interface Props {
         /** Values and settings on screen. */
@@ -25,12 +34,20 @@
         selectedIds: ReadonlySet<number>;
         /** Number and kind of several selected rows, such as "3 fields". Undefined for fewer than two. */
         countLabel?: string;
-        /** Whether the settings can be changed. */
+        /** Whether nothing can be changed, as while the JSON holds a draft. */
         isDisabled: boolean;
+        /** Messages of the values that another item of their list has too, by the id of the value. */
+        repeatMessages: ReadonlyMap<number, string>;
+        /** What a box can ask of the system. */
+        systemAccess: SystemAccess;
         /** Width in pixels. */
         width: number;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
+        /** The user left the panel after changing a value. Receives its id, and the visit that changed it. */
+        onLeaveValue: (valueId: number, visit: number | undefined) => void;
+        /** The user left the name of a field. Receives the id of its value. */
+        onLeaveName: (valueId: number) => void;
         /** Receives the new style of some ID fields, by the id of a value in each. */
         onChangeIdentifierStyles: (styles: ReadonlyMap<number, IdentifierStyle>) => void;
         /** Receives the id of a value in each of some file path fields, and their new style. The paths change with it. */
@@ -39,6 +56,12 @@
         onLeave: () => void;
         /** Receives the new width in pixels. */
         onResize: (width: number) => void;
+    }
+
+    /** A value that was changed in the panel. */
+    interface ValueChange {
+        readonly valueId: number;
+        readonly visit?: number;
     }
 
     const MIN_WIDTH_PIXELS = 220;
@@ -50,8 +73,12 @@
         selectedIds,
         countLabel,
         isDisabled,
+        repeatMessages,
+        systemAccess,
         width,
         onEdit,
+        onLeaveValue,
+        onLeaveName,
         onChangeIdentifierStyles,
         onChangePathStyle,
         onLeave,
@@ -60,6 +87,7 @@
 
     let draggedWidth = $state<number | null>(null);
     let shownWidth = $state(0); // less than asked for in a narrow window
+    let lastChange: ValueChange | null = null;
 
     // a root that is a primitive value has no row to select
     const hasRows = $derived(content.root.kind === "object" || content.root.kind === "list");
@@ -67,7 +95,6 @@
     const selectedValues = $derived(findSelectedValues(content, shownIds, template));
     const first = $derived(selectedValues.at(0));
 
-    const name = $derived(countLabel ?? first?.name ?? "");
     const names = $derived([...new Set(selectedValues.map((selected) => selected.name))]);
     const typeNames = $derived([...new Set(selectedValues.map(nameType))]);
 
@@ -99,6 +126,8 @@
         return reaches.size === 1 ? `Applies to ${known}` : `Some of these apply to ${known}`;
     });
 
+    onDestroy(settleValue); // the panel can close while its box is in use
+
     function findFirstOfEachPlace(values: readonly SelectedValue[]): readonly SelectedValue[] {
         const firstByPlace = new Map<string, SelectedValue>();
         for (const selected of values) {
@@ -128,6 +157,27 @@
         return kind === "null" && (focusedId === `value-${id}` || focusedId.startsWith(`settings-${firstId}-`));
     }
 
+    function changeValue(newValue: JsonValue, visit?: number): void {
+        lastChange = { valueId: newValue.id, visit };
+        onEdit((document) => replaceValue(document, newValue.id, newValue), visit);
+    }
+
+    function settleValue(): void {
+        const change = lastChange;
+        lastChange = null;
+        if (change !== null) {
+            onLeaveValue(change.valueId, change.visit);
+        }
+    }
+
+    function leave(event: FocusEvent & { currentTarget: HTMLElement }): void {
+        const isInside = event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget);
+        const isWindowLeft = document.activeElement === event.target;
+        if (!isInside && !isWindowLeft) {
+            settleValue();
+        }
+    }
+
     function resize(newWidth: number): void {
         draggedWidth = null;
         onResize(newWidth);
@@ -142,6 +192,57 @@
     }
 </script>
 
+{#snippet title(selected: SelectedValue)}
+    {const { value, placedField } = $derived(selected)}
+    {#if placedField === undefined || content.schema.isLocked}
+        <h3 class="text-accent-foreground text-base font-semibold wrap-anywhere">{selected.name}</h3>
+    {:else}
+        <!-- the border and padding of the box stay left of the text below it -->
+        <h3 class="-mx-2">
+            <NameBox
+                id={`settings-${value.id}-name`}
+                class="text-base"
+                field={placedField.field}
+                object={placedField.object}
+                isRepeated={findRepeatedIds(placedField.object).has(value.id)}
+                isRequired={false}
+                searchQuery={null}
+                {onEdit}
+                onDone={() => void focusFirst(`settings-${value.id}-value`, `description-${value.id}`)}
+                onCancel={onLeave}
+                onLeave={() => onLeaveName(value.id)}
+            />
+        </h3>
+    {/if}
+{/snippet}
+
+{#snippet valueSetting(selected: SelectedValue)}
+    {const { value, shape } = $derived(selected)}
+    {const valueType = $derived(findType(selected))}
+    {#if isPrimitive(value) && valueType !== "null"}
+        <div class="mt-3 grid gap-1">
+            <label for={`settings-${value.id}-value`}>Value</label>
+            <ValueBox
+                id={`settings-${value.id}-value`}
+                label={selected.name}
+                {value}
+                isDefault={template !== undefined}
+                type={valueType}
+                shape={template === undefined ? shape : dropFieldSettings(shape)}
+                repeatMessage={repeatMessages.get(value.id)}
+                isLocked={content.schema.isLocked}
+                isRemembered={isRememberedField(content, value.id, template?.key)}
+                isRaw
+                onChange={changeValue}
+                onOpenSettings={content.schema.isLocked
+                    ? undefined
+                    : () => void focusFirst(`settings-${value.id}-options`)}
+                {systemAccess}
+            />
+        </div>
+    {/if}
+{/snippet}
+
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <aside
     aria-label="Side panel"
@@ -149,6 +250,7 @@
     style:width={`${draggedWidth ?? width}px`}
     bind:offsetWidth={shownWidth}
     onkeydown={runKey}
+    onfocusout={leave}
 >
     <ResizeHandle
         label="Width of the side panel"
@@ -166,11 +268,21 @@
             {:else if first === undefined}
                 <p class="text-muted-foreground">This field is not in the file.</p>
             {:else}
-                <h3 class="text-accent-foreground text-base font-semibold wrap-anywhere">{name}</h3>
-                <p class="text-muted-foreground wrap-anywhere">{typeNames.join(", ")}</p>
-                {#if countLabel !== undefined}
-                    <p class="text-muted-foreground mt-1 line-clamp-4 text-xs wrap-anywhere">{names.join(", ")}</p>
-                {/if}
+                {#key [...shownIds].join()}
+                    {#if countLabel === undefined}
+                        {@render title(first)}
+                    {:else}
+                        <h3 class="text-accent-foreground text-base font-semibold">{countLabel}</h3>
+                    {/if}
+                    <p class="text-muted-foreground wrap-anywhere">{typeNames.join(", ")}</p>
+                    {#if countLabel === undefined}
+                        {@render valueSetting(first)}
+                    {:else}
+                        <p class="text-muted-foreground mt-1 line-clamp-4 text-xs wrap-anywhere">{names.join(", ")}</p>
+                    {/if}
+                {/key}
+                <!-- what is above belongs to this row only, what is below can apply to others too -->
+                <hr class="mt-4" />
                 {#if content.schema.isLocked}
                     {#if countLabel === undefined && first.field?.description !== undefined}
                         <p class="mt-4 wrap-anywhere whitespace-pre-line">{first.field.description}</p>
@@ -178,7 +290,10 @@
                     <p class="text-muted-foreground mt-4">The structure is locked.</p>
                 {:else}
                     {#key [...shownIds].join()}
-                        <div class="mt-4 grid gap-3">
+                        <div class="mt-3.5 grid gap-3">
+                            {#if hasSettings && reachText !== ""}
+                                <p class="text-muted-foreground text-xs wrap-anywhere">{reachText}</p>
+                            {/if}
                             {#if fields !== undefined}
                                 <FieldSettingsForm valueIds={ownerIds} {fields} {takesUnique} {onEdit} />
                             {/if}
@@ -198,8 +313,6 @@
                                         ? "No settings for this type."
                                         : "These have no settings in common."}
                                 </p>
-                            {:else if reachText !== ""}
-                                <p class="text-muted-foreground text-xs wrap-anywhere">{reachText}</p>
                             {/if}
                             {#if hasRows && countLabel === undefined}
                                 <p class="text-muted-foreground text-xs">

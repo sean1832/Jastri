@@ -16,6 +16,10 @@
     import { buildVisit } from "./visit";
 
     interface Props {
+        /** Id of the box. The one in the row of the field by default. */
+        id?: string;
+        /** Class of the text, such as its size. */
+        class?: string;
         /** Field to rename. */
         field: Field;
         /** Object that holds the field. */
@@ -44,8 +48,20 @@
         readonly problem: string | null;
     }
 
-    let { field, object, isRepeated, isRequired, searchQuery, onEdit, addVisit, onDone, onCancel, onLeave }: Props =
-        $props();
+    let {
+        id,
+        class: className,
+        field,
+        object,
+        isRepeated,
+        isRequired,
+        searchQuery,
+        onEdit,
+        addVisit,
+        onDone,
+        onCancel,
+        onLeave,
+    }: Props = $props();
 
     let visit = 0;
     let start: Field | null = null; // as it was when the visit started
@@ -58,7 +74,7 @@
     const shownName = $derived(currentDraft?.typed ?? field.key);
     const typedProblem = $derived(currentDraft?.problem ?? null); // not in the document
     const problem = $derived(typedProblem ?? (isRepeated ? REPEATED_NAME_MESSAGE : null));
-    const boxId = $derived(`name-${field.value.id}`);
+    const boxId = $derived(id ?? `name-${field.value.id}`);
     const isMarked = $derived(splitKey(shownName, searchQuery).some((part) => part.isMarked));
 
     // an undo can remove the field while its name is open
@@ -106,14 +122,14 @@
         if (key === field.key) {
             return;
         }
-        const { id } = field.value;
+        const { id: valueId } = field.value;
         const keySource = key === start?.key ? start.keySource : undefined;
         const isFirst = field.key === start?.key; // again after an undo
         onEdit((document) => {
             if (isFirst) {
-                startShape = findFieldShape(document, id);
+                startShape = findFieldShape(document, valueId);
             }
-            return renameField(document, id, key, keySource, startShape);
+            return renameField(document, valueId, key, keySource, startShape);
         }, visit);
     }
 
@@ -162,6 +178,7 @@
             "text-accent-foreground col-start-1 row-start-1 flex h-7 items-center border border-transparent pl-1.75 font-semibold whitespace-pre",
             isRequired ? "pr-2.25" : "pr-3",
             !isMarked && "invisible",
+            className,
         ]}
         aria-hidden="true"
     >
@@ -180,6 +197,7 @@
             "text-accent-foreground hover:border-input focus:bg-box aria-invalid:border-destructive col-start-1 row-start-1 border-transparent bg-transparent font-semibold text-ellipsis",
             isMarked && "not-focus:text-transparent",
             isRequired && "not-focus:pr-4", // the mark shows there
+            className,
         ]
             .filter(Boolean)
             .join(" ")}

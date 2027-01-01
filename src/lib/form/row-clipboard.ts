@@ -2,6 +2,7 @@ import type { MenuPoint } from "../controls/menu-point";
 import type { MenuGroups } from "../controls/MenuEntries.svelte";
 import { buildClip, readClip, writeClip } from "../document/clip";
 import type { Clip } from "../document/clip";
+import type { ClearedField } from "../document/missing-fields";
 import type { Content } from "../document/shape-home";
 import type { JsonValue } from "../document/value";
 
@@ -23,6 +24,8 @@ export interface OpenRows {
     readonly receive: (id: number, index: number) => void;
     /** Give up the row of an entry that goes to another object or list. */
     readonly forget: (id: number) => void;
+    /** Keep the row of a field that the user left blank outside the rows, at its place. */
+    readonly keep: (clearedField: ClearedField) => void;
     /** Open the menu of the row of a value at a place on screen. */
     readonly openMenu: (id: number, point: MenuPoint) => void;
     /** Bring the row of a value on screen that is hidden in a long object or list. */

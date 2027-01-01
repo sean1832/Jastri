@@ -410,7 +410,7 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 - No new object is offered in a list of objects without a template, as it could not get any fields.
 - A locked list keeps its item type in its settings when an item is removed. Without items it would become a mixed list.
 - A locked number cannot be cleared to `null` where its settings do not say that it is a number. The old number comes back.
-- The side panel shows the name, type, and description of a field in a locked file, without boxes.
+- In a locked file the side panel shows the name, type, and description of a field as text. Its value keeps a box.
 - A template cannot be opened while the file is locked, as its page is only for changing it. A page on screen makes way for the data.
 - What the lock stops is hidden from the form. A shortcut that it stops shows a short message.
 - `document/lock.ts` holds the rules for lists.
@@ -725,6 +725,10 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - On a selected row, left goes to the name and right to the content. Escape leaves either box for the row.
 - Del removes the selected row and selects the next one. It does not ask, since undo brings the row back.
 - The side panel shows the settings of the selected fields, at the right of the form. It follows the selection and does not take the focus.
+- For one field it has the name and the value too, so the user can stay there. The name is the title, and a click on it renames the field. An item has no name, and an object or list has no value.
+- The value shows as the file has it, without the pickers, buttons, and sliders of the form. A boolean is a list of `true` and `false`. `ValueBox` draws both.
+- A line sets the name and the value, which belong to this field only, apart from the settings. Those can apply to every copy of a template, and the panel says so right below the line.
+- A value cleared in the panel keeps its box while the panel has the focus. A field that its template remembers leaves the file after that, as it does in the form, and its row stays.
 - "Settings" in the row menu, and a Choice without options, open the panel and go to one of its boxes: the options, the min, or else the description. Escape goes back to the row.
 - The title bar button and Ctrl+Alt+B open and close the panel, as in VS Code. It starts closed.
 - In a narrow window the panel gives way first, so the form stays usable.
@@ -752,7 +756,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - The colour of several rows is stronger than that of one, with a line at the left, so the user can count them. It goes on behind the drag handle.
 - The side panel shows only the settings that all of them have. One that differs says "Mixed" and stays as it is until the user changes it. A click on a mixed checkbox ticks it for all.
 - A change goes to all of them as one undo step. Rows that share their settings, such as the same field in two copies of a template, get it once.
-- The side panel has no box for the value, as the same value in many fields is rarely wanted. "Edit in every Dish" sets one field in every copy.
+- For several rows the side panel has no box for the name or the value, as the same value in many fields is rarely wanted. "Edit in every Dish" sets one field in every copy.
 - Del removes all of them as one undo step, and so does the row menu. On the page of a template, one question covers the copies. In a locked file nothing is removed when a field is among them.
 - Every other command of a row works on one row at a time, and says so. Going into a box or onto a heading goes back to one row, as typing changes only that one.
 - An object can be selected together with rows inside it. Removing it removes them too.

@@ -4,14 +4,22 @@ import { findContentHome, findPlacedEntries, isSharedHome, readHomeShape } from 
 import type { Content, PlacedEntry, ShapeHome } from "../document/shape-home";
 import { findItemTemplate } from "../document/template";
 import type { Template } from "../document/template";
-import type { JsonValue } from "../document/value";
+import type { Field, JsonValue, ObjectValue } from "../document/value";
 import { buildLabel } from "./entry-labels";
+
+/** A field with the object that holds it. */
+export interface PlacedField {
+    readonly field: Field;
+    readonly object: ObjectValue;
+}
 
 /** The value of a selected row, as the side panel shows it. */
 export interface SelectedValue {
     readonly value: JsonValue;
     /** Name of the field or item on screen. */
     readonly name: string;
+    /** Field that holds the value, for its key. Undefined for an item and for the root. */
+    readonly placedField?: PlacedField;
     /** Settings that belong to the field, not to its value. Undefined for an item and for the root. */
     readonly field?: FieldSettings;
     /** Whether the value is in a field that the items of a list of one type share, or the copies of a template. */
@@ -67,9 +75,14 @@ function buildSelectedValue(
         reach: findReach(content, home, template),
         settingsPlace: nameSettingsPlace(home),
     };
-    if (container.kind === "object") {
-        const field = pickFieldSettings(readHomeShape(schema, home));
-        return { ...selected, name: buildLabel(entry, index), field, isItemField: isFieldOfItem(home, template) };
+    if (container.kind === "object" && "key" in entry) {
+        return {
+            ...selected,
+            name: buildLabel(entry, index),
+            placedField: { field: entry, object: container },
+            field: pickFieldSettings(readHomeShape(schema, home)),
+            isItemField: isFieldOfItem(home, template),
+        };
     }
     if (value.kind === "object" || value.kind === "list") {
         const itemName = findItemTemplate(schema.templates, readHomeShape(schema, containerHome))?.name;

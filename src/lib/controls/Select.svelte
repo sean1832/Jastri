@@ -17,6 +17,8 @@
     import { twMerge } from "tailwind-merge";
 
     interface Props {
+        /** Id of the button. */
+        id?: string;
         /** Name of the setting, for screen readers. */
         label: string;
         /** Text on the button, such as a short form of the picked label. */
@@ -28,7 +30,7 @@
         onSelect: (value: string) => void;
     }
 
-    let { label, text, value, groups, class: className, onSelect }: Props = $props();
+    let { id, label, text, value, groups, class: className, onSelect }: Props = $props();
 
     const items = $derived(groups.flat());
     const picked = $derived(items.find((item) => item.value === value));
@@ -36,6 +38,7 @@
 
 <Select.Root type="single" {value} {items} scrollAlignment="center" onValueChange={onSelect}>
     <Select.Trigger
+        {id}
         aria-label={`${label}, ${text}`}
         data-tooltip={picked?.description ?? label}
         class={twMerge(

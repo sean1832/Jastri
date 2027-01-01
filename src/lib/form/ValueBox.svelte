@@ -1,5 +1,7 @@
 <script lang="ts">
     import Checkbox from "../controls/Checkbox.svelte";
+    import Select from "../controls/Select.svelte";
+    import type { SelectItem } from "../controls/Select.svelte";
     import Slider from "../controls/Slider.svelte";
     import ValidationMessage from "../controls/ValidationMessage.svelte";
     import { checkRequired, checkValue } from "../document/checks";
@@ -44,6 +46,8 @@
         isLocked?: boolean;
         /** Whether a template remembers the field. A cleared number then leaves the file, and is no null. */
         isRemembered?: boolean;
+        /** Whether the value shows as the file has it, without a picker, a button, or a slider. A boolean has a list. */
+        isRaw?: boolean;
         /** Receives the new value, with the same id. Changes with the same visit are one undo step. */
         onChange: (newValue: JsonValue, visit?: number) => void;
         /** Open the settings, where the options of a choice are. A choice does not offer it without. */
@@ -51,6 +55,11 @@
         /** What a box can ask of the system. */
         systemAccess: SystemAccess;
     }
+
+    const BOOLEAN_ITEMS: readonly SelectItem[] = [
+        { value: "true", label: "true" },
+        { value: "false", label: "false" },
+    ];
 
     let {
         id: boxId,
@@ -64,6 +73,7 @@
         repeatMessage,
         isLocked = false,
         isRemembered = false,
+        isRaw = false,
         addVisit,
         isMarked = false,
         onChange,
@@ -74,11 +84,16 @@
     let visit = 0;
     let isNumberVisited = $state(false);
 
-    const sliderRange = $derived(shape.isSlider ? findSliderRange(shape) : null);
+    const sliderRange = $derived(shape.isSlider && !isRaw ? findSliderRange(shape) : null);
     const problem = $derived(isMissing ? checkRequired(undefined, shape, subject) : checkValue(value, shape, subject));
     const message = $derived(problem?.message ?? repeatMessage ?? null);
     const messageId = $derived(message === null ? undefined : `${boxId}-message`);
-    const placeholder = $derived(isMissing ? "Not set" : "Empty");
+    const placeholder = $derived.by(() => {
+        if (type === "identifier" && isDefault) {
+            return "Auto-generated"; // one in a template would be the same in every copy
+        }
+        return isMissing ? "Not set" : "Empty";
+    });
     const numberText = $derived(value.kind === "number" && !isMissing ? value.text : "");
     // a cleared number without limits is null, its box stays until the user leaves
     const isNumber = $derived(type === "number" || (type === "null" && isNumberVisited));
@@ -153,6 +168,18 @@
                 </div>
             {/if}
         </div>
+    {:else if value.kind === "text" && isRaw && type !== "choice"}
+        <ValidationMessage id={`${boxId}-message`} text={message}>
+            <TextBox
+                id={boxId}
+                text={value.text}
+                {placeholder}
+                isMultiline={type === "multiline"}
+                hasSpellCheck={type === "text" || type === "multiline"}
+                {messageId}
+                onInput={replaceText}
+            />
+        </ValidationMessage>
     {:else if value.kind === "text" && type === "dateTime"}
         <DateTimeBox id={boxId} {label} text={value.text} problem={message} onInput={replaceText} />
     {:else if value.kind === "text" && type === "color"}
@@ -198,13 +225,12 @@
             {onOpenSettings}
         />
     {:else if value.kind === "text" && type === "identifier"}
-        <!-- an ID in a template would be the same in every copy -->
         <IdentifierBox
             id={boxId}
             {label}
             text={value.text}
             identifierStyle={shape}
-            placeholder={isDefault ? "Auto-generated" : placeholder}
+            {placeholder}
             hasNewButton={!isDefault}
             problem={message}
             onInput={replaceText}
@@ -218,6 +244,21 @@
                 isMultiline={type === "multiline"}
                 {messageId}
                 onInput={replaceText}
+            />
+        </ValidationMessage>
+    {:else if value.kind === "boolean" && isRaw}
+        <ValidationMessage id={`${boxId}-message`} text={message}>
+            <Select
+                id={boxId}
+                {label}
+                text={String(value.isTrue)}
+                value={String(value.isTrue)}
+                groups={[BOOLEAN_ITEMS]}
+                class={[
+                    "bg-box h-7 w-full justify-between border pr-1.5 pl-1.75",
+                    message === null ? "border-input" : "border-destructive",
+                ].join(" ")}
+                onSelect={(picked) => onChange({ kind: "boolean", id: value.id, isTrue: picked === "true" })}
             />
         </ValidationMessage>
     {:else if value.kind === "boolean"}

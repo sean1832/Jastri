@@ -29,6 +29,7 @@
     import type { SearchQuery } from "../document/search";
     import { findPlacedEntries, makeMixedList } from "../document/shape-home";
     import type { Template } from "../document/template";
+    import type { ClearedField } from "../document/missing-fields";
     import type { Entry, JsonValue } from "../document/value";
     import type { ValuePlace } from "../document/value-range";
     import type { Conversion, TypedList } from "./conversion";
@@ -170,6 +171,16 @@
      */
     export function findLabel(containerId: number, valueId: number): string | undefined {
         return clipboard.openRows.get(containerId)?.findLabel(valueId);
+    }
+
+    /**
+     * Keep the row of a field that the user left blank outside the rows, such as in the side panel.
+     *
+     * @param objectId - Id of the object that had the field.
+     * @param clearedField - Field that was cleared out of the object.
+     */
+    export function keepRow(objectId: number, clearedField: ClearedField): void {
+        clipboard.openRows.get(objectId)?.keep(clearedField);
     }
 
     /**

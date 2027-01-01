@@ -5,6 +5,7 @@
     import Slider from "../controls/Slider.svelte";
     import ValidationMessage from "../controls/ValidationMessage.svelte";
     import { checkRequired, checkValue } from "../document/checks";
+    import type { Problem } from "../document/checks";
     import type { Shape } from "../document/shape";
     import type { JsonValue, PrimitiveValue } from "../document/value";
     import ChoiceBox from "./ChoiceBox.svelte";
@@ -36,6 +37,10 @@
         type: FieldType;
         /** Settings of the value. */
         shape: Shape;
+        /** Formula that gives the number, which is then read-only. Undefined for a value that the user fills in. */
+        formula?: string;
+        /** What is wrong with the formula or its result. Undefined when nothing is. */
+        resultProblem?: Problem;
         /** Message for a value that another item of the list has too. Undefined for none. */
         repeatMessage?: string;
         /** Visit that added the item. Filling it in is then part of the same undo step. */
@@ -50,7 +55,7 @@
         isRaw?: boolean;
         /** Receives the new value, with the same id. Changes with the same visit are one undo step. */
         onChange: (newValue: JsonValue, visit?: number) => void;
-        /** Open the settings, where the options of a choice are. A choice does not offer it without. */
+        /** Open the settings, where the options of a choice and the formula are. Neither offers it without. */
         onOpenSettings?: () => void;
         /** What a box can ask of the system. */
         systemAccess: SystemAccess;
@@ -70,6 +75,8 @@
         isDefault = false,
         type,
         shape,
+        formula,
+        resultProblem,
         repeatMessage,
         isLocked = false,
         isRemembered = false,
@@ -84,8 +91,18 @@
     let visit = 0;
     let isNumberVisited = $state(false);
 
-    const sliderRange = $derived(shape.isSlider && !isRaw ? findSliderRange(shape) : null);
-    const problem = $derived(isMissing ? checkRequired(undefined, shape, subject) : checkValue(value, shape, subject));
+    const hasSlider = $derived(shape.isSlider && !isRaw && formula === undefined);
+    const sliderRange = $derived(hasSlider ? findSliderRange(shape) : null);
+    const problem = $derived.by(() => {
+        if (resultProblem !== undefined) {
+            return resultProblem;
+        }
+        return isMissing ? checkRequired(undefined, shape, subject) : checkValue(value, shape, subject);
+    });
+    // another number than the result would only be a new problem
+    const nearestNumber = $derived(formula === undefined ? problem?.nearestNumber : resultProblem?.nearestNumber);
+    const hasFormulaBeside = $derived(formula !== undefined && !isRaw);
+    const isShort = $derived(sliderRange !== null || hasFormulaBeside);
     const message = $derived(problem?.message ?? repeatMessage ?? null);
     const messageId = $derived(message === null ? undefined : `${boxId}-message`);
     const placeholder = $derived.by(() => {
@@ -142,14 +159,15 @@
         <div class="flex items-center gap-3">
             <NumberBox
                 id={boxId}
-                class={sliderRange === null ? "w-full" : "w-24 shrink-0 @max-[280px]:w-full @max-[280px]:shrink"}
-                messageClass={sliderRange === null ? undefined : "max-w-[min(20rem,50cqw)]"}
+                class={isShort ? "w-24 shrink-0 @max-[280px]:w-full @max-[280px]:shrink" : "w-full"}
+                messageClass={isShort ? "max-w-[min(20rem,50cqw)]" : undefined}
                 {label}
                 text={numberText}
                 {placeholder}
+                isReadOnly={formula !== undefined}
                 {canClear}
                 problem={message}
-                nearestNumber={problem?.nearestNumber}
+                {nearestNumber}
                 onInput={replaceNumber}
                 onFix={(text) => onChange({ kind: "number", id: value.id, text })}
             />
@@ -166,6 +184,19 @@
                         onInput={replaceNumber}
                     />
                 </div>
+            {/if}
+            {#if hasFormulaBeside}
+                <button
+                    type="button"
+                    class="text-muted-foreground hover:text-foreground min-w-0 cursor-pointer truncate text-left font-mono disabled:cursor-default @max-[280px]:hidden"
+                    tabindex="-1"
+                    data-tooltip={formula}
+                    aria-label={`Formula of ${label}`}
+                    disabled={onOpenSettings === undefined}
+                    onclick={onOpenSettings}
+                >
+                    = {formula}
+                </button>
             {/if}
         </div>
     {:else if value.kind === "text" && isRaw && type !== "choice"}

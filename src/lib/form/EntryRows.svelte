@@ -17,6 +17,7 @@
     import { canStartItem, takesPastedItem } from "../document/lock";
     import { addMissingField, clearField, isRemembered } from "../document/missing-fields";
     import type { SearchQuery } from "../document/search";
+    import { findResultProblems } from "../document/results";
     import { dropFieldSettings } from "../document/shape";
     import type { Shape } from "../document/shape";
     import { makeMixedList } from "../document/shape-home";
@@ -214,6 +215,10 @@
     });
 
     const repeatedIds = $derived(findRepeatedIds(container));
+    // right away, as the message of a formula says what to type
+    const resultProblems = $derived(
+        container.kind === "object" ? findResultProblems(container, shape, templateObject) : undefined,
+    );
 
     const missingRows = new MissingRows();
     // a very long object shows the fields it lacks together with its last rows
@@ -958,6 +963,8 @@
                 isRemembered={isMissing(entry) || canLeaveObject(entry)}
                 type={findEntryType(holder, entry)}
                 shape={findBoxShape(entry)}
+                formula={isList ? undefined : resolveEntryShape(holder, entry).formula}
+                resultProblem={"key" in entry ? resultProblems?.get(entry.key) : undefined}
                 repeatMessage={problemMarks.repeatMessages.get(entry.value.id)}
                 isSelected={isSelected(entry.value.id)}
                 isOneOfSeveral={selectedRows?.ids.has(entry.value.id)}

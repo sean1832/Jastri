@@ -14,6 +14,7 @@ Jastri is a desktop app that edits a JSON file through a form. Terms are defined
 
 ```
 src/lib/disk/       calls to Rust
+src/lib/formula/    reads and calculates formulas
 src/lib/document/   data, edits, undo, templates, schema, checks
 src/lib/form/       rows, boxes, add menu
 src/lib/json-view/  the file as text
@@ -27,7 +28,8 @@ Imports go one way:
 
 | Part | May import |
 | --- | --- |
-| `document/` | nothing |
+| `formula/` | nothing |
+| `document/` | `formula/` |
 | `disk/` | nothing |
 | `icons/` | nothing |
 | `controls/` | nothing |
@@ -533,9 +535,13 @@ Signs, from the first to the last that is calculated:
 - An edit in the form updates the formulas that use the changed field, also through other formulas. It is one undo step with the edit.
 - Opening a file and editing its JSON change no result. One that does not fit its formula is a problem, with "Set to 12".
 - A formula with a mistake keeps its old result, and the mistake is a problem.
+- A formula uses the values in the file, also where another formula should have given a different one. Each mistake is then listed once, at the field that has it, and not at every field after it.
+- A new object, such as a new or pasted item, gets all its results, as every field in it is new.
+- A result replaces only a number or a blank value. A text that another program wrote there stays, and is a problem.
+- `document/results.ts` compares the document before and after each edit, and looks only into what changed. Undo and the JSON view do not call it.
 - Each field is calculated once, after the fields that it uses. Without this, 30 formulas that each use the one before twice take hours.
 - Tarjan's algorithm gives that order and finds the circles in one pass. It uses a stack of its own, as recursion overflows on a long chain of formulas.
-- A rename of a field changes its name in the formulas too, in the same undo step.
+- A rename of a field changes its name in the formulas too, in the same undo step. Items share their formulas, so there it changes once no item has the old name.
 
 ### Limits
 

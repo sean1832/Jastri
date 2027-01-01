@@ -174,11 +174,15 @@ export function findUpdateLabel(holder: EntryHolder, entry: Entry): string | und
  *
  * @param holder - Object that holds the field, or a list.
  * @param entry - Field to look at.
- * @returns Name such as "Edit in every Dish...", undefined for a field that one box cannot hold and outside a template.
+ * @returns Name such as "Edit in every Dish...". Undefined for a field that one box cannot hold, for one with a formula,
+ * and outside a template.
  */
 export function findCopiesLabel(holder: EntryHolder, entry: Entry): string | undefined {
     const templateField = findTemplateField(holder, entry);
     if (holder.templateName === undefined || templateField === undefined || !isFillable(templateField.value)) {
+        return undefined;
+    }
+    if (resolveEntryShape(holder, entry).formula !== undefined) {
         return undefined;
     }
     return `Edit in every ${holder.templateName}...`;

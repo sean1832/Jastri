@@ -14,6 +14,7 @@ import { writeSchema } from "../document/schema";
 import { needsSidecar } from "../document/sidecar-need";
 import { findProblems } from "../document/problems";
 import type { ProblemList } from "../document/problems";
+import { updateResults } from "../document/results";
 import { findTextChange } from "../document/text-change";
 import type { TextChange } from "../document/text-change";
 import type { JsonValue } from "../document/value";
@@ -245,15 +246,24 @@ export class OpenFile {
     }
 
     /**
-     * Record an edit. Does nothing while there is a draft, which the edit would replace.
+     * Record an edit, and with it the results of the formulas that use what changed. Does nothing while there is a
+     * draft, which the edit would replace.
      *
      * @param document - Document after the edit.
      * @param visit - Id of the visit. Edits in a row with the same id are one undo step.
      */
     edit(document: JastriDocument, visit?: number): void {
-        if (this.draft === null) {
-            this.setHistory(recordEdit(this.history, document, visit));
+        if (this.draft !== null) {
+            return;
         }
+        if (document === this.history.past.at(-1)) {
+            this.setHistory(recordEdit(this.history, document, visit)); // takes back the last edit, results included
+            return;
+        }
+        const stop = import.meta.env.MODE !== "production" ? startTimer("update results") : null;
+        const updated = updateResults(this.document, document);
+        stop?.();
+        this.setHistory(recordEdit(this.history, updated, visit));
     }
 
     /**

@@ -1,6 +1,7 @@
 import { checkItemKind, checkRequired, checkValue, findRepeatedIds, findRepeatedValueIds } from "./checks";
 import type { Problem } from "./checks";
 import { resolveItemKind } from "./item-kind";
+import { findResultProblems, findTemplateObject } from "./results";
 import { buildEntryHomes, findContentHome, readHomeShape } from "./shape-home";
 import type { Content, ShapeHome } from "./shape-home";
 import { resolveItemShape } from "./template";
@@ -82,6 +83,8 @@ function addProblems(
     }
 
     const repeatedIds = findRepeatedIds(container);
+    const templateObject = findTemplateObject(schema, contentHome);
+    const resultProblems = findResultProblems(container, containerShape, templateObject);
     const keys = new Set<string>();
     for (const field of container.fields) {
         const { key, value } = field;
@@ -90,7 +93,7 @@ function addProblems(
         addFound(problems, repeat, { valueId: value.id, isKeyProblem: true, containerIds });
         keys.add(key);
         const fieldHome = findHome(field);
-        const problem = checkValue(value, readHomeShape(schema, fieldHome), label);
+        const problem = resultProblems.get(key) ?? checkValue(value, readHomeShape(schema, fieldHome), label);
         addFound(problems, problem, { valueId: value.id, containerIds });
         if (problem === null && repeatedValueIds.has(value.id)) {
             const message = `${label} must be unique in its list.`;
@@ -99,7 +102,10 @@ function addProblems(
         addProblems(content, value, fieldHome, containerIds, NO_IDS, problems);
     }
     for (const [key, shape] of containerShape.fields ?? []) {
-        const problem = keys.has(key) ? null : checkRequired(undefined, shape, buildKeyLabel(key));
+        if (keys.has(key)) {
+            continue;
+        }
+        const problem = resultProblems.get(key) ?? checkRequired(undefined, shape, buildKeyLabel(key));
         addFound(problems, problem, { missingKey: key, containerIds });
     }
 }

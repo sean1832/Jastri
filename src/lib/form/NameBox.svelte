@@ -3,11 +3,10 @@
     import Input from "../controls/Input.svelte";
     import { findCommand } from "../controls/shortcuts";
     import ValidationMessage from "../controls/ValidationMessage.svelte";
-    import { findFieldShape, renameField } from "../document/edits";
-    import type { Edit } from "../document/edits";
+    import { findRenameStart, renameField } from "../document/edits";
+    import type { Edit, RenameStart } from "../document/edits";
     import { splitKey } from "../document/search";
     import type { SearchQuery } from "../document/search";
-    import { EMPTY_SHAPE } from "../document/shape";
     import type { Field, ObjectValue } from "../document/value";
     import { findNameProblem, REPEATED_NAME_MESSAGE } from "./field-name";
     import MarkedKey from "./MarkedKey.svelte";
@@ -65,7 +64,7 @@
 
     let visit = 0;
     let start: Field | null = null; // as it was when the visit started
-    let startShape = EMPTY_SHAPE; // its settings, as a key typed on the way may belong to other fields
+    let renameStart: RenameStart | undefined; // its settings, as a key typed on the way may belong to other fields
     let releaseNameWidth: (() => void) | null = null;
     let draft = $state.raw<Draft | null>(null);
 
@@ -127,9 +126,9 @@
         const isFirst = field.key === start?.key; // again after an undo
         onEdit((document) => {
             if (isFirst) {
-                startShape = findFieldShape(document, valueId);
+                renameStart = findRenameStart(document, valueId);
             }
-            return renameField(document, valueId, key, keySource, startShape);
+            return renameField(document, valueId, key, keySource, renameStart);
         }, visit);
     }
 

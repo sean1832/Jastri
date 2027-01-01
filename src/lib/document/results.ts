@@ -1,0 +1,336 @@
+import { roundOff } from "../formula/calculation";
+import type { FieldValue, FindFieldValue } from "../formula/calculation";
+import { calculateFormula, readFormulas } from "../formula/formulas";
+import type { Formula } from "../formula/formulas";
+import type { Problem } from "./checks";
+import type { JastriDocument } from "./document";
+import { addMissingField } from "./missing-fields";
+import type { Schema } from "./schema";
+import type { Shape } from "./shape";
+import { buildEntryHomes, findContentHome, readHomeShape } from "./shape-home";
+import type { ShapeHome } from "./shape-home";
+import { buildId, isPrimitive } from "./value";
+import type { Entry, Item, JsonValue, NumberValue, ObjectValue } from "./value";
+
+// a formula uses the values that the file holds, also where another formula should have given another one. Each mistake
+// then shows at one field, and not at every field that uses it
+
+/** A value and the home of its place. */
+interface PlacedValue {
+    readonly value: JsonValue;
+    readonly home: ShapeHome;
+}
+
+/** An object before an edit. */
+interface OldObject {
+    readonly object: ObjectValue;
+    readonly shape: Shape;
+}
+
+const NO_PROBLEMS: ReadonlyMap<string, Problem> = new Map();
+
+// a shape never changes, and every item of a list may share one
+const formulasByShape = new WeakMap<Shape, readonly Formula[]>();
+
+/**
+ * Document with the results that an edit changes, those of the formulas that use them included. A result stays when
+ * nothing that its formula uses has changed, and when the formula has a mistake.
+ *
+ * @param before - Document before the edit.
+ * @param after - Document after the edit.
+ * @returns New document, or the one after the edit when no result changes.
+ */
+export function updateResults(before: JastriDocument, after: JastriDocument): JastriDocument {
+    if (before === after || !hasFormulas(after.schema)) {
+        return after;
+    }
+    const oldRoot: PlacedValue = { value: before.root, home: { place: [], base: before.root } };
+    const root = updateValue({ value: after.root, home: { place: [], base: after.root } }, oldRoot, before, after);
+    const templates = after.schema.templates.map((template) => {
+        const home: ShapeHome = { templateKey: template.key, place: [] };
+        const oldTemplate = before.schema.templates.find(({ key }) => key === template.key);
+        const old = oldTemplate && { value: oldTemplate.value, home };
+        const value = updateValue({ value: template.value, home }, old, before, after);
+        return value === template.value || isPrimitive(value) ? template : { ...template, value };
+    });
+    const isSameTemplates = templates.every((template, index) => template === after.schema.templates[index]);
+    if (root === after.root && isSameTemplates) {
+        return after;
+    }
+    return { ...after, root, schema: isSameTemplates ? after.schema : { ...after.schema, templates } };
+}
+
+/**
+ * Problems of the fields of an object that have a formula.
+ *
+ * @param object - Object that holds the fields.
+ * @param shape - Settings of the object.
+ * @param templateObject - Object of a template that stands for it. Undefined for one that follows none.
+ * @returns Problems by key. One with a number has a result to set. A field that only the template has is there too.
+ */
+export function findResultProblems(
+    object: ObjectValue,
+    shape: Shape,
+    templateObject: ObjectValue | undefined,
+): ReadonlyMap<string, Problem> {
+    const formulas = readShapeFormulas(shape);
+    if (formulas.length === 0) {
+        return NO_PROBLEMS;
+    }
+    const values = findValues(object);
+    const templateKeys = findKeys(templateObject);
+    const findValue = buildFindValue(values, templateKeys);
+    const problems = new Map<string, Problem>();
+    for (const formula of formulas) {
+        const { key } = formula;
+        const value = values.get(key);
+        if (value === undefined && !templateKeys.has(key)) {
+            continue; // settings of a field that is gone
+        }
+        const label = key === "" ? '""' : key;
+        const result = calculateFormula(formula, findValue);
+        if (result.kind === "mistake") {
+            problems.set(key, { message: `${label}: ${result.message}` });
+        } else if (!isResult(value, result.number)) {
+            const nearestNumber = String(result.number);
+            problems.set(key, { message: `${label} must be ${nearestNumber}, as its formula gives.`, nearestNumber });
+        }
+    }
+    return problems;
+}
+
+/**
+ * Object of a template that stands for the object at a home.
+ *
+ * @param schema - Schema of the document.
+ * @param home - Home of the settings inside the object.
+ * @returns Object, undefined for a home outside a template and inside a list of the template.
+ */
+export function findTemplateObject({ templates }: Schema, { templateKey, place }: ShapeHome): ObjectValue | undefined {
+    let value: JsonValue | undefined = templates.find(({ key }) => key === templateKey)?.value;
+    for (const step of place) {
+        value = value?.kind === "object" ? value.fields.find(({ key }) => key === step)?.value : undefined;
+    }
+    return value?.kind === "object" ? value : undefined;
+}
+
+// ============ update ============
+
+// the objects inside come first. The same value when no result changes
+function updateValue(
+    { value, home }: PlacedValue,
+    old: PlacedValue | undefined,
+    before: JastriDocument,
+    after: JastriDocument,
+): JsonValue {
+    if (isPrimitive(value) || (value === old?.value && before.schema === after.schema)) {
+        return value;
+    }
+    const contentHome = findContentHome(after.schema, home, value);
+    const findHome = buildEntryHomes(after.schema, contentHome, value);
+    const oldValue = old?.value.id === value.id && !isPrimitive(old.value) ? old.value : undefined;
+    const oldContentHome = old && oldValue && findContentHome(before.schema, old.home, oldValue);
+    const findOldHome = oldContentHome && oldValue && buildEntryHomes(before.schema, oldContentHome, oldValue);
+    const oldEntries: readonly Entry[] = (oldValue?.kind === "object" ? oldValue.fields : oldValue?.items) ?? [];
+    const findOldEntry = buildFindEntry(oldEntries);
+
+    function updateEntry<E extends Entry>(entry: E, index: number): E {
+        if (isPrimitive(entry.value)) {
+            return entry;
+        }
+        const oldEntry = findOldEntry(entry.value.id, index);
+        const oldPlaced = oldEntry && findOldHome && { value: oldEntry.value, home: findOldHome(oldEntry) };
+        const newValue = updateValue({ value: entry.value, home: findHome(entry) }, oldPlaced, before, after);
+        return newValue === entry.value ? entry : { ...entry, value: newValue };
+    }
+
+    if (value.kind === "list") {
+        const items: readonly Item[] = value.items.map(updateEntry);
+        return items.every((item, index) => item === value.items[index]) ? value : { ...value, items };
+    }
+    const fields = value.fields.map(updateEntry);
+    const object = fields.every((field, index) => field === value.fields[index]) ? value : { ...value, fields };
+    const oldObject =
+        oldValue?.kind === "object" && oldContentHome !== undefined
+            ? { object: oldValue, shape: readHomeShape(before.schema, oldContentHome) }
+            : undefined;
+    return updateObject(object, oldObject, contentHome, after);
+}
+
+function updateObject(
+    object: ObjectValue,
+    old: OldObject | undefined,
+    contentHome: ShapeHome,
+    document: JastriDocument,
+): JsonValue {
+    const shape = readHomeShape(document.schema, contentHome);
+    const formulas = readShapeFormulas(shape);
+    if (formulas.length === 0) {
+        return object;
+    }
+    const values = findValues(object);
+    const changedKeys = findChangedKeys(values, shape, old);
+    if (changedKeys.size === 0) {
+        return object;
+    }
+    const templateObject = findTemplateObject(document.schema, contentHome);
+    const templateKeys = findKeys(templateObject);
+    const findValue = buildFindValue(values, templateKeys);
+    const results = new Map<string, NumberValue>();
+    for (const formula of formulas) {
+        const { key, usedKeys } = formula;
+        const isAffected = changedKeys.has(key) || [...usedKeys].some((used) => changedKeys.has(used));
+        const value = values.get(key);
+        const canHold = value === undefined ? templateKeys.has(key) : value.kind === "number" || value.kind === "null";
+        if (!isAffected || !canHold) {
+            continue;
+        }
+        const result = calculateFormula(formula, findValue);
+        if (result.kind === "mistake" || isResult(value, result.number)) {
+            continue;
+        }
+        const newValue: NumberValue = { kind: "number", id: value?.id ?? buildId(), text: String(result.number) };
+        values.set(key, newValue); // for the formulas that come after
+        changedKeys.add(key);
+        results.set(key, newValue);
+    }
+    return putResults(object, results, templateObject, document);
+}
+
+function putResults(
+    object: ObjectValue,
+    results: ReadonlyMap<string, NumberValue>,
+    templateObject: ObjectValue | undefined,
+    document: JastriDocument,
+): JsonValue {
+    if (results.size === 0) {
+        return object;
+    }
+    const keys = findKeys(object);
+    const fields = object.fields.map((field) => {
+        const value = results.get(field.key);
+        return value === undefined ? field : { ...field, value: { ...value, id: field.value.id } }; // a key may repeat
+    });
+    let filled: JastriDocument = { ...document, root: { ...object, fields } };
+    for (const [key, value] of results) {
+        if (!keys.has(key) && templateObject !== undefined) {
+            filled = addMissingField(filled, object.id, templateObject, { key, value });
+        }
+    }
+    return filled.root;
+}
+
+// keys with another value or formula than before. All of them for a new object
+function findChangedKeys(
+    values: ReadonlyMap<string, JsonValue>,
+    shape: Shape,
+    old: OldObject | undefined,
+): Set<string> {
+    const keys = new Set([...values.keys(), ...(shape.fields?.keys() ?? [])]);
+    if (old === undefined) {
+        return keys;
+    }
+    const oldValues = findValues(old.object);
+    const changedKeys = new Set<string>();
+    for (const key of [...keys, ...oldValues.keys()]) {
+        const isSameFormula = shape.fields?.get(key)?.formula === old.shape.fields?.get(key)?.formula;
+        if (!isSameFormula || !isSameValue(values.get(key), oldValues.get(key))) {
+            changedKeys.add(key);
+        }
+    }
+    return changedKeys;
+}
+
+// minifying makes new records of the same values
+function isSameValue(value: JsonValue | undefined, other: JsonValue | undefined): boolean {
+    if (value?.kind === "number" && other?.kind === "number") {
+        return value.text === other.text;
+    }
+    if (value?.kind === "text" && other?.kind === "text") {
+        return value.text === other.text;
+    }
+    if (value?.kind === "boolean" && other?.kind === "boolean") {
+        return value.isTrue === other.isTrue;
+    }
+    return value?.kind === other?.kind; // no formula uses what is inside an object or a list
+}
+
+// an entry mostly is where it was. The others are looked up, as a list may hold thousands
+function buildFindEntry(entries: readonly Entry[]): (id: number, index: number) => Entry | undefined {
+    let entriesById: ReadonlyMap<number, Entry> | undefined;
+    return (id, index) => {
+        const entry = entries.at(index);
+        if (entry?.value.id === id) {
+            return entry;
+        }
+        entriesById ??= new Map(entries.map((other) => [other.value.id, other]));
+        return entriesById.get(id);
+    };
+}
+
+// ============ formulas and values ============
+
+function hasFormulas({ rootShape, templates, itemShapes }: Schema): boolean {
+    const isHolding = (shape: Shape): boolean => {
+        const inner = [...(shape.fields?.values() ?? []), ...(shape.items === undefined ? [] : [shape.items])];
+        return shape.formula !== undefined || inner.some(isHolding);
+    };
+    return (
+        isHolding(rootShape) ||
+        templates.some((template) => isHolding(template.shape)) ||
+        [...itemShapes.values()].some(isHolding)
+    );
+}
+
+// in the order of their calculation
+function readShapeFormulas(shape: Shape): readonly Formula[] {
+    const known = formulasByShape.get(shape);
+    if (known !== undefined) {
+        return known;
+    }
+    const texts = new Map<string, string>();
+    for (const [key, { formula }] of shape.fields ?? []) {
+        if (formula !== undefined) {
+            texts.set(key, formula);
+        }
+    }
+    const formulas = readFormulas(texts);
+    formulasByShape.set(shape, formulas);
+    return formulas;
+}
+
+// the last one of a repeated key, as most programs read it
+function findValues(object: ObjectValue): Map<string, JsonValue> {
+    return new Map(object.fields.map(({ key, value }) => [key, value]));
+}
+
+function findKeys(object: ObjectValue | undefined): ReadonlySet<string> {
+    return new Set(object?.fields.map(({ key }) => key));
+}
+
+function buildFindValue(values: ReadonlyMap<string, JsonValue>, templateKeys: ReadonlySet<string>): FindFieldValue {
+    return (key): FieldValue | undefined => {
+        const value = values.get(key);
+        if (value === undefined) {
+            return templateKeys.has(key) ? { kind: "blank" } : undefined; // cleared out of a copy
+        }
+        switch (value.kind) {
+            case "number":
+                return { kind: "number", number: Number(value.text) };
+            case "null":
+                return { kind: "blank" };
+            case "text":
+            case "boolean":
+            case "object":
+            case "list":
+                return { kind: "other" };
+            default:
+                return value satisfies never;
+        }
+    };
+}
+
+// `1.0` and a number with more digits than a result stand for the same one
+function isResult(value: JsonValue | undefined, result: number): boolean {
+    return value?.kind === "number" && roundOff(Number(value.text)) === result;
+}

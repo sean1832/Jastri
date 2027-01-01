@@ -1,5 +1,7 @@
 import type { JastriDocument } from "./document";
 import type { Edit } from "./edits";
+import { findShapeHome } from "./shape-home";
+import type { ShapeHome } from "./shape-home";
 import type { Template } from "./template";
 
 /**
@@ -12,6 +14,28 @@ import type { Template } from "./template";
  */
 export function buildTemplatePage(document: JastriDocument, template: Template): JastriDocument {
     return { ...document, root: template.value, schema: { ...document.schema, rootShape: template.shape } };
+}
+
+/**
+ * Home of the settings of a value, which may be on the page of a template.
+ *
+ * @param document - Document that holds the data and the templates.
+ * @param valueId - Id of the value.
+ * @param templateKey - Key of the template whose page holds the value. Undefined for a value in the data.
+ * @returns Home in the document, undefined for an unknown id.
+ */
+export function findHomeFromPage(
+    document: JastriDocument,
+    valueId: number,
+    templateKey: string | undefined,
+): ShapeHome | undefined {
+    const template = document.schema.templates.find(({ key }) => key === templateKey);
+    if (template === undefined) {
+        return findShapeHome(document, valueId);
+    }
+    const home = findShapeHome(buildTemplatePage(document, template), valueId);
+    // the root shape of a page is the shape of the template
+    return home?.templateKey === undefined ? home && { templateKey, place: home.place } : home;
 }
 
 /**

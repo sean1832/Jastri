@@ -46,6 +46,8 @@
     import { buildProblemMarks } from "./problem-marks";
     import ProblemsPanel from "./ProblemsPanel.svelte";
     import { buildReplaceMessage } from "./replace-message";
+    import { findShownSelection } from "./row-selection";
+    import type { RowSelection } from "./row-selection";
     import SearchBar from "./SearchBar.svelte";
     import type { ReplaceProblem } from "./SearchBar.svelte";
     import { findSearchSpace } from "./search-space";
@@ -185,6 +187,7 @@
     let copiesView = $state.raw<CopiesView | null>(null);
     let updateToast = $state.raw<UpdateToast | null>(null);
     let isFindingMatches = $state(false);
+    let rowSelection = $state.raw<RowSelection | null>(null); // only holds while its active row is the selected one
     let visitStart: VisitStart | null = null;
     let editedDocument: JastriDocument | null = null; // after the last edit of a template page
 
@@ -194,7 +197,15 @@
     const copiesTemplate = $derived(templates.find(({ key }) => key === copiesView?.field.templateKey));
     const copiesDefault = $derived(copiesView === null ? undefined : findDefaultValue(templates, copiesView.field));
 
-    const selectedIds: ReadonlySet<number> = $derived(new Set(selectedId === null ? [] : [selectedId]));
+    const selectedRows = $derived.by(() => {
+        if (rowSelection === null || rowSelection.activeId !== selectedId) {
+            return null;
+        }
+        return findShownSelection(content.root, openIds, rowSelection);
+    });
+    const selectedIds: ReadonlySet<number> = $derived(
+        selectedRows?.ids ?? new Set(selectedId === null ? [] : [selectedId]),
+    );
 
     const problemMarks = $derived(buildProblemMarks(problemList.problems));
 
@@ -230,6 +241,13 @@
         }
         if (updateToast !== null && findDefaultValue(templates, updateToast.field) === undefined) {
             dismissUpdateToast();
+        }
+    });
+
+    // another row was selected, such as by a search
+    $effect(() => {
+        if (rowSelection !== null && rowSelection.activeId !== selectedId) {
+            rowSelection = null;
         }
     });
 
@@ -427,6 +445,13 @@
         editedDocument = document;
     }
 
+    function selectRows(selection: RowSelection | null): void {
+        rowSelection = selection;
+        if (selection !== null) {
+            onSelect(selection.activeId);
+        }
+    }
+
     function restyleIdentifiers(styles: ReadonlyMap<number, IdentifierStyle>): void {
         let restyled: RestyledDocument = { document, changedCount: 0, linkCount: 0 };
         for (const [valueId, style] of styles) {
@@ -464,7 +489,8 @@
             onSelect(id); // a root has no row
         }
         onOpenPanel();
-        await focusFirst(`settings-${id}-options`, `settings-${id}-minimum`, `description-${id}`);
+        const [firstId = id] = selectedRows?.ids ?? []; // the boxes for several rows have the id of the first
+        await focusFirst(`settings-${firstId}-options`, `settings-${firstId}-minimum`, `description-${firstId}`);
     }
 
     function extendTemplate(edit: Edit, valueIds: readonly number[]): void {
@@ -684,9 +710,11 @@
                         {template}
                         {openIds}
                         {selectedId}
+                        {selectedRows}
                         {problemMarks}
                         {searchQuery}
                         {onSelect}
+                        onSelectRows={selectRows}
                         onEdit={editContent}
                         onExtendTemplate={extendTemplate}
                         onEditCopies={editCopies}
@@ -757,6 +785,7 @@
         {content}
         {template}
         {selectedIds}
+        countLabel={selectedRows?.countLabel}
         isDisabled={hasDraft}
         width={panelWidth}
         onEdit={editContent}

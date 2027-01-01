@@ -28,6 +28,9 @@ export function buildShortcutGroups(isMac: boolean = IS_MAC): ShortcutGroup[] {
     const plainRowKeys: Shortcut[] = [
         { label: "Select the row above", keys: ["Up"] },
         { label: "Select the row below", keys: ["Down"] },
+        { label: "Select more rows", keys: ["Shift+Up", "Shift+Down"] },
+        { label: "Select up to a row", keys: ["Shift+Click"] },
+        { label: "Add a row to the selected ones, or take it out", keys: [`${held}+Click`] },
         { label: "Open or close, or go into the box", keys: ["Enter", "Space"] },
         { label: "Go to the name", keys: ["Left"] },
         { label: "Go to the content", keys: ["Right"] },

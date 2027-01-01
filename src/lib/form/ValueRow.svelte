@@ -10,6 +10,7 @@
     import FieldMarks from "./FieldMarks.svelte";
     import MarkedKey from "./MarkedKey.svelte";
     import RequiredMark from "./RequiredMark.svelte";
+    import { getRowColor } from "./row-color";
     import type { SystemAccess } from "./system-access";
     import ValueBox from "./ValueBox.svelte";
 
@@ -39,6 +40,8 @@
         /** Message for a value that another item of the list has too. Undefined for none. */
         repeatMessage?: string;
         isSelected: boolean;
+        /** Whether other rows are selected with it. */
+        isOneOfSeveral?: boolean;
         /** Text to mark in the keys and values. Null marks nothing. */
         searchQuery: SearchQuery | null;
         /** Receives the new value, with the same id. Changes with the same visit are one undo step. */
@@ -69,6 +72,7 @@
         shape,
         repeatMessage,
         isSelected,
+        isOneOfSeveral = false,
         searchQuery,
         onChange,
         onOpenSettings,
@@ -96,8 +100,8 @@
 <!-- reaches past the text on both sides, for the hover color. On the left it goes on to the drag handle, on the right it holds the menu button -->
 <div
     class={[
-        "group/row hover:bg-accent col-span-full -mr-7.75 -ml-3.5 grid grid-cols-subgrid items-start rounded-r-sm py-1 pr-7.75 pl-3.5",
-        isSelected && "bg-muted",
+        "group/row col-span-full -mr-7.75 -ml-3.5 grid grid-cols-subgrid items-start rounded-r-sm py-1 pr-7.75 pl-3.5",
+        getRowColor(isSelected, isOneOfSeveral),
     ]}
 >
     <div class={isItem ? "min-w-0" : "min-w-12"} data-name>

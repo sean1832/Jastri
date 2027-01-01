@@ -1,5 +1,6 @@
 <script lang="ts">
     import ResizeHandle from "../controls/ResizeHandle.svelte";
+    import { SHORTCUT_KEY } from "../controls/shortcut-key";
     import { isComparable } from "../document/checks";
     import type { Edit } from "../document/edits";
     import type { PathStyle } from "../document/file-path-text";
@@ -199,6 +200,11 @@
                                 </p>
                             {:else if reachText !== ""}
                                 <p class="text-muted-foreground text-xs wrap-anywhere">{reachText}</p>
+                            {/if}
+                            {#if hasRows && countLabel === undefined}
+                                <p class="text-muted-foreground text-xs">
+                                    {SHORTCUT_KEY}+click or Shift+click rows to edit several.
+                                </p>
                             {/if}
                         </div>
                     {/key}

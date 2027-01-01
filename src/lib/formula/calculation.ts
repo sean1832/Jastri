@@ -1,9 +1,9 @@
-import { FormulaError } from "./formula-error";
+import type { FormulaMistake, TokenSpan } from "./formula-error";
+import { findFunction } from "./functions";
+import { roundOff } from "./rounding-error";
 import type { FormulaNode } from "./syntax-tree";
 
-const SIGNIFICANT_DIGITS = 15; // a double holds no more, so 0.1 + 0.2 gives 0.3
 const ROUNDING_ERROR_FRACTION = 2 ** -50; // of the larger number, in a sum
-const DECIMALS_MAX = 15; // of `round`
 
 /** What a formula finds in a field. Blank for one that is not filled in, other for a value that is no number. */
 export type FieldValue = { readonly kind: "number"; readonly number: number } | { readonly kind: "blank" | "other" };
@@ -11,110 +11,169 @@ export type FieldValue = { readonly kind: "number"; readonly number: number } | 
 /** Gives the value of a field by its key. Undefined for a field that is not there. */
 export type FindFieldValue = (key: string) => FieldValue | undefined;
 
-/**
- * Number with its floating-point error rounded off.
- *
- * @param number - Number to round.
- * @returns Closest number with 15 significant digits.
- */
-export function roundOff(number: number): number {
-    return Number(number.toPrecision(SIGNIFICANT_DIGITS));
+/** Why a formula has no result. */
+export interface FormulaMistakes {
+    readonly kind: "mistakes";
+    /** At least one, in the order of the formula. Two can have the same message. */
+    readonly mistakes: readonly FormulaMistake[];
+}
+
+/** Result of a formula, or why it has none. */
+export type FormulaResult = { readonly kind: "number"; readonly number: number } | FormulaMistakes;
+
+/** Field that holds the result of a formula. */
+export interface ResultField {
+    readonly key: string;
+    /** Keys that the formula uses and that use the result themselves, directly or through others. */
+    readonly circularKeys: ReadonlySet<string>;
 }
 
 /**
  * Result of a formula.
  *
  * @param node - Node of the whole formula.
- * @param findValue - Gives the fields that it uses.
- * @returns Result, with 15 significant digits.
- * @throws FormulaError when a field or a number does not fit.
+ * @param resultField - Field that holds the result.
+ * @param findValue - Gives the fields that the formula uses.
+ * @returns Result with 15 significant digits, or every mistake that does not follow from another one.
  */
-export function calculate(node: FormulaNode, findValue: FindFieldValue): number {
-    const result = calculateNode(node, findValue);
-    if (!Number.isFinite(result)) {
-        throw new FormulaError("Result must be a smaller number.");
+export function calculate(node: FormulaNode, resultField: ResultField, findValue: FindFieldValue): FormulaResult {
+    const calculation = new Calculation(resultField, findValue);
+    const number = calculation.calculateNode(node);
+    if (number === undefined) {
+        return { kind: "mistakes", mistakes: calculation.mistakes };
     }
-    return roundOff(result);
+    if (!Number.isFinite(number)) {
+        return { kind: "mistakes", mistakes: [{ message: "Result must be a smaller number.", span: node.span }] };
+    }
+    return { kind: "number", number: roundOff(number) };
 }
 
-function calculateNode(node: FormulaNode, findValue: FindFieldValue): number {
-    switch (node.kind) {
-        case "number":
-            return node.number;
-        case "field":
-            return readField(node.key, findValue(node.key));
-        case "negation":
-            return -calculateNode(node.part, findValue);
-        case "arithmetic": {
-            const left = calculateNode(node.left, findValue);
-            const right = calculateNode(node.right, findValue);
-            return calculateArithmetic(node, left, right);
-        }
-        case "squareRoot": {
-            const number = calculateNode(node.part, findValue);
-            if (number < 0) {
-                throw new FormulaError(`${node.part.source} must be 0 or more for sqrt.`);
-            }
-            return Math.sqrt(number);
-        }
-        case "round": {
-            const number = calculateNode(node.part, findValue);
-            const decimals = node.decimals === undefined ? 0 : calculateNode(node.decimals, findValue);
-            if (!Number.isInteger(decimals) || decimals < 0 || decimals > DECIMALS_MAX) {
-                const source = node.decimals?.source;
-                throw new FormulaError(`${source} must be an integer in [0, ${DECIMALS_MAX}], the decimals to keep.`);
-            }
-            return roundDecimals(number, decimals);
-        }
-        default:
-            return node satisfies never;
-    }
-}
+// a part with a mistake is undefined, and so is every part that is calculated from it. The other parts still tell theirs
+class Calculation {
+    readonly mistakes: FormulaMistake[] = [];
 
-function readField(key: string, value: FieldValue | undefined): number {
-    const name = key === "" ? '""' : key; // JSON allows an empty key
-    if (value === undefined) {
-        throw new FormulaError(`${name} must be a field of this object.`);
-    }
-    switch (value.kind) {
-        case "number":
-            return value.number;
-        case "blank":
-            throw new FormulaError(`${name} must be filled in.`);
-        case "other":
-            throw new FormulaError(`${name} must be a number.`);
-        default:
-            return value satisfies never;
-    }
-}
+    constructor(
+        private readonly resultField: ResultField,
+        private readonly findValue: FindFieldValue,
+    ) {}
 
-function calculateArithmetic(
-    { sign, left: leftPart, right: rightPart }: Extract<FormulaNode, { kind: "arithmetic" }>,
-    left: number,
-    right: number,
-): number {
-    switch (sign) {
-        case "+":
-            return add(left, right);
-        case "-":
-            return add(left, -right);
-        case "*":
-            return left * right;
-        case "/":
-            if (right === 0) {
-                throw new FormulaError(`${rightPart.source} must not be 0, as nothing can be divided by it.`);
+    calculateNode(node: FormulaNode): number | undefined {
+        switch (node.kind) {
+            case "number":
+                return node.number;
+            case "field":
+                return this.readField(node);
+            case "negation": {
+                const number = this.calculateNode(node.part);
+                return number === undefined ? undefined : -number;
             }
-            return left / right;
-        case "^":
-            if (left === 0 && right < 0) {
-                throw new FormulaError(`${leftPart.source} must not be 0 for a negative power.`);
+            case "arithmetic": {
+                const left = this.calculateNode(node.left);
+                const right = this.calculateNode(node.right);
+                return left === undefined || right === undefined
+                    ? undefined
+                    : this.calculateArithmetic(node, left, right);
             }
-            if (left < 0 && !Number.isInteger(right)) {
-                throw new FormulaError(`${leftPart.source} must be 0 or more for a power that is no integer.`);
+            case "call":
+                return this.calculateCall(node);
+            default:
+                return node satisfies never;
+        }
+    }
+
+    private calculateCall({
+        definition,
+        arguments: parts,
+    }: Extract<FormulaNode, { kind: "call" }>): number | undefined {
+        const { name, parameters } = definition;
+        const numbers: number[] = [];
+        for (const [index, part] of parts.entries()) {
+            const { type } = parameters[index];
+            const number = this.calculateNode(part);
+            if (number === undefined) {
+                continue;
             }
-            return left ** right;
-        default:
-            return sign satisfies never;
+            if (type.accepts(number)) {
+                numbers.push(number);
+            } else {
+                this.addMistake(`'${part.source}' must be ${type.requirement} for ${name}.`, part.span);
+            }
+        }
+        if (numbers.length < parts.length) {
+            return undefined;
+        }
+        for (const { defaultValue } of parameters.slice(parts.length)) {
+            if (defaultValue !== undefined) {
+                numbers.push(defaultValue); // the parser lets only these be left out
+            }
+        }
+        return definition.calculate(...numbers);
+    }
+
+    private readField({ key, span }: Extract<FormulaNode, { kind: "field" }>): number | undefined {
+        const { key: resultKey, circularKeys } = this.resultField;
+        if (key === resultKey) {
+            return this.addMistake(`'${key}' must not be used in its own formula.`, span);
+        }
+        if (circularKeys.has(key)) {
+            return this.addMistake(`'${key}' must not be used, as it depends on '${resultKey}'.`, span);
+        }
+        const value = this.findValue(key);
+        if (value === undefined) {
+            const definition = findFunction(key);
+            const message =
+                definition === undefined
+                    ? `'${key}' must be a field of this object.`
+                    : `'${key}' must have parentheses, such as ${definition.example}.`;
+            return this.addMistake(message, span);
+        }
+        switch (value.kind) {
+            case "number":
+                return value.number;
+            case "blank":
+                return this.addMistake(`'${key}' must be filled in.`, span);
+            case "other":
+                return this.addMistake(`'${key}' must be a number.`, span);
+            default:
+                return value satisfies never;
+        }
+    }
+
+    private calculateArithmetic(
+        { sign, left: leftPart, right: rightPart }: Extract<FormulaNode, { kind: "arithmetic" }>,
+        left: number,
+        right: number,
+    ): number | undefined {
+        switch (sign) {
+            case "+":
+                return add(left, right);
+            case "-":
+                return add(left, -right);
+            case "*":
+                return left * right;
+            case "/":
+                if (right === 0) {
+                    const message = `'${rightPart.source}' must not be 0, as nothing can be divided by it.`;
+                    return this.addMistake(message, rightPart.span);
+                }
+                return left / right;
+            case "^":
+                if (left === 0 && right < 0) {
+                    return this.addMistake(`'${leftPart.source}' must not be 0 for a negative power.`, leftPart.span);
+                }
+                if (left < 0 && !Number.isInteger(right)) {
+                    const message = `'${leftPart.source}' must be 0 or more for a power that is no integer.`;
+                    return this.addMistake(message, leftPart.span);
+                }
+                return left ** right;
+            default:
+                return sign satisfies never;
+        }
+    }
+
+    // gives undefined, the number of a part with a mistake
+    private addMistake(message: string, span: TokenSpan): undefined {
+        this.mistakes.push({ message, span });
     }
 }
 
@@ -123,15 +182,4 @@ function add(left: number, right: number): number {
     const sum = left + right;
     const errorMax = Math.max(Math.abs(left), Math.abs(right)) * ROUNDING_ERROR_FRACTION;
     return Math.abs(sum) < errorMax ? 0 : sum;
-}
-
-// halves go away from 0, as in Excel: 2.5 to 3 and -2.5 to -3
-function roundDecimals(number: number, decimals: number): number {
-    const scale = 10 ** decimals;
-    const scaled = Math.abs(number) * scale;
-    if (scaled >= Number.MAX_SAFE_INTEGER) {
-        return number; // a double this large has no more decimals to drop
-    }
-    const rounded = Math.round(roundOff(scaled)); // 1.005 * 100 is 100.49999999999999
-    return (Math.sign(number) * rounded) / scale;
 }

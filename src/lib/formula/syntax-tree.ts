@@ -1,9 +1,12 @@
 import { FormulaError } from "./formula-error";
-import { FUNCTION_NAMES, readTokens } from "./tokens";
-import type { FunctionName, Token } from "./tokens";
+import type { TokenSpan } from "./formula-error";
+import { FUNCTIONS, writeParameters } from "./functions";
+import type { FormulaFunction } from "./functions";
+import { readTokens } from "./tokens";
+import type { Token } from "./tokens";
 
-// a file from someone else must not freeze the app
-const FORMULA_LENGTH_MAX = 2000; // characters
+/** Largest number of characters in a formula on one line, as a file from someone else must not freeze the app. */
+export const FORMULA_LENGTH_MAX = 2000;
 const NESTING_LEVELS_MAX = 10; // parentheses inside each other, those of functions too
 
 /** Sign between two parts of a calculation. */
@@ -31,25 +34,21 @@ interface ArithmeticNode {
     readonly right: FormulaNode;
 }
 
-interface SquareRootNode {
-    readonly kind: "squareRoot";
-    readonly part: FormulaNode;
-}
-
-interface RoundNode {
-    readonly kind: "round";
-    readonly part: FormulaNode;
-    /** Number of decimals to keep. Undefined for none. */
-    readonly decimals?: FormulaNode;
+interface CallNode {
+    readonly kind: "call";
+    readonly definition: FormulaFunction;
+    /** Parts in the order of the parameters. Those left out at the end are missing. */
+    readonly arguments: readonly FormulaNode[];
 }
 
 /** One kind of calculation in a formula. */
-type NodeContent = NumberNode | FieldNode | NegationNode | ArithmeticNode | SquareRootNode | RoundNode;
+type NodeContent = NumberNode | FieldNode | NegationNode | ArithmeticNode | CallNode;
 
 /** Part of a formula, with the parts that it is calculated from. */
 export type FormulaNode = NodeContent & {
     /** Text of the part, for messages. */
     readonly source: string;
+    readonly span: TokenSpan;
 };
 
 /**
@@ -70,7 +69,7 @@ export function readSyntaxTree(formula: string): FormulaNode {
 
 function requireNesting(tokens: readonly Token[]): void {
     let level = 0;
-    for (const { text } of tokens) {
+    for (const [index, { text }] of tokens.entries()) {
         if (text === ")") {
             level -= 1;
         }
@@ -80,6 +79,7 @@ function requireNesting(tokens: readonly Token[]): void {
         if (level > NESTING_LEVELS_MAX) {
             throw new FormulaError(
                 `Formula must have at most ${NESTING_LEVELS_MAX} levels of parentheses, so move a part to another field.`,
+                { first: index, last: index },
             );
         }
     }
@@ -101,10 +101,7 @@ class Parser {
             return node;
         }
         if (rest.text === ")") {
-            throw new FormulaError("Formula must open its parenthesis.");
-        }
-        if (rest.text === ",") {
-            throw new FormulaError("Formula must have a comma only in a function, and a point in a number.");
+            throw this.buildError("Formula must open its parenthesis.", this.index);
         }
         throw this.buildSignError(rest);
     }
@@ -145,7 +142,7 @@ class Parser {
         const start = this.index;
         const token = this.tokens.at(start);
         if (token === undefined) {
-            throw new FormulaError("Formula must end with a field or a number.");
+            throw this.buildError("Formula must end with a field or a number.", start - 1);
         }
         this.index += 1;
         switch (token.kind) {
@@ -154,79 +151,86 @@ class Parser {
             case "key":
                 return this.buildNode(start, { kind: "field", key: token.key });
             case "function":
-                return this.readCall(start, token.name);
+                return this.readCall(start, token.definition);
             case "sign": {
                 if (token.text !== "(") {
-                    throw new FormulaError(`Formula must have a field or a number before ${token.text}`);
+                    throw this.buildError(`Formula must have a field or a number before '${token.text}'.`, start);
                 }
                 const node = this.readSum();
-                this.closeParenthesis();
+                this.closeParenthesis(start);
                 return this.buildNode(start, node);
             }
             case "reserved":
-                throw new FormulaError(`${token.text} must be in double quotes to name a field.`);
+                throw this.buildError(`'${token.text}' must be in double quotes to name a field.`, start);
             case "unclosed":
-                throw new FormulaError("Formula must close its quote.");
+                throw this.buildError("Formula must close its quote.", start);
             case "unknown":
-                throw new FormulaError(`Formula must not contain ${token.text}`);
+                throw this.buildError(`Formula must not contain '${token.text}'.`, start);
             default:
                 return token satisfies never;
         }
     }
 
-    private readCall(start: number, name: FunctionName): FormulaNode {
+    private readCall(start: number, definition: FormulaFunction): FormulaNode {
+        const { parameters } = definition;
+        const neededParameters = parameters.filter(({ defaultValue }) => defaultValue === undefined);
+        const openIndex = this.index;
         this.take("(");
-        const part = this.readSum();
-        switch (name) {
-            case "sqrt":
-                if (this.take(",") !== null) {
-                    throw new FormulaError("sqrt must have one number, such as sqrt(16).");
-                }
-                this.closeParenthesis();
-                return this.buildNode(start, { kind: "squareRoot", part });
-            case "round": {
-                const decimals = this.take(",") === null ? undefined : this.readSum();
-                if (this.take(",") !== null) {
-                    throw new FormulaError("round must have a number and its decimals, such as round(total, 2).");
-                }
-                this.closeParenthesis();
-                return this.buildNode(start, { kind: "round", part, decimals });
+        const parts = [this.readSum()];
+        while (this.take(",") !== null) {
+            if (parts.length === parameters.length) {
+                throw this.buildCallError(start, definition);
             }
-            default:
-                return name satisfies never;
+            parts.push(this.readSum());
         }
+        this.closeParenthesis(openIndex);
+        if (parts.length < neededParameters.length) {
+            throw this.buildCallError(start, definition);
+        }
+        return this.buildNode(start, { kind: "call", definition, arguments: parts });
     }
 
-    private closeParenthesis(): void {
+    // too many or too few arguments
+    private buildCallError(start: number, { name, parameters, example }: FormulaFunction): FormulaError {
+        const message = `'${name}' must have the form ${name}${writeParameters(parameters)}, such as ${example}.`;
+        return this.buildError(message, start, this.index - 1);
+    }
+
+    private closeParenthesis(openIndex: number): void {
         if (this.take(")") !== null) {
             return;
         }
         const token = this.tokens.at(this.index);
         if (token === undefined) {
-            throw new FormulaError("Formula must close its parenthesis.");
-        }
-        if (token.text === ",") {
-            throw new FormulaError("Formula must have a comma only in a function, and a point in a number.");
+            throw this.buildError("Formula must close its parenthesis.", openIndex);
         }
         throw this.buildSignError(token);
     }
 
     // two parts side by side
     private buildSignError(token: Token): FormulaError {
-        const previous = this.tokens[this.index - 1];
+        const previousIndex = this.index - 1;
+        const previous = this.tokens[previousIndex];
         if (token.text === "(" && previous.kind === "key") {
-            return new FormulaError(
-                `${previous.text} must be a function to be before (, such as ${FUNCTION_NAMES[0]}.`,
-            );
+            const message = `'${previous.text}' must be a function to be before '(', such as ${FUNCTIONS[0].name}.`;
+            return this.buildError(message, previousIndex);
+        }
+        if (token.text === ",") {
+            const message = "Formula must have a comma only in a function, and a point in a number.";
+            return this.buildError(message, this.index);
         }
         switch (token.kind) {
             case "unclosed":
-                return new FormulaError("Formula must close its quote.");
+                return this.buildError("Formula must close its quote.", this.index);
             case "unknown":
-                return new FormulaError(`Formula must not contain ${token.text}`);
+                return this.buildError(`Formula must not contain '${token.text}'.`, this.index);
             default:
-                return new FormulaError(`Formula must have a sign before ${token.text}`);
+                return this.buildError(`Formula must have a sign before '${token.text}'.`, this.index);
         }
+    }
+
+    private buildError(message: string, first: number, last = first): FormulaError {
+        return new FormulaError(message, first < 0 ? undefined : { first, last }); // an empty formula has no token
     }
 
     // the sign when it is the next token, which is then read
@@ -241,7 +245,8 @@ class Parser {
     }
 
     private buildNode(start: number, content: NodeContent): FormulaNode {
-        const source = this.formula.slice(this.tokens[start].start, this.tokens[this.index - 1].end);
-        return { ...content, source };
+        const span: TokenSpan = { first: start, last: this.index - 1 };
+        const source = this.formula.slice(this.tokens[span.first].start, this.tokens[span.last].end);
+        return { ...content, source, span };
     }
 }

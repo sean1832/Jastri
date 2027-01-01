@@ -6,10 +6,11 @@
     import type { PathStyle } from "../document/file-path-text";
     import { IDENTIFIER_FORMATS, isUuidFormat } from "../document/identifier-text";
     import type { IdentifierFormat, IdentifierStyle } from "../document/identifier-text";
+    import type { FormulaDetails } from "../document/results";
     import type { Settings, Shape } from "../document/shape";
     import { getFieldTypeLook } from "./field-types";
     import type { FieldType, SettingName } from "./field-types";
-    import FormulaBox from "./FormulaBox.svelte";
+    import FormulaEditor from "./FormulaEditor.svelte";
     import NumberBox from "./NumberBox.svelte";
     import OptionsBox from "./OptionsBox.svelte";
     import SettingCheckbox from "./SettingCheckbox.svelte";
@@ -24,10 +25,8 @@
         type: FieldType;
         /** Settings of each value, in the same order. */
         shapes: readonly Shape[];
-        /** Whether a formula can use the fields beside the value. */
-        takesFormula: boolean;
-        /** What is wrong with the formula. Null when nothing is. */
-        formulaProblem: string | null;
+        /** Fields beside the value that a formula can name, and its result. Undefined when it takes no formula. */
+        formulaDetails?: FormulaDetails;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
         /** Receives the new style of each ID. The IDs in the field change with it. */
@@ -78,16 +77,8 @@
         },
     ];
 
-    let {
-        valueIds,
-        type,
-        shapes,
-        takesFormula,
-        formulaProblem,
-        onEdit,
-        onChangeIdentifierStyles,
-        onChangePathStyle,
-    }: Props = $props();
+    let { valueIds, type, shapes, formulaDetails, onEdit, onChangeIdentifierStyles, onChangePathStyle }: Props =
+        $props();
 
     let visit = 0;
 
@@ -115,7 +106,7 @@
     // nobody drags a result
     function isOffered(name: SettingName): boolean {
         if (name === "formula") {
-            return takesFormula;
+            return formulaDetails !== undefined;
         }
         return shape.formula === undefined || (name !== "isSlider" && name !== "step");
     }
@@ -145,6 +136,13 @@
         onEdit((document) => {
             return valueIds.reduce((current, id) => changeSettings(current, id, settings), document);
         }, editVisit);
+    }
+
+    function changeFormula(formula: string | undefined, isNewStep: boolean): void {
+        if (isNewStep) {
+            visit = buildVisit();
+        }
+        change({ formula }, visit);
     }
 
     // each ID keeps the part of its style that the user did not change
@@ -201,14 +199,15 @@
 {#if settings.length > 0}
     <div role="presentation" class="grid grid-cols-2 gap-3" onfocusin={() => (visit = buildVisit())}>
         {#each settings as name (name)}
-            {#if name === "formula"}
+            {#if name === "formula" && formulaDetails !== undefined}
                 <div class="col-span-2 grid gap-1">
-                    <label for={`settings-${firstId}-${name}`}>{LABELS[name]}</label>
-                    <FormulaBox
+                    <span>{LABELS[name]}</span>
+                    <FormulaEditor
                         id={`settings-${firstId}-${name}`}
+                        label={LABELS[name]}
                         formula={shape.formula}
-                        problem={formulaProblem}
-                        onInput={(formula) => change({ formula }, visit)}
+                        details={formulaDetails}
+                        onInput={changeFormula}
                     />
                 </div>
             {:else if name === "options"}

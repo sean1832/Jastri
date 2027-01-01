@@ -13,15 +13,16 @@ Jastri is a desktop app that edits a JSON file through a form. Terms are defined
 ## Parts
 
 ```
-src/lib/disk/       calls to Rust
-src/lib/formula/    reads and calculates formulas
-src/lib/document/   data, edits, undo, templates, schema, checks
-src/lib/form/       rows, boxes, add menu
-src/lib/json-view/  the file as text
-src/lib/window/     title bar, tab bar, outline, panel, search, start screen
-src/lib/controls/   button, menu, dialog, and other plain controls
-src/lib/icons/      icons that Lucide lacks, one component each
-src-tauri/          files, encodings
+src/lib/disk/         calls to Rust
+src/lib/formula/      reads, calculates, and lays out formulas
+src/lib/document/     data, edits, undo, templates, schema, checks
+src/lib/code-editor/  text with colours, for the JSON view and formulas
+src/lib/form/         rows, boxes, add menu
+src/lib/json-view/    the file as text
+src/lib/window/       title bar, tab bar, outline, panel, search, start screen
+src/lib/controls/     button, menu, dialog, and other plain controls
+src/lib/icons/        icons that Lucide lacks, one component each
+src-tauri/            files, encodings
 ```
 
 Imports go one way:
@@ -33,8 +34,9 @@ Imports go one way:
 | `disk/` | nothing |
 | `icons/` | nothing |
 | `controls/` | nothing |
-| `form/` | `document/`, `controls/`, `icons/` |
-| `json-view/` | `document/`, `controls/` |
+| `code-editor/` | `document/`, `controls/` |
+| `form/` | `formula/`, `document/`, `code-editor/`, `controls/`, `icons/` |
+| `json-view/` | `document/`, `code-editor/`, `controls/` |
 | `window/` | all of the above |
 
 - `document/` is plain TypeScript. It imports no Svelte and no Tauri, so tests need no window.
@@ -485,10 +487,12 @@ The language is a folder of its own. Like `document/`, it is plain TypeScript, a
 | Part | Job | New imports |
 | --- | --- | --- |
 | `formula/` | Read, check, and calculate a formula, find circles, lay it out, and tell what can come next | nothing |
-| `code-editor/` | CodeMirror in a shadow root, with the colours that the formula editor and the JSON view share | `controls/` |
+| `code-editor/` | CodeMirror in a shadow root, with the colours and the undo steps that the formula editor and the JSON view share | `document/`, `controls/` |
 | `document/` | Say when a result changes, undo, problems, renames, and the sidecar | `formula/` |
 | `form/` | The formula editor, and the formula beside its result | `formula/`, `code-editor/` |
 | `json-view/` | As before, without its own setup of CodeMirror | `code-editor/` |
+
+Each function is one entry in `formula/functions.ts`, with its parameters, their types, its description, an example, and its calculation. The parser, the messages, the list of choices, and the hints all read that entry, so a new function changes no other file. `if` will be a part of the language instead, as it calculates only the result that it takes.
 
 `formula/` becomes a package when a second program needs it, such as a command that updates results without the window. Until then, a package only adds a build and a version to keep.
 
@@ -555,6 +559,16 @@ Signs, from the first to the last that is calculated:
 - A click in the form always selects the row. Putting the clicked field in the formula was tried in a prototype and dropped, as a user who only wants another row would change the formula by accident.
 - The list of fields leaves out those that would make a circle.
 - The editor has no undo history of its own, as in the JSON view.
+- The width of the box sets the length of a line. What the user types stays as typed until the focus leaves the box.
+- A mistake holds the numbers of its first and last token, and no offsets. It then fits the one line in the sidecar and the lines on screen.
+- Every mistake that does not follow from another one shows at once, such as two unknown fields. A part with a mistake has no number, so nothing is said about what is calculated from it. A formula that cannot be read has one mistake, as the rest of it would be a guess.
+- The messages below the box are collapsed to their number until the user opens them, so that they do not push the other settings away. Pointing at an underlined part shows its message in any case.
+- The list of problems has one line for each formula, with its first mistake and the number of the others.
+- The part with a mistake has no underline while the cursor is at it, as the user may not be done yet.
+- The list comes from the completion package of CodeMirror, with its keys and its support for screen readers. What it offers comes from `formula/completion.ts`, as a key may hold spaces and signs: `unit-pr` is the start of `unit-price`.
+- Enter and Tab pick from the list only after the user has typed a part of a name or moved in the list. Else Enter starts a line, and Tab leaves the box.
+- The hint of a function shows above the box, and not above the line of the cursor, as it would cover the formula there. It opens when the user types, as a cursor that only passes by needs none.
+- The first click on a field name only selects it, and the second one puts the cursor in it. The list opens when the user deletes the name or types over it, as a click alone does not tell that they want another field.
 
 ## Growth points
 
@@ -952,7 +966,7 @@ Text that is not JSON yet is a draft. `document/draft.ts` keeps it as the last d
 
 ### Text editor
 
-- CodeMirror 6 draws the text. It draws only the lines on screen, so a large file stays usable. Only `json-view/` imports it.
+- CodeMirror 6 draws the text. It draws only the lines on screen, so a large file stays usable. Only `code-editor/`, `json-view/`, and the formula editor in `form/` import it.
 - Highlighting is a small reader of our own. The JSON package of CodeMirror marks comments and trailing commas as errors, and Jastri allows both.
 - Keys, texts, numbers, `true`, `false`, `null`, and comments have a colour. Brackets, colons, and commas have the colour of plain text.
 - The colours are theme colours in `app.css`, from the VS Code default themes.
@@ -961,7 +975,7 @@ Text that is not JSON yet is a draft. `document/draft.ts` keeps it as the last d
 - Styles of the page end at a shadow root, but theme colours reach into it. The scroll bars have their own file, `controls/scroll-bar.css`, which both use.
 - A new line keeps the indentation, and gets one level more after an opening bracket. A closing bracket on a new line moves back.
 - Tab indents. Escape and then Tab leaves the text.
-- There is no autocomplete in 0.1.
+- The JSON view has no autocomplete in 0.1.
 
 ## Look
 

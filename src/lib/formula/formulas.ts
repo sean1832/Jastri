@@ -1,34 +1,22 @@
 import { calculate } from "./calculation";
-import type { FindFieldValue } from "./calculation";
+import type { FindFieldValue, FormulaMistakes, FormulaResult, ResultField } from "./calculation";
 import { FormulaError } from "./formula-error";
 import { groupKeys } from "./key-groups";
 import { readSyntaxTree } from "./syntax-tree";
 import type { FormulaNode } from "./syntax-tree";
 
-/** Why a formula has no result. */
-export interface FormulaMistake {
-    readonly kind: "mistake";
-    /** One sentence for the user. */
-    readonly message: string;
-}
-
-/** Result of a formula, or why it has none. */
-export type FormulaResult = { readonly kind: "number"; readonly number: number } | FormulaMistake;
-
 /** Formula of one field, ready to calculate. */
-export interface Formula {
-    /** Key of the field that holds the result. */
-    readonly key: string;
+export interface Formula extends ResultField {
     /** Keys of the fields that the formula uses. Empty for one that cannot be read. */
     readonly usedKeys: ReadonlySet<string>;
-    readonly content: FormulaNode | FormulaMistake;
+    readonly content: FormulaNode | FormulaMistakes;
 }
 
 /**
  * Formulas of the fields of one object, each after the ones that it uses. Calculated in this order, each is needed once.
  *
  * @param texts - Formulas as typed, by the key of the field that holds the result.
- * @returns Formulas. Those that use each other in a circle have a mistake.
+ * @returns Formulas. Those that use each other in a circle know which keys make it.
  */
 export function readFormulas(texts: ReadonlyMap<string, string>): readonly Formula[] {
     const formulas = new Map<string, Formula>();
@@ -40,7 +28,12 @@ export function readFormulas(texts: ReadonlyMap<string, string>): readonly Formu
         const members = new Set(group);
         return group.flatMap((key) => {
             const formula = formulas.get(key);
-            return formula === undefined ? [] : [findCircle(formula, members)];
+            if (formula === undefined) {
+                return [];
+            }
+            // the group of a formula in no circle is the formula alone
+            const circularKeys = new Set([...formula.usedKeys].filter((used) => members.has(used)));
+            return [{ ...formula, circularKeys }];
         });
     });
 }
@@ -50,42 +43,53 @@ export function readFormulas(texts: ReadonlyMap<string, string>): readonly Formu
  *
  * @param formula - Formula to calculate.
  * @param findValue - Gives the fields of its object.
- * @returns Result, or the mistake.
+ * @returns Result, or the mistakes.
  */
-export function calculateFormula({ content }: Formula, findValue: FindFieldValue): FormulaResult {
-    if (content.kind === "mistake") {
-        return content;
+export function calculateFormula(formula: Formula, findValue: FindFieldValue): FormulaResult {
+    const { content } = formula;
+    return content.kind === "mistakes" ? content : calculate(content, formula, findValue);
+}
+
+/**
+ * Keys whose formulas use a field, directly or through others. A formula that names one of them makes a circle.
+ *
+ * @param formulas - Formulas of one object.
+ * @param key - Key of the field.
+ * @returns Keys, that of the field included.
+ */
+export function findDependentKeys(formulas: readonly Formula[], key: string): ReadonlySet<string> {
+    const keysByUsedKey = new Map<string, string[]>();
+    for (const formula of formulas) {
+        for (const usedKey of formula.usedKeys) {
+            const keys = keysByUsedKey.get(usedKey) ?? [];
+            keys.push(formula.key);
+            keysByUsedKey.set(usedKey, keys);
+        }
     }
-    try {
-        return { kind: "number", number: calculate(content, findValue) };
-    } catch (error) {
-        return buildMistake(error);
+    const dependentKeys = new Set([key]);
+    for (const dependent of dependentKeys) {
+        for (const next of keysByUsedKey.get(dependent) ?? []) {
+            dependentKeys.add(next); // a set goes on with what is added during the loop
+        }
     }
+    return dependentKeys;
 }
 
 function readFormula(key: string, text: string): Formula {
+    const circularKeys: ReadonlySet<string> = new Set(); // known once all formulas are read
     try {
         const content = readSyntaxTree(text);
         const usedKeys = new Set<string>();
         addUsedKeys(content, usedKeys);
-        return { key, usedKeys, content };
+        return { key, usedKeys, circularKeys, content };
     } catch (error) {
-        return { key, usedKeys: new Set(), content: buildMistake(error) };
+        if (error instanceof FormulaError) {
+            const { message, span } = error;
+            const content: FormulaMistakes = { kind: "mistakes", mistakes: [{ message, span }] };
+            return { key, usedKeys: new Set(), circularKeys, content };
+        }
+        throw error;
     }
-}
-
-// `members` use each other, or are the formula alone
-function findCircle(formula: Formula, members: ReadonlySet<string>): Formula {
-    const { key, usedKeys } = formula;
-    if (usedKeys.has(key)) {
-        return { ...formula, content: { kind: "mistake", message: "Formula must not use its own result." } };
-    }
-    const next = [...usedKeys].find((used) => members.has(used));
-    if (next === undefined) {
-        return formula;
-    }
-    const message = `Formula must not use its own result through ${next}.`;
-    return { ...formula, content: { kind: "mistake", message } };
 }
 
 function addUsedKeys(node: FormulaNode, usedKeys: Set<string>): void {
@@ -96,27 +100,18 @@ function addUsedKeys(node: FormulaNode, usedKeys: Set<string>): void {
             usedKeys.add(node.key);
             break;
         case "negation":
-        case "squareRoot":
             addUsedKeys(node.part, usedKeys);
             break;
         case "arithmetic":
             addUsedKeys(node.left, usedKeys);
             addUsedKeys(node.right, usedKeys);
             break;
-        case "round":
-            addUsedKeys(node.part, usedKeys);
-            if (node.decimals !== undefined) {
-                addUsedKeys(node.decimals, usedKeys);
+        case "call":
+            for (const part of node.arguments) {
+                addUsedKeys(part, usedKeys);
             }
             break;
         default:
             node satisfies never;
     }
-}
-
-function buildMistake(error: unknown): FormulaMistake {
-    if (error instanceof FormulaError) {
-        return { kind: "mistake", message: error.message };
-    }
-    throw error;
 }

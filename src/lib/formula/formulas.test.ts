@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import type { FieldValue } from "./calculation";
-import { calculateFormula, readFormulas } from "./formulas";
+import { calculateFormula, findDependentKeys, readFormulas } from "./formulas";
+import { readTokens } from "./tokens";
 
 const VALUES: ReadonlyMap<string, FieldValue> = new Map<string, FieldValue>([
     ["price", { kind: "number", number: 12.5 }],
@@ -12,11 +13,22 @@ const VALUES: ReadonlyMap<string, FieldValue> = new Map<string, FieldValue>([
     ["name", { kind: "other" }],
 ]);
 
-// number, or the message of the mistake
+// number, or the message of the only mistake
 function calculate(text: string): number | string {
     const [formula] = readFormulas(new Map([["total", text]]));
     const result = calculateFormula(formula, (key) => VALUES.get(key));
-    return result.kind === "number" ? result.number : result.message;
+    return result.kind === "number" ? result.number : result.mistakes.map(({ message }) => message).join(" ");
+}
+
+// parts of the formula that the mistakes are at. Undefined for the whole formula
+function findMistakeParts(text: string): readonly (string | undefined)[] {
+    const [formula] = readFormulas(new Map([["total", text]]));
+    const result = calculateFormula(formula, (key) => VALUES.get(key));
+    if (result.kind === "number") {
+        return [];
+    }
+    const tokens = readTokens(text);
+    return result.mistakes.map(({ span }) => span && text.slice(tokens[span.first].start, tokens[span.last].end));
 }
 
 function readChain(length: number, buildFormula: (previousKey: string) => string): ReadonlyMap<string, string> {
@@ -65,35 +77,67 @@ test("rounds off floating-point errors", () => {
 test.each([
     ["", "Formula must end with a field or a number."],
     ["price *", "Formula must end with a field or a number."],
-    ["* price", "Formula must have a field or a number before *"],
-    ["price quantity", "Formula must have a sign before quantity"],
+    ["* price", "Formula must have a field or a number before '*'."],
+    ["price quantity", "Formula must have a sign before 'quantity'."],
     ["(price", "Formula must close its parenthesis."],
     ["price)", "Formula must open its parenthesis."],
     ["1,5 * price", "Formula must have a comma only in a function, and a point in a number."],
     ['"price', "Formula must close its quote."],
-    ["price % 2", "Formula must not contain %"],
-    ["price > 2", "Formula must not contain >"],
-    ["sum(price)", "sum must be a function to be before (, such as sqrt."],
-    ["not * 2", "not must be in double quotes to name a field."],
-    ["sqrt(1, 2)", "sqrt must have one number, such as sqrt(16)."],
-    ["round(1, 2, 3)", "round must have a number and its decimals, such as round(total, 2)."],
+    ["price % 2", "Formula must not contain '%'."],
+    ["price > 2", "Formula must not contain '>'."],
+    ["sum(price)", "'sum' must be a function to be before '(', such as sqrt."],
+    ["not * 2", "'not' must be in double quotes to name a field."],
+    ["sqrt(1, 2)", "'sqrt' must have the form sqrt(x), such as sqrt(16)."],
+    ["round(1, 2, 3)", "'round' must have the form round(number, decimals = 0), such as round(total, 2)."],
 ])("says what is wrong with %s", (text, message) => {
     expect(calculate(text)).toBe(message);
 });
 
 test.each([
-    ["price * size", "size must be a field of this object."],
-    ["price - discount", "discount must be filled in."],
-    ["price * name", "name must be a number."],
-    ["price / zero", "zero must not be 0, as nothing can be divided by it."],
-    ["price / (quantity - 3)", "(quantity - 3) must not be 0, as nothing can be divided by it."],
-    ["sqrt(debt)", "debt must be 0 or more for sqrt."],
-    ["debt ^ 0.5", "debt must be 0 or more for a power that is no integer."],
-    ["zero ^ -1", "zero must not be 0 for a negative power."],
-    ["round(price, 1.5)", "1.5 must be an integer in [0, 15], the decimals to keep."],
+    ["price * size", "'size' must be a field of this object."],
+    ["price * round", "'round' must have parentheses, such as round(total, 2)."],
+    ["price - discount", "'discount' must be filled in."],
+    ["price * name", "'name' must be a number."],
+    ["price / zero", "'zero' must not be 0, as nothing can be divided by it."],
+    ["price / (quantity - 3)", "'(quantity - 3)' must not be 0, as nothing can be divided by it."],
+    ["sqrt(debt)", "'debt' must be 0 or more for sqrt."],
+    ["debt ^ 0.5", "'debt' must be 0 or more for a power that is no integer."],
+    ["zero ^ -1", "'zero' must not be 0 for a negative power."],
+    ["round(price, 1.5)", "'1.5' must be an integer in [0, 15] for round."],
     ["10 ^ 400", "Result must be a smaller number."],
 ])("says which value does not fit in %s", (text, message) => {
     expect(calculate(text)).toBe(message);
+});
+
+test.each([
+    ["price *", "*"],
+    ["* price", "*"],
+    ["price quantity", "quantity"],
+    ["2 * (price", "("],
+    ["price)", ")"],
+    ["1,5 * price", ","],
+    ["2 * sum(price)", "sum"],
+    ["2 + sqrt(1, 2)", "sqrt(1,"],
+    ["price * size", "size"],
+    ["price / (quantity - 3)", "(quantity - 3)"],
+    ["1 + sqrt(debt * 2)", "debt * 2"],
+    ["round(price, 1.5)", "1.5"],
+    ["1 + total", "total"],
+    ["", undefined],
+])("tells the part with the mistake in %s", (text, part) => {
+    expect(findMistakeParts(text)).toEqual([part]);
+});
+
+test.each([
+    ["sqrt(total) * pric", ["total", "pric"]],
+    ["size + size", ["size", "size"]],
+    ["round(size, 1.5) - discount", ["size", "1.5", "discount"]],
+    ["sqrt(debt) + price / zero", ["debt", "zero"]],
+    ["1 / (zero * size) + name", ["size", "name"]], // nothing about a division by what is unknown
+    ["(1 / zero) ^ 0.5 + sqrt(1 / zero)", ["zero", "zero"]],
+    ["size + price *", ["*"]], // the rest of a formula that cannot be read is a guess
+])("tells every mistake in %s that does not follow from another", (text, parts) => {
+    expect(findMistakeParts(text)).toEqual(parts);
 });
 
 test("takes at most 10 levels of parentheses and 2000 characters", () => {
@@ -108,7 +152,7 @@ test("takes at most 10 levels of parentheses and 2000 characters", () => {
 
 test("never finds a field that is not in the object", () => {
     for (const key of ["__proto__", "constructor", "toString"]) {
-        expect(calculate(key)).toBe(`${key} must be a field of this object.`);
+        expect(calculate(key)).toBe(`'${key}' must be a field of this object.`);
     }
 });
 
@@ -128,16 +172,40 @@ test("finds formulas that use each other, and not the ones that use those", () =
         ["c", "a"],
         ["d", "d"],
     ]);
-    const messages = readFormulas(texts).map(({ key, content }) => [
-        key,
-        content.kind === "mistake" ? content.message : "",
-    ]);
-    expect(Object.fromEntries(messages)).toEqual({
-        a: "Formula must not use its own result through b.",
-        b: "Formula must not use its own result through a.",
-        c: "",
-        d: "Formula must not use its own result.",
+    const messages = readFormulas(texts).map((formula) => {
+        const result = calculateFormula(formula, () => ({ kind: "number", number: 1 }));
+        return [formula.key, result.kind === "number" ? "" : result.mistakes.map(({ message }) => message).join(" ")];
     });
+    expect(Object.fromEntries(messages)).toEqual({
+        a: "'b' must not be used, as it depends on 'a'.",
+        b: "'a' must not be used, as it depends on 'b'.",
+        c: "",
+        d: "'d' must not be used in its own formula.",
+    });
+});
+
+test("finds every formula that leads back to a field", () => {
+    const texts = new Map([
+        ["net", "price * quantity"],
+        ["tax", "net * 0.1"],
+        ["total", "net + tax"],
+        ["share", "price / 2"],
+        ["a", "b + price"],
+        ["b", "a"],
+    ]);
+    const formulas = readFormulas(texts);
+    expect([...findDependentKeys(formulas, "net")].sort()).toEqual(["net", "tax", "total"]);
+    expect([...findDependentKeys(formulas, "total")]).toEqual(["total"]);
+    expect([...findDependentKeys(formulas, "price")].sort()).toEqual([
+        "a",
+        "b",
+        "net",
+        "price",
+        "share",
+        "tax",
+        "total",
+    ]);
+    expect(findDependentKeys(readFormulas(readChain(10_000, (previousKey) => previousKey)), "f1").size).toBe(10_000);
 });
 
 test("orders 1000 formulas that each use the one before twice, and a chain of 10000", () => {
@@ -149,5 +217,5 @@ test("orders 1000 formulas that each use the one before twice, and a chain of 10
 
 test("finds a circle of 5000 formulas", () => {
     const texts = new Map(readChain(5000, (previousKey) => previousKey)).set("f0", "f5000");
-    expect(readFormulas(texts).every(({ content }) => content.kind === "mistake")).toBe(true);
+    expect(readFormulas(texts).every(({ circularKeys }) => circularKeys.size === 1)).toBe(true);
 });

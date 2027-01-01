@@ -11,6 +11,7 @@ src/
   app.css            Tailwind theme
   lib/disk/          calls to Rust
   lib/formula/       plain TypeScript
+  lib/code-editor/   plain TypeScript
   lib/document/      plain TypeScript
   lib/form/          Svelte components
   lib/json-view/     Svelte components

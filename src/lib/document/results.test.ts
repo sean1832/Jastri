@@ -20,7 +20,7 @@ import { minify } from "./spacing";
 import { clearField } from "./missing-fields";
 import { findProblems } from "./problems";
 import { replaceInResults } from "./replace";
-import { updateResults } from "./results";
+import { findFormulaDetails, updateResults } from "./results";
 import { findSearchResults } from "./search";
 import { EVERY_ITEM, findShape } from "./shape";
 import type { Shape } from "./shape";
@@ -113,7 +113,7 @@ test("keeps the result while a used field is blank, and calculates again once it
     const { id } = findValue(order.root, ["price"]);
     const blank = edit(order, (current) => replaceValue(current, id, { kind: "null", id }));
     expect(writeJson(blank)).toBe(ORDER.replace("12.5", "null"));
-    expect(findMessages(blank)).toEqual(["total: price must be filled in."]);
+    expect(findMessages(blank)).toEqual(["total: 'price' must be filled in."]);
     expect(writeJson(setNumber(blank, ["price"], "2"))).toContain('"total": 6,');
 });
 
@@ -185,7 +185,7 @@ test("takes a field that was cleared out of a copy for a blank one", () => {
     const { id } = findValue(dishes.root, [0, "price"]);
     const cleared = edit(dishes, (current) => clearField(current, id)?.document ?? current);
     expect(writeJson(cleared)).toContain('"total": 6');
-    expect(findMessages(cleared)).toEqual(["total: price must be filled in."]);
+    expect(findMessages(cleared)).toEqual(["total: 'price' must be filled in."]);
 });
 
 test("updates the default values of a template on its page", () => {
@@ -231,14 +231,19 @@ test("lists formulas that use each other, and keeps their results", () => {
     const circle = readDocument('{ "a": 1, "b": 2, "c": 3 }', buildShape({ a: "b + c", b: "a" }));
     expect(writeJson(setNumber(circle, ["c"], "9"))).toBe('{ "a": 1, "b": 2, "c": 9 }');
     expect(findMessages(circle)).toEqual([
-        "a: Formula must not use its own result through b.",
-        "b: Formula must not use its own result through a.",
+        "a: 'b' must not be used, as it depends on 'a'.",
+        "b: 'a' must not be used, as it depends on 'b'.",
     ]);
+});
+
+test("lists a formula once, with the number of its other mistakes", () => {
+    const order = readDocument('{ "total": 1 }', buildShape({ total: "size + size + width * depth" }));
+    expect(findMessages(order)).toEqual(["total: 'size' must be a field of this object. And 2 more."]);
 });
 
 test("keeps a formula that cannot be read, and lists it", () => {
     const order = readDocument('{ "total": 1 }', buildShape({ total: "sum(lines.total)" }));
-    expect(findMessages(order)).toEqual(["total: sum must be a function to be before (, such as sqrt."]);
+    expect(findMessages(order)).toEqual(["total: 'sum' must be a function to be before '(', such as sqrt."]);
 });
 
 test("says nothing about the formula of a field that is gone", () => {
@@ -271,7 +276,7 @@ test("keeps the formula that items share until the last one is renamed", () => {
     const list = readDocument('[{ "price": 1, "total": 2 }, { "price": 3, "total": 6 }]', shape);
     const first = renameField(list, findValue(list.root, [0, "price"]).id, "cost");
     expect(findShape(first.schema.rootShape, [EVERY_ITEM, "total"])).toEqual({ formula: "price * 2" });
-    expect(findMessages(first)).toEqual(["total: price must be a field of this object."]);
+    expect(findMessages(first)).toEqual(["total: 'price' must be a field of this object."]);
     const both = renameField(first, findValue(first.root, [1, "price"]).id, "cost");
     expect(findShape(both.schema.rootShape, [EVERY_ITEM, "total"])).toEqual({ formula: "cost * 2" });
 });
@@ -301,4 +306,39 @@ test("drops the formula when the field gets another type", () => {
     const list: JsonValue = { kind: "list", id, items: [{ value: { kind: "number", id: -1, text: "1" } }] };
     expect(resolveShape(retypeValue(order, id, list), id).items).toBeUndefined();
     expect(removeEntry(order, id).schema.rootShape.fields?.has("total")).toBe(false);
+});
+
+// ============ details ============
+
+test("finds the number fields that a formula can name, and those that lead back to it", () => {
+    const { root, schema } = readDocument('{ "name": "Ada", "price": 12.5, "count": null, "total": 1, "tax": 2 }');
+    if (root.kind !== "object") {
+        throw new Error("The root must be an object.");
+    }
+    const { fields, result } = findFormulaDetails(root, schema.rootShape, undefined, "total");
+    expect(fields).toEqual([
+        { key: "price", number: "12.5", isCircular: false },
+        { key: "count", number: null, isCircular: false },
+        { key: "total", number: "1", isCircular: true },
+        { key: "tax", number: "2", isCircular: true },
+    ]);
+    expect(result).toMatchObject({
+        kind: "mistakes",
+        mistakes: [{ message: "'quantity' must be a field of this object." }],
+    });
+    expect(findFormulaDetails(root, schema.rootShape, undefined, "price").result).toBeUndefined();
+});
+
+test("offers a number field that only the template has", () => {
+    const { root, schema } = readDishes('{ "price": 3 }');
+    const [dish] = schema.templates;
+    if (root.kind !== "object" || dish.value.kind !== "object") {
+        throw new Error("The root and the template must be objects.");
+    }
+    const { fields } = findFormulaDetails(root, dish.shape, dish.value, "total");
+    expect(fields.map(({ key, number }) => [key, number])).toEqual([
+        ["price", "3"],
+        ["count", null],
+        ["total", null],
+    ]);
 });

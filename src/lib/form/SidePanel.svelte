@@ -109,11 +109,12 @@
     const takesUnique = $derived(
         selectedValues.every(({ value, isItemField }) => isItemField === true && isComparable(value)),
     );
-    const takesFormula = $derived(settingsOwners.length === 1 && first?.placedField !== undefined);
-    // one with a number is about the result, and the formula is fine
-    const formulaProblem = $derived(
-        first?.resultProblem?.nearestNumber === undefined ? (first?.resultProblem?.message ?? null) : null,
-    );
+    // undefined when there is no formula to set
+    const formulaDetails = $derived.by(() => {
+        const details = settingsOwners.length === 1 ? first?.findFormulaDetails?.() : undefined;
+        const isShared = selectedValues.length > 1; // each item has a number of its own
+        return isShared && details?.result?.kind === "number" ? { ...details, result: undefined } : details;
+    });
     // undefined when they differ
     const type = $derived.by(() => {
         const types = new Set(selectedValues.map(findType));
@@ -189,7 +190,8 @@
     }
 
     function runKey(event: KeyboardEvent): void {
-        if (event.key !== "Escape" || event.isComposing || shownIds.size === 0) {
+        const isHandled = event.defaultPrevented || event.isComposing; // such as by the list of a formula
+        if (event.key !== "Escape" || isHandled || shownIds.size === 0) {
             return;
         }
         event.preventDefault();
@@ -309,8 +311,7 @@
                                     valueIds={ownerIds}
                                     {type}
                                     shapes={settingsOwners.map(({ shape }) => shape)}
-                                    {takesFormula}
-                                    {formulaProblem}
+                                    {formulaDetails}
                                     {onEdit}
                                     {onChangeIdentifierStyles}
                                     {onChangePathStyle}

@@ -805,7 +805,7 @@
             onPickUp={() => onSelectRows(null)}
             onDrop={drop}
         />
-        <RowInsert bind:this={rowInsert} {root} {openIds} openRows={clipboard.openRows} />
+        <RowInsert bind:this={rowInsert} {root} openRows={clipboard.openRows} />
     {:else}
         {#snippet typeButton()}
             <div class="flex h-7 items-center">

@@ -104,7 +104,7 @@
         getRowColor(isSelected, isOneOfSeveral),
     ]}
 >
-    <div class={isItem ? "min-w-0" : "min-w-12"} data-name>
+    <div class={isItem ? "min-w-0" : "min-w-12"}>
         {#if nameBox}
             <!-- the box border and padding stay left of the text column. A long name covers the value while in use -->
             <div

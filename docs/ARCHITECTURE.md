@@ -778,7 +778,8 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 ### Moving rows
 
 - Alt+Up and Alt+Down move the selected row by one place. "Move to top" and "Move to bottom" in the row menu go all the way, as dragging over a thousand rows is slow.
-- A handle of six dots at the left of a row shows while the pointer is on the row, or in the space left of it. The hover colour of the row goes around the handle. Only the handle starts a drag, so text in a box can still be selected with the mouse. A click on it selects the row.
+- A handle of six dots at the left of a row shows while the pointer is on the row, or in the space left of it. The hover colour of the row goes around the handle. Only the handle starts a drag, so text in a box can still be selected with the mouse.
+- A click on the handle selects the row and opens the row menu below the dots. A second click closes it. The handle stays at the row while its menu is open.
 - In a row with a tall text box, the name, the type, and the row menu are on the first line of the text. The handle is halfway up, as it moves the whole row, and it follows when the user makes the box taller.
 - `RowDrag` draws one handle for the whole form and puts it at the row under the pointer. One in every row would make a long list slow to draw.
 - A see-through copy of the row follows the pointer. The other rows slide aside and leave a slot where the row will land, and the object or list that takes it is marked. On the drop, the copy slides into the slot. Near the top or bottom edge, the page scrolls. Escape cancels. All other keys wait until the drag ends, as typing or an undo would change the rows under it.

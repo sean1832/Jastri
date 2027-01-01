@@ -1,7 +1,8 @@
 <script lang="ts">
     import GripVerticalIcon from "@lucide/svelte/icons/grip-vertical";
-    import { onDestroy, tick } from "svelte";
+    import { onDestroy, tick, untrack } from "svelte";
     import type { SvelteSet } from "svelte/reactivity";
+    import type { MenuPoint } from "../controls/menu-point";
     import { findParent } from "../document/edits";
     import { isPrimitive } from "../document/value";
     import type { Entry, JsonValue, ListValue, ObjectValue } from "../document/value";
@@ -22,6 +23,12 @@
         page?: HTMLElement;
         /** Tells whether an object or list takes a value. For the one that holds it, whether the value can move. */
         takesDrop: (containerId: number, value: JsonValue) => boolean;
+        /** Tells whether the menu of a row is open, by the ids of its object or list and of its value. */
+        isMenuOpen: (containerId: number, valueId: number) => boolean;
+        /** Receives the id of the value in the row whose handle was clicked, and the place of the dots. */
+        onOpenMenu: (valueId: number, point: MenuPoint) => void;
+        /** Runs when a row starts to move. */
+        onPickUp: () => void;
         /** Receives the id of the value in the dropped row, and its new place. The index counts without that row. */
         onDrop: (valueId: number, place: PastePlace) => void;
     }
@@ -36,6 +43,8 @@
 
     interface PointedRow {
         readonly valueId: number;
+        /** Object or list that holds it. */
+        readonly containerId: number;
         readonly box: Box;
     }
 
@@ -52,6 +61,8 @@
         readonly pointer: Point;
         /** False for a press that has not moved yet, which can still be a click. */
         readonly isMoving: boolean;
+        /** Whether the menu of the row was open. The press closes it, so a click must not open it again. */
+        readonly closesMenu: boolean;
     }
 
     /** Field or item that is dragged. */
@@ -103,9 +114,10 @@
     const HOLD_MILLISECONDS = 600; // before a closed object or list opens
     const RIGHT_EDGE_PIXELS = 40; // from the right of the form, where every row reaches, however deep it is
 
-    let { root, openIds, page, takesDrop, onDrop }: Props = $props();
+    let { root, openIds, page, takesDrop, isMenuOpen, onOpenMenu, onPickUp, onDrop }: Props = $props();
 
     let area: HTMLElement;
+    let dots = $state.raw<HTMLElement>();
     let pointed = $state.raw<PointedRow | null>(null); // only a row that can move
     let pointedId: number | null = null; // any row
     let isBeside = $state(false); // the pointer is on the handle or left of it, not on the row itself
@@ -120,6 +132,7 @@
     const indexMaps = new WeakMap<ObjectValue | ListValue, ReadonlyMap<number, number>>(); // for every frame of a drag
 
     const isMoving = $derived(drag?.isMoving === true);
+    const hasOpenMenu = $derived(pointed !== null && isMenuOpen(pointed.containerId, pointed.valueId));
     const draggedId = $derived(drag?.valueId ?? null);
     const handleId = $derived(pointed?.valueId ?? null);
     const dragged = $derived.by((): DraggedEntry | undefined => {
@@ -134,9 +147,8 @@
     // the rows may have moved, the next move of the pointer finds the row again
     $effect(() => {
         void root;
-        if (draggedId === null) {
-            pointed = null;
-            pointedId = null;
+        if (untrack(() => draggedId) === null) {
+            hideHandle();
         }
     });
 
@@ -146,7 +158,7 @@
         if (handleId === null || row === null) {
             return;
         }
-        const observer = new ResizeObserver(() => (pointed = { valueId: handleId, box: measure(row, row) }));
+        const observer = new ResizeObserver(() => (pointed = pointed && { ...pointed, box: measure(row, row) }));
         observer.observe(row);
         return () => observer.disconnect();
     });
@@ -169,14 +181,21 @@
         return () => cancelAnimationFrame(frame);
     });
 
-    function canMove(valueId: number): boolean {
+    // undefined for a row that cannot move
+    function findSource(valueId: number): ObjectValue | ListValue | undefined {
         const source = findParent(root, valueId);
         const entry = source && getEntries(source).find(({ value }) => value.id === valueId);
-        return source !== undefined && entry !== undefined && takesDrop(source.id, entry.value);
+        const canMove = source !== undefined && entry !== undefined && takesDrop(source.id, entry.value);
+        return canMove ? source : undefined;
     }
 
     function getEntries(container: ObjectValue | ListValue): readonly Entry[] {
         return container.kind === "object" ? container.fields : container.items;
+    }
+
+    function hideHandle(): void {
+        pointed = null;
+        pointedId = null;
     }
 
     function findIndexes(container: ObjectValue | ListValue): ReadonlyMap<number, number> {
@@ -200,6 +219,9 @@
         if (drag !== null || buttons !== 0 || pointerType === "touch" || !(target instanceof Element)) {
             return;
         }
+        if (hasOpenMenu) {
+            return; // the handle shows which row the menu is for
+        }
         const ownRow = findFormRow(target);
         isBeside = ownRow === null;
         if (area.contains(target)) {
@@ -212,8 +234,9 @@
         }
         pointedId = valueId;
         pointed = null;
-        if (row !== null && valueId !== null && canMove(valueId)) {
-            pointed = { valueId, box: measure(row, row) };
+        const source = valueId === null ? undefined : findSource(valueId);
+        if (row !== null && valueId !== null && source !== undefined) {
+            pointed = { valueId, containerId: source.id, box: measure(row, row) };
         }
     }
 
@@ -235,9 +258,8 @@
     }
 
     function leaveWindow({ relatedTarget }: PointerEvent): void {
-        if (relatedTarget === null && drag === null) {
-            pointed = null;
-            pointedId = null;
+        if (relatedTarget === null && drag === null && !hasOpenMenu) {
+            hideHandle();
         }
     }
 
@@ -247,7 +269,7 @@
         }
         event.currentTarget.setPointerCapture(event.pointerId);
         const start = { x: event.clientX, y: event.clientY };
-        drag = { valueId: pointed.valueId, start, pointer: start, isMoving: false };
+        drag = { valueId: pointed.valueId, start, pointer: start, isMoving: false, closesMenu: hasOpenMenu };
     }
 
     function moveDrag({ clientX, clientY, currentTarget }: PointerEvent & { currentTarget: HTMLElement }): void {
@@ -257,6 +279,7 @@
         const { valueId, start } = drag;
         const hasMoved = Math.abs(clientY - start.y) >= DRAG_START_PIXELS;
         if (hasMoved && lift === null) {
+            onPickUp();
             lift = pickUp(valueId, currentTarget);
         }
         drag = { ...drag, pointer: { x: clientX, y: clientY }, isMoving: drag.isMoving || hasMoved };
@@ -272,15 +295,21 @@
         return new RowLift(form, row, findBlock(row), handle);
     }
 
-    // a click only selects the row
     function endDrag(): void {
         if (drag === null) {
             return;
         }
-        const { valueId } = drag;
-        if (isMoving) {
-            updateView(); // the pointer may have moved since the last frame
+        const { valueId, closesMenu } = drag;
+        if (!isMoving) {
+            stopDrag();
+            if (closesMenu) {
+                document.getElementById(`row-${valueId}`)?.focus({ preventScroll: true });
+            } else {
+                openMenu(valueId);
+            }
+            return;
         }
+        updateView(); // the pointer may have moved since the last frame
         const place = view?.place ?? null;
         const landed = stopDrag();
         void land(landed, valueId, () => {
@@ -289,6 +318,13 @@
                 onDrop(valueId, place);
             }
         });
+    }
+
+    function openMenu(valueId: number): void {
+        if (dots !== undefined) {
+            const box = dots.getBoundingClientRect(); // the handle can go to another row while the menu closes
+            onOpenMenu(valueId, { getBoundingClientRect: () => box });
+        }
     }
 
     // the row goes back to its place
@@ -301,6 +337,9 @@
 
     function stopDrag(): RowLift | null {
         const stopped = lift;
+        if (isMoving) {
+            hideHandle(); // the row lands somewhere else
+        }
         drag = null;
         view = null;
         hold = null;
@@ -623,11 +662,14 @@
             style:width={`${pointed.box.width}px`}
             style:height={`${pointed.box.height}px`}
         >
-            <!-- between the guide lines, and next to the row so the pointer never leaves both. Alt+Up and Alt+Down are its keys -->
+            <!-- between the guide lines, and next to the row so the pointer never leaves both. Alt+Up and Alt+Down are its keys, and Ctrl+. opens the menu -->
             <div
                 role="presentation"
-                class="text-muted-foreground hover:text-foreground pointer-events-auto absolute inset-y-0 -left-4 flex w-4 cursor-grab touch-none items-center active:cursor-grabbing"
-                data-tooltip="Drag to move"
+                class={[
+                    "hover:text-foreground pointer-events-auto absolute inset-y-0 -left-4 flex w-4 cursor-grab touch-none items-center active:cursor-grabbing",
+                    hasOpenMenu ? "text-foreground" : "text-muted-foreground",
+                ]}
+                data-tooltip="Drag to move, click for actions"
                 data-handle-of={pointed.valueId}
                 onpointerdown={startDrag}
                 onpointermove={moveDrag}
@@ -635,7 +677,10 @@
                 onlostpointercapture={cancelDrag}
                 onmousedown={(event) => event.preventDefault()}
             >
-                <GripVerticalIcon class="size-3.5" />
+                <!-- as high as a row of one line, so the menu hangs from the dots in a tall row too -->
+                <span bind:this={dots} class="flex h-7 items-center">
+                    <GripVerticalIcon class="size-3.5" />
+                </span>
             </div>
             <!-- takes the hover color of the row on to the handle, and behind the row while the pointer is not on it -->
             <div

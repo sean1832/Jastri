@@ -211,6 +211,7 @@
         ];
         const isFixed = props.isLocked && !props.isItem;
         const firstGroups = [
+            props.canInsert ? insertItems : [],
             props.isLocked ? copyItems : structureItems,
             [
                 ...(isFixed ? [] : [cut]),
@@ -224,7 +225,6 @@
         }
         return [
             ...firstGroups,
-            ...(props.canInsert ? [insertItems] : []),
             [
                 { label: "Duplicate", icon: FilesIcon, onSelect: props.onDuplicate },
                 {

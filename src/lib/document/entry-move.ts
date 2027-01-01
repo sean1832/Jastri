@@ -1,7 +1,6 @@
 import { applyClipSettings, buildClip } from "./clip";
 import type { JastriDocument } from "./document";
 import { addFields, addItems, changeValues, findParent, findValue, removeEntry } from "./edits";
-import { keepItemKind } from "./lock";
 import { EMPTY_SHAPE } from "./shape";
 import type { Shape } from "./shape";
 import { findEntryLayout, fitEntry } from "./spacing";
@@ -41,16 +40,14 @@ export function moveEntryInto(
     if (clip === undefined || source === undefined || entry === undefined || findValue(clip.value, containerId)) {
         return { document, hasLostSettings: false };
     }
-    const { isLocked } = document.schema;
-    // a locked list without items could not get a type again
-    const removed = removeEntry(isLocked ? keepItemKind(document, source.id) : document, valueId);
+    const removed = removeEntry(document, valueId);
     const layout = findEntryLayout(removed, containerId);
     if (layout === undefined) {
         return { document, hasLostSettings: false };
     }
     const field = "key" in entry ? entry : { ...entry, key: newKey };
     const inserted = insertField(removed, containerId, index, fitEntry(field, layout, document), layout);
-    const moved = isLocked ? inserted : applyClipSettings(inserted, valueId, clip);
+    const moved = document.schema.isLocked ? inserted : applyClipSettings(inserted, valueId, clip);
     return { document: moved, hasLostSettings: !keepsSettings(document, moved, valueId) };
 }
 

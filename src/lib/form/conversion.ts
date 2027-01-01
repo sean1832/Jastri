@@ -1,22 +1,32 @@
 import type { Shape } from "../document/shape";
-import type { JsonValue } from "../document/value";
+import type { JsonValue, ListValue } from "../document/value";
 import type { FieldType } from "./field-types";
 import type { ItemType } from "./item-type";
 
-/** A list whose items all have one type. */
-export interface TypedList {
-    readonly id: number;
-    readonly itemType: ItemType;
-}
-
-/** A type that the user picked for a value. */
-export interface Conversion {
+/** A type that the user picked for one value. */
+export interface ValueConversion {
+    readonly kind: "value";
     readonly value: JsonValue;
     /** Settings of the value. */
     readonly shape: Shape;
     readonly type: FieldType;
-    /** Type of the items, for a list. Undefined for a list that keeps its own. */
-    readonly itemType?: ItemType;
-    /** List of one type that holds the value, when the new type differs from it. */
-    readonly list?: TypedList;
 }
+
+/** An item type that the user picked for a list. */
+export interface ListConversion {
+    readonly kind: "list";
+    readonly list: ListValue;
+    /** Item type before. Undefined for a list that had none yet. */
+    readonly oldType: ItemType | undefined;
+    readonly itemType: ItemType;
+}
+
+/** An item that has to take the type of its list. */
+export interface ItemConversion {
+    readonly kind: "item";
+    readonly value: JsonValue;
+    readonly itemType: Exclude<ItemType, "mixed">;
+}
+
+/** A change of type, which asks first when it loses data. */
+export type Conversion = ValueConversion | ListConversion | ItemConversion;

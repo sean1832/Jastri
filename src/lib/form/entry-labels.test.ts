@@ -40,16 +40,12 @@ test("leaves any field with the type ID out too", () => {
     const [pie] = list.kind === "list" ? list.items : [];
     expect(buildLabel(pie, 0, "Dish", shape)).toBe("Pie");
     expect(buildLabel(pie, 0, "Dish")).toBe("V1StGXR8_Z5jdHi6B-myT");
-    expect(pie.value.kind === "object" && buildSummary(pie.value, true, undefined, shape)).toBe("price: 4");
+    expect(pie.value.kind === "object" && buildSummary(pie.value, true, shape)).toBe("price: 4");
 });
 
 test("numbers an item by the name of its template", () => {
     const list = readContainer('[{"price": 0}]');
     expect(list.kind === "list" && buildLabel(list.items[0], 0, "Dish")).toBe("Dish 1");
-});
-
-test("names the template that a list follows", () => {
-    expect(buildSummary(readContainer("[1, 2]"), false, "Dish")).toBe("Dish");
 });
 
 test("counts the fields and items of an object or list", () => {
@@ -63,4 +59,5 @@ test("previews the first values of an item, without its label", () => {
     expect(buildSummary(readContainer(text), true)).toBe("price: 39.0, isNew: true, size: S");
     expect(buildSummary(readContainer('{"tags": []}'), true)).toBe("");
     expect(buildSummary(readContainer(text), false)).toBe("");
+    expect(buildSummary(readContainer("[1, 2]"), true)).toBe("");
 });

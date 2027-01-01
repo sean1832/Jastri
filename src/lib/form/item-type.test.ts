@@ -1,15 +1,16 @@
 import { expect, test } from "vitest";
 import { buildDocument } from "../document/document";
 import type { JastriDocument } from "../document/document";
-import { changeItemSettings } from "../document/edits";
+import { changeItemSettings, findItems } from "../document/edits";
 import { readJson, writeJson } from "../document/json";
 import type { Template } from "../document/template";
 import { buildId } from "../document/value";
 import type { JsonValue } from "../document/value";
-import { buildListName, changeItemType, convertToList, countItemLosses, getItemType, setItemType } from "./item-type";
+import { buildListName, changeItemType, countItemLosses, getItemType, setItemType, startItemType } from "./item-type";
 import type { ItemType } from "./item-type";
 
 test("names a list by its item type", () => {
+    expect(buildListName(undefined)).toBe("List");
     expect(buildListName("mixed")).toBe("Mixed list");
     expect(buildListName("dateTime")).toBe("List of Date and time");
     expect(buildListName(buildDish())).toBe("List of Dish");
@@ -30,7 +31,7 @@ test.each<[string, ItemType, string, number]>([
     const document = buildDocument(readJson(text));
     const changed = changeItemType(document, document.root.id, itemType);
     expect(writeJson(changed)).toBe(expected);
-    expect(countItemLosses(document, document.root.id, itemType)).toBe(lossCount);
+    expect(countItemLosses(findItems(document, document.root.id), itemType)).toBe(lossCount);
     expect(readRootItemType(changed)).toBe(itemType);
 });
 
@@ -76,7 +77,7 @@ test.each<[string, string, number]>([
     const changed = changeItemType(withDish, document.root.id, dish);
     expect(readItemIds(changed.root)).toEqual(readItemIds(document.root));
     expect(readJson(writeJson(changed)).root).toMatchObject(withoutIds(readJson(expected).root));
-    expect(countItemLosses(withDish, document.root.id, dish)).toBe(lossCount);
+    expect(countItemLosses(findItems(withDish, document.root.id), dish)).toBe(lossCount);
     expect(readRootItemType(changed)).toBe(dish);
     expect(changeItemType(changed, document.root.id, "object").schema.rootShape).toEqual({ itemKind: "object" });
 });
@@ -92,16 +93,12 @@ test("offers the texts of a list as options, and none for an empty list", () => 
     expect(readRootItemType(emptyChoice)).toBe("choice");
 });
 
-test.each<[string, ItemType, string | null]>([
-    ['"39"', "number", "[\n  39\n]"],
-    ['"red"', "mixed", '[\n  "red"\n]'],
-    ['"red"', "number", null],
-    ['""', "number", "[]"],
-    ['["1"]', "number", "[1]"],
-])("makes %s a list of %s", (text, itemType, expected) => {
-    const file = readJson(text);
-    const list = convertToList(file.root, itemType);
-    expect(list && writeJson({ ...file, root: list })).toBe(expected);
+test("starts an item type only where the other lists that share it hold nothing else", () => {
+    const alone = buildDocument(readJson('[{ "sizes": [] }, { "sizes": ["S"] }]'));
+    const { id } = findSizes(alone, 0);
+    expect(startItemType(alone, id, "number")).toBe(alone);
+    const { rootShape } = startItemType(alone, id, "color").schema;
+    expect(rootShape.items?.fields?.get("sizes")).toEqual({ itemKind: "text", items: { textType: "color" } });
 });
 
 function buildDish(): Template {

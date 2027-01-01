@@ -192,24 +192,25 @@ test("detaches one value, which keeps a copy of the settings", () => {
     expect(resolveShape(changed, copy.id).fields).toEqual(new Map([["color", { textType: "multiline" }]]));
     expect(changed.schema.templates).toEqual([template]);
     expect(detachFromTemplate(detached, copy.id)).toBe(detached);
-
-    const { document } = readWithTemplate('{ "looks": [{ "color": "a" }, { "color": "b" }] }');
-    const list = findValue(document.root, "looks");
-    const looks = retypeItems(document, list.id, template, (value) => value);
-    const loose = detachFromTemplate(looks, findItem(list, 0).id);
-    expect(loose.schema.itemShapes.get(findItem(list, 0).id)).toEqual(template.shape);
-    expect(loose.schema.itemShapes.get(findItem(list, 1).id)).toEqual({ templateKey: "Look" });
 });
 
-test("attaches a detached item again, and the list with it", () => {
-    const { document, template } = readWithTemplate('{ "looks": [{ "color": "a" }, null, { "color": "b" }] }');
+test("detaches a list as a whole, from its heading and from any item", () => {
+    const { document, template } = readWithTemplate('{ "looks": [{ "color": "a" }, { "color": "b" }] }');
     const list = findValue(document.root, "looks");
     const looks = retypeItems(document, list.id, template, (value) => value);
+    const loose = detachFromTemplate(looks, findItem(list, 1).id);
+    expect(loose.root).toBe(looks.root);
+    expect(resolveShape(loose, list.id)).toEqual({ itemKind: "object", items: template.shape });
+    expect(detachFromTemplate(looks, list.id).schema).toEqual(loose.schema);
+});
+
+test("attaches the items of a mixed list one by one, and the list with the last one", () => {
+    const { document, template } = readWithTemplate('{ "looks": [{ "color": "a" }, null, { "color": "b" }] }');
+    const list = findValue(document.root, "looks");
     const first = findItem(list, 0).id;
     const third = findItem(list, 2).id;
 
-    const loose = detachFromTemplate(detachFromTemplate(looks, first), third);
-    const half = attachToTemplate(loose, first, template);
+    const half = attachToTemplate(makeMixedList(document, list.id), first, template);
     expect(resolveShape(half, list.id).itemKind).toBe("mixed");
     expect(half.schema.itemShapes.get(first)).toEqual({ templateKey: "Look" });
 
@@ -219,17 +220,11 @@ test("attaches a detached item again, and the list with it", () => {
     expect(whole.schema.itemShapes.size).toBe(0);
 });
 
-test("attaches a list of one type as a whole only when every item matches", () => {
-    const alike = readWithTemplate('{ "looks": [{ "color": "a" }, { "color": "b" }] }');
-    const list = findValue(alike.document.root, "looks");
-    const whole = attachToTemplate(alike.document, findItem(list, 0).id, alike.template);
+test("attaches a list of one type as a whole", () => {
+    const { document, template } = readWithTemplate('{ "looks": [{ "color": "a" }, { "color": "b" }] }');
+    const list = findValue(document.root, "looks");
+    const whole = attachToTemplate(document, findItem(list, 0).id, template);
     expect(resolveShape(whole, list.id)).toMatchObject({ itemTemplateKey: "Look" });
-
-    const unlike = readWithTemplate('{ "looks": [{ "color": "a" }, { "size": 1 }] }');
-    const otherList = findValue(unlike.document.root, "looks");
-    const alone = attachToTemplate(unlike.document, findItem(otherList, 0).id, unlike.template);
-    expect(resolveShape(alone, otherList.id).itemKind).toBe("mixed");
-    expect([...alone.schema.itemShapes]).toEqual([[findItem(otherList, 0).id, { templateKey: "Look" }]]);
 });
 
 test("attaches a field again, and nothing that differs from the template", () => {
@@ -339,17 +334,17 @@ test("leaves the other lists alone when one stops following a template, and keep
     expect(resolveShape(loose, findValue(menus.root, "lunch").id).itemTemplateKey).toBe("Dish");
 });
 
-test("makes a list mixed when an item of another kind joins those of a template, which keep their settings", () => {
+test("keeps the settings of the items of a template when their list is made mixed", () => {
     const list = readDocument('[{ "price": 1 }]');
     const item = findItem(list.root, 0);
     const limited = changeSettings(list, findValue(item, "price").id, { maximum: "50" });
     const menu = makeTemplate(limited, item.id, "Dish");
     const added = addItem(menu, list.root.id, 1, { kind: "text", id: buildId(), text: "" });
-    expect(added.schema.rootShape).toEqual({ itemKind: "mixed" });
-    expect([...added.schema.itemShapes.keys()]).toEqual([item.id]);
-    const misfits = { ...added, schema: menu.schema }; // as after an edit by another program
-    expect([...makeMixedList(misfits, list.root.id).schema.itemShapes.keys()]).toEqual([item.id]);
-    expect(resolveShape(added, findValue(item, "price").id)).toEqual({ maximum: "50" });
+    expect(added.schema).toBe(menu.schema);
+    const mixed = makeMixedList(added, list.root.id);
+    expect(mixed.schema.rootShape).toEqual({ itemKind: "mixed" });
+    expect([...mixed.schema.itemShapes.keys()]).toEqual([item.id]);
+    expect(resolveShape(mixed, findValue(item, "price").id)).toEqual({ maximum: "50" });
 });
 
 test("has a copy in an object follow the template, but not where other items have settings", () => {
@@ -370,8 +365,8 @@ test("has a copy in an object follow the template, but not where other items hav
 
 test.each([
     ["[]", { itemTemplateKey: "Look" }, 0],
-    ["[7]", { itemKind: "mixed" }, 1],
-    ["[{}]", { itemKind: "mixed" }, 1],
+    ["[null]", { itemTemplateKey: "Look" }, 0],
+    ['[7, "a"]', { itemKind: "mixed" }, 1],
 ])("adds a copy to %s, which gets the settings %o", (text, expected, ownCount) => {
     const { document, template } = readWithTemplate(`{ "list": ${text} }`);
     const list = findValue(document.root, "list");
@@ -381,6 +376,14 @@ test.each([
     expect(resolveShape(added, list.id)).toEqual(expected);
     expect(resolveShape(added, copy.id)).toEqual(template.shape);
     expect(added.schema.itemShapes.size).toBe(ownCount);
+});
+
+test("adds a copy to a list of objects, which follows nothing like the others", () => {
+    const { document, template } = readWithTemplate('{ "list": [{}] }');
+    const list = findValue(document.root, "list");
+    const copy = copyValue(template.value);
+    const added = addItem(document, list.id, 1, copy);
+    expect(linkCopy(added, copy.id, template)).toBe(added);
 });
 
 // lunch and dinner follow Dish

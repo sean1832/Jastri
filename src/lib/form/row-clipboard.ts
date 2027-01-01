@@ -10,10 +10,12 @@ import type { JsonValue } from "../document/value";
 export interface OpenRows {
     /** Tells whether rows can be added. False for an object and for a mixed list while the structure is locked. */
     readonly takesNew: () => boolean;
+    /** Add a blank item at a place, from 0. Tells whether it could, as only a list of one type has no type to ask for. */
+    readonly addBlank: (index: number) => boolean;
     /** Menu entries that add a value at a place, from 0. */
     readonly buildNewItems: (index: number) => MenuGroups;
-    /** Add a clip at a place, from 0. */
-    readonly paste: (index: number, clip: Clip) => void;
+    /** Add a clip at a place, from 0. At the end by default. */
+    readonly paste: (clip: Clip, index?: number) => void;
     /** Remove the row of a value. */
     readonly remove: (id: number) => void;
     /** Move the row of a value to an index in the same object or list. */
@@ -59,6 +61,8 @@ export interface RowClipboard {
     /** Paste below the row of a value. */
     readonly onPaste: (id: number) => void;
     readonly onAskForJson: (request: PasteRequest) => void;
+    /** Ask for JSON to add at the end of the list in the row of a value. */
+    readonly onPasteInto: (id: number) => void;
 }
 
 /** The last clip, with its text on the clipboard. */

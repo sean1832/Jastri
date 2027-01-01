@@ -9,12 +9,11 @@ import {
     findShapeHome,
     getItemsHome,
     isSharedHome,
-    makeMixedList,
     readHomeShape,
     writeHomeShape,
 } from "./shape-home";
 import type { Content, ShapeHome } from "./shape-home";
-import { resolveItemShape } from "./template";
+import { findItemTemplate, resolveItemShape } from "./template";
 import type { Template } from "./template";
 import type { Entry, Field, JsonValue, ListValue, ObjectValue } from "./value";
 
@@ -42,8 +41,7 @@ export function replaceValue(document: JastriDocument, id: number, newValue: Jso
 /**
  * Document with one value replaced by one of another type. The id, key, and place stay.
  * The settings and the link to a template go, unless other values share them. A list made of the value gives them to its
- * items. The settings of the field itself, such as its description, stay.
- * A list of one type that gets an item of another kind becomes a mixed list.
+ * items. The settings of the field itself, such as its description, stay. So does the item type of the list around it.
  *
  * @param document - Document to edit.
  * @param id - Id of the value to replace.
@@ -51,11 +49,9 @@ export function replaceValue(document: JastriDocument, id: number, newValue: Jso
  * @returns New document, or the same document when no value has the id.
  */
 export function retypeValue(document: JastriDocument, id: number, newValue: JsonValue): JastriDocument {
-    const parent = findParent(document.root, id);
-    const admitted = parent?.kind === "list" ? admitItem(document, parent, newValue.kind) : document;
-    const oldHome = findOwnHome(admitted, id);
-    const oldShape = oldHome === undefined ? EMPTY_SHAPE : readHomeShape(admitted.schema, oldHome);
-    const replaced = dropUnusedItemShapes(replaceValue(admitted, id, newValue));
+    const oldHome = findOwnHome(document, id);
+    const oldShape = oldHome === undefined ? EMPTY_SHAPE : readHomeShape(document.schema, oldHome);
+    const replaced = dropUnusedItemShapes(replaceValue(document, id, newValue));
     const home = findOwnHome(replaced, id);
     if (home === undefined || isSharedHome(home)) {
         return replaced;
@@ -216,7 +212,7 @@ export function retypeItems(
     const oldKind = resolveItemKind(list, shape, templates);
     const oldItems = resolveItemShape(templates, shape);
     let items: Shape | undefined = isEmptyShape(oldItems) ? undefined : oldItems;
-    if (oldKind !== "mixed" && itemKind !== oldKind) {
+    if (oldKind !== undefined && oldKind !== "mixed" && itemKind !== oldKind) {
         items = itemKind === "list" ? wrapItems(shape, items) : undefined;
     }
     return writeHomeShape(retyped, home, { ...shape, itemKind, itemTemplateKey: undefined, items });
@@ -333,7 +329,7 @@ export function addFields(
 }
 
 /**
- * Document with an item added to a list. A list of one type that gets an item of another kind becomes a mixed list.
+ * Document with an item added to a list. The item type of the list stays, also when the item is of another kind.
  *
  * @param document - Document to edit.
  * @param listId - Id of the list.
@@ -346,7 +342,7 @@ export function addItem(document: JastriDocument, listId: number, index: number,
 }
 
 /**
- * Document with several items added to a list. A list of one type that gets an item of another kind becomes a mixed list.
+ * Document with several items added to a list. The item type of the list stays, also when an item is of another kind.
  *
  * @param document - Document to edit.
  * @param listId - Id of the list.
@@ -364,14 +360,10 @@ export function addItems(
     if (list?.kind !== "list") {
         return document;
     }
-    let admitted = document;
-    for (const kind of new Set(values.map((value) => value.kind))) {
-        admitted = admitItem(admitted, list, kind);
-    }
     const newItems = values.map((value) => ({ value }));
     const items = insertAt(list.items, index, newItems);
-    const root = changeValue(admitted.root, listId, () => ({ ...list, items: respace(list.items, items) }));
-    return replaceRoot(admitted, root);
+    const root = changeValue(document.root, listId, () => ({ ...list, items: respace(list.items, items) }));
+    return replaceRoot(document, root);
 }
 
 /**
@@ -444,7 +436,7 @@ export function removeEntry(document: JastriDocument, valueId: number): JastriDo
 
 /**
  * Document without several fields and items. Their comments go with them, and so do their settings when nothing else
- * shares them.
+ * shares them. A list that gets empty keeps its item type.
  *
  * @param document - Document to edit.
  * @param valueIds - Ids of the values in the fields and items. One may be inside another.
@@ -453,7 +445,14 @@ export function removeEntry(document: JastriDocument, valueId: number): JastriDo
 export function removeEntries(document: JastriDocument, valueIds: ReadonlySet<number>): JastriDocument {
     const outerIds = findOuterIds(document.root, valueIds);
     const placedEntries = findPlacedEntries(document, outerIds);
-    const containerIds = new Set(placedEntries.map(({ container }) => container.id));
+    const containers = new Set(placedEntries.map(({ container }) => container));
+    const containerIds = new Set([...containers].map(({ id }) => id));
+    let typed = document;
+    for (const container of containers) {
+        if (container.kind === "list" && container.items.every(({ value }) => outerIds.has(value.id))) {
+            typed = keepItemKind(typed, container);
+        }
+    }
     const root = changeValues(document.root, containerIds, (value) => {
         if (value.kind !== "object" && value.kind !== "list") {
             return value;
@@ -464,7 +463,7 @@ export function removeEntries(document: JastriDocument, valueIds: ReadonlySet<nu
         });
         return closeUp(changed);
     });
-    const removed = dropUnusedItemShapes(replaceRoot(document, root));
+    const removed = dropUnusedItemShapes(replaceRoot(typed, root));
     let cleaned = removed;
     for (const { container, home } of placedEntries) {
         // a list keeps the settings that its items share, for the next one
@@ -660,15 +659,17 @@ function insertAt<E>(entries: readonly E[], index: number, newEntries: readonly 
 // shapes
 // ==========================
 
-// the user may put anything into a list, one of a single type then becomes mixed
-function admitItem(document: JastriDocument, list: ListValue, kind: JsonValue["kind"]): JastriDocument {
-    const listShape = resolveShape(document, list.id);
-    const { itemKind, itemTemplateKey, items } = listShape;
-    const hasSettings = itemKind !== undefined || itemTemplateKey !== undefined || items !== undefined;
-    if (!hasSettings || fitsItemKind(kind, resolveItemKind(list, listShape, document.schema.templates))) {
-        return document; // without settings, the items tell what the list is
+// without the setting, the items tell what a list is, and none are left
+function keepItemKind(document: JastriDocument, list: ListValue): JastriDocument {
+    const { templates } = document.schema;
+    const shape = resolveShape(document, list.id);
+    const itemKind = resolveItemKind(list, shape, templates);
+    if (itemKind === undefined || shape.itemKind !== undefined || findItemTemplate(templates, shape) !== undefined) {
+        return document;
     }
-    return makeMixedList(document, list.id);
+    // other lists that share the setting may hold something else
+    const isShared = findItems(document, list.id).every(({ kind }) => fitsItemKind(kind, itemKind));
+    return isShared ? changeSettings(document, list.id, { itemKind }) : document;
 }
 
 // whether the shape at a home has to stay. The one in a template always does, it is for new items too

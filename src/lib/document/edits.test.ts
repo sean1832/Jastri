@@ -28,6 +28,7 @@ import { buildSavedSchema } from "./saved-schema";
 import { readSchema, writeSchema } from "./schema";
 import type { Schema } from "./schema";
 import { EVERY_ITEM, findShape } from "./shape";
+import { makeMixedList } from "./shape-home";
 import { buildId, copyValue } from "./value";
 import type { JsonValue } from "./value";
 
@@ -326,11 +327,28 @@ test("keeps shared settings when one item changes its type, loses the field, or 
     }
 });
 
-test("keeps the settings of the items when the last item is removed", () => {
+test("keeps the type and the settings of the items when the last item is removed", () => {
     const dates = readDocument('["2026-12-28"]');
     const { id } = findItem(dates.root, 0);
     const dated = changeSettings(dates, id, { textType: "dateTime" });
-    expect(removeEntry(dated, id).schema.rootShape).toEqual({ items: DATE });
+    expect(removeEntry(dated, id).schema.rootShape).toEqual({ itemKind: "text", items: DATE });
+});
+
+test.each([
+    ['["red", "blue"]', "text"],
+    ['["red", 1]', "mixed"],
+    ["[null]", undefined],
+])("leaves %s without items, as a list of %s", (text, itemKind) => {
+    const document = readDocument(text);
+    const items = document.root.kind === "list" ? document.root.items : [];
+    const ids = new Set(items.map(({ value }) => value.id));
+    expect(removeEntries(document, ids).schema.rootShape.itemKind).toBe(itemKind);
+});
+
+test("gives no item type to lists that share their settings but not their type", () => {
+    const document = readDocument('[["red"], [1]]');
+    const { id } = findItem(findItem(document.root, 0), 0);
+    expect(removeEntry(document, id).schema).toBe(document.schema);
 });
 
 test("moves the settings with the last field that has them, but not over those of a field with the new key", () => {
@@ -393,17 +411,13 @@ test("gives the settings of a value to the items of a list made of it", () => {
     expect(retypeValue(event, id, list).schema.rootShape.fields?.get("day")).toEqual({ items: DATE });
 });
 
-test("makes a list of one kind mixed once an item of another kind is in it", () => {
+test("keeps the item type that is set when an item of another kind comes in", () => {
     const document = readDocument("[1, 2]");
     const { id } = document.root;
     const numbers = changeSettings(document, id, { itemKind: "number" });
     const text: JsonValue = { kind: "text", id: buildId(), text: "a" };
-    expect(addItem(numbers, id, 2, text).schema.rootShape.itemKind).toBe("mixed");
-    expect(retypeValue(numbers, findItem(numbers.root, 0).id, text).schema.rootShape.itemKind).toBe("mixed");
-
-    expect(addItem(numbers, id, 2, buildNumber("3")).schema).toBe(numbers.schema);
-    expect(addItem(numbers, id, 2, { kind: "null", id: buildId() }).schema).toBe(numbers.schema);
-    expect(addItem(document, id, 2, text).schema).toBe(document.schema);
+    expect(addItem(numbers, id, 2, text).schema).toBe(numbers.schema);
+    expect(retypeValue(numbers, findItem(numbers.root, 0).id, text).schema).toBe(numbers.schema);
 });
 
 const MIXED = '{"tags": ["#fff", "b", {"at": "x", "sub": ["c", 1]}]}';
@@ -436,11 +450,11 @@ test("moves, duplicates, and removes an item with its own settings", () => {
     expect(removeEntry(colored, object.id).schema.itemShapes.size).toBe(0);
 });
 
-test("copies shared settings to every item once their list becomes mixed, and to its like in other items", () => {
+test("copies shared settings to every item when their list is made mixed, and to its like in other items", () => {
     const document = readDocument('[{ "tags": ["a", "b"] }, { "tags": ["c"] }]');
     const [first, second] = [0, 1].map((index) => findValue(findItem(document.root, index), "tags"));
     const colored = changeSettings(document, findItem(first, 0).id, { textType: "color" });
-    const mixed = addItem(colored, first.id, 2, buildNumber("1"));
+    const mixed = makeMixedList(colored, first.id);
     expect(findShape(mixed.schema.rootShape, [EVERY_ITEM, "tags"])).toEqual({ itemKind: "mixed" });
     for (const item of [findItem(first, 0), findItem(first, 1), findItem(second, 0)]) {
         expect(resolveShape(mixed, item.id)).toEqual({ textType: "color" });

@@ -1,5 +1,5 @@
 import type { JastriDocument } from "./document";
-import { changeFieldSettings, copyItemShapes, findParent, findValue } from "./edits";
+import { changeFieldSettings, copyItemShapes, findParent, findValue, resolveShape } from "./edits";
 import { JsonError, readJson, writeJson } from "./json";
 import { EMPTY_SCHEMA } from "./schema";
 import type { Schema } from "./schema";
@@ -116,7 +116,7 @@ export function writeClip({ value, key }: Clip, indentation: string): string {
 /**
  * Document with the settings of a clip given to its pasted value. No value changes.
  * Settings that the place shares with other values stay. A template of another file is left out, its settings are not.
- * An item gets no settings of a field.
+ * An item gets no settings of a field. A list with an item type keeps it, such as Text for a pasted Colour.
  *
  * @param document - Document to edit. It holds the pasted value already.
  * @param valueId - Id of the pasted value.
@@ -175,6 +175,11 @@ function giveShape(document: JastriDocument, valueId: number, shape: Shape): Jas
     }
     const home = findOwnHome(document, valueId);
     if (home === undefined || isEmptyShape(shape) || isTemplateItem(home)) {
+        return document;
+    }
+    const parent = findParent(document.root, valueId);
+    const itemKind = parent?.kind === "list" ? resolveShape(document, parent.id).itemKind : undefined;
+    if (shape.textType !== undefined && itemKind !== undefined && itemKind !== "mixed") {
         return document;
     }
     const isTaken = !isEmptyShape(readHomeShape(document.schema, home)) || findHomeValues(document, home).length > 1;

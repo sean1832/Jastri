@@ -3,6 +3,7 @@
     import { onMount, tick } from "svelte";
     import { toast } from "svelte-sonner";
     import type { SvelteSet } from "svelte/reactivity";
+    import Menu from "../controls/Menu.svelte";
     import type { MenuGroups, MenuItem } from "../controls/MenuEntries.svelte";
     import { findRepeatedIds } from "../document/checks";
     import { splitClip } from "../document/clip";
@@ -13,7 +14,7 @@
     import { moveEntryInto } from "../document/entry-move";
     import { addFieldToTemplate, findExtraFields, updateTemplate } from "../document/extra-fields";
     import { fillIdentifiers } from "../document/identifiers";
-    import { keepItemKind, takesPastedItem } from "../document/lock";
+    import { canStartItem, takesPastedItem } from "../document/lock";
     import { addMissingField, clearField, isRemembered } from "../document/missing-fields";
     import type { SearchQuery } from "../document/search";
     import { dropFieldSettings } from "../document/shape";
@@ -32,12 +33,13 @@
         findEntryTemplateObject,
         findEntryType,
         findFieldSettings,
+        findInnerType,
         findLinkedTemplate,
-        findTypeName,
+        findSharedType,
         findTypeProblem,
         findUpdateLabel,
+        hasTypeButton,
         isExtraField,
-        isOtherItemType,
         resolveEntryShape,
     } from "./entry-settings";
     import EntryRows from "./EntryRows.svelte"; // objects and lists nest
@@ -45,8 +47,9 @@
     import { isCleared } from "./field-types";
     import type { FieldType } from "./field-types";
     import type { RowSide } from "./insert-place";
-    import { getItemType } from "./item-type";
+    import { buildListName, getItemType } from "./item-type";
     import type { ItemType } from "./item-type";
+    import ItemTypeButton from "./ItemTypeButton.svelte";
     import { focusFirst, focusNewValue, focusValue } from "./focus";
     import HeadingRow from "./HeadingRow.svelte";
     import { showLockMessage } from "./lock-message";
@@ -59,11 +62,12 @@
     import type { ShownSelection } from "./row-selection";
     import { buildRowPopups } from "./row-popup.svelte";
     import { ROW_GRID } from "./row-grid";
+    import RootListHeading from "./RootListHeading.svelte";
     import RowButtons from "./RowButtons.svelte";
     import RowPopups from "./RowPopups.svelte";
     import { ShownRows } from "./shown-rows.svelte";
     import type { RowRange } from "./shown-rows.svelte";
-    import { buildAddItems, buildItemTypeItems, buildLockedAddItems } from "./type-items";
+    import { buildAddItems, buildItemTypeItems } from "./type-items";
     import type { NeighborItem } from "./type-items";
     import type { SystemAccess } from "./system-access";
     import ValueRow from "./ValueRow.svelte";
@@ -106,8 +110,10 @@
         searchQuery: SearchQuery | null;
         /** Cut, copy, and paste for the rows. */
         clipboard: RowClipboard;
+        /** Gives the items of a list, with those of every list that shares its item type. */
+        findListItems: (listId: number) => readonly JsonValue[];
         onSelect: (id: number) => void;
-        /** Ask for the type of a new value beside the row of a value. */
+        /** Add a value beside the row of a value. */
         onInsert: (id: number, side: RowSide) => void;
         onConvert: (conversion: Conversion) => void;
         /** Edits with the same visit are one undo step. */
@@ -156,6 +162,7 @@
         problemMarks,
         searchQuery,
         clipboard,
+        findListItems,
         onSelect,
         onInsert,
         onConvert,
@@ -171,6 +178,7 @@
 
     let namingId = $state<number | null>(null); // object or list whose name is a box
     let newEntry = $state.raw<NewEntry | null>(null);
+    let itemTypes = $state.raw<MenuGroups>([]); // as the menu opened, a long list takes time to look through
 
     const popups = buildRowPopups();
     const shownRows = new ShownRows(() => entries.length);
@@ -179,9 +187,7 @@
     const itemTemplate = $derived(isList ? findItemTemplate(templates, shape) : undefined);
     // undefined for an object
     const listType = $derived(container.kind === "list" ? getItemType(container, shape, templates) : undefined);
-    const isTypedList = $derived(listType !== undefined && listType !== "mixed");
     const isFixed = $derived(isLocked && !isList);
-    const takesEntries = $derived(!isLocked || isTypedList);
     const isEntryShared = $derived(isList ? listType !== "mixed" : isShared);
     const holder = $derived({
         container,
@@ -195,6 +201,15 @@
         itemShapes,
     });
     const entries: readonly Entry[] = $derived(container.kind === "object" ? container.fields : container.items);
+    const sharedType = $derived(findSharedType(holder));
+    const takesEntries = $derived(!isLocked || sharedType !== undefined);
+    // type of every new item. Undefined where the user has to pick one
+    const startType = $derived.by(() => {
+        if (container.kind !== "list" || (isLocked && !canStartItem(container, shape, templates))) {
+            return undefined;
+        }
+        return sharedType;
+    });
 
     const repeatedIds = $derived(findRepeatedIds(container));
 
@@ -215,8 +230,9 @@
         const { id } = container;
         clipboard.openRows.set(id, {
             takesNew: () => takesEntries,
+            addBlank,
             buildNewItems,
-            paste: (index, clip) => void paste(index, clip),
+            paste: (clip, index) => void paste(clip, index),
             remove: (valueId) => void remove(findIndex(valueId)),
             move: (valueId, index) => void move(findIndex(valueId), index),
             takesDrop: (value) => !isLocked || takesPasted(value) || (isList && findIndex(value.id) !== -1),
@@ -247,15 +263,6 @@
         }
     });
 
-    const rootItemTypes = $derived.by(() => {
-        if (!isRoot || isLocked || listType === undefined) {
-            return undefined;
-        }
-        return buildItemTypeItems(container, shape, templates, false, (itemType) => {
-            onConvert({ value: container, shape, type: "list", itemType });
-        });
-    });
-
     function findIndex(id: number): number {
         return entries.findIndex((entry) => entry.value.id === id);
     }
@@ -273,8 +280,7 @@
     }
 
     function getSummary(entry: Entry, value: ObjectValue | ListValue): string {
-        const entryShape = resolveEntryShape(holder, entry);
-        return buildSummary(value, isList, findItemTemplate(templates, entryShape)?.name, entryShape);
+        return buildSummary(value, isList, resolveEntryShape(holder, entry));
     }
 
     // a blank in a template is for the user to fill in later, so it is no problem there
@@ -291,18 +297,27 @@
         popups.typeMenu.toggle(id);
     }
 
-    function convert(entry: Entry, type: FieldType, itemType?: ItemType): void {
-        const { value } = entry;
-        onConvert({
-            value,
-            shape: resolveEntryShape(holder, entry),
-            type,
-            itemType,
-            list:
-                listType !== undefined && isOtherItemType(holder, type)
-                    ? { id: container.id, itemType: listType }
-                    : undefined,
+    function toggleItemTypeMenu(list: ListValue, currentType: ItemType | undefined, isListShared: boolean): void {
+        if (isLocked) {
+            showLockMessage();
+            return;
+        }
+        const choice = { currentType, items: findListItems(list.id), templates, isShared: isListShared };
+        itemTypes = buildItemTypeItems(choice, (itemType) => {
+            if (itemType !== currentType) {
+                onConvert({ kind: "list", list, oldType: currentType, itemType });
+            }
         });
+        popups.itemTypeMenu.toggle(list.id);
+    }
+
+    // from the menu of its row, which closes first
+    async function openItemTypeMenu(entry: Entry): Promise<void> {
+        const { value } = entry;
+        if (value.kind === "list") {
+            await focusFirst(`row-${value.id}`);
+            toggleItemTypeMenu(value, findInnerType(holder, entry), isEntryShared);
+        }
     }
 
     function toggle(id: number): void {
@@ -353,19 +368,25 @@
         }
     }
 
+    function addBlank(index: number): boolean {
+        if (startType === undefined) {
+            return false;
+        }
+        add(startType, index);
+        return true;
+    }
+
     // for a menu at a place
     function buildNewItems(index: number): MenuGroups {
         const onAdd = (type: FieldType | Template, itemType?: ItemType): void => add(type, index, itemType);
-        const addItems = isLocked
-            ? buildLockedAddItems(container, shape, templates, onAdd)
-            : buildAddItems(container, shape, templates, findNeighbor(index), onAdd);
+        const addItems = isLocked ? [] : buildAddItems(container, shape, templates, findNeighbor(index), onAdd);
         const pasteItem: MenuItem = {
             label: "Paste JSON...",
             icon: ClipboardPasteIcon,
             onSelect: () =>
                 clipboard.onAskForJson({
                     text: "",
-                    onPaste: (clip) => void paste(index, clip),
+                    onPaste: (clip) => void paste(clip, index),
                     onCancel: () => void focusFirst(`row-${selectedId}`, `add-${container.id}`),
                 }),
         };
@@ -405,7 +426,7 @@
     }
 
     // selects the last new row, closed and with no name box, so Ctrl+V again pastes below it
-    async function paste(index: number, clip: Clip): Promise<void> {
+    async function paste(clip: Clip, index = entries.length): Promise<void> {
         const clips = splitClip(clip, container.kind);
         if (isLocked && !clips.every(({ value }) => takesPasted(value))) {
             showLockMessage();
@@ -584,10 +605,7 @@
         }
         const { id } = entries[index].value;
         const neighbor = entries.at(index + 1) ?? entries[index - 1];
-        onEdit((document) => {
-            // a locked list without items could not get a type again
-            return removeEntry(isLocked ? keepItemKind(document, container.id) : document, id);
-        }, buildVisit());
+        onEdit((document) => removeEntry(document, id), buildVisit());
         if (neighbor === undefined) {
             await focusFirst(`add-${container.id}`);
         } else {
@@ -676,10 +694,11 @@
             void cancelNewEntry(); // ends the run, an unchecked box is an answer though
             return;
         }
-        const type = findEntryType(holder, entry);
-        if (!takesEntries || (isLocked && isOtherItemType(holder, type))) {
+        if (sharedType !== undefined || isLocked) {
+            addBlank(entries.length);
             return;
         }
+        const type = findEntryType(holder, entry);
         add(type === "null" ? "number" : type, entries.length); // only a cleared number is a null with a box
     }
 
@@ -708,6 +727,30 @@
     {/if}
 {/snippet}
 
+{#snippet itemTypeButton(list: ListValue, itemType: ItemType | undefined, isListShared: boolean)}
+    <ItemTypeButton
+        listId={list.id}
+        {itemType}
+        {isLocked}
+        isOpen={popups.itemTypeMenu.isOpen(list.id)}
+        isTabStop={list.id === container.id}
+        onclick={() => toggleItemTypeMenu(list, itemType, isListShared)}
+    />
+{/snippet}
+
+{#if isRoot && container.kind === "list"}
+    {#snippet rootTypeButton()}
+        {#if container.kind === "list"}
+            {@render itemTypeButton(container, listType, isShared)}
+        {/if}
+    {/snippet}
+    <RootListHeading
+        list={container}
+        itemTypeButton={rootTypeButton}
+        onPasteJson={isDefault || !takesEntries ? undefined : () => clipboard.onPasteInto(container.id)}
+    />
+{/if}
+
 {#each rows as entry, place (entry.value.id)}
     {#snippet nameBox()}
         {#if container.kind === "object" && "key" in entry}
@@ -731,7 +774,8 @@
             valueId={entry.value.id}
             rowLabel={getLabel(entry, shownRows.toIndex(place))}
             type={findEntryType(holder, entry)}
-            typeName={findTypeName(holder, entry)}
+            hasTypeButton={hasTypeButton(holder, entry)}
+            typeName={entry.value.kind === "list" ? buildListName(findInnerType(holder, entry)) : undefined}
             problem={findTypeProblem(holder, entry, shownRows.toIndex(place))}
             updateLabel={isLocked ? undefined : findUpdateLabel(holder, entry)}
             {isLocked}
@@ -742,6 +786,12 @@
             onToggleTypeMenu={() => toggleTypeMenu(entry.value.id)}
             onToggleMenu={() => popups.menu.toggle(entry.value.id)}
         />
+    {/snippet}
+
+    {#snippet innerTypeButton()}
+        {#if entry.value.kind === "list"}
+            {@render itemTypeButton(entry.value, findInnerType(holder, entry), isEntryShared)}
+        {/if}
     {/snippet}
 
     {@render showMore(shownRows.findGap(place))}
@@ -762,6 +812,7 @@
                 label={getLabel(entry, shownRows.toIndex(place))}
                 field={findFieldSettings(holder, entry)}
                 summary={getSummary(entry, entry.value)}
+                itemTypeButton={entry.value.kind === "list" ? innerTypeButton : undefined}
                 templateName={findEntryTemplate(holder, entry)?.name}
                 onOpenTemplate={() => openLinkedTemplate(entry)}
                 isItem={isList}
@@ -796,7 +847,7 @@
                         isShared={isEntryShared || findEntryTemplate(holder, entry) !== undefined}
                         templateObject={findEntryTemplateObject(holder, entry)}
                         templateName={findEntryTemplate(holder, entry)?.name ?? templateName}
-                        takesUnique={isTypedList || findEntryTemplate(holder, entry) !== undefined}
+                        takesUnique={sharedType !== undefined || findEntryTemplate(holder, entry) !== undefined}
                         {templates}
                         {itemShapes}
                         {openIds}
@@ -805,6 +856,7 @@
                         {problemMarks}
                         {searchQuery}
                         {clipboard}
+                        {findListItems}
                         {onSelect}
                         {onInsert}
                         {onConvert}
@@ -866,10 +918,14 @@
 
 {#if isDefault && isList}
     {#if entries.length === 0}
-        <EmptyNote containerId={container.id} text="Empty by default" itemTypes={rootItemTypes} />
+        <EmptyNote containerId={container.id} text="Empty by default" />
     {/if}
 {:else if takesEntries}
-    <AddButton {container} newItems={buildNewItems(entries.length)} itemTypes={rootItemTypes} />
+    <AddButton
+        {container}
+        newItems={startType === undefined ? buildNewItems(entries.length) : []}
+        onAdd={() => addBlank(entries.length)}
+    />
 {:else if rows.length === 0}
     <EmptyNote containerId={container.id} text={isList ? "No items" : "No fields"} />
 {/if}
@@ -881,7 +937,7 @@
     {openIds}
     {isLocked}
     isShared={isEntryShared}
-    isAsking={isTypedList}
+    {isDefault}
     {onEdit}
     onUpdateTemplate={extendTemplate}
     onAddToTemplate={addToTemplate}
@@ -890,10 +946,12 @@
     onOpenTemplate={openLinkedTemplate}
     onRename={(id) => void openName(id)}
     {onInsert}
-    onConvert={convert}
+    {onConvert}
+    onChangeItemType={(entry) => void openItemTypeMenu(entry)}
     {clipboard}
     onDuplicate={duplicate}
     onMove={(index, target) => void move(index, target)}
     onRemove={(index) => void remove(index)}
     {onRemoveSelected}
 />
+<Menu anchor={popups.itemTypeMenu.anchor} groups={itemTypes} onClose={() => popups.itemTypeMenu.close()} />

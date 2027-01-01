@@ -23,6 +23,8 @@
         field: FieldSettings;
         /** Short text on the content, after the number of fields or items. Empty for none. */
         summary: string;
+        /** Button for the type of the items. Undefined for an object. */
+        itemTypeButton?: Snippet;
         /** Name of the template that the object or list follows. Undefined for none. */
         templateName?: string;
         /** Show the template that the object or list follows. */
@@ -58,6 +60,7 @@
         label,
         field,
         summary,
+        itemTypeButton,
         templateName,
         onOpenTemplate,
         isItem,
@@ -162,6 +165,7 @@
         >
             <EntryCount {value} />
         </span>
+        {@render itemTypeButton?.()}
         {#if templateName !== undefined}
             <TemplateTag name={templateName} onclick={isLocked ? undefined : onOpenTemplate} />
         {/if}

@@ -9,12 +9,14 @@ import {
     findEntryTemplate,
     findEntryTemplateObject,
     findFieldSettings,
+    findInnerType,
     findLinkedTemplate,
-    findTypeName,
     findUpdateLabel,
+    hasTypeButton,
     isExtraField,
 } from "./entry-settings";
 import type { EntryHolder } from "./entry-settings";
+import type { ItemType } from "./item-type";
 
 /** Rows of a file whose only field is a list of the template "Dish", which has a name. */
 function buildHolders(json: string): { file: EntryHolder; list: EntryHolder; dishes: Entry } {
@@ -52,7 +54,22 @@ test("tells the template of an item, and the one that a list opens", () => {
     expect(findEntryTemplate(list, pie)?.name).toBe("Dish");
     expect(findEntryTemplate(file, dishes)).toBeUndefined();
     expect(findLinkedTemplate(file, dishes)?.name).toBe("Dish");
-    expect(findTypeName(file, dishes)).toBe("List of Dish");
+    expect(findInnerType(file, dishes)).toMatchObject({ name: "Dish" });
+});
+
+test.each<[string, ItemType | undefined, boolean[]]>([
+    ["[1, null]", "number", [false, false]],
+    ['["a", null]', "text", [false, true]],
+    ['["a", 1]', "text", [false, true]],
+    ['["a", 1]', "mixed", [true, true]],
+    ["[null]", undefined, [true]],
+])("tells which items of %s have a type button, in a list of %s", (json, listType, expected) => {
+    const { root } = readJson(json);
+    if (root.kind !== "list") {
+        throw new Error("The JSON must be a list.");
+    }
+    const holder: EntryHolder = { container: root, shape: {}, listType, templates: [], itemShapes: new Map() };
+    expect(root.items.map((item) => hasTypeButton(holder, item))).toEqual(expected);
 });
 
 test("offers to update the template only for an item with extra fields", () => {

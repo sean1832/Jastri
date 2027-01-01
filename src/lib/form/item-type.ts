@@ -1,7 +1,6 @@
 import type { JastriDocument } from "../document/document";
 import { changeItemSettings, changeSettings, findItems, resolveShape, retypeItems } from "../document/edits";
 import { makeMixedList } from "../document/shape-home";
-import type { Content } from "../document/shape-home";
 import { fitsItemKind, resolveItemKind } from "../document/item-kind";
 import { EMPTY_SHAPE } from "../document/shape";
 import type { ItemKind, Shape } from "../document/shape";
@@ -21,9 +20,9 @@ export type ItemType = "mixed" | Exclude<FieldType, "null"> | Template;
  * @param list - List to look at.
  * @param listShape - Settings of the list.
  * @param templates - Templates of the file.
- * @returns Type that all items share. Mixed for items that differ and for an empty list without a type.
+ * @returns Type that all items share. Mixed for items that differ. Undefined for a list that has no type yet.
  */
-export function getItemType(list: ListValue, listShape: Shape, templates: readonly Template[]): ItemType {
+export function getItemType(list: ListValue, listShape: Shape, templates: readonly Template[]): ItemType | undefined {
     const template = findItemTemplate(templates, listShape);
     if (template !== undefined) {
         return template;
@@ -52,50 +51,38 @@ export function getItemKind(itemType: ItemType): ItemKind {
 /**
  * Name of a list with an item type.
  *
- * @param itemType - Type of the items.
+ * @param itemType - Type of the items. Undefined for a list that has none yet.
  * @returns Name on screen, such as "List of Text", or "List of Dish" for a template.
  */
-export function buildListName(itemType: ItemType): string {
-    if (itemType === "mixed") {
-        return "Mixed list";
+export function buildListName(itemType: ItemType | undefined): string {
+    if (itemType === undefined) {
+        return "List";
     }
-    const itemName = typeof itemType === "string" ? getFieldTypeLook(itemType).label : itemType.name;
-    return `List of ${itemName}`;
+    return itemType === "mixed" ? "Mixed list" : `List of ${getItemTypeName(itemType)}`;
 }
 
 /**
- * List made of a value.
+ * Name of an item type.
  *
- * @param value - Value that becomes the first item, or a list whose items are converted.
  * @param itemType - Type of the items.
- * @returns List, null when the change would lose data.
+ * @returns Name on screen, such as "Text", or the name of a template.
  */
-export function convertToList(value: JsonValue, itemType: ItemType): ListValue | null {
-    const list = value.kind === "list" ? value : convertValue(value, "list");
-    if (list?.kind !== "list") {
-        return null;
+export function getItemTypeName(itemType: ItemType): string {
+    if (itemType === "mixed") {
+        return "Mixed";
     }
-    const items = [];
-    for (const item of list.items) {
-        const newValue = convertItem(item.value, itemType);
-        if (newValue === null) {
-            return null;
-        }
-        items.push({ ...item, value: newValue });
-    }
-    return { ...list, items };
+    return typeof itemType === "string" ? getFieldTypeLook(itemType).label : itemType.name;
 }
 
 /**
- * Number of items that lose data when a list changes its item type.
+ * Number of items that lose data when their list changes its item type.
  *
- * @param content - Values and settings.
- * @param listId - Id of the list.
+ * @param items - Items to change.
  * @param itemType - Type to change to.
- * @returns Number of items, those of the lists that share its settings included.
+ * @returns Number of items.
  */
-export function countItemLosses(content: Content, listId: number, itemType: ItemType): number {
-    return findItems(content, listId).filter((item) => convertItem(item, itemType) === null).length;
+export function countItemLosses(items: readonly JsonValue[], itemType: ItemType): number {
+    return items.filter((item) => convertItem(item, itemType) === null).length;
 }
 
 /**
@@ -124,6 +111,20 @@ export function changeItemType(document: JastriDocument, listId: number, itemTyp
 }
 
 /**
+ * Document with the item type of a list set by its first item.
+ *
+ * @param document - Document to edit. The list holds the item already.
+ * @param listId - Id of the list, which had no item type.
+ * @param itemType - Type that the user picked for the items.
+ * @returns New document. The same document when another list shares the setting and holds something else.
+ */
+export function startItemType(document: JastriDocument, listId: number, itemType: ItemType): JastriDocument {
+    const itemKind = getItemKind(itemType);
+    const isFitting = findItems(document, listId).every(({ kind }) => fitsItemKind(kind, itemKind));
+    return isFitting ? setItemType(document, listId, itemType) : document;
+}
+
+/**
  * Document with the item type of a list set. No value changes, so the items have to fit already.
  *
  * @param document - Document to edit.
@@ -149,8 +150,24 @@ export function setItemType(document: JastriDocument, listId: number, itemType: 
     return changeItemSettings(changed, listId, buildTypeSettings(itemType, findItems(changed, listId)));
 }
 
-// null when the item would lose data
-function convertItem(value: JsonValue, itemType: ItemType): JsonValue | null {
+/**
+ * Item blank, or as in a new copy of the template.
+ *
+ * @param itemType - Type of the item, not mixed.
+ * @returns New value.
+ */
+export function buildBlankItem(itemType: Exclude<ItemType, "mixed">): JsonValue {
+    return typeof itemType === "string" ? buildFirstValue(itemType) : copyValue(itemType.value);
+}
+
+/**
+ * Value as an item of a list.
+ *
+ * @param value - Value to convert.
+ * @param itemType - Type of the items.
+ * @returns New value, or the same value when it fits already. Null when it would lose data.
+ */
+export function convertItem(value: JsonValue, itemType: ItemType): JsonValue | null {
     if (itemType === "mixed" || fitsItemKind(value.kind, getItemKind(itemType))) {
         return value;
     }

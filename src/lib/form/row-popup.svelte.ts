@@ -8,9 +8,10 @@ export class RowPopup {
     anchor = $state.raw<HTMLElement | MenuPoint | null>(null);
 
     /**
-     * @param button - Button of the row it hangs from, "menu" for the "..." button and "type" for the type button.
+     * @param button - Button of the row it hangs from, "menu" for the "..." button, "type" for the type button, and
+     * "item-type" for the one of a list.
      */
-    constructor(private readonly button: "menu" | "type") {}
+    constructor(private readonly button: "menu" | "type" | "item-type") {}
 
     /**
      * Whether it is open for a row.
@@ -58,6 +59,8 @@ export interface RowPopupSet {
     readonly menu: RowPopup;
     /** Menu of types. */
     readonly typeMenu: RowPopup;
+    /** Menu of item types of a list. */
+    readonly itemTypeMenu: RowPopup;
     /** Form that makes a template from the value. */
     readonly templateForm: RowPopup;
 }
@@ -71,6 +74,7 @@ export function buildRowPopups(): RowPopupSet {
     return {
         menu: new RowPopup("menu"),
         typeMenu: new RowPopup("type"),
+        itemTypeMenu: new RowPopup("item-type"),
         templateForm: new RowPopup("menu"),
     };
 }

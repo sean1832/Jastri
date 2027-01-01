@@ -9,9 +9,14 @@ import type { JsonValue, ListValue } from "./value";
  * @param list - List to look at.
  * @param listShape - Settings of the list.
  * @param templates - Templates of the file.
- * @returns Kind of the template that the list follows, else the one from the settings, else the one that all items have. Mixed for items that differ and for an empty list.
+ * @returns Kind of the template that the list follows, else the one from the settings, else the one that all items
+ * have. Mixed for items that differ. Undefined while nothing tells it, as in an empty list without the setting.
  */
-export function resolveItemKind(list: ListValue, listShape: Shape, templates: readonly Template[]): ItemKind {
+export function resolveItemKind(
+    list: ListValue,
+    listShape: Shape,
+    templates: readonly Template[],
+): ItemKind | undefined {
     const setKind = findItemTemplate(templates, listShape)?.value.kind ?? listShape.itemKind;
     if (setKind !== undefined) {
         return setKind;
@@ -26,14 +31,14 @@ export function resolveItemKind(list: ListValue, listShape: Shape, templates: re
         }
         sharedKind = value.kind;
     }
-    return sharedKind ?? "mixed";
+    return sharedKind;
 }
 
 /**
  * Whether a list takes a value.
  *
  * @param kind - Kind of the value.
- * @param itemKind - Kind of the items. Undefined for a list that never got one.
+ * @param itemKind - Kind of the items. Undefined for a list that has none yet.
  * @returns True for the same kind and for null. Always true for a mixed list and for an undefined kind.
  */
 export function fitsItemKind(kind: JsonValue["kind"], itemKind: ItemKind | undefined): boolean {

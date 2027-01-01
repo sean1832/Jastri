@@ -743,7 +743,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 
 ### Inserting rows
 
-- A small plus shows at the left of a row while the pointer is on its name or drag handle. It sits at the nearest edge of the row, where the new row will go. A click on it opens the same menu as the Add button.
+- A small plus shows at the left of a row while the pointer is on its name or drag handle. It sits at the nearest edge of the row, where the new row will go, in one column with the drag handles. A click on it opens the same menu as the Add button.
 - The plus stays away from the boxes, as it would be in the way while the user fills them in.
 - A line across the form shows the exact place, but only while the pointer is on the plus or its menu is open. It would otherwise flash while the pointer moves down the form.
 - The plus waits 50 ms before it first shows, and then moves from row to row at once.

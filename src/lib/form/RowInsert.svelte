@@ -187,14 +187,15 @@
             style:width={`${line.width}px`}
             data-asking={isAsking || undefined}
         >
+            <!-- starts at the drag handle, as the hover color of a row does -->
             <div
-                class="bg-ring absolute inset-x-0 -top-px h-0.5 opacity-0 group-hover/insert:opacity-100 group-data-asking/insert:opacity-100"
+                class="bg-ring absolute -top-px right-0 -left-4 h-0.5 opacity-0 group-hover/insert:opacity-100 group-data-asking/insert:opacity-100"
             ></div>
-            <!-- larger than its circle, so it is easy to hit -->
+            <!-- in one column with the dots of the drag handle, and wider than its circle. Any taller, it would cover the dots -->
             <button
                 bind:this={plus}
                 type="button"
-                class="pointer-events-auto absolute -top-3 -left-1 grid h-6 w-5.5 cursor-pointer place-items-center"
+                class="pointer-events-auto absolute -top-2.5 -left-5 grid h-5 w-5.5 cursor-pointer place-items-center"
                 data-tooltip={`Insert ${noun} here`}
                 aria-label={`Insert ${noun} here`}
                 aria-haspopup="menu"

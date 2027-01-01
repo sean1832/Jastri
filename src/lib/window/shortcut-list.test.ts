@@ -1,6 +1,9 @@
 import { expect, test } from "vitest";
 import { buildShortcutGroups, filterShortcutGroups } from "./shortcut-list";
 
+// Replace all in the search bar, and Insert below in a row. Each place takes only its own keys
+const SHARED_KEYS = "Cmd+Enter";
+
 test.each([
     ["Windows and Linux", false],
     ["macOS", true],
@@ -8,7 +11,7 @@ test.each([
     const shortcuts = buildShortcutGroups(isMac).flatMap(({ shortcuts }) => shortcuts);
     const labels = new Map<string, string>();
     for (const { label, keys } of shortcuts) {
-        for (const combination of keys) {
+        for (const combination of keys.filter((combination) => combination !== SHARED_KEYS)) {
             expect(labels.get(combination), `${combination} of ${label}`).toBeUndefined();
             labels.set(combination, label);
         }

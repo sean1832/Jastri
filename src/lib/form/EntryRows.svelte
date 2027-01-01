@@ -44,6 +44,7 @@
     import { buildNewName } from "./field-name";
     import { isCleared } from "./field-types";
     import type { FieldType } from "./field-types";
+    import type { RowSide } from "./insert-place";
     import { getItemType } from "./item-type";
     import type { ItemType } from "./item-type";
     import { focusFirst, focusNewValue, focusValue } from "./focus";
@@ -103,6 +104,8 @@
         /** Cut, copy, and paste for the rows. */
         clipboard: RowClipboard;
         onSelect: (id: number) => void;
+        /** Ask for the type of a new value beside the row of a value. */
+        onInsert: (id: number, side: RowSide) => void;
         onConvert: (conversion: Conversion) => void;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
@@ -148,6 +151,7 @@
         searchQuery,
         clipboard,
         onSelect,
+        onInsert,
         onConvert,
         onEdit,
         onExtendTemplate,
@@ -640,6 +644,7 @@
             onCopyValue: () => clipboard.onCopyValue(id),
             onOpenMenu: () => popups.menu.toggle(id),
             onOpenTypeMenu: () => toggleTypeMenu(id),
+            onInsert: (side) => onInsert(id, side),
             onMove: (step) => void move(findIndex(id), findIndex(id) + step),
             onRemove: () => void remove(findIndex(id)),
             onOpen: () => openIds.add(id),
@@ -786,6 +791,7 @@
                         {searchQuery}
                         {clipboard}
                         {onSelect}
+                        {onInsert}
                         {onConvert}
                         {onEdit}
                         {onExtendTemplate}

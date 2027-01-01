@@ -1,6 +1,6 @@
 <script lang="ts">
     import PlusIcon from "@lucide/svelte/icons/plus";
-    import { onDestroy } from "svelte";
+    import { onDestroy, tick } from "svelte";
     import type { SvelteSet } from "svelte/reactivity";
     import Menu from "../controls/Menu.svelte";
     import type { MenuGroups } from "../controls/MenuEntries.svelte";
@@ -62,6 +62,19 @@
     });
 
     onDestroy(() => clearTimeout(timer));
+
+    /**
+     * Show a place, and ask for the type of a new value there.
+     *
+     * @param newPlace - Place in an object or list that takes new values.
+     */
+    export async function ask(newPlace: InsertPlace): Promise<void> {
+        hide();
+        show(newPlace);
+        await tick();
+        plus?.scrollIntoView({ block: "nearest" });
+        openMenu();
+    }
 
     function openMenu(): void {
         if (place === null) {
@@ -164,7 +177,7 @@
 
 <svelte:window onpointermove={followPointer} onpointerout={leaveWindow} />
 
-<!-- one plus for the whole form, as with the drag handle -->
+<!-- one plus for the whole form, as with the drag handle. Insert above and Insert below are its keys -->
 <div bind:this={area} class="pointer-events-none absolute inset-0 z-10">
     {#if place !== null && line !== null}
         <div

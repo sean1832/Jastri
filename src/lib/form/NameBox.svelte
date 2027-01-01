@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onDestroy } from "svelte";
     import Input from "../controls/Input.svelte";
+    import { findCommand } from "../controls/shortcuts";
     import ValidationMessage from "../controls/ValidationMessage.svelte";
     import { findFieldShape, renameField } from "../document/edits";
     import type { Edit } from "../document/edits";
@@ -132,6 +133,9 @@
         }
         if (event.isComposing || (event.key !== "Enter" && event.key !== "Escape")) {
             return;
+        }
+        if (findCommand("row", event) !== null) {
+            return; // the row takes it, and the name is kept as the box loses the focus
         }
         event.preventDefault();
         if (event.key === "Escape") {

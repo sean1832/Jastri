@@ -56,6 +56,8 @@ const SHORTCUTS = {
     row: {
         rename: { label: "Rename", title: "Selected row", keys: ["F2"] }, // as in file lists
         copyValue: { label: "Copy value", title: "Selected row", keys: ["Ctrl+Shift+C"] }, // goes with Ctrl+C
+        insertAbove: { label: "Insert above", title: "Selected row", keys: ["Ctrl+Shift+Enter"] },
+        insertBelow: { label: "Insert below", title: "Selected row", keys: ["Ctrl+Enter"] },
         moveUp: { label: "Move up", title: "Selected row", keys: ["Alt+Up"] },
         moveDown: { label: "Move down", title: "Selected row", keys: ["Alt+Down"] },
         openMenu: { label: "Open the menu", title: "Selected row", keys: ["Ctrl+."] },

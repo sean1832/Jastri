@@ -1,5 +1,6 @@
 import { findCommand } from "../controls/shortcuts";
 import type { JsonValue } from "../document/value";
+import type { RowSide } from "./insert-place";
 
 /** Row of a field that its object lacks. It has a box, and nothing to rename, move, or remove. */
 export interface MissingKeyRow {
@@ -22,6 +23,8 @@ export interface KeyRow extends MissingKeyRow {
     readonly onCopyValue: () => void;
     readonly onOpenMenu: () => void;
     readonly onOpenTypeMenu: () => void;
+    /** Ask for the type of a new value beside the row. */
+    readonly onInsert: (side: RowSide) => void;
     /** Receives -1 for up, 1 for down. */
     readonly onMove: (step: -1 | 1) => void;
     readonly onRemove: () => void;
@@ -85,6 +88,12 @@ export function runRowKey(event: KeyboardEvent, row: KeyRow): void {
             break;
         case "openMenu":
             row.onOpenMenu();
+            break;
+        case "insertAbove":
+            row.onInsert("above");
+            break;
+        case "insertBelow":
+            row.onInsert("below");
             break;
         case "moveUp":
             row.onMove(-1);

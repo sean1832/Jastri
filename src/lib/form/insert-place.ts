@@ -31,35 +31,6 @@ export function findPlaceBeside(root: JsonValue, valueId: number, side: RowSide)
     return { containerId: parent.id, index, rowId: valueId, side };
 }
 
-/**
- * Place at the edge of a row, as it looks on screen. Below the heading of an open object or list, that is inside it.
- *
- * @param root - Root of the document.
- * @param valueId - Id of the value in the row.
- * @param side - Edge of the row.
- * @param isOpen - Tells whether the rows of an object or list are on screen, by its id.
- * @returns Place, undefined for an unknown id. Undefined below the heading of an empty one too, as its Add button is
- * there.
- */
-export function findPlaceAtEdge(
-    root: JsonValue,
-    valueId: number,
-    side: RowSide,
-    isOpen: (id: number) => boolean,
-): InsertPlace | undefined {
-    const place = findPlaceBeside(root, valueId, side);
-    if (place === undefined || side === "above" || !isOpen(valueId)) {
-        return place;
-    }
-    const parent = findParent(root, valueId);
-    const value = parent && getEntries(parent)[place.index - 1].value;
-    if (value?.kind !== "object" && value?.kind !== "list") {
-        return place;
-    }
-    const firstEntry = getEntries(value).at(0);
-    return firstEntry && { containerId: value.id, index: 0, rowId: firstEntry.value.id, side: "above" };
-}
-
 function getEntries(container: ObjectValue | ListValue): readonly Entry[] {
     return container.kind === "object" ? container.fields : container.items;
 }

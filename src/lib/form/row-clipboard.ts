@@ -28,6 +28,8 @@ export interface OpenRows {
     readonly keep: (clearedField: ClearedField) => void;
     /** Open the menu of the row of a value at a place on screen. */
     readonly openMenu: (id: number, point: MenuPoint) => void;
+    /** Tells whether the menu of the row of a value is open. */
+    readonly isMenuOpen: (id: number) => boolean;
     /** Bring the row of a value on screen that is hidden in a long object or list. */
     readonly reveal: (id: number) => void;
     /** Label of the row of a value. Undefined when there is none. */

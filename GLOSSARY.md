@@ -228,7 +228,7 @@ _Avoid_: Table of contents, document map, navigator
 _Reference_: https://code.visualstudio.com/docs/getstarted/userinterface
 
 **Drag handle**:
-The six dots at the left of a row. Dragging them moves its **Field** or **Item**.
+The six dots at the left of a row. Dragging them moves its **Field** or **Item**, and a click on them opens the row menu.
 _Avoid_: Grip, gripper, mover
 
 **Drop indicator**:

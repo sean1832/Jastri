@@ -4,6 +4,7 @@
     import { toast } from "svelte-sonner";
     import Menu from "../controls/Menu.svelte";
     import { buildMenuPoint } from "../controls/menu-point";
+    import type { MenuPoint } from "../controls/menu-point";
     import QuestionDialog from "../controls/QuestionDialog.svelte";
     import type { Question } from "../controls/QuestionDialog.svelte";
     import { IS_MAC } from "../controls/shortcut-key";
@@ -550,16 +551,23 @@
         }
     }
 
-    async function openRowMenu(event: MouseEvent): Promise<void> {
+    function runRightClick(event: MouseEvent): void {
         const id = findMenuRowId(event);
-        const parent = id === null ? undefined : findParent(root, id);
-        if (id === null || parent === undefined || isTyping(event)) {
+        if (id === null || isTyping(event)) {
             return;
         }
         event.preventDefault();
+        void openRowMenu(id, buildMenuPoint(event));
+    }
+
+    async function openRowMenu(id: number, point: MenuPoint): Promise<void> {
+        const parent = findParent(root, id);
+        if (parent === undefined) {
+            return;
+        }
         activateRow(id);
         await focusFirst(`row-${id}`);
-        clipboard.openRows.get(parent.id)?.openMenu(id, buildMenuPoint(event));
+        clipboard.openRows.get(parent.id)?.openMenu(id, point);
     }
 
     // the other selected rows stay selected
@@ -578,8 +586,9 @@
         }
         const isAdding = IS_MAC ? event.metaKey : event.ctrlKey; // Ctrl+click is a right-click on a Mac
         if ((!isAdding && !event.shiftKey) || isTyping(event)) {
-            const isMenuButton = event.target instanceof Element && event.target.closest("[id^=menu-]") !== null;
-            if (isMenuButton && selectedRows?.ids.has(id) === true) {
+            const menuButton = "[id^=menu-], [data-handle-of]";
+            const opensMenu = event.target instanceof Element && event.target.closest(menuButton) !== null;
+            if (opensMenu && selectedRows?.ids.has(id) === true) {
                 activateRow(id);
             } else {
                 onSelectRows(null);
@@ -748,7 +757,7 @@
     onclickcapture={blockClick}
     onkeydowncapture={runSelectedRowsKey}
     onmousedown={keepFocus}
-    oncontextmenu={(event) => void openRowMenu(event)}
+    oncontextmenu={runRightClick}
 >
     {#if root.kind === "object" || root.kind === "list"}
         <!-- another root is another file, start at its first rows -->
@@ -791,9 +800,12 @@
             {openIds}
             {page}
             takesDrop={(containerId, value) => clipboard.openRows.get(containerId)?.takesDrop(value) ?? false}
+            isMenuOpen={(containerId, id) => clipboard.openRows.get(containerId)?.isMenuOpen(id) ?? false}
+            onOpenMenu={(id, point) => void openRowMenu(id, point)}
+            onPickUp={() => onSelectRows(null)}
             onDrop={drop}
         />
-        <RowInsert bind:this={rowInsert} {root} {openIds} openRows={clipboard.openRows} />
+        <RowInsert bind:this={rowInsert} {root} openRows={clipboard.openRows} />
     {:else}
         {#snippet typeButton()}
             <div class="flex h-7 items-center">

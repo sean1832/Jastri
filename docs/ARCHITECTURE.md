@@ -764,21 +764,20 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 
 ### Inserting rows
 
-- A small plus shows at the left of a row while the pointer is on its name or drag handle. It sits at the nearest edge of the row, where the new row will go, in one column with the drag handles. A click on it opens the same menu as the Add button.
-- The plus stays away from the boxes, as it would be in the way while the user fills them in.
-- A line across the form shows the exact place, but only while the pointer is on the plus or its menu is open. It would otherwise flash while the pointer moves down the form.
-- The plus waits 50 ms before it first shows, and then moves from row to row at once.
-- "Insert above" and "Insert below" in the row menu do the same for the selected row, and so do Ctrl+Shift+Enter and Ctrl+Enter. The shortcuts also work in a box.
+- "Insert above" and "Insert below" are the first entries of the row menu, which a click on the drag handle opens. Ctrl+Shift+Enter and Ctrl+Enter do the same for the selected row, also in a box.
+- They open the same menu as the Add button. While it is open, a line with a plus across the form shows the exact place.
+- Nothing for inserting shows while the pointer moves over the form. A plus between the rows was in the way, as the pointer crosses them all the time and a new row is rarely wanted.
 - Inserting always asks for the type, in a list of one type too. Its own type is the first one in the menu, so Ctrl+Enter and then Enter adds the next item.
-- "Insert below" on an open object or list adds the row after all of it, beside that object or list. The plus under its heading adds the first row inside it, as the line there is between the heading and that row. An empty one has only its Add button.
+- "Insert below" on an open object or list adds the row after all of it, beside that object or list. "Insert above" on its first row adds a row at the start of it. An empty one has only its Add button.
 - Escape in the menu goes back to where the user was. Escape on the first name takes the field back and goes to the row beside it.
-- In a locked file, only a list of one type takes new items. Elsewhere the plus hides, and the shortcuts say that the file is locked.
-- `RowInsert` draws one plus for the whole form, as `RowDrag` does with its handle. `insert-place.ts` finds the place of the new row.
+- In a locked file, only a list of one type takes new items. Elsewhere the menu leaves the two entries out, and the shortcuts say that the file is locked.
+- `RowInsert` draws the line and opens the menu of types, once for the whole form. `insert-place.ts` finds the place of the new row.
 
 ### Moving rows
 
 - Alt+Up and Alt+Down move the selected row by one place. "Move to top" and "Move to bottom" in the row menu go all the way, as dragging over a thousand rows is slow.
-- A handle of six dots at the left of a row shows while the pointer is on the row, or in the space left of it. The hover colour of the row goes around the handle. Only the handle starts a drag, so text in a box can still be selected with the mouse. A click on it selects the row.
+- A handle of six dots at the left of a row shows while the pointer is on the row, or in the space left of it. The hover colour of the row goes around the handle. Only the handle starts a drag, so text in a box can still be selected with the mouse.
+- A click on the handle selects the row and opens the row menu below the dots. A second click closes it. The handle stays at the row while its menu is open.
 - In a row with a tall text box, the name, the type, and the row menu are on the first line of the text. The handle is halfway up, as it moves the whole row, and it follows when the user makes the box taller.
 - `RowDrag` draws one handle for the whole form and puts it at the row under the pointer. One in every row would make a long list slow to draw.
 - A see-through copy of the row follows the pointer. The other rows slide aside and leave a slot where the row will land, and the object or list that takes it is marked. On the drop, the copy slides into the slot. Near the top or bottom edge, the page scrolls. Escape cancels. All other keys wait until the drag ends, as typing or an undo would change the rows under it.

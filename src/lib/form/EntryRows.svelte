@@ -224,6 +224,7 @@
             forget: (valueId) => missingRows.forget(valueId),
             keep: (clearedField) => missingRows.keep(clearedField),
             openMenu: (valueId, point) => popups.menu.open(valueId, point),
+            isMenuOpen: (valueId) => popups.menu.isOpen(valueId),
             reveal: (valueId) => shownRows.reveal(findIndex(valueId)),
             findLabel: (valueId) => {
                 const index = findIndex(valueId);

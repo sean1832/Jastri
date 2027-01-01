@@ -1,4 +1,4 @@
-//! Eyedropper of the system, for a webview does not support it.
+//! Eyedropper of the system, for a web view that has none.
 
 use serde::Serialize;
 use tauri::AppHandle;
@@ -23,8 +23,6 @@ pub(crate) enum ScreenColorError {
 /// [`ScreenColorError::Unavailable`] when the system shows no eyedropper.
 #[cfg(target_os = "macos")]
 pub(crate) async fn pick(app: AppHandle) -> Result<Option<String>, ScreenColorError> {
-    use std::sync::mpsc::{Receiver, Sender, channel};
-
     use tauri::async_runtime::{Receiver, Sender, channel};
 
     type Answer = Result<Option<String>, ScreenColorError>;

@@ -45,6 +45,8 @@
         onChange: (newValue: JsonValue, visit?: number) => void;
         /** Open the settings, where the options of a choice are. A choice does not offer it without. */
         onOpenSettings?: () => void;
+        /** Color that the user picks from the screen, null when they cancel. Undefined where there is no eyedropper. */
+        onPickScreenColor?: () => Promise<string | null>;
     }
 
     let {
@@ -63,6 +65,7 @@
         isMarked = false,
         onChange,
         onOpenSettings,
+        onPickScreenColor,
     }: Props = $props();
 
     let visit = 0;
@@ -150,7 +153,7 @@
     {:else if value.kind === "text" && type === "dateTime"}
         <DateTimeBox id={boxId} {label} text={value.text} problem={message} onInput={replaceText} />
     {:else if value.kind === "text" && type === "color"}
-        <ColorBox id={boxId} {label} text={value.text} problem={message} onInput={replaceText} />
+        <ColorBox id={boxId} {label} text={value.text} problem={message} onInput={replaceText} {onPickScreenColor} />
     {:else if value.kind === "text" && type === "choice"}
         <ChoiceBox
             id={boxId}

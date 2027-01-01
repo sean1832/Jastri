@@ -80,6 +80,8 @@
         onShowTemplate: (key: string | null) => void;
         /** Gives the text on the clipboard, empty without any. */
         onReadClipboard: () => Promise<string>;
+        /** Color that the user picks from the screen, null when they cancel. Undefined where there is no eyedropper. */
+        onPickScreenColor?: () => Promise<string | null>;
         /** Area that scrolls. */
         page?: HTMLElement;
         /** Receives the distance the page is scrolled down, in pixels. */
@@ -152,6 +154,7 @@
         onEdit,
         onShowTemplate,
         onReadClipboard,
+        onPickScreenColor,
         page = $bindable(),
         onScroll,
         problemList,
@@ -658,6 +661,7 @@
                         onOpenTemplate={onShowTemplate}
                         onFieldsSettled={settleFields}
                         {onReadClipboard}
+                        {onPickScreenColor}
                     />
                 </div>
             </main>
@@ -742,6 +746,7 @@
         isFilteredFirst={copiesView.isFiltered}
         onPickField={(field) => (copiesView = { field, isFiltered: false })}
         {onEdit}
+        {onPickScreenColor}
         onClose={closeCopies}
     />
 {/if}

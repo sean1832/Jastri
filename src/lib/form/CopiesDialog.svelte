@@ -49,13 +49,25 @@
         onPickField: (field: TemplateField) => void;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
+        /** Color that the user picks from the screen, null when they cancel. Undefined where there is no eyedropper. */
+        onPickScreenColor?: () => Promise<string | null>;
         onClose: () => void;
     }
 
     const ROWS_STEP = 200; // more at once makes the page slow
 
-    let { root, schema, template, field, defaultValue, isFilteredFirst, onPickField, onEdit, onClose }: Props =
-        $props();
+    let {
+        root,
+        schema,
+        template,
+        field,
+        defaultValue,
+        isFilteredFirst,
+        onPickField,
+        onEdit,
+        onPickScreenColor,
+        onClose,
+    }: Props = $props();
 
     // the copies that lacked the field when the filter was set, so a row stays while it is filled in
     let filteredIds = $state.raw(untrack(() => (isFilteredFirst ? findLackingIds(field) : null)));
@@ -227,6 +239,7 @@
                         type={findType(shownForAll)}
                         shape={dropFieldSettings(shape)}
                         onChange={setForAll}
+                        {onPickScreenColor}
                     />
                     <Button type="submit" variant="primary" class="h-7" disabled={valueForAll === null}>Apply</Button>
                 </form>
@@ -284,6 +297,7 @@
             isLocked={schema.isLocked}
             isRemembered={value.kind === defaultValue.kind}
             onChange={(newValue, visit) => changeCopy(copyId, value, newValue, visit)}
+            {onPickScreenColor}
         />
     {:else}
         <span class="text-muted-foreground flex min-h-7 items-center px-1.75">{buildCount(value)}</span>

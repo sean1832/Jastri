@@ -1,7 +1,7 @@
 import { roundOff } from "../formula/calculation";
 import type { FieldValue, FindFieldValue } from "../formula/calculation";
-import { calculateFormula, readFormulas } from "../formula/formulas";
-import type { Formula } from "../formula/formulas";
+import { calculateFormula, findDependentKeys, readFormulas } from "../formula/formulas";
+import type { Formula, FormulaResult } from "../formula/formulas";
 import type { Problem } from "./checks";
 import type { JastriDocument } from "./document";
 import { addMissingField } from "./missing-fields";
@@ -14,6 +14,23 @@ import type { Entry, Item, JsonValue, NumberValue, ObjectValue } from "./value";
 
 // a formula uses the values that the file holds, also where another formula should have given another one. Each mistake
 // then shows at one field, and not at every field that uses it
+
+/** Field that a formula can name. */
+export interface FormulaField {
+    readonly key: string;
+    /** Number as in the file. Null for a blank field. */
+    readonly number: string | null;
+    /** Whether a formula that names the field would use its own result. */
+    readonly isCircular: boolean;
+}
+
+/** What a formula has to do with the other fields of its object. */
+export interface FormulaDetails {
+    /** Number fields of the object, in their order. */
+    readonly fields: readonly FormulaField[];
+    /** What the formula gives now, also when the file holds another number. Undefined without a formula. */
+    readonly result?: FormulaResult;
+}
 
 /** A value and the home of its place. */
 interface PlacedValue {
@@ -100,6 +117,42 @@ export function findResultProblems(
 }
 
 /**
+ * Fields that the formula of a field can name, and its result.
+ *
+ * @param object - Object that holds the fields.
+ * @param shape - Settings of the object.
+ * @param templateObject - Object of a template that stands for it. Undefined for one that follows none.
+ * @param key - Key of the field with the formula.
+ * @returns Details of the formula.
+ */
+export function findFormulaDetails(
+    object: ObjectValue,
+    shape: Shape,
+    templateObject: ObjectValue | undefined,
+    key: string,
+): FormulaDetails {
+    const formulas = readShapeFormulas(shape);
+    const values = findValues(object);
+    const templateValues = templateObject === undefined ? new Map<string, JsonValue>() : findValues(templateObject);
+    const dependentKeys = findDependentKeys(formulas, key);
+    const fields = [...new Set([...values.keys(), ...templateValues.keys()])].flatMap((fieldKey): FormulaField[] => {
+        const value = values.get(fieldKey);
+        const isCircular = dependentKeys.has(fieldKey);
+        if (value?.kind === "number") {
+            return [{ key: fieldKey, number: value.text, isCircular }];
+        }
+        const isBlank = value === undefined || value.kind === "null";
+        const templateKind = templateValues.get(fieldKey)?.kind ?? "null"; // a blank value does not tell its type
+        return isBlank && ["number", "null"].includes(templateKind)
+            ? [{ key: fieldKey, number: null, isCircular }]
+            : [];
+    });
+    const formula = formulas.find((one) => one.key === key);
+    const findValue = buildFindValue(values, findKeys(templateObject));
+    return { fields, result: formula && calculateFormula(formula, findValue) };
+}
+
+/**
  * Object of a template that stands for the object at a home.
  *
  * @param schema - Schema of the document.
@@ -179,7 +232,7 @@ function updateObject(
     const results = new Map<string, NumberValue>();
     for (const formula of formulas) {
         const { key, usedKeys } = formula;
-        const isAffected = changedKeys.has(key) || [...usedKeys].some((used) => changedKeys.has(used));
+        const isAffected = changedKeys.has(key) || [...usedKeys.keys()].some((used) => changedKeys.has(used));
         const value = values.get(key);
         const canHold = value === undefined ? templateKeys.has(key) : value.kind === "number" || value.kind === "null";
         if (!isAffected || !canHold) {

@@ -23,6 +23,12 @@ export const FUNCTION_NAMES = ["sqrt", "round"] as const;
 /** Name of a function. */
 export type FunctionName = (typeof FUNCTION_NAMES)[number];
 
+/** Right use of each function, for messages. */
+export const FUNCTION_EXAMPLES: Readonly<Record<FunctionName, string>> = {
+    sqrt: "sqrt(16)",
+    round: "round(total, 2)",
+};
+
 interface TokenPlace {
     /** Text as typed. */
     readonly text: string;
@@ -114,14 +120,46 @@ export function writeKey(key: string): string {
  * @returns New formula, or the same one when it names none of the keys.
  */
 export function renameKeys(formula: string, newKeys: ReadonlyMap<string, string>): string {
-    let renamed = "";
+    return replaceKeys(formula, (key) => {
+        const newKey = newKeys.get(key);
+        return newKey === undefined ? undefined : writeKey(newKey);
+    });
+}
+
+/**
+ * Formula with numbers in the place of its fields, such as `12.5 * 3`.
+ *
+ * @param formula - Formula as typed.
+ * @param findNumber - Gives the number of a field by its key, as text. Undefined for a name that stays.
+ * @returns Text for the user. A negative number is in parentheses.
+ */
+export function fillInNumbers(formula: string, findNumber: (key: string) => string | undefined): string {
+    return replaceKeys(formula, (key) => {
+        const number = findNumber(key);
+        return number?.startsWith("-") ? `(${number})` : number;
+    });
+}
+
+// a key without a new text stays
+function replaceKeys(formula: string, findText: (key: string) => string | undefined): string {
+    let replaced = "";
     let keptEnd = 0;
     for (const token of readTokens(formula)) {
-        const newKey = token.kind === "key" ? newKeys.get(token.key) : undefined;
-        if (newKey !== undefined) {
-            renamed += formula.slice(keptEnd, token.start) + writeKey(newKey);
+        const text = token.kind === "key" ? findText(token.key) : undefined;
+        if (text !== undefined) {
+            replaced += formula.slice(keptEnd, token.start) + text;
             keptEnd = token.end;
         }
     }
-    return renamed + formula.slice(keptEnd);
+    return replaced + formula.slice(keptEnd);
+}
+
+/**
+ * Whether a part ends a value, so that a sign comes next.
+ *
+ * @param token - Part of a formula. Undefined at the start.
+ * @returns Whether it is a field, a number, or a closing parenthesis.
+ */
+export function isOperandEnd(token: Token | undefined): boolean {
+    return token?.kind === "key" || token?.kind === "number" || token?.text === ")";
 }

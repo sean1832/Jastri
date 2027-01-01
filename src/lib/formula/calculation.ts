@@ -1,5 +1,6 @@
 import { FormulaError } from "./formula-error";
 import type { FormulaNode } from "./syntax-tree";
+import { FUNCTION_EXAMPLES, FUNCTION_NAMES } from "./tokens";
 
 const SIGNIFICANT_DIGITS = 15; // a double holds no more, so 0.1 + 0.2 gives 0.3
 const ROUNDING_ERROR_FRACTION = 2 ** -50; // of the larger number, in a sum
@@ -32,7 +33,7 @@ export function roundOff(number: number): number {
 export function calculate(node: FormulaNode, findValue: FindFieldValue): number {
     const result = calculateNode(node, findValue);
     if (!Number.isFinite(result)) {
-        throw new FormulaError("Result must be a smaller number.");
+        throw new FormulaError("Result must be a smaller number.", node.span);
     }
     return roundOff(result);
 }
@@ -42,7 +43,7 @@ function calculateNode(node: FormulaNode, findValue: FindFieldValue): number {
         case "number":
             return node.number;
         case "field":
-            return readField(node.key, findValue(node.key));
+            return readField(node, findValue(node.key));
         case "negation":
             return -calculateNode(node.part, findValue);
         case "arithmetic": {
@@ -53,7 +54,7 @@ function calculateNode(node: FormulaNode, findValue: FindFieldValue): number {
         case "squareRoot": {
             const number = calculateNode(node.part, findValue);
             if (number < 0) {
-                throw new FormulaError(`${node.part.source} must be 0 or more for sqrt.`);
+                throw new FormulaError(`${node.part.source} must be 0 or more for sqrt.`, node.part.span);
             }
             return Math.sqrt(number);
         }
@@ -61,8 +62,9 @@ function calculateNode(node: FormulaNode, findValue: FindFieldValue): number {
             const number = calculateNode(node.part, findValue);
             const decimals = node.decimals === undefined ? 0 : calculateNode(node.decimals, findValue);
             if (!Number.isInteger(decimals) || decimals < 0 || decimals > DECIMALS_MAX) {
-                const source = node.decimals?.source;
-                throw new FormulaError(`${source} must be an integer in [0, ${DECIMALS_MAX}], the decimals to keep.`);
+                const { source, span } = node.decimals ?? node;
+                const message = `${source} must be an integer in [0, ${DECIMALS_MAX}], the decimals to keep.`;
+                throw new FormulaError(message, span);
             }
             return roundDecimals(number, decimals);
         }
@@ -71,18 +73,23 @@ function calculateNode(node: FormulaNode, findValue: FindFieldValue): number {
     }
 }
 
-function readField(key: string, value: FieldValue | undefined): number {
+function readField({ key, span }: Extract<FormulaNode, { kind: "field" }>, value: FieldValue | undefined): number {
     const name = key === "" ? '""' : key; // JSON allows an empty key
     if (value === undefined) {
-        throw new FormulaError(`${name} must be a field of this object.`);
+        const functionName = FUNCTION_NAMES.find((known) => known === key.toLowerCase());
+        const message =
+            functionName === undefined
+                ? `${name} must be a field of this object.`
+                : `${name} must have parentheses, such as ${FUNCTION_EXAMPLES[functionName]}.`;
+        throw new FormulaError(message, span);
     }
     switch (value.kind) {
         case "number":
             return value.number;
         case "blank":
-            throw new FormulaError(`${name} must be filled in.`);
+            throw new FormulaError(`${name} must be filled in.`, span);
         case "other":
-            throw new FormulaError(`${name} must be a number.`);
+            throw new FormulaError(`${name} must be a number.`, span);
         default:
             return value satisfies never;
     }
@@ -102,15 +109,17 @@ function calculateArithmetic(
             return left * right;
         case "/":
             if (right === 0) {
-                throw new FormulaError(`${rightPart.source} must not be 0, as nothing can be divided by it.`);
+                const message = `${rightPart.source} must not be 0, as nothing can be divided by it.`;
+                throw new FormulaError(message, rightPart.span);
             }
             return left / right;
         case "^":
             if (left === 0 && right < 0) {
-                throw new FormulaError(`${leftPart.source} must not be 0 for a negative power.`);
+                throw new FormulaError(`${leftPart.source} must not be 0 for a negative power.`, leftPart.span);
             }
             if (left < 0 && !Number.isInteger(right)) {
-                throw new FormulaError(`${leftPart.source} must be 0 or more for a power that is no integer.`);
+                const message = `${leftPart.source} must be 0 or more for a power that is no integer.`;
+                throw new FormulaError(message, leftPart.span);
             }
             return left ** right;
         default:

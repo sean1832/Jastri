@@ -20,7 +20,7 @@ import { minify } from "./spacing";
 import { clearField } from "./missing-fields";
 import { findProblems } from "./problems";
 import { replaceInResults } from "./replace";
-import { updateResults } from "./results";
+import { findFormulaDetails, updateResults } from "./results";
 import { findSearchResults } from "./search";
 import { EVERY_ITEM, findShape } from "./shape";
 import type { Shape } from "./shape";
@@ -301,4 +301,36 @@ test("drops the formula when the field gets another type", () => {
     const list: JsonValue = { kind: "list", id, items: [{ value: { kind: "number", id: -1, text: "1" } }] };
     expect(resolveShape(retypeValue(order, id, list), id).items).toBeUndefined();
     expect(removeEntry(order, id).schema.rootShape.fields?.has("total")).toBe(false);
+});
+
+// ============ details ============
+
+test("finds the number fields that a formula can name, and those that lead back to it", () => {
+    const { root, schema } = readDocument('{ "name": "Ada", "price": 12.5, "count": null, "total": 1, "tax": 2 }');
+    if (root.kind !== "object") {
+        throw new Error("The root must be an object.");
+    }
+    const { fields, result } = findFormulaDetails(root, schema.rootShape, undefined, "total");
+    expect(fields).toEqual([
+        { key: "price", number: "12.5", isCircular: false },
+        { key: "count", number: null, isCircular: false },
+        { key: "total", number: "1", isCircular: true },
+        { key: "tax", number: "2", isCircular: true },
+    ]);
+    expect(result).toMatchObject({ kind: "mistake", message: "quantity must be a field of this object." });
+    expect(findFormulaDetails(root, schema.rootShape, undefined, "price").result).toBeUndefined();
+});
+
+test("offers a number field that only the template has", () => {
+    const { root, schema } = readDishes('{ "price": 3 }');
+    const [dish] = schema.templates;
+    if (root.kind !== "object" || dish.value.kind !== "object") {
+        throw new Error("The root and the template must be objects.");
+    }
+    const { fields } = findFormulaDetails(root, dish.shape, dish.value, "total");
+    expect(fields.map(({ key, number }) => [key, number])).toEqual([
+        ["price", "3"],
+        ["count", null],
+        ["total", null],
+    ]);
 });

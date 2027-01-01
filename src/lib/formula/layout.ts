@@ -1,0 +1,135 @@
+import { FormulaError } from "./formula-error";
+import { readSyntaxTree } from "./syntax-tree";
+import { isOperandEnd, readTokens } from "./tokens";
+import type { Token } from "./tokens";
+
+const INDENTATION_LENGTH = 2; // spaces
+const SPLIT_SIGNS: readonly (readonly string[])[] = [["+", "-"], ["*", "/"], ["^"]]; // the last calculated first
+
+/** Tokens between two signs or commas. */
+interface Part {
+    /** Sign or comma before the part. Undefined for the first one. */
+    readonly sign?: string;
+    readonly tokens: Token[];
+}
+
+/**
+ * Formula on one line, as the sidecar keeps it.
+ *
+ * @param text - Formula as typed, over any number of lines.
+ * @returns Formula with one space around each sign. One with a mistake keeps its spaces, as they may have a meaning.
+ */
+export function writeOnOneLine(text: string): string {
+    const line = text.trim().replace(/\s*[\r\n]\s*/g, " ");
+    if (!isReadable(line)) {
+        return line;
+    }
+    const spacedLine = writeTokens(readTokens(line));
+    return isReadable(spacedLine) ? spacedLine : line; // the spaces can make it too long
+}
+
+/**
+ * Formula over as many lines as it needs. The same formula and length always give the same lines.
+ *
+ * @param formula - Formula on one line.
+ * @param lineLength - Largest number of characters in a line. A single long name can take more.
+ * @returns Text with `\n` as line ending. A formula with a mistake stays as it is.
+ */
+export function layOutFormula(formula: string, lineLength: number): string {
+    return isReadable(formula) ? layOut(readTokens(formula), 0, 0, lineLength) : formula;
+}
+
+/**
+ * Spaces at the start of a line.
+ *
+ * @param levels - Number of parentheses around the line.
+ * @returns Spaces.
+ */
+export function buildIndentation(levels: number): string {
+    return " ".repeat(INDENTATION_LENGTH * levels);
+}
+
+function isReadable(formula: string): boolean {
+    try {
+        readSyntaxTree(formula);
+        return true;
+    } catch (error) {
+        if (error instanceof FormulaError) {
+            return false;
+        }
+        throw error;
+    }
+}
+
+// the first line starts at `column`, and a line that goes on with a sign at `signColumn`
+function layOut(tokens: readonly Token[], column: number, signColumn: number, lineLength: number): string {
+    const line = writeTokens(tokens);
+    if (column + line.length <= lineLength) {
+        return line;
+    }
+    for (const signs of SPLIT_SIGNS) {
+        const [first, ...rest] = splitTokens(tokens, signs);
+        if (rest.length > 0) {
+            const nextColumn = signColumn + INDENTATION_LENGTH; // after the sign and its space
+            const lines = rest.map((part) => {
+                return `${part.sign} ${layOut(part.tokens, nextColumn, nextColumn, lineLength)}`;
+            });
+            const firstLine = layOut(first.tokens, column, nextColumn, lineLength);
+            return [firstLine, ...lines].join(startLine(signColumn));
+        }
+    }
+    const [start] = tokens;
+    if (start.text === "-") {
+        return `-${layOut(tokens.slice(1), column, signColumn, lineLength)}`;
+    }
+    const openIndex = start.kind === "function" ? 1 : 0;
+    if (tokens.at(openIndex)?.text !== "(") {
+        return line; // a name that is longer than a line
+    }
+    const innerColumn = column + INDENTATION_LENGTH;
+    const parts = splitTokens(tokens.slice(openIndex + 1, -1), [","]);
+    const lines = parts.map((part) => layOut(part.tokens, innerColumn, innerColumn, lineLength));
+    const name = start.kind === "function" ? start.text : "";
+    return `${name}(${startLine(innerColumn)}${lines.join(`,${startLine(innerColumn)}`)}${startLine(column)})`;
+}
+
+function startLine(column: number): string {
+    return `\n${" ".repeat(column)}`;
+}
+
+// only at the signs that are not inside parentheses. A minus before a value is no such sign
+function splitTokens(tokens: readonly Token[], signs: readonly string[]): readonly Part[] {
+    const parts: Part[] = [{ tokens: [] }];
+    let level = 0;
+    for (const [index, token] of tokens.entries()) {
+        if (level === 0 && signs.includes(token.text) && isOperandEnd(tokens[index - 1])) {
+            parts.push({ sign: token.text, tokens: [] });
+            continue;
+        }
+        if (token.text === "(") {
+            level += 1;
+        }
+        if (token.text === ")") {
+            level -= 1;
+        }
+        parts[parts.length - 1].tokens.push(token);
+    }
+    return parts;
+}
+
+function writeTokens(tokens: readonly Token[]): string {
+    let line = "";
+    for (const [index, token] of tokens.entries()) {
+        line += hasSpaceBefore(tokens, index) ? ` ${token.text}` : token.text;
+    }
+    return line;
+}
+
+function hasSpaceBefore(tokens: readonly Token[], index: number): boolean {
+    const previous = tokens.at(index - 1);
+    if (index === 0 || previous === undefined || previous.text === "(" || previous.kind === "function") {
+        return false;
+    }
+    const isAfterNegation = previous.text === "-" && !isOperandEnd(tokens[index - 2]);
+    return !isAfterNegation && tokens[index].text !== ")" && tokens[index].text !== ",";
+}

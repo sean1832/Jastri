@@ -704,7 +704,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - A null shows as plain text. Enter or the right arrow on its row opens the same list.
 - The rows of an object or list share one row menu and one menu of types, so a long list stays quick to draw.
 - A right-click on a row, or on its drag handle, selects the row and opens the row menu at the pointer. A box the user is typing in has the menu for its text. A box without the focus gives the row menu, as the name and value boxes fill most of a row.
-- A list puts its template or item type first in its Add menu, and the other types and templates under "Other type". A mixed list puts the type of its last item first.
+- A list puts its template or item type first in its Add menu, and the other types and templates under "Other type". A mixed list puts the type of its last item first, or of the item beside the new one when it is inserted in between.
 - The heading of a list names its template. Every object or list that follows one shows its name in a tag. The tooltip of its type icon names its item type.
 - A list always shows its items as rows below each other, whatever they hold. A table for some lists would show the same kind of data in two ways.
 - The whole form scrolls as one page, however long a list is.
@@ -739,7 +739,20 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - Without a step, the slider moves by 1. It moves by 0.01 in a range of 1 or less, and where a limit has decimals.
 - A blank step is 1, or 0.01 when the range is 1 or less. For integers it is always 1.
 - Inside a list of one type, the panel and the types that change a setting say "Applies to every item". For a template the panel names it, such as "Applies to every Dish". An item of a mixed list has its own settings.
-- "Same as last" in a mixed list also copies the settings of the last item.
+- "Same as last" in a mixed list also copies the settings of the last item. "Same as above" and "Same as below" do so when inserting in between.
+
+### Inserting rows
+
+- A small plus shows at the left of a row while the pointer is on its name or drag handle. It sits at the nearest edge of the row, where the new row will go. A click on it opens the same menu as the Add button.
+- The plus stays away from the boxes, as it would be in the way while the user fills them in.
+- A line across the form shows the exact place, but only while the pointer is on the plus or its menu is open. It would otherwise flash while the pointer moves down the form.
+- The plus waits 50 ms before it first shows, and then moves from row to row at once.
+- "Insert above" and "Insert below" in the row menu do the same for the selected row, and so do Ctrl+Shift+Enter and Ctrl+Enter. The shortcuts also work in a box.
+- Inserting always asks for the type, in a list of one type too. Its own type is the first one in the menu, so Ctrl+Enter and then Enter adds the next item.
+- "Insert below" on an open object or list adds the row after all of it, beside that object or list. The plus under its heading adds the first row inside it, as the line there is between the heading and that row. An empty one has only its Add button.
+- Escape in the menu goes back to where the user was. Escape on the first name takes the field back and goes to the row beside it.
+- In a locked file, only a list of one type takes new items. Elsewhere the plus hides, and the shortcuts say that the file is locked.
+- `RowInsert` draws one plus for the whole form, as `RowDrag` does with its handle. `insert-place.ts` finds the place of the new row.
 
 ### Moving rows
 

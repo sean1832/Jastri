@@ -126,17 +126,15 @@ function addUsedKeys(node: FormulaNode, usedKeys: Map<string, TokenSpan>): void 
             usedKeys.set(node.key, usedKeys.get(node.key) ?? node.span);
             break;
         case "negation":
-        case "squareRoot":
             addUsedKeys(node.part, usedKeys);
             break;
         case "arithmetic":
             addUsedKeys(node.left, usedKeys);
             addUsedKeys(node.right, usedKeys);
             break;
-        case "round":
-            addUsedKeys(node.part, usedKeys);
-            if (node.decimals !== undefined) {
-                addUsedKeys(node.decimals, usedKeys);
+        case "call":
+            for (const part of node.arguments) {
+                addUsedKeys(part, usedKeys);
             }
             break;
         default:

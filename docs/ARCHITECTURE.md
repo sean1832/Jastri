@@ -492,6 +492,8 @@ The language is a folder of its own. Like `document/`, it is plain TypeScript, a
 | `form/` | The formula editor, and the formula beside its result | `formula/`, `code-editor/` |
 | `json-view/` | As before, without its own setup of CodeMirror | `code-editor/` |
 
+Each function is one entry in `formula/functions.ts`, with its parameters, their types, its description, an example, and its calculation. The parser, the messages, the list of choices, and the hints all read that entry, so a new function changes no other file. `if` will be a part of the language instead, as it calculates only the result that it takes.
+
 `formula/` becomes a package when a second program needs it, such as a command that updates results without the window. Until then, a package only adds a build and a version to keep.
 
 ### Language

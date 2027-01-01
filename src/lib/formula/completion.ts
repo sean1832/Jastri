@@ -1,5 +1,6 @@
+import type { FormulaFunction } from "./functions";
 import { isOperandEnd, readTokens } from "./tokens";
-import type { FunctionName, Token } from "./tokens";
+import type { Token } from "./tokens";
 
 const WORD_BEFORE_CARET = /[\p{L}_][\p{L}\p{N}_]*$/u;
 const WORD_AFTER_CARET = /^[\p{L}\p{N}_]*/u;
@@ -17,7 +18,7 @@ export interface Completion {
 
 /** Function that the caret is inside of. */
 export interface Call {
-    readonly name: FunctionName;
+    readonly definition: FormulaFunction;
     /** Offset of the name in the formula. */
     readonly start: number;
     /** Number of the argument at the caret, counted from 0. Too large when the formula has too many. */
@@ -99,7 +100,7 @@ export function findCallAt(text: string, caret: number): Call | null {
         const call = openCalls.at(-1);
         if (token.text === "(") {
             const named = previous?.kind === "function" ? previous : undefined;
-            openCalls.push(named === undefined ? null : { name: named.name, start: named.start, argumentIndex: 0 });
+            openCalls.push(named ? { definition: named.definition, start: named.start, argumentIndex: 0 } : null);
         } else if (token.text === ")") {
             openCalls.pop();
         } else if (token.text === "," && call) {

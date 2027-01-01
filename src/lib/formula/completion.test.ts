@@ -60,7 +60,7 @@ test.each([
     ["round((price + |1), 2)", "round", 0],
 ])("finds the argument at the caret in %s", (marked, name, argumentIndex) => {
     const caret = marked.indexOf("|");
-    expect(findCallAt(marked.replace("|", ""), caret)).toMatchObject({ name, argumentIndex });
+    expect(findCallAt(marked.replace("|", ""), caret)).toMatchObject({ definition: { name }, argumentIndex });
 });
 
 test.each(["|round(1)", "round|(1)", "round(1)|", "(price |)", "round |"])("finds no function around %s", (marked) => {

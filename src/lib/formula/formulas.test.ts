@@ -87,8 +87,8 @@ test.each([
     ["price > 2", "Formula must not contain >"],
     ["sum(price)", "sum must be a function to be before (, such as sqrt."],
     ["not * 2", "not must be in double quotes to name a field."],
-    ["sqrt(1, 2)", "sqrt must have one number, such as sqrt(16)."],
-    ["round(1, 2, 3)", "round must have a number and its decimals, such as round(total, 2)."],
+    ["sqrt(1, 2)", "sqrt must have the form sqrt(x), such as sqrt(16)."],
+    ["round(1, 2, 3)", "round must have the form round(number, decimals = 0), such as round(total, 2)."],
 ])("says what is wrong with %s", (text, message) => {
     expect(calculate(text)).toBe(message);
 });
@@ -103,7 +103,7 @@ test.each([
     ["sqrt(debt)", "debt must be 0 or more for sqrt."],
     ["debt ^ 0.5", "debt must be 0 or more for a power that is no integer."],
     ["zero ^ -1", "zero must not be 0 for a negative power."],
-    ["round(price, 1.5)", "1.5 must be an integer in [0, 15], the decimals to keep."],
+    ["round(price, 1.5)", "1.5 must be an integer in [0, 15] for round."],
     ["10 ^ 400", "Result must be a smaller number."],
 ])("says which value does not fit in %s", (text, message) => {
     expect(calculate(text)).toBe(message);

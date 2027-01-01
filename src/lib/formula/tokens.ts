@@ -1,3 +1,6 @@
+import { findFunction } from "./functions";
+import type { FormulaFunction } from "./functions";
+
 // As in SQL, a key that is not a plain word is in double quotes, such as `"unit-price" * quantity`. A quote inside is
 // written twice. A text in single quotes has no use yet.
 const KEY_SOURCE = String.raw`"(?:[^"\r\n]|"")*"|[\p{L}_][\p{L}\p{N}_]*`;
@@ -17,18 +20,6 @@ const TOKEN_PATTERN = new RegExp(
 /** Words that are a key only in quotes. Conditions use them. */
 const RESERVED_WORDS: readonly string[] = ["and", "or", "not", "true", "false"];
 
-/** Functions that a formula can use. */
-export const FUNCTION_NAMES = ["sqrt", "round"] as const;
-
-/** Name of a function. */
-export type FunctionName = (typeof FUNCTION_NAMES)[number];
-
-/** Right use of each function, for messages. */
-export const FUNCTION_EXAMPLES: Readonly<Record<FunctionName, string>> = {
-    sqrt: "sqrt(16)",
-    round: "round(total, 2)",
-};
-
 interface TokenPlace {
     /** Text as typed. */
     readonly text: string;
@@ -46,7 +37,7 @@ interface KeyToken extends TokenPlace {
 
 interface FunctionToken extends TokenPlace {
     readonly kind: "function";
-    readonly name: FunctionName;
+    readonly definition: FormulaFunction;
 }
 
 interface PlainToken extends TokenPlace {
@@ -88,13 +79,12 @@ function readWord(place: TokenPlace, after: string): Token {
     if (text.startsWith('"')) {
         return { kind: "key", key: text.slice(1, -1).replaceAll('""', '"'), ...place };
     }
-    const word = text.toLowerCase();
-    if (RESERVED_WORDS.includes(word)) {
+    if (RESERVED_WORDS.includes(text.toLowerCase())) {
         return { kind: "reserved", ...place };
     }
-    const name = FUNCTION_NAMES.find((known) => known === word);
-    if (name !== undefined && after.trimStart().startsWith("(")) {
-        return { kind: "function", name, ...place }; // else a field may have that name
+    const definition = findFunction(text);
+    if (definition !== undefined && after.trimStart().startsWith("(")) {
+        return { kind: "function", definition, ...place }; // else a field may have that name
     }
     return { kind: "key", key: text, ...place };
 }

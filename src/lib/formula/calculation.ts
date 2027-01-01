@@ -1,26 +1,15 @@
 import { FormulaError } from "./formula-error";
+import { findFunction } from "./functions";
+import { roundOff } from "./rounding-error";
 import type { FormulaNode } from "./syntax-tree";
-import { FUNCTION_EXAMPLES, FUNCTION_NAMES } from "./tokens";
 
-const SIGNIFICANT_DIGITS = 15; // a double holds no more, so 0.1 + 0.2 gives 0.3
 const ROUNDING_ERROR_FRACTION = 2 ** -50; // of the larger number, in a sum
-const DECIMALS_MAX = 15; // of `round`
 
 /** What a formula finds in a field. Blank for one that is not filled in, other for a value that is no number. */
 export type FieldValue = { readonly kind: "number"; readonly number: number } | { readonly kind: "blank" | "other" };
 
 /** Gives the value of a field by its key. Undefined for a field that is not there. */
 export type FindFieldValue = (key: string) => FieldValue | undefined;
-
-/**
- * Number with its floating-point error rounded off.
- *
- * @param number - Number to round.
- * @returns Closest number with 15 significant digits.
- */
-export function roundOff(number: number): number {
-    return Number(number.toPrecision(SIGNIFICANT_DIGITS));
-}
 
 /**
  * Result of a formula.
@@ -51,36 +40,43 @@ function calculateNode(node: FormulaNode, findValue: FindFieldValue): number {
             const right = calculateNode(node.right, findValue);
             return calculateArithmetic(node, left, right);
         }
-        case "squareRoot": {
-            const number = calculateNode(node.part, findValue);
-            if (number < 0) {
-                throw new FormulaError(`${node.part.source} must be 0 or more for sqrt.`, node.part.span);
-            }
-            return Math.sqrt(number);
-        }
-        case "round": {
-            const number = calculateNode(node.part, findValue);
-            const decimals = node.decimals === undefined ? 0 : calculateNode(node.decimals, findValue);
-            if (!Number.isInteger(decimals) || decimals < 0 || decimals > DECIMALS_MAX) {
-                const { source, span } = node.decimals ?? node;
-                const message = `${source} must be an integer in [0, ${DECIMALS_MAX}], the decimals to keep.`;
-                throw new FormulaError(message, span);
-            }
-            return roundDecimals(number, decimals);
-        }
+        case "call":
+            return calculateCall(node, findValue);
         default:
             return node satisfies never;
     }
 }
 
+function calculateCall(
+    { definition, arguments: parts }: Extract<FormulaNode, { kind: "call" }>,
+    findValue: FindFieldValue,
+): number {
+    const { name, parameters } = definition;
+    const numbers: number[] = [];
+    for (const [index, part] of parts.entries()) {
+        const { type } = parameters[index];
+        const number = calculateNode(part, findValue);
+        if (!type.accepts(number)) {
+            throw new FormulaError(`${part.source} must be ${type.requirement} for ${name}.`, part.span);
+        }
+        numbers.push(number);
+    }
+    for (const { defaultValue } of parameters.slice(parts.length)) {
+        if (defaultValue !== undefined) {
+            numbers.push(defaultValue); // the parser lets only these be left out
+        }
+    }
+    return definition.calculate(...numbers);
+}
+
 function readField({ key, span }: Extract<FormulaNode, { kind: "field" }>, value: FieldValue | undefined): number {
     const name = key === "" ? '""' : key; // JSON allows an empty key
     if (value === undefined) {
-        const functionName = FUNCTION_NAMES.find((known) => known === key.toLowerCase());
+        const definition = findFunction(key);
         const message =
-            functionName === undefined
+            definition === undefined
                 ? `${name} must be a field of this object.`
-                : `${name} must have parentheses, such as ${FUNCTION_EXAMPLES[functionName]}.`;
+                : `${name} must have parentheses, such as ${definition.example}.`;
         throw new FormulaError(message, span);
     }
     switch (value.kind) {
@@ -132,15 +128,4 @@ function add(left: number, right: number): number {
     const sum = left + right;
     const errorMax = Math.max(Math.abs(left), Math.abs(right)) * ROUNDING_ERROR_FRACTION;
     return Math.abs(sum) < errorMax ? 0 : sum;
-}
-
-// halves go away from 0, as in Excel: 2.5 to 3 and -2.5 to -3
-function roundDecimals(number: number, decimals: number): number {
-    const scale = 10 ** decimals;
-    const scaled = Math.abs(number) * scale;
-    if (scaled >= Number.MAX_SAFE_INTEGER) {
-        return number; // a double this large has no more decimals to drop
-    }
-    const rounded = Math.round(roundOff(scaled)); // 1.005 * 100 is 100.49999999999999
-    return (Math.sign(number) * rounded) / scale;
 }

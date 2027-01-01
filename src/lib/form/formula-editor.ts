@@ -20,11 +20,12 @@ import { buildCodeEditor } from "../code-editor/code-editor";
 import type { FormulaField } from "../document/results";
 import { findCompletion, findKeyAt, findMatches } from "../formula/completion";
 import type { TokenSpan } from "../formula/formula-error";
+import { FUNCTIONS, writeParameters } from "../formula/functions";
 import { buildIndentation } from "../formula/layout";
 import { FORMULA_LENGTH_MAX } from "../formula/syntax-tree";
-import { FUNCTION_NAMES, readTokens, writeKey } from "../formula/tokens";
+import { readTokens, writeKey } from "../formula/tokens";
 import type { Token } from "../formula/tokens";
-import { functionHint, writeArguments } from "./function-hint";
+import { functionHint } from "./function-hint";
 
 /** What a formula editor asks for, and whom it tells. */
 export interface FormulaEditorOptions {
@@ -41,7 +42,7 @@ export interface FormulaEditorOptions {
 /** One line in the list of what can come next. */
 interface Choice {
     readonly name: string;
-    /** Value of a field, or the arguments of a function. */
+    /** Value of a field, or the parameters of a function. */
     readonly detail: string;
     readonly isFunction: boolean;
 }
@@ -55,8 +56,8 @@ interface Offer {
 }
 
 const LINE_PADDING_PIXELS = 7;
-const FUNCTION_CHOICES: readonly Choice[] = FUNCTION_NAMES.map((name) => {
-    return { name, detail: writeArguments(name), isFunction: true };
+const FUNCTION_CHOICES: readonly Choice[] = FUNCTIONS.map(({ name, parameters }) => {
+    return { name, detail: writeParameters(parameters), isFunction: true };
 });
 
 // "hash" and "square-function" of Lucide, https://lucide.dev. The list is no Svelte component, so it draws them itself

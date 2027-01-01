@@ -1,7 +1,7 @@
-import { roundOff } from "../formula/calculation";
 import type { FieldValue, FindFieldValue } from "../formula/calculation";
 import { calculateFormula, findDependentKeys, readFormulas } from "../formula/formulas";
 import type { Formula, FormulaResult } from "../formula/formulas";
+import { roundOff } from "../formula/rounding-error";
 import type { Problem } from "./checks";
 import type { JastriDocument } from "./document";
 import { addMissingField } from "./missing-fields";

@@ -1,7 +1,9 @@
 import { FormulaError } from "./formula-error";
 import type { TokenSpan } from "./formula-error";
-import { FUNCTION_EXAMPLES, FUNCTION_NAMES, readTokens } from "./tokens";
-import type { FunctionName, Token } from "./tokens";
+import { FUNCTIONS, writeParameters } from "./functions";
+import type { FormulaFunction } from "./functions";
+import { readTokens } from "./tokens";
+import type { Token } from "./tokens";
 
 /** Largest number of characters in a formula on one line, as a file from someone else must not freeze the app. */
 export const FORMULA_LENGTH_MAX = 2000;
@@ -32,20 +34,15 @@ interface ArithmeticNode {
     readonly right: FormulaNode;
 }
 
-interface SquareRootNode {
-    readonly kind: "squareRoot";
-    readonly part: FormulaNode;
-}
-
-interface RoundNode {
-    readonly kind: "round";
-    readonly part: FormulaNode;
-    /** Number of decimals to keep. Undefined for none. */
-    readonly decimals?: FormulaNode;
+interface CallNode {
+    readonly kind: "call";
+    readonly definition: FormulaFunction;
+    /** Parts in the order of the parameters. Those left out at the end are missing. */
+    readonly arguments: readonly FormulaNode[];
 }
 
 /** One kind of calculation in a formula. */
-type NodeContent = NumberNode | FieldNode | NegationNode | ArithmeticNode | SquareRootNode | RoundNode;
+type NodeContent = NumberNode | FieldNode | NegationNode | ArithmeticNode | CallNode;
 
 /** Part of a formula, with the parts that it is calculated from. */
 export type FormulaNode = NodeContent & {
@@ -154,7 +151,7 @@ class Parser {
             case "key":
                 return this.buildNode(start, { kind: "field", key: token.key });
             case "function":
-                return this.readCall(start, token.name);
+                return this.readCall(start, token.definition);
             case "sign": {
                 if (token.text !== "(") {
                     throw this.buildError(`Formula must have a field or a number before ${token.text}`, start);
@@ -174,30 +171,29 @@ class Parser {
         }
     }
 
-    private readCall(start: number, name: FunctionName): FormulaNode {
+    private readCall(start: number, definition: FormulaFunction): FormulaNode {
+        const { parameters } = definition;
+        const neededParameters = parameters.filter(({ defaultValue }) => defaultValue === undefined);
         const openIndex = this.index;
         this.take("(");
-        const part = this.readSum();
-        switch (name) {
-            case "sqrt":
-                if (this.take(",") !== null) {
-                    const message = `sqrt must have one number, such as ${FUNCTION_EXAMPLES.sqrt}.`;
-                    throw this.buildError(message, start, this.index - 1);
-                }
-                this.closeParenthesis(openIndex);
-                return this.buildNode(start, { kind: "squareRoot", part });
-            case "round": {
-                const decimals = this.take(",") === null ? undefined : this.readSum();
-                if (this.take(",") !== null) {
-                    const message = `round must have a number and its decimals, such as ${FUNCTION_EXAMPLES.round}.`;
-                    throw this.buildError(message, start, this.index - 1);
-                }
-                this.closeParenthesis(openIndex);
-                return this.buildNode(start, { kind: "round", part, decimals });
+        const parts = [this.readSum()];
+        while (this.take(",") !== null) {
+            if (parts.length === parameters.length) {
+                throw this.buildCallError(start, definition);
             }
-            default:
-                return name satisfies never;
+            parts.push(this.readSum());
         }
+        this.closeParenthesis(openIndex);
+        if (parts.length < neededParameters.length) {
+            throw this.buildCallError(start, definition);
+        }
+        return this.buildNode(start, { kind: "call", definition, arguments: parts });
+    }
+
+    // too many or too few arguments
+    private buildCallError(start: number, { name, parameters, example }: FormulaFunction): FormulaError {
+        const message = `${name} must have the form ${name}${writeParameters(parameters)}, such as ${example}.`;
+        return this.buildError(message, start, this.index - 1);
     }
 
     private closeParenthesis(openIndex: number): void {
@@ -216,7 +212,7 @@ class Parser {
         const previousIndex = this.index - 1;
         const previous = this.tokens[previousIndex];
         if (token.text === "(" && previous.kind === "key") {
-            const message = `${previous.text} must be a function to be before (, such as ${FUNCTION_NAMES[0]}.`;
+            const message = `${previous.text} must be a function to be before (, such as ${FUNCTIONS[0].name}.`;
             return this.buildError(message, previousIndex);
         }
         if (token.text === ",") {

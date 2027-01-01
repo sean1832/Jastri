@@ -1,9 +1,19 @@
 import { expect, test } from "vitest";
-import { findFillableFields } from "./copy-fields";
+import { findCopyFields, findFillableFields, renameCopyFields } from "./copy-fields";
 import { buildDocument } from "./document";
 import type { JastriDocument } from "./document";
 import { readEditedText } from "./edited-text";
-import { addItem, changeSettings, moveEntry, removeEntry, replaceValue, resolveShape, retypeValue } from "./edits";
+import {
+    addItem,
+    changeSettings,
+    findRenameStart,
+    moveEntry,
+    removeEntry,
+    renameField,
+    replaceValue,
+    resolveShape,
+    retypeValue,
+} from "./edits";
 import type { Edit } from "./edits";
 import { readJson, writeJson } from "./json";
 import { minify } from "./spacing";
@@ -12,6 +22,7 @@ import { findProblems } from "./problems";
 import { replaceInResults } from "./replace";
 import { updateResults } from "./results";
 import { findSearchResults } from "./search";
+import { EVERY_ITEM, findShape } from "./shape";
 import type { Shape } from "./shape";
 import { editTemplatePage } from "./template-page";
 import type { Template } from "./template";
@@ -232,6 +243,56 @@ test("keeps a formula that cannot be read, and lists it", () => {
 
 test("says nothing about the formula of a field that is gone", () => {
     expect(findMessages(readDocument('{ "price": 1 }'))).toEqual([]);
+});
+
+// ============ renames ============
+
+test("renames a field in the formulas that use it, letter by letter and back", () => {
+    const order = readDocument(ORDER);
+    const { id } = findValue(order.root, ["price"]);
+    const start = findRenameStart(order, id);
+    const half = edit(order, (current) => renameField(current, id, "unit-pr", undefined, start));
+    const whole = edit(half, (current) => renameField(current, id, "unit-price", undefined, start));
+    expect(findShape(whole.schema.rootShape, ["total"])).toEqual({ formula: '"unit-price" * quantity' });
+    expect(writeJson(whole)).toBe(ORDER.replace("price", "unit-price"));
+    const back = edit(whole, (current) => renameField(current, id, "price", undefined, start));
+    expect(back.schema.rootShape).toEqual(order.schema.rootShape);
+});
+
+test("moves a formula with its own field", () => {
+    const order = readDocument(ORDER);
+    const { id } = findValue(order.root, ["total"]);
+    const renamed = edit(order, (current) => renameField(current, id, "net"));
+    expect(renamed.schema.rootShape).toEqual(buildShape({ tax: "net * 0.1", net: "price * quantity" }));
+});
+
+test("keeps the formula that items share until the last one is renamed", () => {
+    const shape: Shape = { items: buildShape({ total: "price * 2" }) };
+    const list = readDocument('[{ "price": 1, "total": 2 }, { "price": 3, "total": 6 }]', shape);
+    const first = renameField(list, findValue(list.root, [0, "price"]).id, "cost");
+    expect(findShape(first.schema.rootShape, [EVERY_ITEM, "total"])).toEqual({ formula: "price * 2" });
+    expect(findMessages(first)).toEqual(["total: price must be a field of this object."]);
+    const both = renameField(first, findValue(first.root, [1, "price"]).id, "cost");
+    expect(findShape(both.schema.rootShape, [EVERY_ITEM, "total"])).toEqual({ formula: "cost * 2" });
+});
+
+test("renames a field in the formulas when its key changes in the JSON", () => {
+    const order = readDocument(ORDER);
+    const edited = readEditedText(order, ORDER.replace("quantity", "count"));
+    expect(findShape(edited.schema.rootShape, ["total"])).toEqual({ formula: "price * count" });
+});
+
+test("renames a field in the formulas of a template and in its copies", () => {
+    const dishes = readDishes('[{ "price": 2, "count": 3, "total": 6 }]');
+    const { id } = findValue(dishes.schema.templates[0].value, ["price"]);
+    const page = edit(dishes, (current) =>
+        editTemplatePage(current, "Dish", (shown) => renameField(shown, id, "cost")),
+    );
+    expect(page.schema.templates[0].shape.fields?.get("total")).toEqual({ formula: "cost * count" });
+    const field = { templateKey: "Dish", keys: ["price"] };
+    const renamed = edit(page, (current) => renameCopyFields(current, field, "cost"));
+    expect(findMessages(renamed)).toEqual([]);
+    expect(findCopyFields(renamed, { templateKey: "Dish", keys: ["cost"] })).toHaveLength(1);
 });
 
 test("drops the formula when the field gets another type", () => {

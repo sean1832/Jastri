@@ -541,7 +541,7 @@ Signs, from the first to the last that is calculated:
 - `document/results.ts` compares the document before and after each edit, and looks only into what changed. Undo and the JSON view do not call it.
 - Each field is calculated once, after the fields that it uses. Without this, 30 formulas that each use the one before twice take hours.
 - Tarjan's algorithm gives that order and finds the circles in one pass. It uses a stack of its own, as recursion overflows on a long chain of formulas.
-- A rename of a field changes its name in the formulas too, in the same undo step.
+- A rename of a field changes its name in the formulas too, in the same undo step. Items share their formulas, so there it changes once no item has the old name.
 
 ### Limits
 

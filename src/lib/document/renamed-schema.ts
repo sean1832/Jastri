@@ -1,3 +1,4 @@
+import { renameKeys } from "../formula/tokens";
 import type { Schema } from "./schema";
 import { EMPTY_SHAPE } from "./shape";
 import type { Shape } from "./shape";
@@ -33,7 +34,7 @@ type FindNewKey = (field: Field, place: FieldPlace, object: ObjectValue) => stri
 /**
  * Schema after fields of the data are renamed, made in one pass over the data. Settings move to the new keys.
  * When only some of the fields that share settings are renamed, both keys have them. Settings that fields with the new
- * key had before stay as they are.
+ * key had before stay as they are. The formulas get the new key of a field once none has the old one.
  * A field of a template is renamed too once every copy that had it has the new key.
  *
  * @param content - Values and settings from before the rename.
@@ -171,5 +172,22 @@ function moveKeys(shape: Shape, place: DataPlace | undefined): Shape {
             }
         }
     }
-    return { ...shape, items, fields: newShapes };
+    return { ...shape, items, fields: renameInFormulas(newShapes, place) };
+}
+
+function renameInFormulas(shapes: ReadonlyMap<string, Shape>, place: DataPlace): ReadonlyMap<string, Shape> {
+    const newKeys = new Map<string, string>();
+    for (const [oldKey, { newKeys: fieldKeys }] of place.fields) {
+        const [newKey] = fieldKeys;
+        if (fieldKeys.size === 1 && newKey !== oldKey) {
+            newKeys.set(oldKey, newKey);
+        }
+    }
+    const renamed = new Map(shapes);
+    for (const [key, shape] of shapes) {
+        if (shape.formula !== undefined) {
+            renamed.set(key, { ...shape, formula: renameKeys(shape.formula, newKeys) });
+        }
+    }
+    return renamed;
 }

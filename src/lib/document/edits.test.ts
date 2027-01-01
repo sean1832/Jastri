@@ -9,9 +9,9 @@ import {
     changeFieldSettings,
     changeItemSettings,
     copyShape,
-    findFieldShape,
     findOuterIds,
     findParent,
+    findRenameStart,
     findSharingValues,
     moveEntry,
     removeEntries,
@@ -395,7 +395,7 @@ test("leaves the shared settings alone when a name is typed and put back", () =>
     const trips = readTrips();
     const { id } = findValue(findItem(trips.root, 0), "day");
     const typed = typeName(trips, id, "day", "date");
-    expect(renameField(typed, id, "day", undefined, findFieldShape(trips, id)).schema.rootShape).toEqual(
+    expect(renameField(typed, id, "day", undefined, findRenameStart(trips, id)).schema.rootShape).toEqual(
         trips.schema.rootShape,
     );
 });
@@ -494,13 +494,13 @@ function readDatedEvent(): JastriDocument {
 
 // one edit per letter, as the name box does
 function typeName(document: JastriDocument, id: number, oldKey: string, newKey: string): JastriDocument {
-    const shape = findFieldShape(document, id);
+    const start = findRenameStart(document, id);
     let typed = document;
     for (let length = oldKey.length - 1; length > 0; length -= 1) {
-        typed = renameField(typed, id, oldKey.slice(0, length), undefined, shape);
+        typed = renameField(typed, id, oldKey.slice(0, length), undefined, start);
     }
     for (let length = 1; length <= newKey.length; length += 1) {
-        typed = renameField(typed, id, newKey.slice(0, length), undefined, shape);
+        typed = renameField(typed, id, newKey.slice(0, length), undefined, start);
     }
     return typed;
 }

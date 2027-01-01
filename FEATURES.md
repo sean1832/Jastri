@@ -44,11 +44,9 @@ Each milestone has a file with the features of each version, done and planned. W
 - Show what changed since the last Git commit.
 - Compare two files and list missing keys, such as two translations.
 - Custom layout, with the standard form as the default.
-- Video and audio fields, stored as a path or link. Preview for local files.
+- Preview of video and audio in a File path field.
 - Images stored as a link.
 - Embed an image as Base64.
-- File path field, picked by dialog.
-- Update relative paths on Save As to another folder.
 - Open older encodings by choice.
 - Other formats for dates and times, set in the settings form.
 - Text length and pattern checks.

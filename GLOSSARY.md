@@ -98,6 +98,25 @@ A text that holds the address of a web page. It starts with `http://` or `https:
 _Avoid_: Link, URI, hyperlink
 _Reference_: https://url.spec.whatwg.org/
 
+**File path**:
+A text that tells where a file is on the computer. It is a **Relative path** or a **Full path**.
+_Avoid_: Location, link, file name
+
+**Relative path**:
+A **File path** that starts at the folder of the JSON file, such as `images/cup.png`.
+_Avoid_: Local path, short path
+_Reference_: https://learn.microsoft.com/en-us/dotnet/standard/io/file-path-formats
+
+**Full path**:
+A **File path** that starts at a drive, at `/`, or at another computer, such as `D:\site\images\cup.png`.
+_Avoid_: Absolute path, long path
+_Reference_: https://learn.microsoft.com/en-us/dotnet/standard/io/file-path-formats
+
+**Network path**:
+A **Full path** to a file on another computer, such as `\\server\photos\cup.png`.
+_Avoid_: UNC path, remote path, share
+_Reference_: https://learn.microsoft.com/en-us/dotnet/standard/io/file-path-formats#unc-paths
+
 **ID**:
 A text that names one **Object** and no other, such as an **Item** of a **List**. It is a UUID, a ULID, or a Nano ID.
 _Avoid_: GUID, key, primary key

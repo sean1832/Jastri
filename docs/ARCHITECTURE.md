@@ -422,6 +422,42 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 - The default values of a template are not in the data, so the list leaves them out. A required field may be blank there.
 - A problem names its field by key and shows the path to its object, such as `menu > dishes[4]`. Items are counted from 0 there, as in code. Choosing it opens the field.
 
+## File paths, from 0.1.1
+
+A File path is a text type for the path of any file. What the form shows depends on the file, so a new kind of preview changes no saved file.
+
+- The sidecar holds `x-input: file-path`, and `x-path-style: full` for full paths. Without `x-path-style`, paths are relative.
+- A relative path starts at the folder of the JSON file and has `/` on every system, so the folder can be moved or shared.
+- A picked file gets a full path when no relative one exists: on another drive, or while the JSON file was never saved.
+- Another choice of Relative or Full rewrites the paths in the field as one undo step. Inside a list, it reaches every item. A path that cannot be rewritten stays.
+- Save As to another folder breaks relative paths, so Jastri offers to update them.
+- The button in the box shows the file in Explorer, Finder, or the file manager of Linux. Jastri never opens the file, as a JSON file from someone else could then start a program.
+
+### Preview
+
+- An image shows below the box: PNG, JPEG, GIF, WebP, BMP, ICO, or SVG, up to 20 MB. Any other file shows its icon and name.
+- A Rust command reads the image, and refuses a network path and a file above the limit. The window gets no access to files of its own.
+- An image is read once its row is in view, so a long list does not read all of them.
+- A full network path gets no preview. Windows would connect to that computer as soon as the form shows the path, and could send the sign-in details of the user. Jastri does not check whether the file exists either.
+- A relative path is previewed also when the JSON file is on a network drive, as the user opened that folder.
+
+A message says why there is no preview. The path itself stays as typed:
+
+| Case | Message |
+| --- | --- |
+| Missing file | No file at D:\site\images\cup.png. |
+| Folder | This is the path of a folder, not of a file. |
+| No permission | Your system does not let Jastri read this file. |
+| Network path | No preview, as this file is on another computer (server). Jastri only connects to it when you click "Show in Explorer". |
+| Too large | No preview, as this image is larger than 20 MB. |
+| Damaged image | No preview, as this file could not be read as an image. |
+| Relative path, JSON file never saved | Save the JSON file first. This path starts at its folder. |
+
+- The first three are marked as something to fix. The others are notes in grey, as the path may be right.
+- A missing file shows the full path that Jastri looked for, so a wrong folder is easy to spot.
+- The messages are not in the list of problems. `document/` checks the data alone and cannot see the disk.
+- On macOS the button is called "Show in Finder", and on Linux "Show in file manager". The message names it in the same way.
+
 ## Formulas, from 0.1.2
 
 A formula is a setting of a number or a boolean. The data file holds the result, a plain value, and the sidecar holds the formula on one line:
@@ -961,7 +997,7 @@ Jastri is under GPL-3.0-or-later. Most libraries in it ask to pass on their lice
 | Links between files | A setting that marks a field as a link, and a command that opens its target |
 | Changes since the last commit | A Rust command that returns the committed text of a file. The reader and form do the rest |
 | Custom layout | A file in `.jastri/` that says what is shown and where. It never changes the data or its order |
-| Image, video, audio | One field type each, and read access to the folder of the data file |
+| Preview of video and audio | A way to stream a file from the disk to a File path field, and a message for a format that the system cannot play |
 | Base64 image | A row command, and a Rust command that encodes a file |
 | Choice of where settings go | A setting that picks a sidecar, `.jastri/`, or neither, and a rule for when both exist |
 | Older encodings | A choice of encoding when opening |
@@ -970,4 +1006,3 @@ Jastri is under GPL-3.0-or-later. Most libraries in it ask to pass on their lice
 - A form component takes a value and its shape, and never assumes where on the page it is drawn. A folder as a table and a custom layout reuse it.
 - A batch edit is a list of ordinary edits saved as one undo step.
 - Long text is never drawn in full in a one-line box, so a Base64 value cannot slow the form.
-- Save As to another folder breaks relative paths. Jastri must say so and offer to update them once media fields exist.

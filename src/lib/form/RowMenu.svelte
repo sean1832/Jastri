@@ -1,7 +1,9 @@
 <script lang="ts">
     import ArrowDownIcon from "@lucide/svelte/icons/arrow-down";
+    import ArrowDownFromLineIcon from "@lucide/svelte/icons/arrow-down-from-line";
     import ArrowDownToLineIcon from "@lucide/svelte/icons/arrow-down-to-line";
     import ArrowUpIcon from "@lucide/svelte/icons/arrow-up";
+    import ArrowUpFromLineIcon from "@lucide/svelte/icons/arrow-up-from-line";
     import ArrowUpToLineIcon from "@lucide/svelte/icons/arrow-up-to-line";
     import BracesIcon from "@lucide/svelte/icons/braces";
     import ClipboardPasteIcon from "@lucide/svelte/icons/clipboard-paste";
@@ -27,6 +29,7 @@
     import type { JsonValue } from "../document/value";
     import { getFieldTypeLook } from "./field-types";
     import type { FieldType } from "./field-types";
+    import type { RowSide } from "./insert-place";
     import type { ItemType } from "./item-type";
     import { buildTypeItems } from "./type-items";
 
@@ -61,6 +64,8 @@
         updateLabel?: string;
         /** Name of the entry that edits the field in every copy of its template. Undefined where that is not possible. */
         copiesLabel?: string;
+        /** Whether a value can be added beside the row. */
+        canInsert: boolean;
         isFirst: boolean;
         isLast: boolean;
         onClose: () => void;
@@ -85,6 +90,8 @@
         onCopyValue: () => void;
         /** Paste below the row. */
         onPaste: () => void;
+        /** Ask for the type of a new value beside the row. */
+        onInsert: (side: RowSide) => void;
         onDuplicate: () => void;
         /** Receives -1 for up, 1 for down. */
         onMove: (step: -1 | 1) => void;
@@ -187,6 +194,21 @@
             hint: `${SHORTCUT_KEY}+V`,
             onSelect: props.onPaste,
         };
+        const noun = props.isItem ? "item" : "field";
+        const insertItems: MenuItem[] = [
+            {
+                label: `Insert ${noun} above`,
+                icon: ArrowUpFromLineIcon,
+                hint: getShortcutHint("insertAbove"),
+                onSelect: () => props.onInsert("above"),
+            },
+            {
+                label: `Insert ${noun} below`,
+                icon: ArrowDownFromLineIcon,
+                hint: getShortcutHint("insertBelow"),
+                onSelect: () => props.onInsert("below"),
+            },
+        ];
         const isFixed = props.isLocked && !props.isItem;
         const firstGroups = [
             props.isLocked ? copyItems : structureItems,
@@ -202,6 +224,7 @@
         }
         return [
             ...firstGroups,
+            ...(props.canInsert ? [insertItems] : []),
             [
                 { label: "Duplicate", icon: FilesIcon, onSelect: props.onDuplicate },
                 {

@@ -871,6 +871,7 @@
     {onOpenSettings}
     onOpenTemplate={openLinkedTemplate}
     onRename={(id) => void openName(id)}
+    {onInsert}
     onConvert={convert}
     {clipboard}
     onDuplicate={duplicate}

@@ -10,17 +10,26 @@
     import { findCommand } from "../controls/shortcuts";
     import { findTextBox } from "../controls/text-box";
     import type { Clip } from "../document/clip";
-    import { findItems, findParent, findValue, replaceValue, retypeValue } from "../document/edits";
+    import {
+        findItems,
+        findOuterIds,
+        findParent,
+        findValue,
+        removeEntries,
+        replaceValue,
+        retypeValue,
+    } from "../document/edits";
     import type { Edit } from "../document/edits";
     import type { JastriDocument } from "../document/document";
     import { fillIdentifiers } from "../document/identifiers";
     import { JsonError } from "../document/json";
+    import { keepItemKind } from "../document/lock";
     import type { FoundProblem } from "../document/problems";
     import type { Schema } from "../document/schema";
     import type { SearchQuery } from "../document/search";
-    import { makeMixedList } from "../document/shape-home";
+    import { findPlacedEntries, makeMixedList } from "../document/shape-home";
     import type { Template } from "../document/template";
-    import type { JsonValue } from "../document/value";
+    import type { Entry, JsonValue } from "../document/value";
     import type { ValuePlace } from "../document/value-range";
     import type { Conversion, TypedList } from "./conversion";
     import { buildCount } from "./entry-labels";
@@ -54,6 +63,7 @@
     import TypeButton from "./TypeButton.svelte";
     import type { SystemAccess } from "./system-access";
     import ValueRow from "./ValueRow.svelte";
+    import { buildVisit } from "./visit";
 
     interface Props {
         /** Root value of the file, or the default values of a template. */
@@ -364,6 +374,38 @@
         }
     }
 
+    // one undo step, and the row after the last one gets the focus
+    function removeSelected(): void {
+        if (selectedRows === null) {
+            return;
+        }
+        const ids = findOuterIds(root, selectedRows.ids);
+        const placedEntries = findPlacedEntries({ root, schema }, ids);
+        const fieldIds = placedEntries
+            .filter(({ container }) => container.kind === "object")
+            .map(({ entry }) => entry.value.id);
+        if (isLocked && fieldIds.length > 0) {
+            showLockMessage();
+            return;
+        }
+        const listIds = new Set(placedEntries.map(({ container }) => container.id));
+        const last = placedEntries[placedEntries.length - 1];
+        const siblings: readonly Entry[] =
+            last.container.kind === "object" ? last.container.fields : last.container.items;
+        const before = siblings.slice(0, last.index).filter(({ value }) => !ids.has(value.id));
+        const neighbor = siblings.at(last.index + 1) ?? before.at(-1);
+        onSelectRows(null);
+        onEdit((document) => {
+            // a locked list without items could not get a type again
+            const kept = isLocked ? [...listIds].reduce(keepItemKind, document) : document;
+            return removeEntries(kept, ids);
+        }, buildVisit());
+        void focusFirst(...(neighbor === undefined ? [] : [`row-${neighbor.value.id}`]), `add-${last.container.id}`);
+        if (fieldIds.length > 0) {
+            onFieldsSettled(fieldIds);
+        }
+    }
+
     function insertBeside(id: number, side: RowSide): void {
         const place = findPlaceBeside(root, id, side);
         if (place === undefined) {
@@ -601,12 +643,14 @@
         }
         event.preventDefault();
         event.stopPropagation();
-        if (key !== "Escape") {
+        if (command !== null) {
             showOneRowMessage();
-            return;
+        } else if (key === "Escape") {
+            onSelectRows(null);
+            document.getElementById(`row-${selectedId}`)?.focus({ preventScroll: true });
+        } else if (!event.repeat) {
+            removeSelected(); // a held key would clear the whole object
         }
-        onSelectRows(null);
-        document.getElementById(`row-${selectedId}`)?.focus({ preventScroll: true });
     }
 
     function runKey(event: KeyboardEvent): void {
@@ -722,6 +766,7 @@
                     {onOpenSettings}
                     {onOpenTemplate}
                     {onFieldsSettled}
+                    onRemoveSelected={removeSelected}
                     {systemAccess}
                     isDefault={template !== undefined}
                     templateObject={template !== undefined && root.kind === "object" ? root : undefined}

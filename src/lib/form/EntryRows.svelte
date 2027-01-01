@@ -122,6 +122,8 @@
         onOpenTemplate: (key: string) => void;
         /** Receives the id of a value once its field got its name, or was removed. Several for fields that were pasted at once. */
         onFieldsSettled: (ids: readonly number[]) => void;
+        /** Remove all selected rows. */
+        onRemoveSelected: () => void;
         /** What a box can ask of the system. */
         systemAccess: SystemAccess;
     }
@@ -163,6 +165,7 @@
         onOpenSettings,
         onOpenTemplate,
         onFieldsSettled,
+        onRemoveSelected,
         systemAccess,
     }: Props = $props();
 
@@ -809,6 +812,7 @@
                         {onOpenSettings}
                         {onOpenTemplate}
                         {onFieldsSettled}
+                        {onRemoveSelected}
                         {systemAccess}
                         {isDefault}
                         {isLocked}
@@ -870,6 +874,7 @@
 
 <RowPopups
     {popups}
+    {selectedRows}
     {holder}
     {openIds}
     {isLocked}
@@ -888,4 +893,5 @@
     onDuplicate={duplicate}
     onMove={(index, target) => void move(index, target)}
     onRemove={(index) => void remove(index)}
+    {onRemoveSelected}
 />

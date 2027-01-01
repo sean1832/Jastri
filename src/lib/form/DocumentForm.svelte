@@ -539,7 +539,7 @@
 
     // the copies keep their fields when the template changes, unless the user says otherwise
     function settleFields(valueIds: readonly number[]): void {
-        const [valueId] = valueIds; // several are all new
+        const [valueId] = valueIds; // several are all new, or all gone
         const start = visitStart;
         // an undo is no edit to ask about, and a name box that goes away still sees the document from before
         if (start === null || document !== editedDocument) {
@@ -554,11 +554,13 @@
         }
         const oldKey = oldField.keys[oldField.keys.length - 1];
         if (newField === undefined) {
-            askAboutCopies(findCopiesWith(document, oldField).size, {
-                title: `Remove ${oldKey}`,
+            const oldFields = valueIds.flatMap((id) => findPageField(start.document, id) ?? []);
+            const copyIds = new Set(oldFields.flatMap((field) => [...findCopiesWith(document, field)]));
+            askAboutCopies(copyIds.size, {
+                title: `Remove ${oldFields.length === 1 ? oldKey : `${oldFields.length} fields`}`,
                 variant: "destructive",
                 start,
-                edit: (current) => removeCopyFields(current, oldField),
+                edit: (current) => oldFields.reduce(removeCopyFields, current),
             });
             return;
         }

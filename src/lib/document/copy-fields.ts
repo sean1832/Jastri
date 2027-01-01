@@ -9,7 +9,7 @@ import { findHomeValues, findOwnHome } from "./shape-home";
 import type { Content } from "./shape-home";
 import { findOwnTemplate } from "./template";
 import type { Template } from "./template";
-import { buildId } from "./value";
+import { buildId, isPrimitive } from "./value";
 import type { JsonValue } from "./value";
 
 /** One field of a template, whether at its top or in an object inside it. */
@@ -219,8 +219,47 @@ export function fillCopyFields(
     buildValue: () => JsonValue,
 ): JastriDocument {
     const lackingFields = findCopyFields(document, field).filter((copyField) => copyField.value === undefined);
-    const copyIds = new Set(lackingFields.map(({ copyId }) => copyId));
-    // one pass, a list may hold thousands of copies
+    return setCopyFields(document, new Set(lackingFields.map(({ copyId }) => copyId)), field, buildValue);
+}
+
+/**
+ * Ids of the copies in which a field can be set without the loss of an object or a list.
+ *
+ * @param content - Values and settings.
+ * @param field - Field to look up.
+ * @returns Ids of the copies that lack the field or have a primitive value there.
+ */
+export function findReplaceableCopies(content: Content, field: TemplateField): ReadonlySet<number> {
+    const replaceableFields = findCopyFields(content, field).filter(({ value }) => {
+        return value === undefined || isPrimitive(value);
+    });
+    return new Set(replaceableFields.map(({ copyId }) => copyId));
+}
+
+/**
+ * Document with one field set in every copy of its template, whether the copy has it or not. An object or a list that a
+ * copy has there instead stays.
+ *
+ * @param document - Document to edit.
+ * @param field - Field to set.
+ * @param buildValue - Gives the value for one copy, each time with new ids.
+ * @returns New document, or the same document when no copy can take the value.
+ */
+export function replaceCopyFields(
+    document: JastriDocument,
+    field: TemplateField,
+    buildValue: () => JsonValue,
+): JastriDocument {
+    return setCopyFields(document, findReplaceableCopies(document, field), field, buildValue);
+}
+
+// one pass, a list may hold thousands of copies
+function setCopyFields(
+    document: JastriDocument,
+    copyIds: ReadonlySet<number>,
+    field: TemplateField,
+    buildValue: () => JsonValue,
+): JastriDocument {
     const root = changeValues(document.root, copyIds, (copy) => {
         return setCopyField({ ...document, root: copy }, copy.id, field, buildValue()).root;
     });

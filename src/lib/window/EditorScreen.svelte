@@ -297,6 +297,7 @@
     onSelect={(id) => (file.selectedId = id)}
     onScroll={(scrollTop) => (file.scrollTop = scrollTop)}
     onEdit={runEdit}
+    onUndo={() => file.undo()}
     onShowTemplate={(key) => file.showTemplate(key)}
     onReadClipboard={readClipboard}
     {systemAccess}

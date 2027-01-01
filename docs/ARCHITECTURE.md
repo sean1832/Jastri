@@ -233,7 +233,10 @@ Jastri draws its own title bar, as VS Code does.
 - After that, a message says how many copies lack the new fields. "Fill in" opens the first of them in every copy. The message goes by itself, as a missing field is not a problem.
 - "Edit in every Dish..." in the menu of a field opens a dialog with that field of every copy, wherever the copy is. It offers each field that one box can hold: texts, numbers, and booleans, those in objects included.
 - "Only not set" lists the copies that lacked the field when it was turned on. A row then stays while the user fills it in.
-- "Set all" adds the field to every copy that lacks it, as one undo step. It never replaces a value.
+- "Apply all" gives every copy the same new value, as one undo step. With "Only not set", it adds the field to the copies that lack it and replaces no value.
+- After that, the dialog says how many copies were updated and how many values were replaced, with a button to undo it. The message goes with the next edit.
+- A unique field has no "Apply all", as the same value in every copy would be a problem.
+- A copy with an object or a list in the place of the field keeps it.
 - A copy gets the objects around the field too. The other fields in them stay missing.
 - The template never loses a field this way. A renamed field is added under its new name, and the old one stays.
 - All of this holds for every object that follows a template, and for the objects inside it. An object inside may follow another template, which then counts for it.

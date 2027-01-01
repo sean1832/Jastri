@@ -10,7 +10,9 @@
         findCopyFields,
         findDefaultValue,
         findFillableFields,
+        findReplaceableCopies,
         isSameField,
+        replaceCopyFields,
         resolveFieldShape,
         setCopyField,
     } from "../document/copy-fields";
@@ -31,6 +33,7 @@
     import type { FieldType } from "./field-types";
     import { focusFirst } from "./focus";
     import type { SystemAccess } from "./system-access";
+    import { buildSetMessage } from "./update-message";
     import ValueBox from "./ValueBox.svelte";
 
     interface Props {
@@ -50,9 +53,18 @@
         onPickField: (field: TemplateField) => void;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
+        /** Take back the last edit. */
+        onUndo: () => void;
         /** What a box can ask of the system. */
         systemAccess: SystemAccess;
         onClose: () => void;
+    }
+
+    /** Message about the last value that went to many copies. */
+    interface SetNotice {
+        readonly message: string;
+        /** Root value right after it. With any other root the message is out of date. */
+        readonly root: JsonValue;
     }
 
     const ROWS_STEP = 200; // more at once makes the page slow
@@ -66,6 +78,7 @@
         isFilteredFirst,
         onPickField,
         onEdit,
+        onUndo,
         systemAccess,
         onClose,
     }: Props = $props();
@@ -77,6 +90,7 @@
     let shownCount = $state(ROWS_STEP);
     let valueForAll = $state.raw<JsonValue | null>(null); // null until something is typed
     let blankForAll = $state.raw(untrack(() => copyBlank(defaultValue)));
+    let setNotice = $state.raw<SetNotice | null>(null);
     let drafts = new Map<number, JsonValue>(); // by copy, so a box keeps its id while it is filled
     let clearedFields = new Map<number, ClearedField>(); // by copy
 
@@ -88,7 +102,12 @@
     const copyFields = $derived(findCopyFields({ root, schema }, field));
     const lackingCount = $derived(copyFields.filter(({ value }) => value === undefined).length);
     const isIdentifier = $derived(getFieldType(defaultValue, shape) === "identifier");
+    const isFillOnly = $derived(filteredIds !== null);
+    const settableCount = $derived(isFillOnly ? lackingCount : findReplaceableCopies({ root, schema }, field).size);
+    // the same value in every copy would be a problem in a unique field
+    const takesOneForAll = $derived(settableCount > 0 && !isIdentifier && !shape.isUnique);
     const shownForAll = $derived(valueForAll ?? blankForAll);
+    const shownNotice = $derived(setNotice?.root === root ? setNotice.message : null);
     const rows = $derived.by(() => {
         const ids = filteredIds;
         return ids === null ? copyFields : copyFields.filter(({ copyId }) => ids.has(copyId));
@@ -120,6 +139,7 @@
         shownCount = ROWS_STEP;
         valueForAll = null;
         blankForAll = copyBlank(pickedValue);
+        setNotice = null;
         drafts = new Map();
         clearedFields = new Map();
         onPickField(picked);
@@ -135,19 +155,28 @@
         valueForAll = isBlank ? null : newValue;
     }
 
-    function fillAll(event: SubmitEvent): void {
+    function applyAll(event: SubmitEvent): void {
         event.preventDefault();
         const value = valueForAll;
         if (value === null) {
             return;
         }
-        onEdit((document) => fillCopyFields(document, field, () => copyValue(value)));
+        const setFields = isFillOnly ? fillCopyFields : replaceCopyFields;
+        const message = buildSetMessage(settableCount, isFillOnly ? 0 : settableCount - lackingCount);
+        onEdit((document) => setFields(document, field, () => copyValue(value)));
         valueForAll = null;
-        void focusFirst("copies-close"); // the button is gone
+        setNotice = { message, root };
+        void focusFirst("copies-all", "copies-close"); // without any copy left to fill in, the box is gone
+    }
+
+    function undoSet(): void {
+        onUndo();
+        void focusFirst("copies-all", "copies-close"); // the button is gone
     }
 
     // one ID for all would not tell them apart
     function fillAllIdentifiers(): void {
+        const message = buildSetMessage(lackingCount, 0);
         onEdit((document) => {
             return fillCopyFields(document, field, () => ({
                 kind: "text",
@@ -155,6 +184,7 @@
                 text: buildIdentifier(shape),
             }));
         });
+        setNotice = { message, root };
         void focusFirst("copies-close"); // the button is gone
     }
 
@@ -219,21 +249,15 @@
             </div>
             {#if lackingCount > 0 && isIdentifier}
                 <div class="flex items-center justify-between gap-2.5 border-y py-3">
-                    <span>
-                        {lackingCount === 1
-                            ? "Give the one without it an ID"
-                            : `Give all ${lackingCount} without it an ID`}
-                    </span>
-                    <Button variant="primary" class="h-7" onclick={fillAllIdentifiers}>Apply</Button>
+                    <span>{lackingCount} not set</span>
+                    <Button variant="primary" class="h-7" onclick={fillAllIdentifiers}>Generate IDs</Button>
                 </div>
-            {:else if lackingCount > 0 && isPrimitive(shownForAll)}
-                <form class="grid grid-cols-[200px_minmax(0,1fr)_auto] gap-2.5 border-y py-3" onsubmit={fillAll}>
-                    <label for="copies-all" class="flex min-h-7 items-center self-start">
-                        {lackingCount === 1 ? "Set the one without it to" : `Set all ${lackingCount} without it to`}
-                    </label>
+            {:else if takesOneForAll && isPrimitive(shownForAll)}
+                <form class="grid grid-cols-[200px_minmax(0,1fr)_auto] gap-2.5 border-y py-3" onsubmit={applyAll}>
+                    <label for="copies-all" class="flex min-h-7 items-center self-start"> New value </label>
                     <ValueBox
                         id="copies-all"
-                        label={`${fieldName}, for all without it`}
+                        label={`New value of ${fieldName}`}
                         subject={fieldName}
                         value={shownForAll}
                         isMissing={valueForAll === null}
@@ -242,7 +266,9 @@
                         onChange={setForAll}
                         {systemAccess}
                     />
-                    <Button type="submit" variant="primary" class="h-7" disabled={valueForAll === null}>Apply</Button>
+                    <Button type="submit" variant="primary" class="h-7" disabled={valueForAll === null}>
+                        Apply all
+                    </Button>
                 </form>
             {/if}
             <!-- room at the end for the message of the last box -->
@@ -278,8 +304,13 @@
                     </li>
                 {/if}
             </ul>
-            <div class="flex justify-end">
-                <Button id="copies-close" onclick={onClose}>Close</Button>
+            <div class="flex min-h-7 items-center gap-3">
+                <!-- always on the page, or a screen reader would not read the message -->
+                <span role="status" class="text-muted-foreground">{shownNotice}</span>
+                {#if shownNotice !== null}
+                    <Button onclick={undoSet}>Undo</Button>
+                {/if}
+                <Button id="copies-close" class="ml-auto" onclick={onClose}>Close</Button>
             </div>
         </Dialog.Content>
     </Dialog.Portal>

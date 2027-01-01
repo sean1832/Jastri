@@ -80,6 +80,8 @@
         onSelect: (id: number | null) => void;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
+        /** Take back the last edit. */
+        onUndo: () => void;
         /** Receives the key of the template to show. Null for the data. */
         onShowTemplate: (key: string | null) => void;
         /** Gives the text on the clipboard, empty without any. */
@@ -156,6 +158,7 @@
         selectedId,
         onSelect,
         onEdit,
+        onUndo,
         onShowTemplate,
         onReadClipboard,
         systemAccess,
@@ -760,6 +763,7 @@
         isFilteredFirst={copiesView.isFiltered}
         onPickField={(field) => (copiesView = { field, isFiltered: false })}
         {onEdit}
+        {onUndo}
         {systemAccess}
         onClose={closeCopies}
     />

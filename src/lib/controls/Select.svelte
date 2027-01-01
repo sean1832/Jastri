@@ -53,7 +53,7 @@
     <Select.Content
         sideOffset={4}
         collisionPadding={8}
-        class="bg-popover text-popover-foreground z-40 max-h-[min(360px,var(--bits-select-content-available-height))] rounded-lg border p-1 font-normal shadow-lg"
+        class="bg-popover text-popover-foreground z-40 max-h-[min(360px,var(--bits-select-content-available-height))] min-w-(--bits-select-anchor-width) rounded-lg border p-1 font-normal shadow-lg"
     >
         <Select.Viewport>
             {#each groups as group, index (index)}

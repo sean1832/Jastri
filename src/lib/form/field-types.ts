@@ -4,6 +4,7 @@ import CircleDotIcon from "@lucide/svelte/icons/circle-dot";
 import CircleSlashIcon from "@lucide/svelte/icons/circle-slash";
 import FingerprintIcon from "@lucide/svelte/icons/fingerprint-pattern";
 import HashIcon from "@lucide/svelte/icons/hash";
+import LinkIcon from "@lucide/svelte/icons/link";
 import ListIcon from "@lucide/svelte/icons/list";
 import PaletteIcon from "@lucide/svelte/icons/palette";
 import TextAlignStartIcon from "@lucide/svelte/icons/text-align-start";
@@ -44,6 +45,7 @@ export const FIELD_TYPES: readonly FieldTypeLook[] = [
     { type: "multiline", label: "Multiline", icon: TextAlignStartIcon, kind: "text", textType: "multiline" },
     { type: "dateTime", label: "Date and time", icon: CalendarClockIcon, kind: "text", textType: "dateTime" },
     { type: "color", label: "Colour", icon: PaletteIcon, kind: "text", textType: "color" },
+    { type: "url", label: "URL", icon: LinkIcon, kind: "text", textType: "url" },
     { type: "choice", label: "Choice", icon: CircleDotIcon, kind: "text", textType: "choice", settings: ["options"] },
     {
         type: "identifier",

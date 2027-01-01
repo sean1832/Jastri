@@ -192,7 +192,7 @@ Jastri draws its own title bar, as VS Code does.
 - The menu of the web view, with Back and Reload, never shows. `TextMenu` has Undo, Redo, Cut, Copy, Paste, and Select all for every box for text and for the JSON.
 - `TextMenu` leaves the focus in the box, which no menu of Bits UI does. Without the focus, a box would take a half-typed name, close its popover, and hide the selected text.
 - Undo and Redo of `TextMenu` send the key press of the shortcut, so each box keeps its own rule for undo.
-- The GitHub page opens in the browser. It is the only address that `capabilities/default.json` allows.
+- The GitHub page opens in the browser.
 
 ### Tabs
 
@@ -379,7 +379,7 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 | ID in any other style than UUID v4 with hyphens | `x-id-format`: `uuid-v4`, `uuid-v7`, `ulid`, or `nano-id` |
 | UUID without hyphens | `x-hyphens: false` |
 | Unique | `x-unique: true` |
-| Multiline, Date and time, Colour, Choice | `x-input: multiline`, `x-input: date-time`, `x-input: color`, `x-input: choice` |
+| Multiline, Date and time, Colour, URL, Choice | `x-input: multiline`, `x-input: date-time`, `x-input: color`, `x-input: url`, `x-input: choice` |
 | Item title | `x-title: true` |
 | Lock | `x-locked: true` |
 
@@ -522,7 +522,7 @@ Three things grow, so each is a plain list with one entry per thing. Everything 
 
 | Values | Kinds | Text types |
 | --- | --- | --- |
-| Primitive | Text | Multiline, Date and time, Colour, Choice, ID |
+| Primitive | Text | Multiline, Date and time, Colour, URL, Choice, ID |
 | Primitive | Number, Boolean, Null | |
 | Structured | Object, List | |
 
@@ -558,6 +558,13 @@ A Colour holds text in hex or RGB form:
 - The eyedropper in the picker takes the colour of any pixel on the screen, also outside Jastri. The opacity stays, as a pixel has none. Escape cancels.
 - Windows uses the eyedropper of the web view. WebKit has none, so `pick_screen_color` asks the system on macOS and Linux. A message says so when the system refuses.
 - Any other text stays as typed, such as `red`. A message says that it is not a hex or RGB colour.
+
+A URL holds the address of a web page:
+
+- It starts with `http://` or `https://`. Any other text stays as typed, such as `example.com`. A message says that it is not a web address. A blank text is no problem.
+- The button in the box opens the page in the browser of the user. It shows only while the text is a web address.
+- The browser gets the address in its standard form, such as with `%C3%A9` for `e` with an accent. The file keeps the text as typed.
+- A `format` of `uri` from another tool is kept and not used, as it also allows addresses such as `mailto:`.
 
 A Choice holds one of its options, each a text:
 
@@ -898,7 +905,7 @@ Text that is not JSON yet is a draft. `document/draft.ts` keeps it as the last d
 - The content security policy allows the files of the app and nothing from the web.
 - The window gets only the Tauri permissions it uses.
 - Text from a file is always shown as text. `{@html}` is not used.
-- A web link opens in the browser of the user, and only on a click.
+- A web link opens in the browser of the user, and only on a click. `readUrl` takes only `http` and `https`, and `capabilities/default.json` allows nothing else, as another scheme could start a program.
 
 ## Browser differences
 

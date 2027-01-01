@@ -82,6 +82,8 @@
         onReadClipboard: () => Promise<string>;
         /** Color that the user picks from the screen, null when they cancel. Undefined where there is no eyedropper. */
         onPickScreenColor?: () => Promise<string | null>;
+        /** Open a web address in the browser of the user. */
+        onOpenWebPage: (url: string) => Promise<void>;
         /** Area that scrolls. */
         page?: HTMLElement;
         /** Receives the distance the page is scrolled down, in pixels. */
@@ -155,6 +157,7 @@
         onShowTemplate,
         onReadClipboard,
         onPickScreenColor,
+        onOpenWebPage,
         page = $bindable(),
         onScroll,
         problemList,
@@ -662,6 +665,7 @@
                         onFieldsSettled={settleFields}
                         {onReadClipboard}
                         {onPickScreenColor}
+                        {onOpenWebPage}
                     />
                 </div>
             </main>
@@ -747,6 +751,7 @@
         onPickField={(field) => (copiesView = { field, isFiltered: false })}
         {onEdit}
         {onPickScreenColor}
+        {onOpenWebPage}
         onClose={closeCopies}
     />
 {/if}

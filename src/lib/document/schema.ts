@@ -36,6 +36,7 @@ const TEXT_TYPE_NAMES: Readonly<Record<Exclude<TextType, "identifier">, string>>
     multiline: "multiline",
     dateTime: "date-time",
     color: "color",
+    url: "url",
     choice: "choice",
 };
 

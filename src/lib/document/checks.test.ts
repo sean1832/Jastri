@@ -7,6 +7,7 @@ import {
     checkItemKind,
     checkNumber,
     checkRequired,
+    checkUrl,
     checkValue,
 } from "./checks";
 import { readJson } from "./json";
@@ -100,6 +101,18 @@ test("finds a text that is no color", () => {
 
 test.each(['"#39c"', '"rgb(57 148 188)"', '""', "null"])("takes %s as a color", (text) => {
     expect(checkColor(readJson(text).root, { textType: "color" }, "tint")).toBeNull();
+});
+
+test("finds a text that is no web address", () => {
+    const website: Shape = { textType: "url" };
+    const message = "website must be a web address, such as https://example.com.";
+    expect(checkUrl(readJson('"example.com"').root, website, "website")).toEqual({ message });
+    expect(checkValue(readJson('"example.com"').root, website, "website")).toEqual({ message });
+    expect(checkUrl(readJson('"example.com"').root, {}, "website")).toBeNull();
+});
+
+test.each(['"https://example.com"', '""', "null", "1"])("takes %s as a web address", (text) => {
+    expect(checkUrl(readJson(text).root, { textType: "url" }, "website")).toBeNull();
 });
 
 test("takes only a UUID as an ID", () => {

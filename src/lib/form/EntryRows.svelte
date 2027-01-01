@@ -114,6 +114,8 @@
         onFieldsSettled: (ids: readonly number[]) => void;
         /** Color that the user picks from the screen, null when they cancel. Undefined where there is no eyedropper. */
         onPickScreenColor?: () => Promise<string | null>;
+        /** Open a web address in the browser of the user. */
+        onOpenWebPage: (url: string) => Promise<void>;
     }
 
     /** A field without its own name yet, or an item the user has not left yet. */
@@ -151,6 +153,7 @@
         onOpenTemplate,
         onFieldsSettled,
         onPickScreenColor,
+        onOpenWebPage,
     }: Props = $props();
 
     let namingId = $state<number | null>(null); // object or list whose name is a box
@@ -744,6 +747,7 @@
                         {onOpenTemplate}
                         {onFieldsSettled}
                         {onPickScreenColor}
+                        {onOpenWebPage}
                         {isDefault}
                         {isLocked}
                     />
@@ -781,6 +785,7 @@
                 onChange={(newValue, visit) => changeValue(entry, newValue, visit)}
                 onOpenSettings={() => void openEntrySettings(entry)}
                 {onPickScreenColor}
+                {onOpenWebPage}
                 addVisit={isList && newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
                 nameBox={isList || isMissing(entry) || isLocked ? undefined : nameBox}
                 actions={isMissing(entry) ? undefined : rowButtons}

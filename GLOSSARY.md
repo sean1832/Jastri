@@ -85,13 +85,18 @@ _Avoid_: Whole number, int
 _Reference_: https://json-schema.org/draft/2020-12/json-schema-core
 
 **Text type**:
-A **Field type** derived from Text: Multiline, Date and time, Colour, Choice, or ID. The file holds plain text for each of them.
+A **Field type** derived from Text: Multiline, Date and time, Colour, URL, Choice, or ID. The file holds plain text for each of them.
 _Avoid_: Advanced type, subtype, format
 
 **Eyedropper**:
 The tool that takes a colour from any pixel on the screen. It is a button in the colour picker.
 _Avoid_: Colour picker, pipette, sampler
 _Reference_: https://developer.mozilla.org/en-US/docs/Web/API/EyeDropper_API
+
+**URL**:
+A text that holds the address of a web page. It starts with `http://` or `https://`.
+_Avoid_: Link, URI, hyperlink
+_Reference_: https://url.spec.whatwg.org/
 
 **ID**:
 A text that names one **Object** and no other, such as an **Item** of a **List**. It is a UUID, a ULID, or a Nano ID.

@@ -57,8 +57,11 @@ export default defineConfig({
     plugins: [tailwindcss(), svelte(), serveOutsideImages(), addSocialPreview()],
     define: { "import.meta.env.VITE_VERSION": JSON.stringify(manifest.version) }, // for the download links in index.html
     resolve: {
-        // a browser has no Tauri to read the clipboard
-        alias: { "@tauri-apps/plugin-clipboard-manager": resolvePath("clipboard.ts") },
+        // a browser has no Tauri to read the clipboard and to open web pages
+        alias: {
+            "@tauri-apps/plugin-clipboard-manager": resolvePath("clipboard.ts"),
+            "@tauri-apps/plugin-opener": resolvePath("opener.ts"),
+        },
     },
     build: {
         outDir: resolvePath("../build-website"),

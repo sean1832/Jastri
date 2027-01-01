@@ -19,7 +19,7 @@
 <!-- in place of the Add button and of the rows -->
 <div
     id={`add-${containerId}`}
-    class="text-muted-foreground focus:bg-muted -mr-6.5 -ml-3.5 flex min-h-8 items-center gap-2 rounded-sm px-3.5 outline-none"
+    class="text-muted-foreground focus:bg-muted -mr-7.75 -ml-3.5 flex min-h-8 items-center gap-2 rounded-sm px-3.5 outline-none"
     tabindex="-1"
     data-stop
     data-container={containerId}

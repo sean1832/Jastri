@@ -23,7 +23,7 @@
 </script>
 
 <!-- lines up with the heading of an object or list -->
-<div class="relative -mr-6.5 -ml-3.5 h-9 border-t whitespace-nowrap">
+<div class="relative -mr-7.75 -ml-3.5 h-9 border-t whitespace-nowrap">
     <!-- covers the row, the question mark lies on top -->
     <button
         type="button"

@@ -93,7 +93,7 @@
     role="presentation"
     id={`row-${value.id}`}
     class={[
-        "group/row hover:bg-accent relative -mr-6.5 -ml-3.5 flex h-9 items-center border-t pr-6.5 whitespace-nowrap outline-none",
+        "group/row hover:bg-accent relative -mr-7.75 -ml-3.5 flex h-9 items-center border-t pr-7.75 whitespace-nowrap outline-none",
         isSelected && "bg-muted",
     ]}
     tabindex="-1"

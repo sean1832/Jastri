@@ -1,6 +1,6 @@
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, expect, test, vi } from "vitest";
-import { chooseOpenPaths, chooseSavePath } from "./file-dialog";
+import { chooseFilePath, chooseOpenPaths, chooseSavePath } from "./file-dialog";
 
 vi.stubGlobal("window", globalThis); // Tauri keeps its calls on window, which Node lacks
 afterEach(clearMocks);
@@ -17,6 +17,14 @@ test("lets the user open several files", async () => {
         return ["a.json", "b.json"];
     });
     expect(await chooseOpenPaths()).toEqual(["a.json", "b.json"]);
+});
+
+test("lets the user pick one file of any kind, from where the last one was", async () => {
+    mockIPC((_command, values) => {
+        expect(values).toEqual({ options: { multiple: false, directory: false, defaultPath: "D:\\site" } });
+        return "D:\\site\\cup.png";
+    });
+    expect(await chooseFilePath("D:\\site")).toBe("D:\\site\\cup.png");
 });
 
 test("suggests JSON only for a file that ends in .json", async () => {

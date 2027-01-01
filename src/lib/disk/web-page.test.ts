@@ -19,9 +19,10 @@ test("opens the address of a field as it is", async () => {
 });
 
 // any other scheme could start a program
-test("lets the window open web addresses and nothing else", () => {
+test("lets the window open web addresses and show files, and nothing else", () => {
     const openers = capability.permissions.filter((permission) => JSON.stringify(permission).includes("opener:"));
     expect(openers).toEqual([
+        "opener:allow-reveal-item-in-dir",
         { identifier: "opener:allow-open-url", allow: [{ url: "http://*" }, { url: "https://*" }] },
     ]);
 });

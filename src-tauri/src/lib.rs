@@ -1,6 +1,7 @@
 //! Rust side of Jastri. It reads and writes text files for the window.
 
 mod encoding;
+mod file_preview;
 mod screen_color;
 mod system_info;
 mod text_file;
@@ -10,8 +11,10 @@ mod window_theme;
 use std::path::PathBuf;
 
 use encoding::Encoding;
+use file_preview::PreviewError;
 use screen_color::ScreenColorError;
 use system_info::SystemInfo;
+use tauri::ipc::Response;
 use tauri::{AppHandle, Manager, WebviewWindow, Window, WindowEvent};
 use text_file::{FileError, Stamp, TextFile};
 
@@ -33,6 +36,16 @@ fn write_text_file(
 #[tauri::command(async)]
 fn read_stamp(path: PathBuf) -> Result<Stamp, FileError> {
     text_file::read_stamp(&path)
+}
+
+#[tauri::command(async)]
+fn read_preview(
+    path: PathBuf,
+    folder: Option<PathBuf>,
+    is_image: bool,
+) -> Result<Response, PreviewError> {
+    let bytes: Vec<u8> = file_preview::read(&path, folder.as_deref(), is_image)?;
+    Ok(Response::new(bytes)) // raw bytes, as JSON would write a number for each
 }
 
 #[tauri::command(async)]
@@ -72,6 +85,7 @@ pub fn run() {
             read_text_file,
             write_text_file,
             read_stamp,
+            read_preview,
             pick_screen_color,
             read_system_info
         ])

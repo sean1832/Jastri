@@ -21,7 +21,9 @@
     import { guardWindowClose } from "./lib/disk/window-close";
     import { setWindowTheme } from "./lib/disk/window-theme";
     import type { ThemeChoice } from "./lib/disk/window-theme";
+    import type { JastriDocument } from "./lib/document/document";
     import type { Draft } from "./lib/document/draft";
+    import { moveFilePaths } from "./lib/document/file-paths";
     import { toggleLock } from "./lib/document/lock";
     import type { SearchQuery } from "./lib/document/search";
     import { hasComments, minify } from "./lib/document/spacing";
@@ -314,6 +316,32 @@
         }
     }
 
+    /** Document to save in another folder, where its relative paths would lead elsewhere. Null when the user cancels. */
+    async function confirmFilePaths(file: OpenFile, path: string): Promise<JastriDocument | null> {
+        const { document, folder } = file;
+        const newFolder = splitPath(path).folder || "/";
+        const moved = folder === null ? null : moveFilePaths(document, folder, newFolder);
+        if (moved === null || moved.changedCount === 0) {
+            return document;
+        }
+        const answer = await ask({
+            title: moved.changedCount === 1 ? "Update 1 file path?" : `Update ${moved.changedCount} file paths?`,
+            text: "They start at the folder of the JSON file, which is another one now. Update them to lead to the same files.",
+            choices: [
+                { label: "Don't update", answer: "keep", variant: "secondary" },
+                { label: "Update", answer: "update", variant: "primary" },
+            ],
+        });
+        switch (answer) {
+            case "update":
+                return moved.document;
+            case "keep":
+                return document;
+            default:
+                return null;
+        }
+    }
+
     /** Whether the data is on disk. */
     async function saveData(file: OpenFile, path: string): Promise<boolean> {
         try {
@@ -391,7 +419,16 @@
         if (!(await confirmSidecar(file, path))) {
             return;
         }
+        const moved = await confirmFilePaths(file, path);
+        if (moved === null) {
+            return;
+        }
+        const unmoved = file.document;
+        file.edit(moved);
         if (!(await writeFile(file, path))) {
+            if (moved !== unmoved && file.document === moved) {
+                file.undo(); // the file stays in its folder
+            }
             return;
         }
         if (file.sidecarChange === "changed") {

@@ -18,7 +18,15 @@ type OnPick = (type: FieldType, itemType?: ItemType) => void;
 
 const SHARED_HINT = "Applies to every item";
 const MIXED_HINT = "Makes a mixed list";
-const SAME_HINT = "Same as last";
+
+/** Item beside the place of a new one in a mixed list. */
+export interface NeighborItem {
+    readonly type: FieldType;
+    /** Template that it follows. Undefined for none. */
+    readonly template?: Template;
+    /** Where it is from the new item. "last" for the item above the Add button. */
+    readonly position: "last" | "above" | "below";
+}
 
 /**
  * Menu entries that change the type of a value.
@@ -86,18 +94,16 @@ export function buildItemTypeItems(
  * @param container - Object or list to add to.
  * @param shape - Settings of the object or list.
  * @param templates - Templates of the file.
- * @param lastShape - Settings of the last item of a list. Not used for an object.
- * @param lastTemplate - Template that the last item of a mixed list follows. Undefined for none.
+ * @param neighbor - Item beside the new one in a mixed list. Undefined for an empty list and for an object.
  * @param onAdd - Receives the picked type or template.
- * @returns Entries for every type, in groups, and one that holds the templates. The item type of the list, or the type of the last item of a
- * mixed list, comes first.
+ * @returns Entries for every type, in groups, and one that holds the templates. The item type of the list, or the type
+ * of the neighbor in a mixed list, comes first.
  */
 export function buildAddItems(
     container: ObjectValue | ListValue,
     shape: Shape,
     templates: readonly Template[],
-    lastShape: Shape,
-    lastTemplate: Template | undefined,
+    neighbor: NeighborItem | undefined,
     onAdd: (type: FieldType | Template, itemType?: ItemType) => void,
 ): MenuGroups {
     const buildItem = ({ type, label, icon }: FieldTypeLook): MenuItem => {
@@ -133,29 +139,29 @@ export function buildAddItems(
         return [[{ label: look.label, icon: look.icon, onSelect: () => onAdd(itemType) }], [otherTypes]];
     }
 
-    const lastValue = container.items.at(-1)?.value;
-    if (lastValue === undefined) {
+    if (neighbor === undefined) {
         return dropEmptyGroups([buildEntries(undefined, buildItem), buildTemplateEntry(templateItems)]);
     }
-    if (lastTemplate !== undefined) {
-        const lastTemplateItem = { ...templateItems[templates.indexOf(lastTemplate)], hint: SAME_HINT };
-        const otherTemplates = templateItems.filter((_, index) => templates[index] !== lastTemplate);
+    const { type: neighborType, template: neighborTemplate } = neighbor;
+    const sameHint = `Same as ${neighbor.position}`;
+    if (neighborTemplate !== undefined) {
+        const sameTemplateItem = { ...templateItems[templates.indexOf(neighborTemplate)], hint: sameHint };
+        const otherTemplates = templateItems.filter((_, index) => templates[index] !== neighborTemplate);
         return dropEmptyGroups([
-            [lastTemplateItem],
+            [sameTemplateItem],
             buildEntries(undefined, buildItem),
             buildTemplateEntry(otherTemplates),
         ]);
     }
-    const lastType = getFieldType(lastValue, lastShape);
-    const lastItem = { ...buildItem(getFieldTypeLook(lastType)), hint: SAME_HINT };
-    if (getFieldTypeLook(lastType).textType !== undefined) {
-        return dropEmptyGroups([[lastItem], buildEntries(lastType, buildItem), buildTemplateEntry(templateItems)]);
+    const sameItem = { ...buildItem(getFieldTypeLook(neighborType)), hint: sameHint };
+    if (getFieldTypeLook(neighborType).textType !== undefined) {
+        return dropEmptyGroups([[sameItem], buildEntries(neighborType, buildItem), buildTemplateEntry(templateItems)]);
     }
     const entries = buildEntries(undefined, buildItem);
-    const isLast = ({ label }: TypeEntry): boolean => label === lastItem.label;
-    const lastEntries = entries.filter(isLast).map((entry) => ({ ...entry, hint: lastItem.hint }));
-    const otherEntries = entries.filter((entry) => !isLast(entry));
-    return dropEmptyGroups([lastEntries, otherEntries, buildTemplateEntry(templateItems)]);
+    const isSame = ({ label }: TypeEntry): boolean => label === sameItem.label;
+    const sameEntries = entries.filter(isSame).map((entry) => ({ ...entry, hint: sameHint }));
+    const otherEntries = entries.filter((entry) => !isSame(entry));
+    return dropEmptyGroups([sameEntries, otherEntries, buildTemplateEntry(templateItems)]);
 }
 
 /**

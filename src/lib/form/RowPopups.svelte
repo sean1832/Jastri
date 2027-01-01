@@ -16,6 +16,7 @@
     } from "./entry-settings";
     import type { EntryHolder } from "./entry-settings";
     import type { FieldType } from "./field-types";
+    import type { RowSide } from "./insert-place";
     import { focusFirst } from "./focus";
     import { getItemType } from "./item-type";
     import type { ItemType } from "./item-type";
@@ -55,6 +56,8 @@
         onConvert: (entry: Entry, type: FieldType, itemType?: ItemType) => void;
         /** Cut, copy, and paste for the rows. */
         clipboard: RowClipboard;
+        /** Ask for the type of a new value beside the row of a value. */
+        onInsert: (id: number, side: RowSide) => void;
         onDuplicate: (index: number) => void;
         /** Receives the place of the row and the one it goes to. */
         onMove: (index: number, target: number) => void;
@@ -77,6 +80,7 @@
         onRename,
         onConvert,
         clipboard,
+        onInsert,
         onDuplicate,
         onMove,
         onRemove,
@@ -129,6 +133,12 @@
         onMove(menuIndex, target);
     }
 
+    async function insertBeside(side: RowSide): Promise<void> {
+        const { id } = entries[menuIndex].value;
+        await focusFirst(`row-${id}`); // gets the focus back when the user picks no type
+        onInsert(id, side);
+    }
+
     function copy(onCopy: (id: number) => void): void {
         const { id } = entries[menuIndex].value;
         onCopy(id);
@@ -173,6 +183,7 @@
         linkedTemplateName={findLinkedTemplate(holder, menuEntry)?.name}
         isExtra={isExtraField(holder, menuEntry)}
         updateLabel={findUpdateLabel(holder, menuEntry)}
+        canInsert={!isLocked || isAsking}
         isFirst={menuIndex === 0}
         isLast={menuIndex === entries.length - 1}
         onClose={() => popups.menu.close()}
@@ -192,6 +203,7 @@
         onCopy={() => copy(clipboard.onCopy)}
         onCopyValue={() => copy(clipboard.onCopyValue)}
         onPaste={() => clipboard.onPaste(entries[menuIndex].value.id)}
+        onInsert={(side) => void insertBeside(side)}
         onDuplicate={() => onDuplicate(menuIndex)}
         onMove={(step) => moveFromMenu(menuIndex + step)}
         onMoveToTop={() => moveFromMenu(0)}

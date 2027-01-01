@@ -1,7 +1,9 @@
 <script lang="ts">
+    import ClipboardPasteIcon from "@lucide/svelte/icons/clipboard-paste";
     import { onMount, tick } from "svelte";
     import { toast } from "svelte-sonner";
     import type { SvelteSet } from "svelte/reactivity";
+    import type { MenuGroups, MenuItem } from "../controls/MenuEntries.svelte";
     import { findRepeatedIds } from "../document/checks";
     import { splitClip } from "../document/clip";
     import type { Clip } from "../document/clip";
@@ -14,7 +16,7 @@
     import { keepItemKind, takesPastedItem } from "../document/lock";
     import { addMissingField, clearField, isRemembered } from "../document/missing-fields";
     import type { SearchQuery } from "../document/search";
-    import { EMPTY_SHAPE, dropFieldSettings } from "../document/shape";
+    import { dropFieldSettings } from "../document/shape";
     import type { Shape } from "../document/shape";
     import { findItemTemplate } from "../document/template";
     import type { Template } from "../document/template";
@@ -42,6 +44,7 @@
     import { buildNewName } from "./field-name";
     import { isCleared } from "./field-types";
     import type { FieldType } from "./field-types";
+    import type { RowSide } from "./insert-place";
     import { getItemType } from "./item-type";
     import type { ItemType } from "./item-type";
     import { focusFirst, focusNewValue, focusValue } from "./focus";
@@ -59,7 +62,8 @@
     import RowPopups from "./RowPopups.svelte";
     import { ShownRows } from "./shown-rows.svelte";
     import type { RowRange } from "./shown-rows.svelte";
-    import { buildItemTypeItems } from "./type-items";
+    import { buildAddItems, buildItemTypeItems, buildLockedAddItems } from "./type-items";
+    import type { NeighborItem } from "./type-items";
     import type { SystemAccess } from "./system-access";
     import ValueRow from "./ValueRow.svelte";
     import { buildVisit } from "./visit";
@@ -100,6 +104,8 @@
         /** Cut, copy, and paste for the rows. */
         clipboard: RowClipboard;
         onSelect: (id: number) => void;
+        /** Ask for the type of a new value beside the row of a value. */
+        onInsert: (id: number, side: RowSide) => void;
         onConvert: (conversion: Conversion) => void;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
@@ -124,6 +130,7 @@
         readonly isFilled: boolean; // a copy or pasted
         readonly visit: number;
         readonly documentBefore: JastriDocument;
+        readonly returnId: string; // element that gets the focus when the entry is taken back
     }
 
     let {
@@ -144,6 +151,7 @@
         searchQuery,
         clipboard,
         onSelect,
+        onInsert,
         onConvert,
         onEdit,
         onExtendTemplate,
@@ -199,7 +207,8 @@
         }
         const { id } = container;
         clipboard.openRows.set(id, {
-            takesPaste: () => takesEntries,
+            takesNew: () => takesEntries,
+            buildNewItems,
             paste: (index, clip) => void paste(index, clip),
             remove: (valueId) => void remove(findIndex(valueId)),
             move: (valueId, index) => void move(findIndex(valueId), index),
@@ -317,7 +326,7 @@
             await focusValue(id);
             return;
         }
-        await focusNewValue(newValue, container.id);
+        await focusNew(newValue);
         openMissingOptions(id);
     }
 
@@ -331,13 +340,46 @@
         }
     }
 
-    function add(type: FieldType | Template, itemType?: ItemType): void {
-        const addition = buildAddition(holder, type, itemType);
+    // for a menu at a place
+    function buildNewItems(index: number): MenuGroups {
+        const onAdd = (type: FieldType | Template, itemType?: ItemType): void => add(type, index, itemType);
+        const addItems = isLocked
+            ? buildLockedAddItems(container, shape, templates, onAdd)
+            : buildAddItems(container, shape, templates, findNeighbor(index), onAdd);
+        const pasteItem: MenuItem = {
+            label: "Paste JSON...",
+            icon: ClipboardPasteIcon,
+            onSelect: () =>
+                clipboard.onAskForJson({
+                    text: "",
+                    onPaste: (clip) => void paste(index, clip),
+                    onCancel: () => void focusFirst(`row-${selectedId}`, `add-${container.id}`),
+                }),
+        };
+        return [...addItems, [pasteItem]];
+    }
+
+    // the item above, or the one below for the first place
+    function findNeighbor(index: number): NeighborItem | undefined {
+        const entry = entries.at(Math.max(0, index - 1));
+        if (!isList || entry === undefined) {
+            return undefined;
+        }
+        const position = index === 0 ? "below" : "above";
+        return {
+            type: findEntryType(holder, entry),
+            template: findEntryTemplate(holder, entry),
+            position: index === entries.length ? "last" : position,
+        };
+    }
+
+    function add(type: FieldType | Template, index: number, itemType?: ItemType): void {
+        const addition = buildAddition(holder, type, index, itemType);
         const [{ value }] = addition.fields;
         if (value.kind === "object" || value.kind === "list") {
             openIds.add(value.id);
         }
-        insert(entries.length, addition, false);
+        insert(index, addition, false);
     }
 
     function duplicate(index: number): void {
@@ -375,12 +417,14 @@
     function insert(index: number, addition: Addition, isFilled: boolean): void {
         const visit = buildVisit();
         const { value } = addition.fields[0];
+        const isEnd = index === entries.length;
+        const returnId = isEnd ? `add-${container.id}` : `row-${entries[Math.max(0, index - 1)].value.id}`;
         shownRows.makeRoom(index);
         onEdit((document) => {
             const added = fillNew(applyAddition(document, container, index, addition), value.id);
             const newValue = findValue(added.root, value.id) ?? value;
             const startId = isFilled ? value.id : findStartId(added, newValue);
-            newEntry = { value: newValue, startId, isFilled, visit, documentBefore: document };
+            newEntry = { value: newValue, startId, isFilled, visit, documentBefore: document, returnId };
             return added;
         }, visit);
         if (isList) {
@@ -451,8 +495,17 @@
     }
 
     async function startItem(value: JsonValue): Promise<void> {
-        await focusNewValue(value, container.id, newEntry?.startId);
+        await focusNew(value, newEntry?.startId);
         openMissingOptions(value.id);
+    }
+
+    // the Add button, where a null goes on, can be far below a null in the middle
+    async function focusNew(value: JsonValue, startId?: number): Promise<void> {
+        if (value.kind === "null" && entries.at(-1)?.value.id !== value.id) {
+            await focusFirst(`row-${value.id}`);
+            return;
+        }
+        await focusNewValue(value, container.id, startId);
     }
 
     async function cancelName(id: number): Promise<void> {
@@ -469,11 +522,11 @@
         if (newEntry === null) {
             return;
         }
-        const { visit, documentBefore } = newEntry;
+        const { visit, documentBefore, returnId } = newEntry;
         namingId = null;
         newEntry = null;
         onEdit(() => documentBefore, visit);
-        await focusFirst(`add-${container.id}`);
+        await focusFirst(returnId);
     }
 
     async function move(index: number, target: number): Promise<void> {
@@ -591,6 +644,7 @@
             onCopyValue: () => clipboard.onCopyValue(id),
             onOpenMenu: () => popups.menu.toggle(id),
             onOpenTypeMenu: () => toggleTypeMenu(id),
+            onInsert: (side) => onInsert(id, side),
             onMove: (step) => void move(findIndex(id), findIndex(id) + step),
             onRemove: () => void remove(findIndex(id)),
             onOpen: () => openIds.add(id),
@@ -613,7 +667,7 @@
         if (!takesEntries || (isLocked && isOtherItemType(holder, type))) {
             return;
         }
-        add(type === "null" ? "number" : type); // only a cleared number is a null with a box
+        add(type === "null" ? "number" : type, entries.length); // only a cleared number is a null with a box
     }
 
     // untouched, or typed in and cleared again
@@ -737,6 +791,7 @@
                         {searchQuery}
                         {clipboard}
                         {onSelect}
+                        {onInsert}
                         {onConvert}
                         {onEdit}
                         {onExtendTemplate}
@@ -797,18 +852,7 @@
         <EmptyNote containerId={container.id} text="Empty by default" itemTypes={rootItemTypes} />
     {/if}
 {:else if takesEntries}
-    <AddButton
-        {container}
-        {shape}
-        {templates}
-        lastTemplate={entries.length === 0 ? undefined : findEntryTemplate(holder, entries[entries.length - 1])}
-        lastShape={entries.length === 0 ? EMPTY_SHAPE : resolveEntryShape(holder, entries[entries.length - 1])}
-        {isLocked}
-        itemTypes={rootItemTypes}
-        onAdd={add}
-        onPaste={(clip) => void paste(entries.length, clip)}
-        onAskForJson={clipboard.onAskForJson}
-    />
+    <AddButton {container} newItems={buildNewItems(entries.length)} itemTypes={rootItemTypes} />
 {:else if rows.length === 0}
     <EmptyNote containerId={container.id} text={isList ? "No items" : "No fields"} />
 {/if}
@@ -827,6 +871,7 @@
     {onOpenSettings}
     onOpenTemplate={openLinkedTemplate}
     onRename={(id) => void openName(id)}
+    {onInsert}
     onConvert={convert}
     {clipboard}
     onDuplicate={duplicate}

@@ -27,6 +27,8 @@
     import EntryRows from "./EntryRows.svelte";
     import { buildFirstValue, convertValue, getFieldType, getFieldTypeLook, setFieldType } from "./field-types";
     import { focusFirst } from "./focus";
+    import { findPlaceBeside } from "./insert-place";
+    import type { RowSide } from "./insert-place";
     import {
         buildListName,
         changeItemType,
@@ -45,6 +47,7 @@
     import type { PasteRequest, RowClipboard } from "./row-clipboard";
     import { ROW_GRID } from "./row-grid";
     import RowDrag from "./RowDrag.svelte";
+    import RowInsert from "./RowInsert.svelte";
     import { buildTypeItems } from "./type-items";
     import TypeButton from "./TypeButton.svelte";
     import type { SystemAccess } from "./system-access";
@@ -125,6 +128,7 @@
     const { rootShape, templates, itemShapes, isLocked } = $derived(schema);
 
     let form: HTMLElement;
+    let rowInsert = $state.raw<ReturnType<typeof RowInsert>>();
     let question = $state.raw<Question | null>(null);
     let typeMenuAnchor = $state.raw<HTMLElement | null>(null); // for a root that is a primitive value
     let pasteRequest = $state.raw<PasteRequest | null>(null);
@@ -351,6 +355,18 @@
         }
     }
 
+    function insertBeside(id: number, side: RowSide): void {
+        const place = findPlaceBeside(root, id, side);
+        if (place === undefined) {
+            return;
+        }
+        if (clipboard.openRows.get(place.containerId)?.takesNew() !== true) {
+            showLockMessage();
+            return;
+        }
+        void rowInsert?.ask(place);
+    }
+
     function drop(id: number, { containerId, index }: PastePlace): void {
         const rows = clipboard.openRows.get(containerId);
         const parent = findParent(root, id);
@@ -370,7 +386,7 @@
         if (place === undefined || rows === undefined) {
             return; // the root is a primitive value
         }
-        if (!rows.takesPaste()) {
+        if (!rows.takesNew()) {
             showLockMessage();
             return;
         }
@@ -565,6 +581,7 @@
                     {searchQuery}
                     {clipboard}
                     {onSelect}
+                    onInsert={insertBeside}
                     onConvert={convert}
                     {onEdit}
                     {onExtendTemplate}
@@ -587,6 +604,7 @@
             takesDrop={(containerId, value) => clipboard.openRows.get(containerId)?.takesDrop(value) ?? false}
             onDrop={drop}
         />
+        <RowInsert bind:this={rowInsert} {root} {openIds} openRows={clipboard.openRows} />
     {:else}
         {#snippet typeButton()}
             <div class="flex h-7 items-center">

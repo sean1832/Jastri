@@ -96,7 +96,7 @@
 <!-- reaches past the text on both sides, for the hover color. On the left it goes on to the drag handle, on the right it holds the menu button -->
 <div
     class={[
-        "group/row hover:bg-accent col-span-full -mr-6.5 -ml-3.5 grid grid-cols-subgrid items-start rounded-r-sm py-1 pr-6.5 pl-3.5",
+        "group/row hover:bg-accent col-span-full -mr-7.75 -ml-3.5 grid grid-cols-subgrid items-start rounded-r-sm py-1 pr-7.75 pl-3.5",
         isSelected && "bg-muted",
     ]}
 >

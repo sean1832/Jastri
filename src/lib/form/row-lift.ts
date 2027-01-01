@@ -1,9 +1,9 @@
 import { slideFrom, slideOnto } from "../controls/motion";
 
 const HANDLE_PIXELS = 16; // left of the row
-// the hover color of a row reaches past its text by this much. On the right it is behind the menu button
+// the hover color of a row reaches past its text by this much. On the right it is the menu button and 5px after it
 const LEFT_PADDING_PIXELS = 14;
-const RIGHT_PADDING_PIXELS = 26;
+const RIGHT_PADDING_PIXELS = 31;
 const GHOST_CLASS =
     "bg-popover text-foreground pointer-events-none fixed z-50 grid gap-x-2.5 overflow-hidden [&>:first-child]:col-span-full rounded-sm opacity-85 shadow-lg";
 

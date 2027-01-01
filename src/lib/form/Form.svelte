@@ -442,10 +442,12 @@
             rows?.move(id, index);
             return;
         }
-        if (parent !== undefined) {
-            clipboard.openRows.get(parent.id)?.forget(id);
+        const value = findValue(root, id);
+        if (parent === undefined || value === undefined) {
+            return;
         }
-        rows?.receive(id, index);
+        clipboard.openRows.get(parent.id)?.forget(id);
+        rows?.receive(value, index);
     }
 
     // text that is not JSON can be corrected first

@@ -25,6 +25,8 @@ export interface EntryMove {
  * @param containerId - Id of the object or list to move into, not the one that holds the value now.
  * @param index - Place in it, in [0, number of entries].
  * @param newKey - Key for an item that goes into an object. A field keeps its own, even when the object has it already.
+ * @param newValue - The value as the new place takes it, such as a number turned into a text. It gets no settings, as
+ * those were for the old one. The value as it is by default.
  * @returns New document. The same one for an unknown id, and for an object or list inside the value itself.
  */
 export function moveEntryInto(
@@ -33,6 +35,7 @@ export function moveEntryInto(
     containerId: number,
     index: number,
     newKey: string,
+    newValue?: JsonValue,
 ): EntryMove {
     const clip = buildClip(document, valueId);
     const source = findParent(document.root, valueId);
@@ -45,9 +48,11 @@ export function moveEntryInto(
     if (layout === undefined) {
         return { document, hasLostSettings: false };
     }
-    const field = "key" in entry ? entry : { ...entry, key: newKey };
+    const value = newValue === undefined ? entry.value : { ...newValue, id: valueId };
+    const field = "key" in entry ? { ...entry, value } : { ...entry, value, key: newKey };
     const inserted = insertField(removed, containerId, index, fitEntry(field, layout, document), layout);
-    const moved = document.schema.isLocked ? inserted : applyClipSettings(inserted, valueId, clip);
+    const keepsPlain = document.schema.isLocked || newValue !== undefined;
+    const moved = keepsPlain ? inserted : applyClipSettings(inserted, valueId, clip);
     return { document: moved, hasLostSettings: !keepsSettings(document, moved, valueId) };
 }
 

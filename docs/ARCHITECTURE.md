@@ -112,6 +112,7 @@ A list is a list of one type, a list of a template, or a mixed list. `["apple", 
 - A new item type converts every item, and those of the lists that share its settings. An item that cannot be converted starts blank, after a question.
 - The settings of the items go with their old type, and so do the own settings of the items of a mixed list.
 - A list of a template works like a list of one type.
+- A list of one type converts a pasted or dragged value when nothing is lost, such as `5` to `"5"`, and says so. It refuses any other value. The message gives the reason, and its button makes the list mixed and adds the value. `item-fit.ts` decides this.
 - A list that stops following a template keeps a copy of its settings, as long as the kind of the items stays. In one that becomes mixed, each item follows the template on its own.
 - An item that does not fit is kept, such as after an edit by another program. It has a red type icon, which says what the item must be. Its menu changes the item to the type of the list, or makes the list mixed.
 - An item type alone never asks for a sidecar, as the items mostly tell it. It is saved once there is a sidecar.
@@ -795,7 +796,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - A drop is never refused for a conflict. The row lands, and the problems panel shows what is wrong.
 - A field keeps its key, even when the object has that key already. Both are then marked as not unique. Pasting gives a number instead, as a copy is a new field.
 - A field that goes into a list loses its key, as items have none. An item that goes into an object becomes `new_field`, as in pasting.
-- An item of another type stays a problem in a list of one type, as in pasting.
+- A list of one type converts or refuses a value of another type, as in pasting. See "Item types".
 - The settings and comments of the row go with it. Where the new place has settings or a field with the same key, the settings of that place count, and a short message says that some of the row are gone. The same message shows when a field loses its description in a list.
 - The document changes once, when the row is dropped, so a drag is one undo step.
 - `moveEntry` in `document/edits.ts` moves an entry inside its object or list, with its comments. `moveEntryInto` in `document/entry-move.ts` moves it into another one, as one edit. The value keeps its id, so open objects stay open.

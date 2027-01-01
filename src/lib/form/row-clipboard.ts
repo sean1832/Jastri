@@ -22,8 +22,8 @@ export interface OpenRows {
     readonly move: (id: number, index: number) => void;
     /** Tells whether a value can be dropped here. Always true for one that can move inside this object or list. */
     readonly takesDrop: (value: JsonValue) => boolean;
-    /** Move the row of a value from another object or list to an index in this one. */
-    readonly receive: (id: number, index: number) => void;
+    /** Move a value from another object or list to an index in this one. A list may refuse it. */
+    readonly receive: (value: JsonValue, index: number) => void;
     /** Give up the row of an entry that goes to another object or list. */
     readonly forget: (id: number) => void;
     /** Keep the row of a field that the user left blank outside the rows, at its place. */

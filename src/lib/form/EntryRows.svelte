@@ -19,6 +19,7 @@
     import type { SearchQuery } from "../document/search";
     import { dropFieldSettings } from "../document/shape";
     import type { Shape } from "../document/shape";
+    import { makeMixedList } from "../document/shape-home";
     import { findItemTemplate } from "../document/template";
     import type { Template } from "../document/template";
     import type { Entry, Field, JsonValue, ListValue, ObjectValue } from "../document/value";
@@ -47,7 +48,8 @@
     import { isCleared } from "./field-types";
     import type { FieldType } from "./field-types";
     import type { RowSide } from "./insert-place";
-    import { buildListName, getItemType } from "./item-type";
+    import { buildRefusal, fitClips } from "./item-fit";
+    import { buildListName, convertItem, getItemType, getItemTypeName } from "./item-type";
     import type { ItemType } from "./item-type";
     import ItemTypeButton from "./ItemTypeButton.svelte";
     import { focusFirst, focusNewValue, focusValue } from "./focus";
@@ -236,7 +238,7 @@
             remove: (valueId) => void remove(findIndex(valueId)),
             move: (valueId, index) => void move(findIndex(valueId), index),
             takesDrop: (value) => !isLocked || takesPasted(value) || (isList && findIndex(value.id) !== -1),
-            receive: (valueId, index) => void receive(valueId, index),
+            receive: (value, index) => void receive(value, index),
             forget: (valueId) => missingRows.forget(valueId),
             keep: (clearedField) => missingRows.keep(clearedField),
             openMenu: (valueId, point) => popups.menu.open(valueId, point),
@@ -428,19 +430,57 @@
     // selects the last new row, closed and with no name box, so Ctrl+V again pastes below it
     async function paste(clip: Clip, index = entries.length): Promise<void> {
         const clips = splitClip(clip, container.kind);
-        if (isLocked && !clips.every(({ value }) => takesPasted(value))) {
+        const fitted = sharedType === undefined ? { clips, isConverted: false } : fitClips(clips, sharedType);
+        if (fitted === null) {
+            const values = clips.map(({ value }) => value);
+            refuse(values, () => void addClips(clips, index, (document) => makeMixedList(document, container.id)));
+            await focusFirst(`row-${selectedId}`, `add-${container.id}`);
+            return;
+        }
+        if (isLocked && !fitted.clips.every(({ value }) => takesPasted(value))) {
             showLockMessage();
             await focusFirst(`row-${selectedId}`, `add-${container.id}`);
             return;
         }
+        if (fitted.isConverted) {
+            showConversion();
+        }
+        await addClips(fitted.clips, index);
+    }
+
+    async function addClips(clips: readonly Clip[], index: number, prepare?: Edit): Promise<void> {
         const { fields, setSettings } = buildPasted(container, clips);
         const addition: Addition = { fields, setSettings: isLocked ? (document) => document : setSettings };
         shownRows.makeRoom(index, fields.length);
-        onEdit((document) => applyAddition(document, container, index, addition), buildVisit());
+        onEdit((document) => {
+            return applyAddition(prepare?.(document) ?? document, container, index, addition);
+        }, buildVisit());
         const ids = fields.map(({ value }) => value.id);
         await focusFirst(`row-${ids.at(-1)}`, `row-${ids[0]}`); // not all of very many show
         if (!isList) {
             onFieldsSettled(ids);
+        }
+    }
+
+    // the list may be gone by the time the user picks the button
+    function refuse(values: readonly JsonValue[], onMix: () => void): void {
+        if (sharedType === undefined) {
+            return;
+        }
+        const mix = {
+            label: "Make the list mixed",
+            onClick: () => {
+                if (clipboard.openRows.has(container.id)) {
+                    onMix();
+                }
+            },
+        };
+        toast(buildRefusal(values, sharedType), { id: "item-fit", action: isLocked ? undefined : mix });
+    }
+
+    function showConversion(): void {
+        if (sharedType !== undefined) {
+            toast(`Changed to ${getItemTypeName(sharedType)} to fit the list.`, { id: "item-fit" });
         }
     }
 
@@ -582,12 +622,31 @@
     }
 
     // from another object or list
-    async function receive(valueId: number, index: number): Promise<void> {
+    async function receive(value: JsonValue, index: number): Promise<void> {
+        const fitted = sharedType === undefined ? value : convertItem(value, sharedType);
+        if (fitted === null) {
+            refuse([value], () => void moveHere(value.id, index, { isMixing: true }));
+            return;
+        }
+        if (fitted === value) {
+            await moveHere(value.id, index);
+            return;
+        }
+        showConversion();
+        await moveHere(value.id, index, { newValue: fitted });
+    }
+
+    async function moveHere(
+        valueId: number,
+        index: number,
+        { newValue, isMixing = false }: { newValue?: JsonValue; isMixing?: boolean } = {},
+    ): Promise<void> {
         const newKey = container.kind === "object" ? buildNewName(container) : "";
         let hasLostSettings = false;
         shownRows.makeRoom(index);
         onEdit((document) => {
-            const moved = moveEntryInto(document, valueId, container.id, index, newKey);
+            const target = isMixing ? makeMixedList(document, container.id) : document;
+            const moved = moveEntryInto(target, valueId, container.id, index, newKey, newValue);
             hasLostSettings = moved.hasLostSettings;
             return moved.document;
         }, buildVisit());

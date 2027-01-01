@@ -12,6 +12,16 @@ export async function chooseOpenPaths(): Promise<readonly string[]> {
 }
 
 /**
+ * File the user picked for a field that holds a path.
+ *
+ * @param startPath - Full path of the file or folder that the dialog starts at. Undefined for the last folder.
+ * @returns Full path of the file. Null when the user cancels.
+ */
+export function chooseFilePath(startPath?: string): Promise<string | null> {
+    return open({ multiple: false, directory: false, defaultPath: startPath });
+}
+
+/**
  * Place the user picked to save a file. The system asks before replacing another file.
  *
  * @param startPath - Path or file name the dialog starts with.

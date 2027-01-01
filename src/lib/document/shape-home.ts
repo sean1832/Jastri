@@ -2,9 +2,9 @@ import type { JastriDocument } from "./document";
 import { fitsItemKind, resolveItemKind } from "./item-kind";
 import type { Schema } from "./schema";
 import { EMPTY_SHAPE, EVERY_ITEM, findShape, isEmptyShape, replaceShape } from "./shape";
-import type { Place, Shape } from "./shape";
+import type { Place, Shape, TextType } from "./shape";
 import { findItemTemplate, findOwnTemplate, resolveItemShape } from "./template";
-import type { Entry, JsonValue, ListValue, ObjectValue } from "./value";
+import type { Entry, JsonValue, ListValue, ObjectValue, TextValue } from "./value";
 
 /** Values and settings of a document, without the text around them. */
 export type Content = Pick<JastriDocument, "root" | "schema">;
@@ -19,6 +19,12 @@ export interface ShapeHome {
     readonly place: Place;
     /** Value that the place starts from: the item of a mixed list, or the root. Undefined for a template. */
     readonly base?: JsonValue;
+}
+
+/** A text in the data, with the settings of its place. */
+export interface PlacedText {
+    readonly value: TextValue;
+    readonly shape: Shape;
 }
 
 /** An item with settings of its own. */
@@ -221,6 +227,49 @@ export function findHomeValues({ root, schema }: Content, { templateKey, base, p
  */
 export function getItemsHome(listHome: ShapeHome): ShapeHome {
     return addStep(listHome, EVERY_ITEM);
+}
+
+/**
+ * Texts of one text type in a value, at any depth.
+ *
+ * @param value - Value to look in. It may also be the one of a template.
+ * @param home - Home of the place of the value.
+ * @param schema - Schema of the document.
+ * @param textType - Text type to look for.
+ * @returns Texts, in file order.
+ */
+export function findTextsOfType(
+    value: JsonValue,
+    home: ShapeHome,
+    schema: Schema,
+    textType: TextType,
+): readonly PlacedText[] {
+    const texts: PlacedText[] = [];
+    addTextsOfType(value, home, schema, textType, texts);
+    return texts;
+}
+
+function addTextsOfType(
+    value: JsonValue,
+    home: ShapeHome,
+    schema: Schema,
+    textType: TextType,
+    texts: PlacedText[],
+): void {
+    if (value.kind === "text") {
+        const shape = readHomeShape(schema, home);
+        if (shape.textType === textType) {
+            texts.push({ value, shape });
+        }
+        return;
+    }
+    if (value.kind !== "object" && value.kind !== "list") {
+        return;
+    }
+    const findHome = buildEntryHomes(schema, findContentHome(schema, home, value), value);
+    for (const entry of value.kind === "object" ? value.fields : value.items) {
+        addTextsOfType(entry.value, findHome(entry), schema, textType, texts);
+    }
 }
 
 function addTemplateItems(

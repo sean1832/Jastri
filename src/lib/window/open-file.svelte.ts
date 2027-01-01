@@ -169,6 +169,11 @@ export class OpenFile {
         return splitPath(this.place.path).name;
     }
 
+    /** Full path of the folder of the file, where its relative paths start. Null until the first save of a new file. */
+    get folder(): string | null {
+        return this.place === null ? null : splitPath(this.place.path).folder || "/"; // a file directly in the root
+    }
+
     /** Name of the sidecar to show on screen, whether it exists or not. */
     get sidecarName(): string {
         return splitPath(buildSidecarPath(this.place?.path ?? this.name)).name;

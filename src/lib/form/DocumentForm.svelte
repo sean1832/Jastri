@@ -28,12 +28,15 @@
     import type { SearchDirection, SearchQuery, SearchResult } from "../document/search";
     import { deleteTemplate, renameTemplate } from "../document/template-edits";
     import { buildTemplatePage, editTemplatePage } from "../document/template-page";
+    import type { PathStyle } from "../document/file-path-text";
+    import { changePathStyle } from "../document/file-paths";
     import { changeIdentifierStyle } from "../document/identifiers";
     import type { IdentifierStyle } from "../document/identifier-text";
     import type { ValuePlace } from "../document/value-range";
     import CollapseButtons from "./CollapseButtons.svelte";
     import CopiesDialog from "./CopiesDialog.svelte";
     import { focusFirst } from "./focus";
+    import { buildPathStyleMessage } from "./file-note";
     import { buildIdentifierMessage } from "./identifier-message";
     import Form from "./Form.svelte";
     import { findRowsToClose, findRowsToOpen } from "./open-rows";
@@ -47,6 +50,7 @@
     import { findSearchSpace } from "./search-space";
     import SidePanel from "./SidePanel.svelte";
     import TemplateHeader from "./TemplateHeader.svelte";
+    import type { SystemAccess } from "./system-access";
     import { buildCopiesQuestion, buildUpdateMessage } from "./update-message";
 
     interface Props {
@@ -80,10 +84,8 @@
         onShowTemplate: (key: string | null) => void;
         /** Gives the text on the clipboard, empty without any. */
         onReadClipboard: () => Promise<string>;
-        /** Color that the user picks from the screen, null when they cancel. Undefined where there is no eyedropper. */
-        onPickScreenColor?: () => Promise<string | null>;
-        /** Open a web address in the browser of the user. */
-        onOpenWebPage: (url: string) => Promise<void>;
+        /** What a box can ask of the system. */
+        systemAccess: SystemAccess;
         /** Area that scrolls. */
         page?: HTMLElement;
         /** Receives the distance the page is scrolled down, in pixels. */
@@ -156,8 +158,7 @@
         onEdit,
         onShowTemplate,
         onReadClipboard,
-        onPickScreenColor,
-        onOpenWebPage,
+        systemAccess,
         page = $bindable(),
         onScroll,
         problemList,
@@ -428,6 +429,15 @@
         }
     }
 
+    function restylePaths(valueId: number, style: PathStyle): void {
+        const { folder } = systemAccess;
+        const restyled = changePathStyle(document, valueId, style, folder, templateKey ?? undefined);
+        onEdit(() => restyled.document);
+        if (restyled.changedCount > 0) {
+            toast(buildPathStyleMessage(restyled.changedCount), { id: "file-path" });
+        }
+    }
+
     // the user asked for the settings, so their first box takes the focus
     async function openSettings(id: number): Promise<void> {
         if (id !== content.root.id) {
@@ -664,8 +674,7 @@
                         onOpenTemplate={onShowTemplate}
                         onFieldsSettled={settleFields}
                         {onReadClipboard}
-                        {onPickScreenColor}
-                        {onOpenWebPage}
+                        {systemAccess}
                     />
                 </div>
             </main>
@@ -732,6 +741,7 @@
         width={panelWidth}
         onEdit={editContent}
         onChangeIdentifierStyle={restyleIdentifiers}
+        onChangePathStyle={restylePaths}
         onResize={onResizePanel}
     />
 {/if}
@@ -750,8 +760,7 @@
         isFilteredFirst={copiesView.isFiltered}
         onPickField={(field) => (copiesView = { field, isFiltered: false })}
         {onEdit}
-        {onPickScreenColor}
-        {onOpenWebPage}
+        {systemAccess}
         onClose={closeCopies}
     />
 {/if}

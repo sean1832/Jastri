@@ -2,25 +2,9 @@ import type { JastriDocument } from "./document";
 import { changeValues, findValue } from "./edits";
 import { buildIdentifier, rewriteIdentifier } from "./identifier-text";
 import type { IdentifierStyle } from "./identifier-text";
-import type { Schema } from "./schema";
-import {
-    buildEntryHomes,
-    findContentHome,
-    findHomeValues,
-    findOwnHome,
-    findShapeHome,
-    readHomeShape,
-    writeHomeShape,
-} from "./shape-home";
-import type { ShapeHome } from "./shape-home";
-import { buildTemplatePage } from "./template-page";
+import { findHomeValues, findOwnHome, findTextsOfType, readHomeShape, writeHomeShape } from "./shape-home";
+import { findHomeFromPage } from "./template-page";
 import type { JsonValue, TextValue } from "./value";
-
-/** An ID in the data, with the style of its place. */
-interface Identifier {
-    readonly value: TextValue;
-    readonly style: IdentifierStyle;
-}
 
 /** Document after the style of an ID field changed. */
 export interface RestyledDocument {
@@ -48,7 +32,7 @@ export function changeIdentifierStyle(
     { identifierFormat, isCompact }: IdentifierStyle,
     templateKey?: string,
 ): RestyledDocument {
-    const home = findHomeInData(document, valueId, templateKey);
+    const home = findHomeFromPage(document, valueId, templateKey);
     const oldShape = home === undefined ? undefined : readHomeShape(document.schema, home);
     const isSame = oldShape?.identifierFormat === identifierFormat && oldShape?.isCompact === isCompact;
     if (home === undefined || oldShape === undefined || isSame) {
@@ -78,20 +62,6 @@ export function changeIdentifierStyle(
         changedCount,
         linkCount: textIds.size - changedCount,
     };
-}
-
-// the page of a template is a document of its own, its root shape is the shape of the template
-function findHomeInData(
-    document: JastriDocument,
-    valueId: number,
-    templateKey: string | undefined,
-): ShapeHome | undefined {
-    const template = document.schema.templates.find(({ key }) => key === templateKey);
-    if (template === undefined) {
-        return findShapeHome(document, valueId);
-    }
-    const home = findShapeHome(buildTemplatePage(document, template), valueId);
-    return home?.templateKey === undefined ? home && { templateKey, place: home.place } : home;
 }
 
 function addTextIds(value: JsonValue, texts: ReadonlyMap<string, string>, ids: Set<number>): void {
@@ -139,32 +109,14 @@ function replaceIdentifiers(
     if (value === undefined || home === undefined) {
         return document;
     }
-    const identifiers: Identifier[] = [];
-    addIdentifiers(value, home, schema, identifiers);
+    const identifiers = findTextsOfType(value, home, schema, "identifier");
     const replaced = identifiers.filter((identifier) => isReplaced(identifier.value));
     if (replaced.length === 0) {
         return document;
     }
-    const styles = new Map(replaced.map((identifier) => [identifier.value.id, identifier.style]));
+    const styles = new Map(replaced.map((identifier) => [identifier.value.id, identifier.shape]));
     const newRoot = changeValues(root, new Set(styles.keys()), ({ id }) => {
         return { kind: "text", id, text: buildIdentifier(styles.get(id) ?? {}) };
     });
     return { ...document, root: newRoot };
-}
-
-function addIdentifiers(value: JsonValue, home: ShapeHome, schema: Schema, identifiers: Identifier[]): void {
-    if (value.kind === "text") {
-        const shape = readHomeShape(schema, home);
-        if (shape.textType === "identifier") {
-            identifiers.push({ value, style: shape });
-        }
-        return;
-    }
-    if (value.kind !== "object" && value.kind !== "list") {
-        return;
-    }
-    const findHome = buildEntryHomes(schema, findContentHome(schema, home, value), value);
-    for (const entry of value.kind === "object" ? value.fields : value.items) {
-        addIdentifiers(entry.value, findHome(entry), schema, identifiers);
-    }
 }

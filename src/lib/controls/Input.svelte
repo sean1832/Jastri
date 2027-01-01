@@ -6,14 +6,16 @@
     interface Props extends HTMLInputAttributes {
         /** Class of the whole box, with the controls inside it. */
         class?: string;
+        /** Small icon or button inside the box, before the text. */
+        start?: Snippet;
         /** Controls inside the box, after the text, such as a small button or a drop-down list. */
         controls?: Snippet;
     }
 
-    let { class: className, controls, ...attributes }: Props = $props();
+    let { class: className, start, controls, ...attributes }: Props = $props();
 </script>
 
-{#if controls}
+{#if start || controls}
     <!-- the box looks like a plain input. Its outline shows only while the text has the focus, a control has its own -->
     <!-- in a narrow box, the controls that do not fit wrap to a second line, which is cut off -->
     <div
@@ -24,12 +26,13 @@
             className,
         )}
     >
+        {@render start?.()}
         <!-- without a width of its own, the default one would stretch the box -->
         <input
             class="placeholder:text-muted-foreground h-full w-0 min-w-12 flex-1 bg-transparent px-1.75 outline-none"
             {...attributes}
         />
-        {@render controls()}
+        {@render controls?.()}
     </div>
 {:else}
     <input

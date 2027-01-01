@@ -2,9 +2,12 @@
     import { onMount, tick, untrack } from "svelte";
     import Button from "../controls/Button.svelte";
     import { readClipboard } from "../disk/clipboard";
+    import { chooseFilePath } from "../disk/file-dialog";
+    import { canReadFiles, readPreview, showFile } from "../disk/file-preview";
     import { canPickScreenColor, pickScreenColor } from "../disk/screen-color";
     import { openWebPage } from "../disk/web-page";
     import DocumentForm from "../form/DocumentForm.svelte";
+    import type { SystemAccess } from "../form/system-access";
     import type { Edit } from "../document/edits";
     import type { SearchDirection, SearchQuery } from "../document/search";
     import type { ValuePlace } from "../document/value-range";
@@ -78,6 +81,12 @@
     let hiddenPlace: ValuePlace | null = null; // selected in the text while the form was not on screen
 
     const isFormShown = $derived(file.view !== "json");
+    const systemAccess = $derived<SystemAccess>({
+        pickScreenColor: canPickScreenColor() ? pickScreenColor : undefined,
+        openWebPage,
+        files: canReadFiles() ? { choose: chooseFilePath, readPreview, show: showFile } : undefined,
+        folder: file.folder,
+    });
 
     onMount(() => {
         void file.checkDisk();
@@ -290,8 +299,7 @@
     onEdit={runEdit}
     onShowTemplate={(key) => file.showTemplate(key)}
     onReadClipboard={readClipboard}
-    onPickScreenColor={canPickScreenColor() ? pickScreenColor : undefined}
-    onOpenWebPage={openWebPage}
+    {systemAccess}
     {onOpenPanel}
     {onResizePanel}
 />

@@ -60,6 +60,7 @@
     import { ShownRows } from "./shown-rows.svelte";
     import type { RowRange } from "./shown-rows.svelte";
     import { buildItemTypeItems } from "./type-items";
+    import type { SystemAccess } from "./system-access";
     import ValueRow from "./ValueRow.svelte";
     import { buildVisit } from "./visit";
 
@@ -112,10 +113,8 @@
         onOpenTemplate: (key: string) => void;
         /** Receives the id of a value once its field got its name, or was removed. Several for fields that were pasted at once. */
         onFieldsSettled: (ids: readonly number[]) => void;
-        /** Color that the user picks from the screen, null when they cancel. Undefined where there is no eyedropper. */
-        onPickScreenColor?: () => Promise<string | null>;
-        /** Open a web address in the browser of the user. */
-        onOpenWebPage: (url: string) => Promise<void>;
+        /** What a box can ask of the system. */
+        systemAccess: SystemAccess;
     }
 
     /** A field without its own name yet, or an item the user has not left yet. */
@@ -152,8 +151,7 @@
         onOpenSettings,
         onOpenTemplate,
         onFieldsSettled,
-        onPickScreenColor,
-        onOpenWebPage,
+        systemAccess,
     }: Props = $props();
 
     let namingId = $state<number | null>(null); // object or list whose name is a box
@@ -746,8 +744,7 @@
                         {onOpenSettings}
                         {onOpenTemplate}
                         {onFieldsSettled}
-                        {onPickScreenColor}
-                        {onOpenWebPage}
+                        {systemAccess}
                         {isDefault}
                         {isLocked}
                     />
@@ -784,8 +781,7 @@
                 searchQuery={isMissing(entry) ? null : searchQuery}
                 onChange={(newValue, visit) => changeValue(entry, newValue, visit)}
                 onOpenSettings={() => void openEntrySettings(entry)}
-                {onPickScreenColor}
-                {onOpenWebPage}
+                {systemAccess}
                 addVisit={isList && newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
                 nameBox={isList || isMissing(entry) || isLocked ? undefined : nameBox}
                 actions={isMissing(entry) ? undefined : rowButtons}

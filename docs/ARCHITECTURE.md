@@ -50,6 +50,7 @@ Rust reads and writes text. It never parses the JSON of the user.
 | `read_stamp` | Return the stamp of a file, to spot outside changes |
 | `read_system_info` | Return the version of the system, the web view, and Tauri |
 | `pick_screen_color` | Let the user pick a pixel of the screen, return its colour |
+| `read_preview` | Return the bytes of an image, or tell whether a file is there |
 
 - A stamp is the modified time and the size of a file.
 - Every command for a file takes the path it works on. Rust remembers no current file.
@@ -379,7 +380,8 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 | ID in any other style than UUID v4 with hyphens | `x-id-format`: `uuid-v4`, `uuid-v7`, `ulid`, or `nano-id` |
 | UUID without hyphens | `x-hyphens: false` |
 | Unique | `x-unique: true` |
-| Multiline, Date and time, Colour, URL, Choice | `x-input: multiline`, `x-input: date-time`, `x-input: color`, `x-input: url`, `x-input: choice` |
+| Multiline, Date and time, Colour, URL, File path, Choice | `x-input: multiline`, `x-input: date-time`, `x-input: color`, `x-input: url`, `x-input: file-path`, `x-input: choice` |
+| Full instead of relative file paths | `x-path-style: full` |
 | Item title | `x-title: true` |
 | Lock | `x-locked: true` |
 
@@ -422,26 +424,28 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 - The default values of a template are not in the data, so the list leaves them out. A required field may be blank there.
 - A problem names its field by key and shows the path to its object, such as `menu > dishes[4]`. Items are counted from 0 there, as in code. Choosing it opens the field.
 
-## File paths, from 0.1.1
+## File paths
 
 A File path is a text type for the path of any file. What the form shows depends on the file, so a new kind of preview changes no saved file.
 
-- The sidecar holds `x-input: file-path`, and `x-path-style: full` for full paths. Without `x-path-style`, paths are relative.
 - A relative path starts at the folder of the JSON file and has `/` on every system, so the folder can be moved or shared.
 - A picked file gets a full path when no relative one exists: on another drive, or while the JSON file was never saved.
+- A text that becomes a File path sets the field to Relative or Full. In a list, the first path counts.
 - Another choice of Relative or Full rewrites the paths in the field as one undo step. Inside a list, it reaches every item. A path that cannot be rewritten stays.
-- Save As to another folder breaks relative paths, so Jastri offers to update them.
+- Save As to a folder where relative paths would lead elsewhere asks whether to update them, also those in templates. The update is an undo step of its own.
+- `document/file-path-text.ts` reads and writes one path. `document/file-paths.ts` rewrites those of a document.
 - The button in the box shows the file in Explorer, Finder, or the file manager of Linux. Jastri never opens the file, as a JSON file from someone else could then start a program.
 
 ### Preview
 
-- An image shows below the box: PNG, JPEG, GIF, WebP, BMP, ICO, or SVG, up to 20 MB. Any other file shows its icon and name.
-- A Rust command reads the image, and refuses a network path and a file above the limit. The window gets no access to files of its own.
-- An image is read once its row is in view, so a long list does not read all of them.
-- A full network path gets no preview. Windows would connect to that computer as soon as the form shows the path, and could send the sign-in details of the user. Jastri does not check whether the file exists either.
-- A relative path is previewed also when the JSON file is on a network drive, as the user opened that folder.
+- An image shows tiny inside its box: PNG, JPEG, GIF, WebP, BMP, ICO, or SVG, up to 20 MB. Any other file shows an icon there. The row stays one line high, so a list of images is easy to scan.
+- Pointing at the tiny image shows it large, with its dimensions and the size of the file. A click keeps the large one open.
+- `read_preview` reads the image, and refuses a network path and a file above the limit. The content security policy allows the image as a `blob:`, which only the app itself can make.
+- An image is read while its row is in view, so a long list does not hold all of them. It is read again when the window regains the focus, as the file may have changed.
+- A network path gets no preview. Windows would connect to that computer as soon as the form shows the path, and could send the sign-in details of the user. Jastri does not check whether the file exists either.
+- A file in the same shared folder as the JSON file is previewed, as the user already opened that folder. This holds for a relative and a full path.
 
-A message says why there is no preview. The path itself stays as typed:
+A message below the box says why there is no preview. The path itself stays as typed:
 
 | Case | Message |
 | --- | --- |
@@ -451,6 +455,7 @@ A message says why there is no preview. The path itself stays as typed:
 | Network path | No preview, as this file is on another computer (server). Jastri only connects to it when you click "Show in Explorer". |
 | Too large | No preview, as this image is larger than 20 MB. |
 | Damaged image | No preview, as this file could not be read as an image. |
+| Any other failure | No preview, as your system could not read this file. |
 | Relative path, JSON file never saved | Save the JSON file first. This path starts at its folder. |
 
 - The first three are marked as something to fix. The others are notes in grey, as the path may be right.
@@ -558,7 +563,7 @@ Three things grow, so each is a plain list with one entry per thing. Everything 
 
 | Values | Kinds | Text types |
 | --- | --- | --- |
-| Primitive | Text | Multiline, Date and time, Colour, URL, Choice, ID |
+| Primitive | Text | Multiline, Date and time, Colour, URL, File path, Choice, ID |
 | Primitive | Number, Boolean, Null | |
 | Structured | Object, List | |
 
@@ -941,6 +946,7 @@ Text that is not JSON yet is a draft. `document/draft.ts` keeps it as the last d
 - The content security policy allows the files of the app and nothing from the web.
 - The window gets only the Tauri permissions it uses.
 - Text from a file is always shown as text. `{@html}` is not used.
+- A file path is never opened, only shown in the file manager. The window lacks the permission to open one, as a file could start a program.
 - A web link opens in the browser of the user, and only on a click. `readUrl` takes only `http` and `https`, and `capabilities/default.json` allows nothing else, as another scheme could start a program.
 
 ## Browser differences

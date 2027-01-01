@@ -19,6 +19,7 @@
         "core:window:allow-toggle-maximize",
         "dialog:allow-open",
         "dialog:allow-save",
+        "opener:allow-reveal-item-in-dir",
         {
             "identifier": "opener:allow-open-url",
             "allow": [

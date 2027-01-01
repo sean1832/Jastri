@@ -29,6 +29,7 @@ test("starts every field type with a value of its kind", () => {
         '{"a":""}',
         '{"a":""}',
         '{"a":""}',
+        '{"a":""}',
         '{"a":0}',
         '{"a":false}',
         '{"a":{}}',
@@ -39,7 +40,7 @@ test("starts every field type with a value of its kind", () => {
 
 test("takes an emptied box for a cleared value, but not for a Text or a Multiline", () => {
     const [emptyText, nothing] = [readJson('""').root, readJson("null").root];
-    const texts: FieldType[] = ["dateTime", "color", "url", "choice", "identifier"];
+    const texts: FieldType[] = ["dateTime", "color", "url", "filePath", "choice", "identifier"];
     expect(texts.every((type) => isCleared(emptyText, type))).toBe(true);
     expect(isCleared(nothing, "number")).toBe(true);
     expect(isCleared(emptyText, "text") || isCleared(emptyText, "multiline")).toBe(false);
@@ -60,6 +61,13 @@ test("takes the style of an ID from the first text that is one, and drops it wit
         values.map((text) => readJson(text).root),
     );
     expect(settings).toMatchObject({ identifierFormat: "uuidV7", isCompact: true });
+});
+
+test("takes the style of a file path from the first text that is filled in", () => {
+    const values = ['""', '"D:\\\\site\\\\cup.png"', '"images/cup.png"'].map((text) => readJson(text).root);
+    expect(buildTypeSettings("filePath", values)).toMatchObject({ textType: "filePath", isFullPath: true });
+    expect(buildTypeSettings("filePath", values.slice(2)).isFullPath).toBeUndefined();
+    expect(buildTypeSettings("url", values).isFullPath).toBeUndefined();
 });
 
 test("starts a choice with its text as the first option, and drops the options with another type", () => {

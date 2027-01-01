@@ -1,12 +1,15 @@
-name: Test
+name: Test Rust
 
 on:
   pull_request:
       types: [opened, synchronize, reopened, ready_for_review] # synchronize = new push
-      paths-ignore: ["docs/**", "**.md"]
+      paths:
+      - src-tauri/**
+      - package-lock.json # the build stops when the npm and Rust packages of Tauri differ in major or minor version
+      - .github/workflows/test-rust.yml
   push: # pull requests can only reuse a cache saved on master
       branches: [master]
-      paths: [src-tauri/Cargo.lock, .github/workflows/test.yml]
+      paths: [src-tauri/Cargo.lock, .github/workflows/test-rust.yml]
   workflow_dispatch: # manual run button
 
 permissions:
@@ -16,7 +19,7 @@ env:
   CARGO_PROFILE_DEV_DEBUG: 0 # smaller cache, faster to save and load
 
 concurrency: # newer push cancels the older run
-             group: check-${{ github.ref }}
+             group: test-rust-${{ github.ref }}
              cancel-in-progress: true
 
 jobs:
@@ -56,12 +59,6 @@ jobs:
 
     - name: Install npm packages
       run: npm ci
-
-    - name: Check types
-      run: npm run check
-
-    - name: Test TypeScript
-      run: npm test
 
     - name: Check Rust format
       run: cargo fmt --check

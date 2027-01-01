@@ -36,7 +36,7 @@ website: show both Linux downloads in hero
 
 ## Tests
 
-GitHub runs these on Windows, macOS, and Linux for every pull request that changes more than docs.
+GitHub runs these for every pull request, but only for the part that changed: the frontend on Linux, and Rust on Windows, macOS, and Linux.
 
 In the project folder:
 

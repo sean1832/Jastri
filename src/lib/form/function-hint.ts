@@ -12,26 +12,26 @@ interface Argument {
     readonly name: string;
     /** Value that the function uses when the argument is left out. Undefined for one that it needs. */
     readonly defaultValue?: string;
-    readonly description: string;
 }
 
 /** What a function does, for the user. */
 interface FunctionDescription {
     readonly arguments: readonly Argument[];
-    readonly description: string;
+    /** Paragraphs. The first says what the function does, the others give the details. */
+    readonly description: readonly string[];
 }
 
 const FUNCTIONS: Readonly<Record<FunctionName, FunctionDescription>> = {
     sqrt: {
-        arguments: [{ name: "number", description: "Number to take the root of. It must be 0 or more." }],
-        description: "Gives the square root of a number.",
+        arguments: [{ name: "x" }],
+        description: ["Return the square root of x.", "x must be 0 or more."],
     },
     round: {
-        arguments: [
-            { name: "number", description: "Number to round." },
-            { name: "decimals", defaultValue: "0", description: "Decimals to keep. 0 gives a whole number." },
+        arguments: [{ name: "number" }, { name: "decimals", defaultValue: "0" }],
+        description: [
+            "Round a number to a given precision in decimal digits.",
+            "The return value is a whole number if decimals is omitted. decimals must be a whole number from 0 to 15. Halves round away from zero, so 2.5 becomes 3.",
         ],
-        description: "Rounds a number. Halves go away from zero, so 2.5 becomes 3.",
     },
 };
 
@@ -124,12 +124,10 @@ function buildContent(name: FunctionName, argumentIndex?: number): HTMLElement {
     const dom = document.createElement("div");
     dom.className = "cm-hint";
     dom.append(signature);
-    for (const text of [current?.description, description]) {
-        if (text !== undefined) {
-            const line = document.createElement("p");
-            line.textContent = text;
-            dom.append(line);
-        }
+    for (const paragraph of description) {
+        const line = document.createElement("p");
+        line.textContent = paragraph;
+        dom.append(line);
     }
     return dom;
 }

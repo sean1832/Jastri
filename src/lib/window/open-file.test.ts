@@ -800,3 +800,18 @@ test("brings the form back beside the JSON, and leaves other views as they are",
     file.showForm();
     expect(file.view).toBe("both");
 });
+
+test("updates a result in the same undo step as the edit, and leaves it alone on open", () => {
+    const schema = readSchema('{ "properties": { "total": { "x-formula": "price * 2" } } }');
+    const sidecar = { kind: "read", schema, encoding: "utf8", stamp } as const;
+    const file = new OpenFile(readJson('{"price": 1, "total": 9}'), null, sidecar);
+    expect(writeJson(file.document)).toBe('{"price": 1, "total": 9}');
+    const { root } = file.document;
+    const { id } = root.kind === "object" ? root.fields[0].value : root;
+    file.edit(replaceValue(file.document, id, { kind: "number", id, text: "4" }), 1);
+    file.edit(replaceValue(file.document, id, { kind: "number", id, text: "45" }), 1);
+    expect(writeJson(file.document)).toBe('{"price": 45, "total": 90}');
+    file.undo();
+    expect(writeJson(file.document)).toBe('{"price": 1, "total": 9}');
+    expect(file.canUndo).toBe(false);
+});

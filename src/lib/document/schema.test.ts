@@ -514,3 +514,12 @@ test.each(['["name", 5]', "[]", "true"])("keeps a required keyword it cannot rea
     expect(shape.fields).toBeUndefined();
     expect(shape.otherKeywords?.map(({ key }) => key)).toEqual(["required"]);
 });
+
+test("keeps the formula of a field, and a keyword that is no formula", () => {
+    const text = '{ "properties": { "total": { "x-formula": "\\"unit-price\\" * 2" }, "tax": { "x-formula": 5 } } }';
+    const schema = readSchema(text);
+    expect(findShape(schema.rootShape, ["total"])?.formula).toBe('"unit-price" * 2');
+    expect(findShape(schema.rootShape, ["tax"])?.formula).toBeUndefined();
+    expect(readSchema(writeSchema(schema)).rootShape.fields?.get("total")?.formula).toBe('"unit-price" * 2');
+    expect(writeSchema(schema)).toContain('"x-formula": 5');
+});

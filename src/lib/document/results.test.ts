@@ -1,0 +1,243 @@
+import { expect, test } from "vitest";
+import { findFillableFields } from "./copy-fields";
+import { buildDocument } from "./document";
+import type { JastriDocument } from "./document";
+import { readEditedText } from "./edited-text";
+import { addItem, changeSettings, moveEntry, removeEntry, replaceValue, resolveShape, retypeValue } from "./edits";
+import type { Edit } from "./edits";
+import { readJson, writeJson } from "./json";
+import { minify } from "./spacing";
+import { clearField } from "./missing-fields";
+import { findProblems } from "./problems";
+import { replaceInResults } from "./replace";
+import { updateResults } from "./results";
+import { findSearchResults } from "./search";
+import type { Shape } from "./shape";
+import { editTemplatePage } from "./template-page";
+import type { Template } from "./template";
+import { copyValue } from "./value";
+import type { Entry, JsonValue } from "./value";
+
+const ORDER = '{\n  "price": 12.5,\n  "quantity": 3, // boxes\n  "total": 37.5,\n  "tax": 3.75\n}\n';
+const ORDER_SHAPE = buildShape({ total: "price * quantity", tax: "total * 0.1" });
+
+function buildShape(formulas: Readonly<Record<string, string>>): Shape {
+    return { fields: new Map(Object.entries(formulas).map(([key, formula]) => [key, { formula }])) };
+}
+
+function readDocument(json: string, rootShape: Shape = ORDER_SHAPE, templates: Template[] = []): JastriDocument {
+    const document = buildDocument(readJson(json));
+    return { ...document, schema: { ...document.schema, rootShape, templates } };
+}
+
+function readDishes(json: string): JastriDocument {
+    const { root: value } = readJson('{ "price": 0, "count": 1, "total": 0 }');
+    if (value.kind !== "object") {
+        throw new Error("The template must be an object.");
+    }
+    const dish: Template = { key: "Dish", name: "Dish", value, shape: buildShape({ total: "price * count" }) };
+    return readDocument(json, { itemTemplateKey: "Dish" }, [dish]);
+}
+
+function edit(document: JastriDocument, change: Edit): JastriDocument {
+    return updateResults(document, change(document));
+}
+
+function setNumber(document: JastriDocument, steps: readonly (string | number)[], text: string): JastriDocument {
+    const { id } = findValue(document.root, steps);
+    return edit(document, (current) => replaceValue(current, id, { kind: "number", id, text }));
+}
+
+function findValue(root: JsonValue, steps: readonly (string | number)[]): JsonValue {
+    let value = root;
+    for (const step of steps) {
+        const entries: readonly Entry[] =
+            value.kind === "object" ? value.fields : value.kind === "list" ? value.items : [];
+        const entry = entries.find((other, index) => ("key" in other ? other.key : index) === step);
+        if (entry === undefined) {
+            throw new Error(`The value must be there: ${steps.join(" > ")}.`);
+        }
+        value = entry.value;
+    }
+    return value;
+}
+
+function findMessages(document: JastriDocument): string[] {
+    return findProblems(document).map(({ message }) => message);
+}
+
+// ============ updates ============
+
+test("updates the formulas that use a changed field, also through other formulas", () => {
+    const edited = setNumber(readDocument(ORDER), ["price"], "10");
+    expect(writeJson(edited)).toBe(
+        ORDER.replace("12.5", "10").replace("37.5", "30").replace('"tax": 3.75', '"tax": 3'),
+    );
+});
+
+test("leaves a result alone when its formula uses nothing that changed", () => {
+    const order = readDocument('{ "price": 2, "quantity": 3, "total": 99, "note": 1 }');
+    expect(writeJson(setNumber(order, ["note"], "2"))).toBe('{ "price": 2, "quantity": 3, "total": 99, "note": 2 }');
+});
+
+test("keeps a result that is written in another way", () => {
+    const order = readDocument('{ "price": 2, "quantity": 3, "total": 6.00 }');
+    const { id } = findValue(order.root, ["price"]);
+    const edited = edit(order, (current) => replaceValue(current, id, { kind: "number", id, text: "2.0" }));
+    expect(writeJson(edited)).toBe('{ "price": 2.0, "quantity": 3, "total": 6.00 }');
+});
+
+test("calculates when a formula is set, and keeps the number when it is removed", () => {
+    const order = readDocument('{ "a": 2, "b": 3, "c": 0 }', {});
+    const { id } = findValue(order.root, ["c"]);
+    const added = edit(order, (current) => changeSettings(current, id, { formula: "a + b" }));
+    expect(writeJson(added)).toBe('{ "a": 2, "b": 3, "c": 5 }');
+    const removed = edit(added, (current) => changeSettings(current, id, { formula: undefined }));
+    expect(removed.root).toBe(added.root);
+    expect(writeJson(setNumber(removed, ["a"], "9"))).toBe('{ "a": 9, "b": 3, "c": 5 }');
+});
+
+test("keeps the result while a used field is blank, and calculates again once it is filled in", () => {
+    const order = readDocument(ORDER);
+    const { id } = findValue(order.root, ["price"]);
+    const blank = edit(order, (current) => replaceValue(current, id, { kind: "null", id }));
+    expect(writeJson(blank)).toBe(ORDER.replace("12.5", "null"));
+    expect(findMessages(blank)).toEqual(["total: price must be filled in."]);
+    expect(writeJson(setNumber(blank, ["price"], "2"))).toContain('"total": 6,');
+});
+
+test("puts the result back when something else changes it", () => {
+    expect(writeJson(setNumber(readDocument(ORDER), ["total"], "1"))).toBe(ORDER);
+    const order = readDocument(ORDER);
+    const query = { text: "37", scope: "values", isCaseSensitive: false, isWholeWord: false } as const;
+    const results = findSearchResults(order.root, query);
+    expect(writeJson(edit(order, (current) => replaceInResults(current, query, results, "4").document))).toBe(ORDER);
+});
+
+test("keeps a value of another kind in a field with a formula", () => {
+    const order = readDocument('{ "price": 2, "quantity": 3, "total": "soon" }');
+    const edited = setNumber(order, ["price"], "4");
+    expect(writeJson(edited)).toBe('{ "price": 4, "quantity": 3, "total": "soon" }');
+    expect(findMessages(edited)).toEqual(["total must be 12, as its formula gives."]);
+});
+
+test("changes no result when a file is minified, a field moves, or the JSON is edited", () => {
+    const order = readDocument('{ "price": 2, "quantity": 3, "total": 99 }');
+    expect(writeJson(edit(order, minify))).toBe('{"price":2,"quantity":3,"total":99}');
+    const { id } = findValue(order.root, ["price"]);
+    expect(writeJson(edit(order, (current) => moveEntry(current, id, 2)))).toContain('"total": 99');
+    expect(writeJson(readEditedText(order, '{ "price": 5, "quantity": 3, "total": 99 }'))).toContain('"total": 99');
+});
+
+test("returns the same document when there is no formula or nothing to change", () => {
+    const plain = readDocument(ORDER, {});
+    const changed = { ...plain, schema: { ...plain.schema, isLocked: true } };
+    expect(updateResults(plain, changed)).toBe(changed);
+    const order = readDocument(ORDER);
+    const locked = { ...order, schema: { ...order.schema, isLocked: true } };
+    expect(updateResults(order, locked)).toBe(locked);
+});
+
+// ============ lists and templates ============
+
+test("uses the fields of the same item in a list of one type", () => {
+    const shape: Shape = { fields: new Map([["lines", { items: buildShape({ total: "price * count" }) }]]) };
+    const lines = '{ "lines": [{ "price": 1, "count": 2, "total": 2 }, { "price": 3, "count": 1, "total": 3 }] }';
+    const edited = setNumber(readDocument(lines, shape), ["lines", 1, "count"], "5");
+    expect(writeJson(edited)).toBe(
+        '{ "lines": [{ "price": 1, "count": 2, "total": 2 }, { "price": 3, "count": 5, "total": 15 }] }',
+    );
+    const { id } = findValue(edited.root, ["lines", 0, "total"]);
+    const changed = edit(edited, (current) => changeSettings(current, id, { formula: "price + count" }));
+    expect(writeJson(changed)).toBe(
+        '{ "lines": [{ "price": 1, "count": 2, "total": 3 }, { "price": 3, "count": 5, "total": 8 }] }',
+    );
+});
+
+test("calculates a new item", () => {
+    const shape: Shape = { items: buildShape({ total: "price * 2 + 1" }) };
+    const list = readDocument('[{ "price": 1, "total": 3 }]', shape);
+    const item = copyValue(readJson('{ "price": 0, "total": 0 }').root);
+    expect(writeJson(edit(list, (current) => addItem(current, current.root.id, 0, item)))).toBe(
+        '[{ "price": 0, "total": 1 }, { "price": 1, "total": 3 }]',
+    );
+});
+
+test("adds the result to a copy that lacks the field, at its place", () => {
+    const dishes = readDishes('[{ "price": 2, "count": 3, "note": "x" }]');
+    expect(findMessages(dishes)).toEqual(["total must be 6, as its formula gives."]);
+    expect(writeJson(setNumber(dishes, [0, "price"], "4"))).toContain('"total": 12');
+});
+
+test("takes a field that was cleared out of a copy for a blank one", () => {
+    const dishes = readDishes('[{ "price": 2, "count": 3, "total": 6 }]');
+    const { id } = findValue(dishes.root, [0, "price"]);
+    const cleared = edit(dishes, (current) => clearField(current, id)?.document ?? current);
+    expect(writeJson(cleared)).toContain('"total": 6');
+    expect(findMessages(cleared)).toEqual(["total: price must be filled in."]);
+});
+
+test("updates the default values of a template on its page", () => {
+    const dishes = readDishes('[{ "price": 2, "count": 3, "total": 6 }]');
+    const { id } = findValue(dishes.schema.templates[0].value, ["price"]);
+    const edited = edit(dishes, (current) => {
+        return editTemplatePage(current, "Dish", (page) => replaceValue(page, id, { kind: "number", id, text: "7" }));
+    });
+    expect(findValue(edited.schema.templates[0].value, ["total"])).toMatchObject({ text: "7" });
+    expect(edited.root).toBe(dishes.root);
+});
+
+test("does not offer a field with a formula to be filled in every copy", () => {
+    const { templates } = readDishes("[]").schema;
+    expect(findFillableFields(templates[0], templates).map(({ keys }) => keys)).toEqual([["price"], ["count"]]);
+});
+
+test("updates one item of a long list without a look at the others", () => {
+    const items = Array.from({ length: 20_000 }, () => '{"price": 2, "count": 3, "total": 6}').join(",");
+    const dishes = readDishes(`[${items}]`);
+    const edited = setNumber(dishes, [19_999, "price"], "3");
+    expect(findValue(edited.root, [19_999, "total"])).toMatchObject({ text: "9" });
+    expect(findValue(edited.root, [0])).toBe(findValue(dishes.root, [0]));
+    expect(findMessages(edited)).toEqual([]);
+});
+
+test("calculates a chain of 1000 formulas that each use the one before twice", () => {
+    const keys = Array.from({ length: 1000 }, (_, index) => `f${index}`);
+    const formulas = Object.fromEntries(keys.slice(1).map((key, index) => [key, `(f${index} + f${index}) / 2`]));
+    const json = `{${keys.map((key) => `"${key}": 0`).join(", ")}}`;
+    const edited = setNumber(readDocument(json, buildShape(formulas)), ["f0"], "5");
+    expect(findValue(edited.root, ["f999"])).toMatchObject({ text: "5" });
+});
+
+// ============ problems ============
+
+test("lists a result that does not fit its formula, with the number that does", () => {
+    const order = readDocument('{ "price": 2, "quantity": 3, "total": 5, "tax": 0.5 }');
+    expect(findMessages(order)).toEqual(["total must be 6, as its formula gives."]); // tax fits the 5 in the file
+});
+
+test("lists formulas that use each other, and keeps their results", () => {
+    const circle = readDocument('{ "a": 1, "b": 2, "c": 3 }', buildShape({ a: "b + c", b: "a" }));
+    expect(writeJson(setNumber(circle, ["c"], "9"))).toBe('{ "a": 1, "b": 2, "c": 9 }');
+    expect(findMessages(circle)).toEqual([
+        "a: Formula must not use its own result through b.",
+        "b: Formula must not use its own result through a.",
+    ]);
+});
+
+test("keeps a formula that cannot be read, and lists it", () => {
+    const order = readDocument('{ "total": 1 }', buildShape({ total: "sum(lines.total)" }));
+    expect(findMessages(order)).toEqual(["total: sum must be a function to be before (, such as sqrt."]);
+});
+
+test("says nothing about the formula of a field that is gone", () => {
+    expect(findMessages(readDocument('{ "price": 1 }'))).toEqual([]);
+});
+
+test("drops the formula when the field gets another type", () => {
+    const order = readDocument(ORDER);
+    const { id } = findValue(order.root, ["total"]);
+    const list: JsonValue = { kind: "list", id, items: [{ value: { kind: "number", id: -1, text: "1" } }] };
+    expect(resolveShape(retypeValue(order, id, list), id).items).toBeUndefined();
+    expect(removeEntry(order, id).schema.rootShape.fields?.has("total")).toBe(false);
+});

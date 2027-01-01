@@ -72,7 +72,7 @@ export function isFillable(value: JsonValue): boolean {
 }
 
 /**
- * Fields of a template that one box can hold, those in the objects inside it included.
+ * Fields of a template that one box can hold, those in the objects inside it included. A formula fills in its own field.
  *
  * @param template - Template to look at.
  * @param templates - Templates of the file.
@@ -88,11 +88,11 @@ function findFillableAt(
     template: Template,
     templates: readonly Template[],
 ): TemplateField[] {
+    const shape = findShape(template.shape, keys) ?? EMPTY_SHAPE;
     if (keys.length > 0 && isFillable(value)) {
-        return [{ templateKey: template.key, keys }];
+        return shape.formula === undefined ? [{ templateKey: template.key, keys }] : [];
     }
-    const isLinked =
-        keys.length > 0 && findOwnTemplate(templates, findShape(template.shape, keys) ?? EMPTY_SHAPE, value);
+    const isLinked = keys.length > 0 && findOwnTemplate(templates, shape, value);
     if (value.kind !== "object" || isLinked) {
         return [];
     }

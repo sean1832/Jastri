@@ -32,6 +32,7 @@
     }
 
     const LABELS: Readonly<Record<SettingName, string>> = {
+        formula: "Formula",
         options: "Options, one per line",
         minimum: "Min",
         maximum: "Max",

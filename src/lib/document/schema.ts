@@ -18,6 +18,7 @@ const REFERENCE_START = `#/${TEMPLATES_KEYWORD}/`;
 // other tools ignore a keyword they do not know
 const INPUT_KEYWORD = "x-input";
 const STEP_KEYWORD = "x-step";
+const FORMULA_KEYWORD = "x-formula";
 const IDENTIFIER_KEYWORD = "x-id-format";
 const HYPHENS_KEYWORD = "x-hyphens";
 const PATH_STYLE_KEYWORD = "x-path-style";
@@ -231,6 +232,7 @@ function readShape(schema: JsonValue, subject: string): Shape {
     let maximum: string | undefined;
     let isInteger: boolean | undefined;
     let step: string | undefined;
+    let formula: string | undefined;
     let isSlider: boolean | undefined;
     let itemKind: ItemKind | undefined;
     let templateKey: string | undefined;
@@ -304,6 +306,10 @@ function readShape(schema: JsonValue, subject: string): Shape {
                 step = numberText;
                 isRead = step !== undefined;
                 break;
+            case FORMULA_KEYWORD:
+                formula = findFilledText(value);
+                isRead = formula !== undefined;
+                break;
             case REFERENCE_KEYWORD:
                 templateKey = readReference(value);
                 isRead = templateKey !== undefined;
@@ -342,6 +348,7 @@ function readShape(schema: JsonValue, subject: string): Shape {
         isInteger,
         isSlider,
         step,
+        formula,
         templateKey,
         itemKind,
         itemTemplateKey,
@@ -563,7 +570,7 @@ function buildSavedItemSchema({ path, hash, shape }: SavedItem): ObjectValue {
 
 function buildSchema({ items, fields, otherKeywords = [], ...shape }: Shape): ObjectValue {
     const { textType, options, minimum, maximum, isInteger, isSlider, step, itemKind, itemTemplateKey } = shape;
-    const { description, isUnique, templateKey, identifierFormat, isCompact, isFullPath } = shape;
+    const { description, isUnique, templateKey, identifierFormat, isCompact, isFullPath, formula } = shape;
     const leadingKeywords: Field[] = [];
     const settings: Field[] = [];
     if (templateKey !== undefined) {
@@ -608,6 +615,9 @@ function buildSchema({ items, fields, otherKeywords = [], ...shape }: Shape): Ob
     }
     if (step !== undefined) {
         settings.push({ key: STEP_KEYWORD, value: buildNumber(step) });
+    }
+    if (formula !== undefined) {
+        settings.push({ key: FORMULA_KEYWORD, value: buildText(formula) });
     }
     if (itemTemplateKey !== undefined) {
         const reference = { key: REFERENCE_KEYWORD, value: buildReferenceText(itemTemplateKey) };

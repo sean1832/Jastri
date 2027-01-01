@@ -39,6 +39,11 @@ export interface Shape extends IdentifierStyle, PathStyle {
     readonly isSlider?: boolean;
     /** Distance between two places of the slider, as written in a schema file. Undefined for the default. */
     readonly step?: string;
+    /**
+     * Formula that gives the number, as typed and never blank. Undefined for a number that the user fills in. It uses the
+     * fields beside it, so it has no effect on an item.
+     */
+    readonly formula?: string;
     /** Key of the template that the value follows on its own, not through its list. Undefined for none. */
     readonly templateKey?: string;
     /** Undefined for a list that never got one, its items then tell. Not used for a list that follows a template. */
@@ -74,16 +79,16 @@ export function pickFieldSettings({ description, isRequired, isUnique }: Shape):
 }
 
 /**
- * Settings of a value without those of its field.
+ * Settings of a value without those of its field, and without the formula, which uses the fields beside it.
  *
  * @param shape - Shape of the field.
  * @returns Shape for another place, such as an item or a template. The same shape when there are none to drop.
  */
 export function dropFieldSettings(shape: Shape): Shape {
-    if (pickFieldSettings(shape) === EMPTY_SHAPE) {
+    if (pickFieldSettings(shape) === EMPTY_SHAPE && shape.formula === undefined) {
         return shape;
     }
-    return { ...shape, description: undefined, isRequired: undefined, isUnique: undefined };
+    return { ...shape, description: undefined, isRequired: undefined, isUnique: undefined, formula: undefined };
 }
 
 /**

@@ -115,7 +115,7 @@ A list is a list of one type, a list of a template, or a mixed list. `["apple", 
 - A list of one type converts a pasted or dragged value when nothing is lost, such as `5` to `"5"`, and says so. It refuses any other value. The message gives the reason, and its button makes the list mixed and adds the value. `item-fit.ts` decides this.
 - A list that stops following a template keeps a copy of its settings, as long as the kind of the items stays. In one that becomes mixed, each item follows the template on its own.
 - An item that does not fit is kept, such as after an edit by another program. It has a red type icon, which says what the item must be. Its menu changes the item to the type of the list, or makes the list mixed.
-- An item type alone never asks for a sidecar, as the items mostly tell it. It is saved once there is a sidecar.
+- An item type alone asks for no sidecar, as the items mostly tell it. It is saved once there is a sidecar. A mixed list whose items all have one type does ask, as it would open again as a list of that type. `sidecar-need.ts` decides this.
 
 ### Blank values
 

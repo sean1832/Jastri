@@ -10,7 +10,8 @@ import type { History } from "../document/history";
 import { isSameJson, readJson, writeJson } from "../document/json";
 import type { JsonFile } from "../document/json";
 import { buildSavedSchema, resolveSavedSchema } from "../document/saved-schema";
-import { isEmptySchema, writeSchema } from "../document/schema";
+import { writeSchema } from "../document/schema";
+import { needsSidecar } from "../document/sidecar-need";
 import { findProblems } from "../document/problems";
 import type { ProblemList } from "../document/problems";
 import { findTextChange } from "../document/text-change";
@@ -194,7 +195,7 @@ export class OpenFile {
             const isHashOld = schema.itemShapes.size > 0 && root !== this.savedSettings.root;
             return schema !== this.savedSettings.schema || isHashOld;
         }
-        return !isEmptySchema(schema);
+        return needsSidecar(this.document);
     }
 
     /** Whether there is an edit to undo. */

@@ -231,9 +231,14 @@ test("lists formulas that use each other, and keeps their results", () => {
     const circle = readDocument('{ "a": 1, "b": 2, "c": 3 }', buildShape({ a: "b + c", b: "a" }));
     expect(writeJson(setNumber(circle, ["c"], "9"))).toBe('{ "a": 1, "b": 2, "c": 9 }');
     expect(findMessages(circle)).toEqual([
-        "a: Formula must not use its own result through b.",
-        "b: Formula must not use its own result through a.",
+        "a: b must not be used, as it depends on a.",
+        "b: a must not be used, as it depends on b.",
     ]);
+});
+
+test("lists a formula once, with the number of its other mistakes", () => {
+    const order = readDocument('{ "total": 1 }', buildShape({ total: "size + size + width * depth" }));
+    expect(findMessages(order)).toEqual(["total: size must be a field of this object. And 2 more."]);
 });
 
 test("keeps a formula that cannot be read, and lists it", () => {
@@ -317,7 +322,10 @@ test("finds the number fields that a formula can name, and those that lead back 
         { key: "total", number: "1", isCircular: true },
         { key: "tax", number: "2", isCircular: true },
     ]);
-    expect(result).toMatchObject({ kind: "mistake", message: "quantity must be a field of this object." });
+    expect(result).toMatchObject({
+        kind: "mistakes",
+        mistakes: [{ message: "quantity must be a field of this object." }],
+    });
     expect(findFormulaDetails(root, schema.rootShape, undefined, "price").result).toBeUndefined();
 });
 

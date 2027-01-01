@@ -19,7 +19,7 @@ import type { DecorationSet, ViewUpdate } from "@codemirror/view";
 import { buildCodeEditor } from "../code-editor/code-editor";
 import type { FormulaField } from "../document/results";
 import { findCompletion, findKeyAt, findMatches } from "../formula/completion";
-import type { TokenSpan } from "../formula/formula-error";
+import type { FormulaMistake } from "../formula/formula-error";
 import { FUNCTIONS, writeParameters } from "../formula/functions";
 import { buildIndentation } from "../formula/layout";
 import { FORMULA_LENGTH_MAX } from "../formula/syntax-tree";
@@ -107,6 +107,8 @@ const LOOK = EditorView.theme({
     ".cm-hint > p:first-child": { fontFamily: "var(--font-mono)", overflowWrap: "anywhere" },
     ".cm-hint > p:nth-child(2)": { borderTop: "1px solid var(--color-border)" },
     ".cm-hint > p:nth-child(n + 3)": { paddingTop: "0" },
+    ".cm-mistakeHint > p:first-child": { fontFamily: "inherit", color: "var(--color-destructive)" },
+    ".cm-tooltip .cm-tooltip-section:not(:first-child)": { borderTopColor: "var(--color-border)" }, // two hints at once
     ".cm-hint strong": { color: "var(--color-link)" }, // the current argument
     ".cm-functionName": { color: "var(--color-code-function)" },
     ".cm-fieldName": { color: "var(--color-code-key)" },
@@ -149,8 +151,9 @@ export function buildFormulaEditor(host: HTMLElement, text: string, options: For
             bracketMatching({ brackets: "()" }),
             indentation,
             pairs,
-            mistakeSpan,
-            mistakeMark,
+            shownMistakes,
+            mistakeMarks,
+            mistakeHint,
             offerChoices(options.readFields),
             showValues(options.readFields),
             functionHint,
@@ -166,13 +169,13 @@ export function buildFormulaEditor(host: HTMLElement, text: string, options: For
 }
 
 /**
- * Underline the part of the formula with a mistake.
+ * Underline the parts of the formula with a mistake. Pointing at one shows its message.
  *
  * @param editor - Editor to change.
- * @param span - Part with the mistake. Null for none.
+ * @param mistakes - Mistakes of the text that it shows. Empty for none.
  */
-export function showMistake(editor: EditorView, span: TokenSpan | null): void {
-    editor.dispatch({ effects: moveMistake.of(span) });
+export function showMistakes(editor: EditorView, mistakes: readonly FormulaMistake[]): void {
+    editor.dispatch({ effects: setMistakes.of(mistakes) });
 }
 
 // ============ colors and lines ============
@@ -244,58 +247,89 @@ function findTag(token: Token): string | null {
 
 // ============ mistake ============
 
-const moveMistake = StateEffect.define<TokenSpan | null>();
+/** Mistake at its place in the text. */
+interface PlacedMistake {
+    readonly message: string;
+    readonly from: number;
+    readonly to: number;
+}
 
-const mistakeSpan = StateField.define<TokenSpan | null>({
-    create: () => null,
-    update(span, { effects }) {
-        let newSpan = span;
+const setMistakes = StateEffect.define<readonly FormulaMistake[]>();
+
+const shownMistakes = StateField.define<readonly FormulaMistake[]>({
+    create: () => [],
+    update(mistakes, { effects }) {
+        let newMistakes = mistakes;
         for (const effect of effects) {
-            if (effect.is(moveMistake)) {
-                newSpan = effect.value;
+            if (effect.is(setMistakes)) {
+                newMistakes = effect.value;
             }
         }
-        return newSpan;
+        return newMistakes;
     },
 });
 
-const mistakeMark = ViewPlugin.fromClass(
+const mistakeMarks = ViewPlugin.fromClass(
     class {
         decorations: DecorationSet;
 
         constructor(view: EditorView) {
-            this.decorations = buildMistakeMark(view);
+            this.decorations = buildMistakeMarks(view);
         }
 
         update({ docChanged, selectionSet, focusChanged, startState, state, view }: ViewUpdate): void {
-            const isMoved = startState.field(mistakeSpan) !== state.field(mistakeSpan);
-            if (docChanged || selectionSet || focusChanged || isMoved) {
-                this.decorations = buildMistakeMark(view);
+            const isChanged = startState.field(shownMistakes) !== state.field(shownMistakes);
+            if (docChanged || selectionSet || focusChanged || isChanged) {
+                this.decorations = buildMistakeMarks(view);
             }
         }
     },
     { decorations: (plugin) => plugin.decorations },
 );
 
-function buildMistakeMark({ state, hasFocus }: EditorView): DecorationSet {
-    const span = state.field(mistakeSpan);
-    if (span === null) {
-        return Decoration.none;
-    }
+const mistakeHint = hoverTooltip(
+    ({ state }, position) => {
+        const mistake = placeMistakes(state).find(({ from, to }) => from <= position && position <= to);
+        if (mistake === undefined) {
+            return null;
+        }
+        const { message, from: pos, to: end } = mistake;
+        return { pos, end, above: true, create: () => ({ dom: buildMistakeHint(message) }) };
+    },
+    { hideOnChange: true },
+);
+
+function buildMistakeHint(message: string): HTMLElement {
+    const line = document.createElement("p");
+    line.textContent = message;
+    const dom = document.createElement("div");
+    dom.className = "cm-hint cm-mistakeHint";
+    dom.append(line);
+    return dom;
+}
+
+function buildMistakeMarks({ state, hasFocus }: EditorView): DecorationSet {
     const text = state.doc.toString();
-    const tokens = readTokens(text);
-    const from = tokens.at(span.first)?.start;
-    const to = tokens.at(span.last)?.end;
-    if (from === undefined || to === undefined) {
-        return Decoration.none; // the mistake of the text before the last key
-    }
     const { head } = state.selection.main;
-    const isSameWord = /^(?:\S*|\s*)$/.test(text.slice(to, head)); // `unit` on the way to `unit-price`
-    const isTyping = hasFocus && from <= head && isSameWord;
-    if (isTyping) {
-        return Decoration.none; // not finished yet
-    }
-    return Decoration.set(Decoration.mark({ class: "cm-mistake" }).range(from, to));
+    const mistakes = placeMistakes(state);
+    const nearest = mistakes.findLast(({ from }) => from <= head);
+    const marks = mistakes.flatMap((mistake) => {
+        const { from, to } = mistake;
+        const isSameWord = /^(?:\S*|\s*)$/.test(text.slice(to, head)); // `unit` on the way to `unit-price`
+        const isTyping = hasFocus && mistake === nearest && isSameWord; // not finished yet
+        return isTyping ? [] : [Decoration.mark({ class: "cm-mistake" }).range(from, to)];
+    });
+    return Decoration.set(marks, true);
+}
+
+// without those of the whole formula
+function placeMistakes(state: EditorState): readonly PlacedMistake[] {
+    const tokens = readTokens(state.doc.toString());
+    return state.field(shownMistakes).flatMap(({ message, span }) => {
+        const from = span && tokens.at(span.first)?.start;
+        const to = span && tokens.at(span.last)?.end;
+        return from === undefined || to === undefined ? [] : [{ message, from, to }]; // or of the text before the last key
+    });
 }
 
 // ============ list of what can come next ============

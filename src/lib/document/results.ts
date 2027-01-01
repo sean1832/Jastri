@@ -1,6 +1,6 @@
-import type { FieldValue, FindFieldValue } from "../formula/calculation";
+import type { FieldValue, FindFieldValue, FormulaMistakes, FormulaResult } from "../formula/calculation";
 import { calculateFormula, findDependentKeys, readFormulas } from "../formula/formulas";
-import type { Formula, FormulaResult } from "../formula/formulas";
+import type { Formula } from "../formula/formulas";
 import { roundOff } from "../formula/rounding-error";
 import type { Problem } from "./checks";
 import type { JastriDocument } from "./document";
@@ -106,8 +106,8 @@ export function findResultProblems(
         }
         const label = key === "" ? '""' : key;
         const result = calculateFormula(formula, findValue);
-        if (result.kind === "mistake") {
-            problems.set(key, { message: `${label}: ${result.message}` });
+        if (result.kind === "mistakes") {
+            problems.set(key, { message: `${label}: ${summarizeMistakes(result)}` });
         } else if (!isResult(value, result.number)) {
             const nearestNumber = String(result.number);
             problems.set(key, { message: `${label} must be ${nearestNumber}, as its formula gives.`, nearestNumber });
@@ -165,6 +165,13 @@ export function findTemplateObject({ templates }: Schema, { templateKey, place }
         value = value?.kind === "object" ? value.fields.find(({ key }) => key === step)?.value : undefined;
     }
     return value?.kind === "object" ? value : undefined;
+}
+
+// one line for each formula, as the formula editor shows the others
+function summarizeMistakes({ mistakes }: FormulaMistakes): string {
+    const messages = new Set(mistakes.map(({ message }) => message));
+    const [first] = messages;
+    return messages.size === 1 ? first : `${first} And ${messages.size - 1} more.`;
 }
 
 // ============ update ============
@@ -232,14 +239,14 @@ function updateObject(
     const results = new Map<string, NumberValue>();
     for (const formula of formulas) {
         const { key, usedKeys } = formula;
-        const isAffected = changedKeys.has(key) || [...usedKeys.keys()].some((used) => changedKeys.has(used));
+        const isAffected = changedKeys.has(key) || [...usedKeys].some((used) => changedKeys.has(used));
         const value = values.get(key);
         const canHold = value === undefined ? templateKeys.has(key) : value.kind === "number" || value.kind === "null";
         if (!isAffected || !canHold) {
             continue;
         }
         const result = calculateFormula(formula, findValue);
-        if (result.kind === "mistake" || isResult(value, result.number)) {
+        if (result.kind === "mistakes" || isResult(value, result.number)) {
             continue;
         }
         const newValue: NumberValue = { kind: "number", id: value?.id ?? buildId(), text: String(result.number) };

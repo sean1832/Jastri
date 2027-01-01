@@ -561,6 +561,9 @@ Signs, from the first to the last that is calculated:
 - The editor has no undo history of its own, as in the JSON view.
 - The width of the box sets the length of a line. What the user types stays as typed until the focus leaves the box.
 - A mistake holds the numbers of its first and last token, and no offsets. It then fits the one line in the sidecar and the lines on screen.
+- Every mistake that does not follow from another one shows at once, such as two unknown fields. A part with a mistake has no number, so nothing is said about what is calculated from it. A formula that cannot be read has one mistake, as the rest of it would be a guess.
+- The messages below the box are collapsed to their number until the user opens them, so that they do not push the other settings away. Pointing at an underlined part shows its message in any case.
+- The list of problems has one line for each formula, with its first mistake and the number of the others.
 - The part with a mistake has no underline while the cursor is at it, as the user may not be done yet.
 - The list comes from the completion package of CodeMirror, with its keys and its support for screen readers. What it offers comes from `formula/completion.ts`, as a key may hold spaces and signs: `unit-pr` is the start of `unit-price`.
 - Enter and Tab pick from the list only after the user has typed a part of a name or moved in the list. Else Enter starts a line, and Tab leaves the box.

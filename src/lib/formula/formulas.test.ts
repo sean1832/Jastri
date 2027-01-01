@@ -13,22 +13,22 @@ const VALUES: ReadonlyMap<string, FieldValue> = new Map<string, FieldValue>([
     ["name", { kind: "other" }],
 ]);
 
-// number, or the message of the mistake
+// number, or the message of the only mistake
 function calculate(text: string): number | string {
     const [formula] = readFormulas(new Map([["total", text]]));
     const result = calculateFormula(formula, (key) => VALUES.get(key));
-    return result.kind === "number" ? result.number : result.message;
+    return result.kind === "number" ? result.number : result.mistakes.map(({ message }) => message).join(" ");
 }
 
-// part of the formula that the mistake is at. Undefined for the whole formula
-function findMistakePart(text: string): string | undefined {
+// parts of the formula that the mistakes are at. Undefined for the whole formula
+function findMistakeParts(text: string): readonly (string | undefined)[] {
     const [formula] = readFormulas(new Map([["total", text]]));
     const result = calculateFormula(formula, (key) => VALUES.get(key));
-    if (result.kind === "number" || result.span === undefined) {
-        return undefined;
+    if (result.kind === "number") {
+        return [];
     }
     const tokens = readTokens(text);
-    return text.slice(tokens[result.span.first].start, tokens[result.span.last].end);
+    return result.mistakes.map(({ span }) => span && text.slice(tokens[span.first].start, tokens[span.last].end));
 }
 
 function readChain(length: number, buildFormula: (previousKey: string) => string): ReadonlyMap<string, string> {
@@ -118,14 +118,26 @@ test.each([
     ["1,5 * price", ","],
     ["2 * sum(price)", "sum"],
     ["2 + sqrt(1, 2)", "sqrt(1,"],
-    ["price * size + size", "size"],
+    ["price * size", "size"],
     ["price / (quantity - 3)", "(quantity - 3)"],
     ["1 + sqrt(debt * 2)", "debt * 2"],
     ["round(price, 1.5)", "1.5"],
     ["1 + total", "total"],
     ["", undefined],
 ])("tells the part with the mistake in %s", (text, part) => {
-    expect(findMistakePart(text)).toBe(part);
+    expect(findMistakeParts(text)).toEqual([part]);
+});
+
+test.each([
+    ["sqrt(total) * pric", ["total", "pric"]],
+    ["size + size", ["size", "size"]],
+    ["round(size, 1.5) - discount", ["size", "1.5", "discount"]],
+    ["sqrt(debt) + price / zero", ["debt", "zero"]],
+    ["1 / (zero * size) + name", ["size", "name"]], // nothing about a division by what is unknown
+    ["(1 / zero) ^ 0.5 + sqrt(1 / zero)", ["zero", "zero"]],
+    ["size + price *", ["*"]], // the rest of a formula that cannot be read is a guess
+])("tells every mistake in %s that does not follow from another", (text, parts) => {
+    expect(findMistakeParts(text)).toEqual(parts);
 });
 
 test("takes at most 10 levels of parentheses and 2000 characters", () => {
@@ -160,15 +172,15 @@ test("finds formulas that use each other, and not the ones that use those", () =
         ["c", "a"],
         ["d", "d"],
     ]);
-    const messages = readFormulas(texts).map(({ key, content }) => [
-        key,
-        content.kind === "mistake" ? content.message : "",
-    ]);
+    const messages = readFormulas(texts).map((formula) => {
+        const result = calculateFormula(formula, () => ({ kind: "number", number: 1 }));
+        return [formula.key, result.kind === "number" ? "" : result.mistakes.map(({ message }) => message).join(" ")];
+    });
     expect(Object.fromEntries(messages)).toEqual({
-        a: "Formula must not use its own result through b.",
-        b: "Formula must not use its own result through a.",
+        a: "b must not be used, as it depends on a.",
+        b: "a must not be used, as it depends on b.",
         c: "",
-        d: "Formula must not use its own result.",
+        d: "d must not be used in its own formula.",
     });
 });
 
@@ -205,5 +217,5 @@ test("orders 1000 formulas that each use the one before twice, and a chain of 10
 
 test("finds a circle of 5000 formulas", () => {
     const texts = new Map(readChain(5000, (previousKey) => previousKey)).set("f0", "f5000");
-    expect(readFormulas(texts).every(({ content }) => content.kind === "mistake")).toBe(true);
+    expect(readFormulas(texts).every(({ circularKeys }) => circularKeys.size === 1)).toBe(true);
 });

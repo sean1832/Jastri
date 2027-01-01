@@ -5,11 +5,13 @@ import {
     findCopyFields,
     findFillableFields,
     findRenamableCopies,
+    findReplaceableCopies,
     findTemplateField,
     isSameField,
     moveCopyFields,
     removeCopyFields,
     renameCopyFields,
+    replaceCopyFields,
     setCopyField,
 } from "./copy-fields";
 import type { TemplateField } from "./copy-fields";
@@ -117,6 +119,26 @@ test("fills a copy that lies inside another copy", () => {
     const linked = linkCopy(menu, findField(pie, "side").id, menu.schema.templates[0]);
     const filled = fillCopyFields(linked, NOTE, () => buildText("x"));
     expect(writeDish(filled, 1)).toBe('{ "name": "Tea", "note": "x", "side": { "name": "Milk", "note": "x" } }');
+});
+
+test("sets the field in every copy, also in those that have another value", () => {
+    const menu = readMenu();
+    const edited = replaceCopyFields(menu, NOTE, () => buildText("nuts"));
+    const notes = findCopyFields(edited, NOTE).map(({ value }) => value);
+    expect(notes.map((value) => (value?.kind === "text" ? value.text : value))).toEqual(["nuts", "nuts", "nuts"]);
+    expect(new Set(notes.map((value) => value?.id)).size).toBe(3);
+    expect(notes[0]?.id).toBe(findField(findDishes(menu)[0], "note").id);
+    expect(writeJson(edited)).toContain('"special": { "name": "Cake" }');
+    expect(edited.schema).toBe(menu.schema);
+});
+
+test("keeps an object or a list that a copy has in the place of the field", () => {
+    const menu = readMenu('{ "name": "Tea", "note": ["a", "b"] }');
+    const [pie, , soup] = findDishes(menu);
+    expect([...findReplaceableCopies(menu, NOTE)]).toEqual([pie.id, soup.id]);
+    const edited = replaceCopyFields(menu, NOTE, () => buildText("nuts"));
+    expect(writeDish(edited, 1)).toBe('{ "name": "Tea", "note": ["a", "b"] }');
+    expect(writeDish(edited, 2)).toBe('{ "name": "Soup", "note": "nuts" }');
 });
 
 test("finds the field of a template on its own page", () => {

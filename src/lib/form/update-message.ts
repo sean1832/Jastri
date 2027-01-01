@@ -14,6 +14,21 @@ export function buildUpdateMessage(fieldNames: readonly string[], templateName: 
 }
 
 /**
+ * Message after one field was set in many copies of a template at once.
+ *
+ * @param copyCount - Number of copies that got the value, at least 1.
+ * @param replacedCount - Number of those that had a value before.
+ * @returns Message, such as "Updated 6 copies, replaced 4 values."
+ */
+export function buildSetMessage(copyCount: number, replacedCount: number): string {
+    const updated = `Updated ${copyCount === 1 ? "1 copy" : `${copyCount} copies`}`;
+    if (replacedCount === 0) {
+        return `${updated}.`;
+    }
+    return `${updated}, replaced ${replacedCount === 1 ? "1 value" : `${replacedCount} values`}.`;
+}
+
+/**
  * Question after a field of a template was renamed, moved, or removed.
  *
  * @param change - What was done to the field, such as "Remove note".

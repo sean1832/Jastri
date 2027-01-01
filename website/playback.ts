@@ -10,7 +10,7 @@ export interface Target {
 }
 
 /** One action of the hand. */
-export type Step = Click | Typing | Slide | Drag;
+export type Step = Click | Typing | Slide | Drag | HandleClick;
 
 interface Click {
     readonly kind: "click";
@@ -39,6 +39,12 @@ interface Drag {
     readonly row: Target;
     /** Row that it lands above. */
     readonly above: Target;
+}
+
+interface HandleClick {
+    readonly kind: "click-handle";
+    /** Row whose menu opens from its drag handle. */
+    readonly row: Target;
 }
 
 /** Point in a demo. */
@@ -131,6 +137,9 @@ async function playStep(step: Step, onMove: (hand: Hand) => void, signal: AbortS
         case "drag":
             await drag(step, onMove, signal);
             break;
+        case "click-handle":
+            await clickHandle(step, onMove, signal);
+            break;
         default:
             step satisfies never;
     }
@@ -208,10 +217,7 @@ async function slide({ target, value }: Slide, onMove: (hand: Hand) => void, sig
 }
 
 async function drag({ row, above }: Drag, onMove: (hand: Hand) => void, signal: AbortSignal): Promise<void> {
-    const rowElement = findElement(row);
-    const start = findHandlePlace(rowElement);
-    onMove({ ...start, isPressed: false });
-    await Promise.all([pause(MOVE_MILLISECONDS, signal), hoverOnArrival(rowElement, signal)]);
+    const start = await moveToHandle(row, onMove, signal);
     const handle = findElement(HANDLE);
     const distancePixels = findElement(above).getBoundingClientRect().top - start.topPixels;
     onMove({ ...start, isPressed: true });
@@ -226,10 +232,33 @@ async function drag({ row, above }: Drag, onMove: (hand: Hand) => void, signal: 
         await pause(REST_MILLISECONDS, signal); // to see the room for the row
         const end = { ...start, topPixels: start.topPixels + distancePixels };
         sendPointer(handle, "pointerup", end);
+        clearFocus(); // the app moves the focus to the dropped row
         onMove({ ...end, isPressed: false });
     } finally {
         sendPointer(handle, "lostpointercapture", start); // puts the row back when the playback was stopped
     }
+}
+
+async function clickHandle({ row }: HandleClick, onMove: (hand: Hand) => void, signal: AbortSignal): Promise<void> {
+    const place = await moveToHandle(row, onMove, signal);
+    const handle = findElement(HANDLE);
+    onMove({ ...place, isPressed: true });
+    pressHandle(handle, place);
+    try {
+        await pause(PRESS_MILLISECONDS, signal);
+        sendPointer(handle, "pointerup", place);
+        onMove({ ...place, isPressed: false });
+    } finally {
+        sendPointer(handle, "lostpointercapture", place); // lets go of the row when the playback was stopped
+    }
+}
+
+async function moveToHandle(row: Target, onMove: (hand: Hand) => void, signal: AbortSignal): Promise<Place> {
+    const rowElement = findElement(row);
+    const place = findHandlePlace(rowElement);
+    onMove({ ...place, isPressed: false });
+    await Promise.all([pause(MOVE_MILLISECONDS, signal), hoverOnArrival(rowElement, signal)]);
+    return place;
 }
 
 // the row gets its hover color and its handle when the hand that Demo.svelte draws is over it, not before

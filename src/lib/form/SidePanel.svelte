@@ -109,6 +109,11 @@
     const takesUnique = $derived(
         selectedValues.every(({ value, isItemField }) => isItemField === true && isComparable(value)),
     );
+    const takesFormula = $derived(settingsOwners.length === 1 && first?.placedField !== undefined);
+    // one with a number is about the result, and the formula is fine
+    const formulaProblem = $derived(
+        first?.resultProblem?.nearestNumber === undefined ? (first?.resultProblem?.message ?? null) : null,
+    );
     // undefined when they differ
     const type = $derived.by(() => {
         const types = new Set(selectedValues.map(findType));
@@ -229,6 +234,8 @@
                 isDefault={template !== undefined}
                 type={valueType}
                 shape={template === undefined ? shape : dropFieldSettings(shape)}
+                formula={selected.placedField === undefined ? undefined : shape.formula}
+                resultProblem={selected.resultProblem}
                 repeatMessage={repeatMessages.get(value.id)}
                 isLocked={content.schema.isLocked}
                 isRemembered={isRememberedField(content, value.id, template?.key)}
@@ -302,6 +309,8 @@
                                     valueIds={ownerIds}
                                     {type}
                                     shapes={settingsOwners.map(({ shape }) => shape)}
+                                    {takesFormula}
+                                    {formulaProblem}
                                     {onEdit}
                                     {onChangeIdentifierStyles}
                                     {onChangePathStyle}

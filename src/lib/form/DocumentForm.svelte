@@ -507,7 +507,12 @@
         }
         onOpenPanel();
         const [firstId = id] = selectedRows?.ids ?? []; // the boxes for several rows have the id of the first
-        await focusFirst(`settings-${firstId}-options`, `settings-${firstId}-minimum`, `description-${firstId}`);
+        await focusFirst(
+            `settings-${firstId}-options`,
+            `settings-${firstId}-formula`,
+            `settings-${firstId}-minimum`,
+            `description-${firstId}`,
+        );
     }
 
     function extendTemplate(edit: Edit, valueIds: readonly number[]): void {

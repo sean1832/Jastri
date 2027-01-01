@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
+    import type { Problem } from "../document/checks";
     import { isValueFound } from "../document/search";
     import type { SearchQuery } from "../document/search";
     import { EMPTY_SHAPE } from "../document/shape";
@@ -37,6 +38,10 @@
         type: FieldType;
         /** Settings of the value. */
         shape: Shape;
+        /** Formula that gives the number. Undefined for a value that the user fills in. */
+        formula?: string;
+        /** What is wrong with the formula or its result. Undefined when nothing is. */
+        resultProblem?: Problem;
         /** Message for a value that another item of the list has too. Undefined for none. */
         repeatMessage?: string;
         isSelected: boolean;
@@ -70,6 +75,8 @@
         isRemembered = false,
         type,
         shape,
+        formula,
+        resultProblem,
         repeatMessage,
         isSelected,
         isOneOfSeveral = false,
@@ -150,6 +157,8 @@
         {isDefault}
         {type}
         {shape}
+        {formula}
+        {resultProblem}
         {repeatMessage}
         {isLocked}
         {isRemembered}

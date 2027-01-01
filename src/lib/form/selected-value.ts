@@ -1,3 +1,5 @@
+import type { Problem } from "../document/checks";
+import { findResultProblems, findTemplateObject } from "../document/results";
 import { EVERY_ITEM, pickFieldSettings } from "../document/shape";
 import type { FieldSettings, Shape } from "../document/shape";
 import { findContentHome, findPlacedEntries, isSharedHome, readHomeShape } from "../document/shape-home";
@@ -26,6 +28,8 @@ export interface SelectedValue {
     readonly isItemField?: boolean;
     /** Settings of the value. */
     readonly shape: Shape;
+    /** What is wrong with the formula or its result. Undefined when nothing is, and without a formula. */
+    readonly resultProblem?: Problem;
     /** Which values its settings apply to, such as "every Dish". Undefined for this value alone. */
     readonly reach?: string;
     /** Name of the place of its settings. Values that share their settings have the same one. */
@@ -76,8 +80,14 @@ function buildSelectedValue(
         settingsPlace: nameSettingsPlace(home),
     };
     if (container.kind === "object" && "key" in entry) {
+        const objectShape = readHomeShape(schema, containerHome);
+        const resultProblems =
+            shape.formula === undefined
+                ? undefined
+                : findResultProblems(container, objectShape, findTemplateObject(schema, containerHome));
         return {
             ...selected,
+            resultProblem: resultProblems?.get(entry.key),
             name: buildLabel(entry, index),
             placedField: { field: entry, object: container },
             field: pickFieldSettings(readHomeShape(schema, home)),

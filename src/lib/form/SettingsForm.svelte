@@ -9,6 +9,7 @@
     import type { Settings, Shape } from "../document/shape";
     import { getFieldTypeLook } from "./field-types";
     import type { FieldType, SettingName } from "./field-types";
+    import FormulaBox from "./FormulaBox.svelte";
     import NumberBox from "./NumberBox.svelte";
     import OptionsBox from "./OptionsBox.svelte";
     import SettingCheckbox from "./SettingCheckbox.svelte";
@@ -23,6 +24,10 @@
         type: FieldType;
         /** Settings of each value, in the same order. */
         shapes: readonly Shape[];
+        /** Whether a formula can use the fields beside the value. */
+        takesFormula: boolean;
+        /** What is wrong with the formula. Null when nothing is. */
+        formulaProblem: string | null;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
         /** Receives the new style of each ID. The IDs in the field change with it. */
@@ -73,13 +78,22 @@
         },
     ];
 
-    let { valueIds, type, shapes, onEdit, onChangeIdentifierStyles, onChangePathStyle }: Props = $props();
+    let {
+        valueIds,
+        type,
+        shapes,
+        takesFormula,
+        formulaProblem,
+        onEdit,
+        onChangeIdentifierStyles,
+        onChangePathStyle,
+    }: Props = $props();
 
     let visit = 0;
 
-    const settings = $derived(getFieldTypeLook(type).settings ?? []);
     const [firstId] = $derived(valueIds);
     const { shape, mixedNames } = $derived(findSharedSettings(shapes));
+    const settings = $derived((getFieldTypeLook(type).settings ?? []).filter(isOffered));
     const hasCrossed = $derived(shapes.some(isCrossed));
     const unfitShape = $derived(shapes.find((one) => findSliderRange(one) === null)); // has no room for a slider
     const stepProblem = $derived(shapes.map(findStepProblem).find((problem) => problem !== null) ?? null);
@@ -97,6 +111,14 @@
         }
         return shape.isFullPath ? "Full" : "Relative";
     });
+
+    // nobody drags a result
+    function isOffered(name: SettingName): boolean {
+        if (name === "formula") {
+            return takesFormula;
+        }
+        return shape.formula === undefined || (name !== "isSlider" && name !== "step");
+    }
 
     function isCrossed({ minimum, maximum }: Shape): boolean {
         return minimum !== undefined && maximum !== undefined && Number(minimum) > Number(maximum);
@@ -179,7 +201,17 @@
 {#if settings.length > 0}
     <div role="presentation" class="grid grid-cols-2 gap-3" onfocusin={() => (visit = buildVisit())}>
         {#each settings as name (name)}
-            {#if name === "options"}
+            {#if name === "formula"}
+                <div class="col-span-2 grid gap-1">
+                    <label for={`settings-${firstId}-${name}`}>{LABELS[name]}</label>
+                    <FormulaBox
+                        id={`settings-${firstId}-${name}`}
+                        formula={shape.formula}
+                        problem={formulaProblem}
+                        onInput={(formula) => change({ formula }, visit)}
+                    />
+                </div>
+            {:else if name === "options"}
                 <div class="col-span-2 grid gap-1">
                     <label for={`settings-${firstId}-${name}`}>{LABELS[name]}</label>
                     <OptionsBox

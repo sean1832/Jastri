@@ -12,6 +12,8 @@
         text: string;
         /** Text in a cleared box. */
         placeholder?: string;
+        /** Whether the number cannot be changed, as for the result of a formula. */
+        isReadOnly?: boolean;
         /** Whether an empty box is an answer. Otherwise the number comes back once the box is left. */
         canClear?: boolean;
         /** What is wrong with the number. Null when nothing is. */
@@ -35,6 +37,7 @@
         label,
         text,
         placeholder = "Empty",
+        isReadOnly = false,
         canClear = true,
         problem = null,
         nearestNumber,
@@ -96,6 +99,8 @@
         {id}
         inputmode="decimal"
         autocomplete="off"
+        class={isReadOnly ? "border-transparent bg-transparent" : undefined}
+        readonly={isReadOnly}
         {placeholder}
         value={shownText}
         aria-invalid={message !== null}

@@ -70,7 +70,7 @@ export const FIELD_TYPES: readonly FieldTypeLook[] = [
         label: "Number",
         icon: HashIcon,
         kind: "number",
-        settings: ["minimum", "maximum", "isInteger", "isSlider", "step"],
+        settings: ["formula", "minimum", "maximum", "isInteger", "isSlider", "step"],
     },
     { type: "boolean", label: "Boolean", icon: ToggleLeftIcon, kind: "boolean" },
     { type: "object", label: "Object", icon: BracesIcon, kind: "object" },
@@ -98,14 +98,15 @@ export function getFieldTypeLook(type: FieldType): FieldTypeLook {
  *
  * @param value - Value to look at.
  * @param shape - Settings of its place.
- * @returns Text type for a text that has one, number for a null with a limit, otherwise the kind of the value.
+ * @returns Text type for a text that has one, number for a null with a limit or a formula, otherwise the kind of the
+ * value.
  */
 export function getFieldType(value: JsonValue, shape: Shape): FieldType {
     if (value.kind === "text" && shape.textType !== undefined) {
         return shape.textType;
     }
     const isLimited = shape.minimum !== undefined || shape.maximum !== undefined || shape.isInteger === true;
-    if (value.kind === "null" && isLimited) {
+    if (value.kind === "null" && (isLimited || shape.formula !== undefined)) {
         return "number"; // cleared
     }
     return value.kind;

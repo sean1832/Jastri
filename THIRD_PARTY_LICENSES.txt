@@ -4,6 +4,8 @@ Jastri contains the software below, on some systems or on all of them. Each text
 This file is made by "npm run licenses".
 
 ================================================================================
+@codemirror/autocomplete 6.20.4 (MIT)
+    https://www.npmjs.com/package/@codemirror/autocomplete/v/6.20.4
 @codemirror/commands 6.11.2 (MIT)
     https://www.npmjs.com/package/@codemirror/commands/v/6.11.2
 @codemirror/language 6.13.1 (MIT)

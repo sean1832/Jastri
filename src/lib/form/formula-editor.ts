@@ -1,0 +1,467 @@
+import {
+    acceptCompletion,
+    autocompletion,
+    closeBrackets,
+    closeBracketsKeymap,
+    completionStatus,
+    insertBracket,
+    pickedCompletion,
+    selectedCompletionIndex,
+    setSelectedCompletion,
+    startCompletion,
+} from "@codemirror/autocomplete";
+import type { Completion, CompletionContext, CompletionResult } from "@codemirror/autocomplete";
+import { bracketMatching, indentService, StreamLanguage } from "@codemirror/language";
+import { EditorState, StateEffect, StateField } from "@codemirror/state";
+import type { Extension } from "@codemirror/state";
+import { Decoration, EditorView, hoverTooltip, keymap, placeholder, ViewPlugin } from "@codemirror/view";
+import type { DecorationSet, ViewUpdate } from "@codemirror/view";
+import { buildCodeEditor } from "../code-editor/code-editor";
+import type { FormulaField } from "../document/results";
+import { findCompletion, findKeyAt, findMatches } from "../formula/completion";
+import type { TokenSpan } from "../formula/formula-error";
+import { buildIndentation } from "../formula/layout";
+import { FORMULA_LENGTH_MAX } from "../formula/syntax-tree";
+import { FUNCTION_NAMES, readTokens, writeKey } from "../formula/tokens";
+import type { Token } from "../formula/tokens";
+import { functionHint, writeArguments } from "./function-hint";
+
+/** What a formula editor asks for, and whom it tells. */
+export interface FormulaEditorOptions {
+    /** Name for screen readers. */
+    readonly label: string;
+    /** Gives the fields that a formula can name now. */
+    readonly readFields: () => readonly FormulaField[];
+    /** Receives the text after typing or a pick, and whether that starts a new undo step. */
+    readonly onInput: (text: string, isNewStep: boolean) => void;
+    /** Receives the number of characters that fit in a line, at the start and after a change of the width. */
+    readonly onResize: (lineLength: number) => void;
+}
+
+/** One line in the list of what can come next. */
+interface Choice {
+    readonly name: string;
+    /** Value of a field, or the arguments of a function. */
+    readonly detail: string;
+    readonly isFunction: boolean;
+}
+
+/** Part of the text that a picked choice takes the place of, with the choices. */
+interface Offer {
+    readonly start: number;
+    readonly end: number;
+    readonly query: string;
+    readonly choices: readonly Choice[];
+}
+
+const LINE_PADDING_PIXELS = 7;
+const FUNCTION_CHOICES: readonly Choice[] = FUNCTION_NAMES.map((name) => {
+    return { name, detail: writeArguments(name), isFunction: true };
+});
+
+// "hash" and "square-function" of Lucide, https://lucide.dev. The list is no Svelte component, so it draws them itself
+const ICON_PATHS = {
+    field: "M4 9h16M4 15h16M10 3 8 21M16 3l-2 18",
+    function:
+        "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M9 17c2 0 2.8-1 2.8-2.8V10c0-2 1-3.3 3.2-3M9 11.2h5.7",
+};
+
+const LOOK = EditorView.theme({
+    ".cm-scroller": { maxHeight: "50vh", overflow: "auto" },
+    ".cm-content": { padding: "4px 0" },
+    ".cm-line": { padding: `0 ${LINE_PADDING_PIXELS}px` },
+    ".cm-placeholder": { color: "var(--color-muted-foreground)" },
+    ".cm-tooltip.cm-tooltip-autocomplete": {
+        maxWidth: "none",
+        padding: "0",
+        overflow: "hidden", // the rows go from edge to edge
+        border: "1px solid var(--color-border)",
+        borderRadius: "4px",
+        backgroundColor: "var(--color-popover)",
+        color: "var(--color-popover-foreground)",
+        boxShadow: "var(--shadow-menu)",
+        fontSize: "var(--text-sm)",
+    },
+    ".cm-tooltip.cm-tooltip-autocomplete > ul": {
+        minWidth: "230px",
+        maxWidth: "min(340px, 90vw)",
+        maxHeight: "264px", // 12 rows
+        fontFamily: "var(--font-mono)",
+    },
+    ".cm-tooltip.cm-tooltip-autocomplete > ul > li": {
+        display: "flex",
+        alignItems: "center",
+        gap: "6px",
+        height: "22px",
+        padding: "0 8px 0 5px",
+        lineHeight: "22px",
+        cursor: "pointer",
+    },
+    ".cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]": {
+        backgroundColor: "var(--color-accent)",
+        color: "var(--color-accent-foreground)",
+    },
+    ".cm-choiceIcon": { flexShrink: "0", width: "14px", height: "14px" },
+    ".cm-choiceIcon-field": { color: "var(--color-code-key)" },
+    ".cm-choiceIcon-function": { color: "var(--color-code-function)" },
+    ".cm-completionLabel": { overflow: "hidden", textOverflow: "ellipsis" },
+    ".cm-completionMatchedText": { color: "var(--color-link)", fontWeight: "bold", textDecoration: "none" },
+    ".cm-completionDetail": {
+        flexShrink: "0",
+        maxWidth: "75%",
+        margin: "0 0 0 auto",
+        paddingLeft: "10px",
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        color: "var(--color-muted-foreground)",
+        fontStyle: "normal",
+    },
+});
+
+/**
+ * Text editor for a formula, drawn inside an element. It has no undo of its own.
+ *
+ * @param host - Element to fill. It must not have a shadow root yet.
+ * @param text - Formula over any number of lines, with `\n` as line ending.
+ * @param options - What it asks for, and whom it tells.
+ * @returns Editor. The caller destroys it.
+ */
+export function buildFormulaEditor(host: HTMLElement, text: string, options: FormulaEditorOptions): EditorView {
+    const editor: EditorView = buildCodeEditor(host, text, {
+        label: options.label,
+        takesHostFocus: true,
+        onType: (isNewStep) => options.onInput(editor.state.doc.toString(), isNewStep),
+        extensions: [
+            formulaLanguage,
+            LOOK,
+            placeholder("None"),
+            EditorView.lineWrapping,
+            bracketMatching({ brackets: "()" }),
+            indentation,
+            pairs,
+            mistakeSpan,
+            mistakeMark,
+            offerChoices(options.readFields),
+            showValues(options.readFields),
+            functionHint,
+            EditorView.updateListener.of(({ geometryChanged, view }) => {
+                if (geometryChanged) {
+                    const width = view.scrollDOM.clientWidth - 2 * LINE_PADDING_PIXELS;
+                    options.onResize(Math.floor(width / view.defaultCharacterWidth));
+                }
+            }),
+        ],
+    });
+    return editor;
+}
+
+/**
+ * Underline the part of the formula with a mistake.
+ *
+ * @param editor - Editor to change.
+ * @param span - Part with the mistake. Null for none.
+ */
+export function showMistake(editor: EditorView, span: TokenSpan | null): void {
+    editor.dispatch({ effects: moveMistake.of(span) });
+}
+
+// ============ colors and lines ============
+
+/** Parts of the current line that are not read yet. */
+interface LineState {
+    tokens: readonly Token[];
+}
+
+const formulaLanguage = StreamLanguage.define<LineState>({
+    name: "formula",
+    startState: () => ({ tokens: [] }),
+    token(stream, state) {
+        if (stream.sol()) {
+            state.tokens = readTokens(stream.string.slice(0, FORMULA_LENGTH_MAX)); // a longer one is a mistake
+        }
+        const token = state.tokens.find(({ end }) => end > stream.pos);
+        if (token === undefined) {
+            stream.skipToEnd();
+            return null;
+        }
+        if (token.start > stream.pos) {
+            stream.pos = token.start; // the spaces before it
+            return null;
+        }
+        stream.pos = token.end;
+        return findTag(token);
+    },
+});
+
+const indentation = indentService.of(({ state }, position) => {
+    let level = 0;
+    for (const { text } of readTokens(state.sliceDoc(0, position))) {
+        if (text === "(") {
+            level += 1;
+        }
+        if (text === ")") {
+            level -= 1;
+        }
+    }
+    return buildIndentation(Math.max(level, 0)).length;
+});
+
+// a typed half brings the other one
+const pairs: Extension = [
+    closeBrackets(),
+    EditorState.languageData.of(() => [{ closeBrackets: { brackets: ["(", '"'] } }]),
+    keymap.of(closeBracketsKeymap),
+];
+
+// name of the highlighting tag. Null for plain text
+function findTag(token: Token): string | null {
+    switch (token.kind) {
+        case "key":
+        case "unclosed":
+            return "propertyName";
+        case "function":
+            return "name.function";
+        case "number":
+            return "number";
+        case "sign":
+        case "reserved":
+        case "unknown":
+            return null;
+        default:
+            return token satisfies never;
+    }
+}
+
+// ============ mistake ============
+
+const moveMistake = StateEffect.define<TokenSpan | null>();
+
+const mistakeSpan = StateField.define<TokenSpan | null>({
+    create: () => null,
+    update(span, { effects }) {
+        let newSpan = span;
+        for (const effect of effects) {
+            if (effect.is(moveMistake)) {
+                newSpan = effect.value;
+            }
+        }
+        return newSpan;
+    },
+});
+
+const mistakeMark = ViewPlugin.fromClass(
+    class {
+        decorations: DecorationSet;
+
+        constructor(view: EditorView) {
+            this.decorations = buildMistakeMark(view);
+        }
+
+        update({ docChanged, selectionSet, focusChanged, startState, state, view }: ViewUpdate): void {
+            const isMoved = startState.field(mistakeSpan) !== state.field(mistakeSpan);
+            if (docChanged || selectionSet || focusChanged || isMoved) {
+                this.decorations = buildMistakeMark(view);
+            }
+        }
+    },
+    { decorations: (plugin) => plugin.decorations },
+);
+
+function buildMistakeMark({ state, hasFocus }: EditorView): DecorationSet {
+    const span = state.field(mistakeSpan);
+    if (span === null) {
+        return Decoration.none;
+    }
+    const text = state.doc.toString();
+    const tokens = readTokens(text);
+    const from = tokens.at(span.first)?.start;
+    const to = tokens.at(span.last)?.end;
+    if (from === undefined || to === undefined) {
+        return Decoration.none; // the mistake of the text before the last key
+    }
+    const { head } = state.selection.main;
+    const isSameWord = /^(?:\S*|\s*)$/.test(text.slice(to, head)); // `unit` on the way to `unit-price`
+    const isTyping = hasFocus && from <= head && isSameWord;
+    if (isTyping) {
+        return Decoration.none; // not finished yet
+    }
+    return Decoration.set(Decoration.mark({ class: "cm-mistake" }).range(from, to));
+}
+
+// ============ list of what can come next ============
+
+function offerChoices(readFields: () => readonly FormulaField[]): Extension {
+    let pressedKeyStart: number | null = null; // of the name that was selected when the mouse button went down
+
+    function findOffer(state: EditorState): Offer | null {
+        const text = state.doc.toString();
+        const { from, to, empty } = state.selection.main;
+        const fields = readFields().filter(({ isCircular }) => !isCircular);
+        const fieldChoices = fields.map(({ key, number }): Choice => {
+            return { name: key, detail: number ?? "Blank", isFunction: false };
+        });
+        if (!empty) {
+            const key = findKeyAt(text, from);
+            const isWholeKey = key?.start === from && key.end === to;
+            const others = fieldChoices.filter(({ name }) => name !== key?.key);
+            return isWholeKey ? { start: from, end: to, query: "", choices: others } : null;
+        }
+        const choices = [...fieldChoices, ...FUNCTION_CHOICES];
+        const completion = findCompletion(
+            text,
+            from,
+            choices.map(({ name }) => name),
+        );
+        return completion && { ...completion, choices: findMatches(choices, completion.query) };
+    }
+
+    function findResult({ state }: CompletionContext): CompletionResult | null {
+        const offer = findOffer(state);
+        if (offer === null) {
+            return null;
+        }
+        const { start, end, choices } = offer;
+        const [best] = choices;
+        const isWholeName = best !== undefined && writeName(best) === state.sliceDoc(start, end);
+        const needsParenthesis = best?.isFunction && state.sliceDoc(end, end + 1) !== "(";
+        if (isWholeName && !needsParenthesis) {
+            return null; // nothing left to add
+        }
+        return {
+            from: start,
+            to: end,
+            filter: false,
+            options: choices.map((choice) => buildOption(choice, offer)),
+            getMatch: ({ label }) => findTypedPart(label, offer.query),
+        };
+    }
+
+    function clickKey(event: MouseEvent, view: EditorView): void {
+        const { head, empty } = view.state.selection.main;
+        if (!empty || event.detail > 1) {
+            return; // the user selects text
+        }
+        const text = view.state.doc.toString();
+        const key = findKeyAt(text, head);
+        if (key === undefined) {
+            startCompletion(view);
+            return;
+        }
+        const isAtEnd = text.slice(head).trim() === "" && key.end === head; // ready to go on
+        if (!isAtEnd && key.start !== pressedKeyStart) {
+            view.dispatch({ selection: { anchor: key.start, head: key.end } });
+        } // else the second click puts the caret in the name, as in any text box
+    }
+
+    // a deleted name is one that the user wants to change
+    function offerAfterDelete({ state, transactions, view }: ViewUpdate): void {
+        const isDeleted = transactions.some((transaction) => transaction.isUserEvent("delete"));
+        if (isDeleted && completionStatus(state) === null) {
+            startCompletion(view);
+        }
+    }
+
+    return [
+        autocompletion({
+            override: [findResult],
+            icons: false, // they are letters
+            addToOptions: [
+                { position: 20, render: ({ type }) => buildIcon(type === "function" ? "function" : "field") },
+            ],
+            selectOnOpen: false, // Enter and Tab keep their use until the user types a name or moves in the list
+        }),
+        keymap.of([{ key: "Tab", run: acceptCompletion }]),
+        EditorView.updateListener.of(offerAfterDelete),
+        EditorView.updateListener.of(({ state, view }) => {
+            const isUnselected = completionStatus(state) === "active" && selectedCompletionIndex(state) === null;
+            if (isUnselected && (findOffer(state)?.query ?? "") !== "") {
+                view.dispatch({ effects: setSelectedCompletion(0) });
+            }
+        }),
+        EditorView.domEventHandlers({
+            mousedown(_event, { state }) {
+                const { from, to } = state.selection.main;
+                const key = findKeyAt(state.doc.toString(), from);
+                pressedKeyStart = key?.start === from && key.end === to ? from : null;
+            },
+            click: clickKey,
+        }),
+    ];
+}
+
+function buildOption(choice: Choice, { start, end }: Offer): Completion {
+    return {
+        label: choice.name,
+        detail: choice.detail,
+        type: choice.isFunction ? "function" : "field",
+        apply(view, completion) {
+            const insert = writeName(choice);
+            const caret = start + insert.length;
+            const named = view.state.update({
+                changes: { from: start, to: end, insert },
+                selection: { anchor: caret },
+                annotations: pickedCompletion.of(completion),
+                userEvent: "input.complete",
+                scrollIntoView: true,
+            });
+            const isCalled = named.state.sliceDoc(caret, caret + 1) === "(";
+            const opened = choice.isFunction && !isCalled ? insertBracket(named.state, "(") : null;
+            if (opened === null) {
+                view.dispatch(named);
+                return;
+            }
+            view.dispatch([named, opened]); // typing the other half then steps over it
+            startCompletion(view);
+        },
+    };
+}
+
+// start and end of the typed letters in a name, which the list shows in another color
+function findTypedPart(name: string, query: string): readonly number[] {
+    const start = name.toLowerCase().indexOf(query.toLowerCase());
+    return query === "" || start === -1 ? [] : [start, start + query.length];
+}
+
+function buildIcon(kind: keyof typeof ICON_PATHS): SVGElement {
+    const namespace = "http://www.w3.org/2000/svg";
+    const icon = document.createElementNS(namespace, "svg");
+    const path = document.createElementNS(namespace, "path");
+    path.setAttribute("d", ICON_PATHS[kind]);
+    icon.append(path);
+    const attributes = {
+        class: `cm-choiceIcon cm-choiceIcon-${kind}`,
+        viewBox: "0 0 24 24",
+        fill: "none",
+        stroke: "currentColor",
+        "stroke-width": "2",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+        "aria-hidden": "true",
+    };
+    for (const [name, value] of Object.entries(attributes)) {
+        icon.setAttribute(name, value);
+    }
+    return icon;
+}
+
+function writeName({ name, isFunction }: Choice): string {
+    return isFunction ? name : writeKey(name);
+}
+
+// ============ values ============
+
+function showValues(readFields: () => readonly FormulaField[]): Extension {
+    return hoverTooltip(
+        ({ state }, position) => {
+            const token = findKeyAt(state.doc.toString(), position);
+            const field = readFields().find(({ key }) => key === token?.key);
+            if (token === undefined || field === undefined) {
+                return null; // the mistake says what is wrong with it
+            }
+            const dom = document.createElement("div");
+            dom.textContent = field.number ?? "Blank";
+            return { pos: token.start, end: token.end, above: true, create: () => ({ dom }) };
+        },
+        { hideOnChange: true },
+    );
+}

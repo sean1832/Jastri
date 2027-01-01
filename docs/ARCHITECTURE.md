@@ -677,6 +677,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - The form and the JSON each have a header with their name and the buttons that act on that side only. It stays in place while the content scrolls. The buttons in the tab row are for the whole file: the view and the lock.
 - A pinned heading takes the place of the name "Form" while the content of an open object or list scrolls. It names that object or list, after the ones around it. A click on a name goes to its heading, and the arrow collapses the innermost one.
 - The page of a template has the name of the template and its buttons in the header. The pinned heading is then a bar over the first rows.
+- The close button of that page is at the far right of the header, where people look for one. It goes back to the data, as the file name at the left does. "Delete" is in the menu beside the name of the template, so a click meant to close the page cannot delete it.
 - The headings themselves stay in place, as dragging, linked scrolling, and going to a row measure them.
 - Nothing that opens under a box moves the rows below it. Pickers and messages float.
 - A box with a problem has a red border. Its message shows while the box has the focus or the pointer is over it.

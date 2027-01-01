@@ -1,8 +1,10 @@
 <script lang="ts">
+    import XIcon from "@lucide/svelte/icons/x";
     import { onDestroy, tick, untrack } from "svelte";
     import type { Snippet } from "svelte";
     import type { SvelteSet } from "svelte/reactivity";
     import { toast } from "svelte-sonner";
+    import Button from "../controls/Button.svelte";
     import QuestionDialog from "../controls/QuestionDialog.svelte";
     import type { Choice, Question } from "../controls/QuestionDialog.svelte";
     import {
@@ -698,6 +700,19 @@
                     onCollapseAll={() => void collapseAll()}
                     onExpandAll={() => void expandAll()}
                 />
+                {#if template !== undefined}
+                    <!-- at the far right, where a close button is looked for -->
+                    <Button
+                        variant="ghost"
+                        class="text-muted-foreground size-7 shrink-0 p-0"
+                        data-tooltip={`Back to ${fileName}`}
+                        aria-label="Close template"
+                        disabled={hasDraft}
+                        onclick={() => onShowTemplate(null)}
+                    >
+                        <XIcon />
+                    </Button>
+                {/if}
             </div>
             <!-- a row that is scrolled to keeps a small gap, and stays clear of the pinned heading of a template -->
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->

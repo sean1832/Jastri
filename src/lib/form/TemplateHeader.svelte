@@ -1,7 +1,11 @@
 <script lang="ts">
     import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
+    import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
+    import Trash2Icon from "@lucide/svelte/icons/trash-2";
     import Button from "../controls/Button.svelte";
     import Input from "../controls/Input.svelte";
+    import Menu from "../controls/Menu.svelte";
+    import type { MenuGroups } from "../controls/MenuEntries.svelte";
     import ValidationMessage from "../controls/ValidationMessage.svelte";
     import type { Template } from "../document/template";
     import { findTemplateNameProblem } from "./template-name";
@@ -33,10 +37,14 @@
     let visit = 0;
     let startName: string | null = null; // null outside a visit
     let draft = $state.raw<Draft | null>(null);
+    let menuAnchor = $state.raw<HTMLElement | null>(null);
 
     // an undo changes the name, the typed text is then out of date
     const shownName = $derived(draft !== null && draft.name === template.name ? draft.typed : template.name);
     const problem = $derived(findTemplateNameProblem(shownName.trim(), otherTemplates));
+    const menuGroups = $derived<MenuGroups>([
+        [{ label: "Delete", icon: Trash2Icon, isDestructive: true, onSelect: onDelete }],
+    ]);
 
     function startVisit(): void {
         if (startName !== null) {
@@ -106,10 +114,23 @@
         {fileName}
     </button>
     <ChevronRightIcon class="text-muted-foreground size-3.5 shrink-0" aria-hidden="true" />
-    <ValidationMessage id="template-title-message" text={problem} class="w-60 min-w-0">
+    <ValidationMessage
+        id="template-title-message"
+        text={problem}
+        class="grid max-w-60 min-w-12 grid-cols-[minmax(0,1fr)]"
+        messageClass="max-w-60"
+    >
+        <!-- gives the box the width of its text, as in NameBox, so the menu stays beside the name -->
+        <span
+            class="invisible col-start-1 row-start-1 h-7 overflow-hidden border px-1.75 font-semibold whitespace-pre"
+            aria-hidden="true"
+        >
+            {shownName}
+        </span>
         <Input
             id="template-title"
-            class="text-accent-foreground hover:border-input focus:bg-box aria-invalid:border-destructive border-transparent bg-transparent font-semibold text-ellipsis"
+            size={1}
+            class="text-accent-foreground hover:border-input focus:bg-box aria-invalid:border-destructive col-start-1 row-start-1 border-transparent bg-transparent font-semibold text-ellipsis"
             value={shownName}
             aria-label="Template name"
             aria-invalid={problem !== null}
@@ -122,6 +143,17 @@
             onkeydown={runKey}
         />
     </ValidationMessage>
+    <Button
+        variant="ghost"
+        class="text-muted-foreground aria-expanded:bg-accent aria-expanded:text-accent-foreground size-7 shrink-0 p-0"
+        data-tooltip="More actions"
+        aria-label={`Actions for ${template.name}`}
+        aria-haspopup="menu"
+        aria-expanded={menuAnchor !== null}
+        onclick={(event) => (menuAnchor = menuAnchor === null ? event.currentTarget : null)}
+    >
+        <EllipsisIcon />
+    </Button>
     <Button id="template-matches" class="ml-auto shrink-0" onclick={onFindMatches}>Find matches</Button>
-    <Button variant="destructive" class="shrink-0" aria-label="Delete template" onclick={onDelete}>Delete</Button>
 </div>
+<Menu anchor={menuAnchor} groups={menuGroups} onClose={() => (menuAnchor = null)} />

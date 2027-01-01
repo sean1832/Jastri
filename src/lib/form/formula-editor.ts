@@ -71,10 +71,11 @@ const LOOK = EditorView.theme({
     ".cm-content": { padding: "4px 0" },
     ".cm-line": { padding: `0 ${LINE_PADDING_PIXELS}px` },
     ".cm-placeholder": { color: "var(--color-muted-foreground)" },
-    ".cm-tooltip.cm-tooltip-autocomplete": {
+    // the list and the hints. A hint under the pointer is inside a tooltip
+    ".cm-tooltip.cm-tooltip-autocomplete, .cm-tooltip.cm-hint, .cm-tooltip:has(> .cm-hint)": {
         maxWidth: "none",
         padding: "0",
-        overflow: "hidden", // the rows go from edge to edge
+        overflow: "hidden", // the rows of the list go from edge to edge
         border: "1px solid var(--color-border)",
         borderRadius: "4px",
         backgroundColor: "var(--color-popover)",
@@ -101,6 +102,14 @@ const LOOK = EditorView.theme({
         backgroundColor: "var(--color-accent)",
         color: "var(--color-accent-foreground)",
     },
+    ".cm-hint > p": { maxWidth: "min(320px, 90vw)", margin: "0", padding: "4px 8px", lineHeight: "1.4" },
+    ".cm-hint > p:first-child": { fontFamily: "var(--font-mono)", overflowWrap: "anywhere" },
+    ".cm-hint > p:nth-child(2)": { borderTop: "1px solid var(--color-border)" },
+    ".cm-hint > p:nth-child(n + 3)": { paddingTop: "0" },
+    ".cm-hint strong": { color: "var(--color-link)" }, // the current argument
+    ".cm-functionName": { color: "var(--color-code-function)" },
+    ".cm-fieldName": { color: "var(--color-code-key)" },
+    ".cm-fieldNumber": { color: "var(--color-code-number)" },
     ".cm-choiceIcon": { flexShrink: "0", width: "14px", height: "14px" },
     ".cm-choiceIcon-field": { color: "var(--color-code-key)" },
     ".cm-choiceIcon-function": { color: "var(--color-code-function)" },
@@ -458,10 +467,23 @@ function showValues(readFields: () => readonly FormulaField[]): Extension {
             if (token === undefined || field === undefined) {
                 return null; // the mistake says what is wrong with it
             }
-            const dom = document.createElement("div");
-            dom.textContent = field.number ?? "Blank";
-            return { pos: token.start, end: token.end, above: true, create: () => ({ dom }) };
+            return { pos: token.start, end: token.end, above: true, create: () => ({ dom: buildValueHint(field) }) };
         },
         { hideOnChange: true },
     );
+}
+
+function buildValueHint({ key, number }: FormulaField): HTMLElement {
+    const name = document.createElement("span");
+    name.className = "cm-fieldName";
+    name.textContent = key;
+    const value = document.createElement("span");
+    value.className = number === null ? "" : "cm-fieldNumber";
+    value.textContent = number ?? "Blank";
+    const line = document.createElement("p");
+    line.append(name, ": ", value);
+    const dom = document.createElement("div");
+    dom.className = "cm-hint";
+    dom.append(line);
+    return dom;
 }

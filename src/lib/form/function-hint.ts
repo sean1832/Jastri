@@ -35,28 +35,6 @@ const FUNCTIONS: Readonly<Record<FunctionName, FunctionDescription>> = {
     },
 };
 
-const LOOK = EditorView.theme({
-    // the one under the pointer is inside a tooltip
-    ".cm-tooltip.cm-functionHint, .cm-tooltip:has(> .cm-functionHint)": {
-        maxWidth: "min(320px, 90vw)",
-        padding: "0",
-        border: "1px solid var(--color-border)",
-        borderRadius: "4px",
-        backgroundColor: "var(--color-popover)",
-        color: "var(--color-popover-foreground)",
-        boxShadow: "var(--shadow-menu)",
-        fontSize: "var(--text-sm)",
-        lineHeight: "1.4",
-    },
-    ".cm-functionHint > p": { margin: "0", padding: "4px 8px" },
-    ".cm-functionHint > p:first-child": {
-        borderBottom: "1px solid var(--color-border)",
-        fontFamily: "var(--font-mono)",
-    },
-    ".cm-functionHint > p:nth-child(n + 3)": { paddingTop: "0" },
-    ".cm-functionHint strong": { color: "var(--color-link)" },
-});
-
 const closeHint = StateEffect.define();
 
 // function that the hint is about. Null while it is closed
@@ -84,7 +62,6 @@ export const functionHint: Extension = [
     EditorView.focusChangeEffect.of((_state, isFocused) => (isFocused ? null : closeHint.of(null))),
     keymap.of([{ key: "Escape", run: close }]),
     hoverTooltip(findHoverHint, { hideOnChange: true }),
-    LOOK,
 ];
 
 /**
@@ -133,7 +110,10 @@ function buildContent(name: FunctionName, argumentIndex?: number): HTMLElement {
     const { arguments: known, description } = FUNCTIONS[name];
     const current = argumentIndex === undefined ? undefined : known.at(argumentIndex);
     const signature = document.createElement("p");
-    signature.append(`${name}(`);
+    const title = document.createElement("span");
+    title.className = "cm-functionName";
+    title.textContent = name;
+    signature.append(title, "(");
     for (const [index, argument] of known.entries()) {
         const part = document.createElement(argument === current ? "strong" : "span");
         part.textContent = writeArgument(argument);
@@ -142,7 +122,7 @@ function buildContent(name: FunctionName, argumentIndex?: number): HTMLElement {
     signature.append(")");
 
     const dom = document.createElement("div");
-    dom.className = "cm-functionHint";
+    dom.className = "cm-hint";
     dom.append(signature);
     for (const text of [current?.description, description]) {
         if (text !== undefined) {

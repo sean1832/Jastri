@@ -85,7 +85,7 @@ _Avoid_: Whole number, int
 _Reference_: https://json-schema.org/draft/2020-12/json-schema-core
 
 **Text type**:
-A **Field type** derived from Text: Multiline, Date and time, Colour, URL, Choice, or ID. The file holds plain text for each of them.
+A **Field type** derived from Text: Multiline, Date and time, Colour, URL, File path, Choice, or ID. The file holds plain text for each of them.
 _Avoid_: Advanced type, subtype, format
 
 **Eyedropper**:

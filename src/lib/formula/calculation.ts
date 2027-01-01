@@ -96,7 +96,7 @@ class Calculation {
             if (type.accepts(number)) {
                 numbers.push(number);
             } else {
-                this.addMistake(`${part.source} must be ${type.requirement} for ${name}.`, part.span);
+                this.addMistake(`'${part.source}' must be ${type.requirement} for ${name}.`, part.span);
             }
         }
         if (numbers.length < parts.length) {
@@ -112,29 +112,28 @@ class Calculation {
 
     private readField({ key, span }: Extract<FormulaNode, { kind: "field" }>): number | undefined {
         const { key: resultKey, circularKeys } = this.resultField;
-        const name = writeLabel(key);
         if (key === resultKey) {
-            return this.addMistake(`${name} must not be used in its own formula.`, span);
+            return this.addMistake(`'${key}' must not be used in its own formula.`, span);
         }
         if (circularKeys.has(key)) {
-            return this.addMistake(`${name} must not be used, as it depends on ${writeLabel(resultKey)}.`, span);
+            return this.addMistake(`'${key}' must not be used, as it depends on '${resultKey}'.`, span);
         }
         const value = this.findValue(key);
         if (value === undefined) {
             const definition = findFunction(key);
             const message =
                 definition === undefined
-                    ? `${name} must be a field of this object.`
-                    : `${name} must have parentheses, such as ${definition.example}.`;
+                    ? `'${key}' must be a field of this object.`
+                    : `'${key}' must have parentheses, such as ${definition.example}.`;
             return this.addMistake(message, span);
         }
         switch (value.kind) {
             case "number":
                 return value.number;
             case "blank":
-                return this.addMistake(`${name} must be filled in.`, span);
+                return this.addMistake(`'${key}' must be filled in.`, span);
             case "other":
-                return this.addMistake(`${name} must be a number.`, span);
+                return this.addMistake(`'${key}' must be a number.`, span);
             default:
                 return value satisfies never;
         }
@@ -154,16 +153,16 @@ class Calculation {
                 return left * right;
             case "/":
                 if (right === 0) {
-                    const message = `${rightPart.source} must not be 0, as nothing can be divided by it.`;
+                    const message = `'${rightPart.source}' must not be 0, as nothing can be divided by it.`;
                     return this.addMistake(message, rightPart.span);
                 }
                 return left / right;
             case "^":
                 if (left === 0 && right < 0) {
-                    return this.addMistake(`${leftPart.source} must not be 0 for a negative power.`, leftPart.span);
+                    return this.addMistake(`'${leftPart.source}' must not be 0 for a negative power.`, leftPart.span);
                 }
                 if (left < 0 && !Number.isInteger(right)) {
-                    const message = `${leftPart.source} must be 0 or more for a power that is no integer.`;
+                    const message = `'${leftPart.source}' must be 0 or more for a power that is no integer.`;
                     return this.addMistake(message, leftPart.span);
                 }
                 return left ** right;
@@ -176,11 +175,6 @@ class Calculation {
     private addMistake(message: string, span: TokenSpan): undefined {
         this.mistakes.push({ message, span });
     }
-}
-
-// JSON allows an empty key
-function writeLabel(key: string): string {
-    return key === "" ? '""' : key;
 }
 
 // 0.1 + 0.2 - 0.3 is 0, not 5.6e-17

@@ -154,18 +154,18 @@ class Parser {
                 return this.readCall(start, token.definition);
             case "sign": {
                 if (token.text !== "(") {
-                    throw this.buildError(`Formula must have a field or a number before ${token.text}`, start);
+                    throw this.buildError(`Formula must have a field or a number before '${token.text}'.`, start);
                 }
                 const node = this.readSum();
                 this.closeParenthesis(start);
                 return this.buildNode(start, node);
             }
             case "reserved":
-                throw this.buildError(`${token.text} must be in double quotes to name a field.`, start);
+                throw this.buildError(`'${token.text}' must be in double quotes to name a field.`, start);
             case "unclosed":
                 throw this.buildError("Formula must close its quote.", start);
             case "unknown":
-                throw this.buildError(`Formula must not contain ${token.text}`, start);
+                throw this.buildError(`Formula must not contain '${token.text}'.`, start);
             default:
                 return token satisfies never;
         }
@@ -192,7 +192,7 @@ class Parser {
 
     // too many or too few arguments
     private buildCallError(start: number, { name, parameters, example }: FormulaFunction): FormulaError {
-        const message = `${name} must have the form ${name}${writeParameters(parameters)}, such as ${example}.`;
+        const message = `'${name}' must have the form ${name}${writeParameters(parameters)}, such as ${example}.`;
         return this.buildError(message, start, this.index - 1);
     }
 
@@ -212,7 +212,7 @@ class Parser {
         const previousIndex = this.index - 1;
         const previous = this.tokens[previousIndex];
         if (token.text === "(" && previous.kind === "key") {
-            const message = `${previous.text} must be a function to be before (, such as ${FUNCTIONS[0].name}.`;
+            const message = `'${previous.text}' must be a function to be before '(', such as ${FUNCTIONS[0].name}.`;
             return this.buildError(message, previousIndex);
         }
         if (token.text === ",") {
@@ -223,9 +223,9 @@ class Parser {
             case "unclosed":
                 return this.buildError("Formula must close its quote.", this.index);
             case "unknown":
-                return this.buildError(`Formula must not contain ${token.text}`, this.index);
+                return this.buildError(`Formula must not contain '${token.text}'.`, this.index);
             default:
-                return this.buildError(`Formula must have a sign before ${token.text}`, this.index);
+                return this.buildError(`Formula must have a sign before '${token.text}'.`, this.index);
         }
     }
 

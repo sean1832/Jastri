@@ -77,33 +77,33 @@ test("rounds off floating-point errors", () => {
 test.each([
     ["", "Formula must end with a field or a number."],
     ["price *", "Formula must end with a field or a number."],
-    ["* price", "Formula must have a field or a number before *"],
-    ["price quantity", "Formula must have a sign before quantity"],
+    ["* price", "Formula must have a field or a number before '*'."],
+    ["price quantity", "Formula must have a sign before 'quantity'."],
     ["(price", "Formula must close its parenthesis."],
     ["price)", "Formula must open its parenthesis."],
     ["1,5 * price", "Formula must have a comma only in a function, and a point in a number."],
     ['"price', "Formula must close its quote."],
-    ["price % 2", "Formula must not contain %"],
-    ["price > 2", "Formula must not contain >"],
-    ["sum(price)", "sum must be a function to be before (, such as sqrt."],
-    ["not * 2", "not must be in double quotes to name a field."],
-    ["sqrt(1, 2)", "sqrt must have the form sqrt(x), such as sqrt(16)."],
-    ["round(1, 2, 3)", "round must have the form round(number, decimals = 0), such as round(total, 2)."],
+    ["price % 2", "Formula must not contain '%'."],
+    ["price > 2", "Formula must not contain '>'."],
+    ["sum(price)", "'sum' must be a function to be before '(', such as sqrt."],
+    ["not * 2", "'not' must be in double quotes to name a field."],
+    ["sqrt(1, 2)", "'sqrt' must have the form sqrt(x), such as sqrt(16)."],
+    ["round(1, 2, 3)", "'round' must have the form round(number, decimals = 0), such as round(total, 2)."],
 ])("says what is wrong with %s", (text, message) => {
     expect(calculate(text)).toBe(message);
 });
 
 test.each([
-    ["price * size", "size must be a field of this object."],
-    ["price * round", "round must have parentheses, such as round(total, 2)."],
-    ["price - discount", "discount must be filled in."],
-    ["price * name", "name must be a number."],
-    ["price / zero", "zero must not be 0, as nothing can be divided by it."],
-    ["price / (quantity - 3)", "(quantity - 3) must not be 0, as nothing can be divided by it."],
-    ["sqrt(debt)", "debt must be 0 or more for sqrt."],
-    ["debt ^ 0.5", "debt must be 0 or more for a power that is no integer."],
-    ["zero ^ -1", "zero must not be 0 for a negative power."],
-    ["round(price, 1.5)", "1.5 must be an integer in [0, 15] for round."],
+    ["price * size", "'size' must be a field of this object."],
+    ["price * round", "'round' must have parentheses, such as round(total, 2)."],
+    ["price - discount", "'discount' must be filled in."],
+    ["price * name", "'name' must be a number."],
+    ["price / zero", "'zero' must not be 0, as nothing can be divided by it."],
+    ["price / (quantity - 3)", "'(quantity - 3)' must not be 0, as nothing can be divided by it."],
+    ["sqrt(debt)", "'debt' must be 0 or more for sqrt."],
+    ["debt ^ 0.5", "'debt' must be 0 or more for a power that is no integer."],
+    ["zero ^ -1", "'zero' must not be 0 for a negative power."],
+    ["round(price, 1.5)", "'1.5' must be an integer in [0, 15] for round."],
     ["10 ^ 400", "Result must be a smaller number."],
 ])("says which value does not fit in %s", (text, message) => {
     expect(calculate(text)).toBe(message);
@@ -152,7 +152,7 @@ test("takes at most 10 levels of parentheses and 2000 characters", () => {
 
 test("never finds a field that is not in the object", () => {
     for (const key of ["__proto__", "constructor", "toString"]) {
-        expect(calculate(key)).toBe(`${key} must be a field of this object.`);
+        expect(calculate(key)).toBe(`'${key}' must be a field of this object.`);
     }
 });
 
@@ -177,10 +177,10 @@ test("finds formulas that use each other, and not the ones that use those", () =
         return [formula.key, result.kind === "number" ? "" : result.mistakes.map(({ message }) => message).join(" ")];
     });
     expect(Object.fromEntries(messages)).toEqual({
-        a: "b must not be used, as it depends on a.",
-        b: "a must not be used, as it depends on b.",
+        a: "'b' must not be used, as it depends on 'a'.",
+        b: "'a' must not be used, as it depends on 'b'.",
         c: "",
-        d: "d must not be used in its own formula.",
+        d: "'d' must not be used in its own formula.",
     });
 });
 

@@ -1,0 +1,51 @@
+name: Test frontend
+
+on:
+    pull_request:
+        types: [opened, synchronize, reopened, ready_for_review] # synchronize = new push
+        paths:
+            - src/**
+            - website/** # uses src/, and nothing else checks its types
+            - examples/** # files of the website's demo
+            - index.html
+            - package.json
+            - package-lock.json
+            - tsconfig.json
+            - vite.config.js
+            - src-tauri/capabilities/** # read by a test
+            - .github/ISSUE_TEMPLATE/bug_report.yml # read by a test
+            - .github/workflows/test-frontend.yml
+    workflow_dispatch: # manual run button
+
+permissions:
+    contents: read
+
+concurrency: # newer push cancels the older run
+    group: test-frontend-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    check:
+        if: github.event.pull_request.draft != true # drafts cost nothing
+        runs-on: ubuntu-24.04 # the same result on every system
+        timeout-minutes: 10
+
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 26
+                  cache: npm
+
+            - name: Install npm packages
+              run: npm ci
+
+            - name: Check types
+              run: npm run check
+
+            - name: Test TypeScript
+              run: npm test
+
+            - name: Build frontend
+              run: npm run build

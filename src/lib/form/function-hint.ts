@@ -1,9 +1,10 @@
 import { StateEffect, StateField } from "@codemirror/state";
 import type { Extension } from "@codemirror/state";
-import { EditorView, keymap, showTooltip } from "@codemirror/view";
+import { EditorView, hoverTooltip, keymap, showTooltip } from "@codemirror/view";
 import type { Tooltip } from "@codemirror/view";
 import { findCallAt } from "../formula/completion";
 import type { Call } from "../formula/completion";
+import { readTokens } from "../formula/tokens";
 import type { FunctionName } from "../formula/tokens";
 
 /** Value that a function takes. */
@@ -35,7 +36,8 @@ const FUNCTIONS: Readonly<Record<FunctionName, FunctionDescription>> = {
 };
 
 const LOOK = EditorView.theme({
-    ".cm-tooltip.cm-functionHint": {
+    // the one under the pointer is inside a tooltip
+    ".cm-tooltip.cm-functionHint, .cm-tooltip:has(> .cm-functionHint)": {
         maxWidth: "min(320px, 90vw)",
         padding: "0",
         border: "1px solid var(--color-border)",
@@ -73,11 +75,15 @@ const shownCall = StateField.define<Call | null>({
     provide: (field) => showTooltip.from(field, (call) => call && buildHint(call)),
 });
 
-/** Hint for the function that the user types in, with the argument at the cursor. Escape closes it. */
+/**
+ * Hint for the function that the user types in, with the argument at the cursor. Escape closes it. The name of a
+ * function shows the hint under the pointer too.
+ */
 export const functionHint: Extension = [
     shownCall,
     EditorView.focusChangeEffect.of((_state, isFocused) => (isFocused ? null : closeHint.of(null))),
     keymap.of([{ key: "Escape", run: close }]),
+    hoverTooltip(findHoverHint, { hideOnChange: true }),
     LOOK,
 ];
 
@@ -95,9 +101,22 @@ function writeArgument({ name, defaultValue }: Argument): string {
     return defaultValue === undefined ? name : `${name} = ${defaultValue}`;
 }
 
+function findHoverHint({ state }: EditorView, position: number): Tooltip | null {
+    if (state.field(shownCall) !== null) {
+        return null; // one hint at a time
+    }
+    for (const token of readTokens(state.doc.toString())) {
+        if (token.kind === "function" && token.start <= position && position <= token.end) {
+            const { name, start: pos, end } = token;
+            return { pos, end, above: true, create: () => ({ dom: buildContent(name) }) };
+        }
+    }
+    return null;
+}
+
 // above the first line, so that it covers no part of the formula
 function buildHint(call: Call): Tooltip {
-    return { pos: 0, above: true, create: () => ({ dom: buildContent(call) }) };
+    return { pos: 0, above: true, create: () => ({ dom: buildContent(call.name, call.argumentIndex) }) };
 }
 
 // false when it was closed already
@@ -109,12 +128,14 @@ function close({ state, dispatch }: EditorView): boolean {
     return true;
 }
 
-function buildContent({ name, argumentIndex }: Call): HTMLElement {
+// without an index, no argument is marked
+function buildContent(name: FunctionName, argumentIndex?: number): HTMLElement {
     const { arguments: known, description } = FUNCTIONS[name];
+    const current = argumentIndex === undefined ? undefined : known.at(argumentIndex);
     const signature = document.createElement("p");
     signature.append(`${name}(`);
     for (const [index, argument] of known.entries()) {
-        const part = document.createElement(index === argumentIndex ? "strong" : "span");
+        const part = document.createElement(argument === current ? "strong" : "span");
         part.textContent = writeArgument(argument);
         signature.append(index === 0 ? "" : ", ", part);
     }
@@ -123,7 +144,7 @@ function buildContent({ name, argumentIndex }: Call): HTMLElement {
     const dom = document.createElement("div");
     dom.className = "cm-functionHint";
     dom.append(signature);
-    for (const text of [known.at(argumentIndex)?.description, description]) {
+    for (const text of [current?.description, description]) {
         if (text !== undefined) {
             const line = document.createElement("p");
             line.textContent = text;

@@ -36,7 +36,7 @@ function readRows(document: JastriDocument): unknown {
 
 test("adds a blank value with a free name to an object", () => {
     const document = buildDocument(readJson('{ "new_field": 1 }'));
-    const added = add(document, 1, buildAddition(buildHolder(document), "text"));
+    const added = add(document, 1, buildAddition(buildHolder(document), "text", 1));
     expect(Object.values(readRows(added) as object)).toEqual([1, ""]);
     expect(new Set(Object.keys(readRows(added) as object)).size).toBe(2);
 });
@@ -47,17 +47,34 @@ test("gives a new item of a mixed list the settings of the last one, when the ty
     const lastId = root.kind === "list" ? root.items[1].value.id : 0;
     const choice = changeSettings(document, lastId, { textType: "choice", options: ["red", "blue"] });
 
-    const same = buildAddition(buildHolder(choice), "choice");
+    const same = buildAddition(buildHolder(choice), "choice", 2);
     expect(resolveShape(add(choice, 2, same), same.fields[0].value.id).options).toEqual(["red", "blue"]);
 
-    const other = buildAddition(buildHolder(choice), "multiline");
+    const other = buildAddition(buildHolder(choice), "multiline", 2);
     const { textType, options } = resolveShape(add(choice, 2, other), other.fields[0].value.id);
     expect([textType, options]).toEqual(["multiline", undefined]);
 });
 
+test("takes the settings of the item above in the middle of a mixed list, and of the one below at the start", () => {
+    const document = buildDocument(readJson('["red", 1, "small"]'));
+    const root = getRoot(document);
+    const ids = root.kind === "list" ? root.items.map(({ value }) => value.id) : [];
+    const colors = changeSettings(document, ids[0], { textType: "choice", options: ["red", "blue"] });
+    const choices = changeSettings(colors, ids[2], { textType: "choice", options: ["small", "large"] });
+    const findOptions = (index: number): readonly string[] | undefined => {
+        const addition = buildAddition(buildHolder(choices), "choice", index);
+        return resolveShape(add(choices, index, addition), addition.fields[0].value.id).options;
+    };
+
+    expect(findOptions(0)).toEqual(["red", "blue"]);
+    expect(findOptions(1)).toEqual(["red", "blue"]);
+    expect(findOptions(2)).toBeUndefined();
+    expect(findOptions(3)).toEqual(["small", "large"]);
+});
+
 test("makes a list of one type mixed with an item of another type", () => {
     const document = buildDocument(readJson('["red"]'));
-    const added = add(document, 1, buildAddition(buildHolder(document), "number"));
+    const added = add(document, 1, buildAddition(buildHolder(document), "number", 1));
     expect(readRows(added)).toEqual(["red", 0]);
     expect(buildHolder(added).listType).toBe("mixed");
 });
@@ -69,7 +86,7 @@ test("adds a copy of a template that stays linked to it", () => {
     const made = makeTemplate(document, bestId, "Dish");
     const [template] = made.schema.templates;
 
-    const addition = buildAddition(buildHolder(made), template);
+    const addition = buildAddition(buildHolder(made), template, 1);
     const added = add(made, 1, addition);
     expect(resolveShape(added, addition.fields[0].value.id)).toBe(resolveShape(added, bestId));
 });

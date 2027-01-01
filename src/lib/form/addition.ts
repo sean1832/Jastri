@@ -30,27 +30,35 @@ export interface Addition {
  *
  * @param holder - Object or list to add to.
  * @param type - Type of the value, or the template to copy.
+ * @param index - Place of the value, from 0.
  * @param itemType - Item type of a new list. Undefined for one that takes it from its place.
- * @returns Addition of one value. In a mixed list it gets the settings of the last item when that has the same type.
+ * @returns Addition of one value. In a mixed list it gets the settings of the item above it when that has the same type.
+ * The first one gets those of the item below.
  */
-export function buildAddition(holder: EntryHolder, type: FieldType | Template, itemType?: ItemType): Addition {
+export function buildAddition(
+    holder: EntryHolder,
+    type: FieldType | Template,
+    index: number,
+    itemType?: ItemType,
+): Addition {
     const { container, listType } = holder;
     if (typeof type !== "string") {
         const copy = copyValue(type.value);
         return makeAddition(container, copy, undefined, (document) => linkCopy(document, copy.id, type));
     }
     const value = buildFirstValue(type);
-    const lastEntry = container.kind === "list" && listType === "mixed" ? container.items.at(-1) : undefined;
-    const isSameAsLast =
-        lastEntry !== undefined &&
-        findEntryType(holder, lastEntry) === type &&
-        findEntryTemplate(holder, lastEntry) === undefined;
+    const isMixed = container.kind === "list" && listType === "mixed";
+    const neighbor = isMixed ? container.items.at(Math.max(0, index - 1)) : undefined;
+    const isSameAsNeighbor =
+        neighbor !== undefined &&
+        findEntryType(holder, neighbor) === type &&
+        findEntryTemplate(holder, neighbor) === undefined;
     return makeAddition(container, value, undefined, (document) => {
         if (itemType !== undefined) {
             return setItemType(document, value.id, itemType);
         }
-        if (isSameAsLast) {
-            return copyShape(document, lastEntry.value.id, value.id);
+        if (isSameAsNeighbor) {
+            return copyShape(document, neighbor.value.id, value.id);
         }
         const list = isOtherItemType(holder, type) ? makeMixedList(document, container.id) : document;
         return setFieldType(list, value.id, type);

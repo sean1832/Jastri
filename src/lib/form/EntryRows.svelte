@@ -1,7 +1,9 @@
 <script lang="ts">
+    import ClipboardPasteIcon from "@lucide/svelte/icons/clipboard-paste";
     import { onMount, tick } from "svelte";
     import { toast } from "svelte-sonner";
     import type { SvelteSet } from "svelte/reactivity";
+    import type { MenuGroups, MenuItem } from "../controls/MenuEntries.svelte";
     import { findRepeatedIds } from "../document/checks";
     import { splitClip } from "../document/clip";
     import type { Clip } from "../document/clip";
@@ -14,7 +16,7 @@
     import { keepItemKind, takesPastedItem } from "../document/lock";
     import { addMissingField, clearField, isRemembered } from "../document/missing-fields";
     import type { SearchQuery } from "../document/search";
-    import { EMPTY_SHAPE, dropFieldSettings } from "../document/shape";
+    import { dropFieldSettings } from "../document/shape";
     import type { Shape } from "../document/shape";
     import { findItemTemplate } from "../document/template";
     import type { Template } from "../document/template";
@@ -59,7 +61,8 @@
     import RowPopups from "./RowPopups.svelte";
     import { ShownRows } from "./shown-rows.svelte";
     import type { RowRange } from "./shown-rows.svelte";
-    import { buildItemTypeItems } from "./type-items";
+    import { buildAddItems, buildItemTypeItems, buildLockedAddItems } from "./type-items";
+    import type { NeighborItem } from "./type-items";
     import type { SystemAccess } from "./system-access";
     import ValueRow from "./ValueRow.svelte";
     import { buildVisit } from "./visit";
@@ -331,13 +334,46 @@
         }
     }
 
-    function add(type: FieldType | Template, itemType?: ItemType): void {
-        const addition = buildAddition(holder, type, itemType);
+    // for a menu at a place
+    function buildNewItems(index: number): MenuGroups {
+        const onAdd = (type: FieldType | Template, itemType?: ItemType): void => add(type, index, itemType);
+        const addItems = isLocked
+            ? buildLockedAddItems(container, shape, templates, onAdd)
+            : buildAddItems(container, shape, templates, findNeighbor(index), onAdd);
+        const pasteItem: MenuItem = {
+            label: "Paste JSON...",
+            icon: ClipboardPasteIcon,
+            onSelect: () =>
+                clipboard.onAskForJson({
+                    text: "",
+                    onPaste: (clip) => void paste(index, clip),
+                    onCancel: () => void focusFirst(`row-${selectedId}`, `add-${container.id}`),
+                }),
+        };
+        return [...addItems, [pasteItem]];
+    }
+
+    // the item above, or the one below for the first place
+    function findNeighbor(index: number): NeighborItem | undefined {
+        const entry = entries.at(Math.max(0, index - 1));
+        if (!isList || entry === undefined) {
+            return undefined;
+        }
+        const position = index === 0 ? "below" : "above";
+        return {
+            type: findEntryType(holder, entry),
+            template: findEntryTemplate(holder, entry),
+            position: index === entries.length ? "last" : position,
+        };
+    }
+
+    function add(type: FieldType | Template, index: number, itemType?: ItemType): void {
+        const addition = buildAddition(holder, type, index, itemType);
         const [{ value }] = addition.fields;
         if (value.kind === "object" || value.kind === "list") {
             openIds.add(value.id);
         }
-        insert(entries.length, addition, false);
+        insert(index, addition, false);
     }
 
     function duplicate(index: number): void {
@@ -613,7 +649,7 @@
         if (!takesEntries || (isLocked && isOtherItemType(holder, type))) {
             return;
         }
-        add(type === "null" ? "number" : type); // only a cleared number is a null with a box
+        add(type === "null" ? "number" : type, entries.length); // only a cleared number is a null with a box
     }
 
     // untouched, or typed in and cleared again
@@ -797,18 +833,7 @@
         <EmptyNote containerId={container.id} text="Empty by default" itemTypes={rootItemTypes} />
     {/if}
 {:else if takesEntries}
-    <AddButton
-        {container}
-        {shape}
-        {templates}
-        lastTemplate={entries.length === 0 ? undefined : findEntryTemplate(holder, entries[entries.length - 1])}
-        lastShape={entries.length === 0 ? EMPTY_SHAPE : resolveEntryShape(holder, entries[entries.length - 1])}
-        {isLocked}
-        itemTypes={rootItemTypes}
-        onAdd={add}
-        onPaste={(clip) => void paste(entries.length, clip)}
-        onAskForJson={clipboard.onAskForJson}
-    />
+    <AddButton {container} newItems={buildNewItems(entries.length)} itemTypes={rootItemTypes} />
 {:else if rows.length === 0}
     <EmptyNote containerId={container.id} text={isList ? "No items" : "No fields"} />
 {/if}

@@ -15,11 +15,13 @@
         /** What is wrong with the text. Null when nothing is. */
         problem: string | null;
         onInput: (text: string) => void;
+        /** Color that the user picks from the screen, null when they cancel. Undefined where there is no eyedropper. */
+        onPickScreenColor?: () => Promise<string | null>;
     }
 
     const SHORT_LENGTH_MAX = 26; // rgba(157, 148, 188, 0.125). A longer text needs the full width
 
-    let { id, label, text, problem, onInput }: Props = $props();
+    let { id, label, text, problem, onInput, onPickScreenColor }: Props = $props();
 
     let colorPicker = $state<ColorPicker>();
     let isInUse = $state(false);
@@ -67,7 +69,7 @@
             {/snippet}
             {#snippet picker()}
                 <!-- stays open, since a color takes more than one pick -->
-                <ColorPicker bind:this={colorPicker} {text} onPick={onInput} />
+                <ColorPicker bind:this={colorPicker} {text} onPick={onInput} {onPickScreenColor} />
             {/snippet}
         </PickerBox>
     {/if}

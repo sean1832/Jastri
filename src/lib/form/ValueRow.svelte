@@ -43,6 +43,8 @@
         /** Receives the new value, with the same id. Changes with the same visit are one undo step. */
         onChange: (newValue: JsonValue, visit?: number) => void;
         onOpenSettings: () => void;
+        /** Color that the user picks from the screen, null when they cancel. Undefined where there is no eyedropper. */
+        onPickScreenColor?: () => Promise<string | null>;
         /** Visit that added the item. Filling it in is then part of the same undo step. */
         addVisit?: number;
         /** Box that renames the field. The label shows without it. */
@@ -69,6 +71,7 @@
         searchQuery,
         onChange,
         onOpenSettings,
+        onPickScreenColor,
         addVisit,
         nameBox,
         actions,
@@ -149,6 +152,7 @@
         isMarked={isValueFound(value, searchQuery)}
         {onChange}
         onOpenSettings={isLocked ? undefined : onOpenSettings}
+        {onPickScreenColor}
     />
     {@render actions?.()}
 </div>

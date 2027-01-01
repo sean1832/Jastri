@@ -112,6 +112,8 @@
         onOpenTemplate: (key: string) => void;
         /** Receives the id of a value once its field got its name, or was removed. Several for fields that were pasted at once. */
         onFieldsSettled: (ids: readonly number[]) => void;
+        /** Color that the user picks from the screen, null when they cancel. Undefined where there is no eyedropper. */
+        onPickScreenColor?: () => Promise<string | null>;
     }
 
     /** A field without its own name yet, or an item the user has not left yet. */
@@ -148,6 +150,7 @@
         onOpenSettings,
         onOpenTemplate,
         onFieldsSettled,
+        onPickScreenColor,
     }: Props = $props();
 
     let namingId = $state<number | null>(null); // object or list whose name is a box
@@ -740,6 +743,7 @@
                         {onOpenSettings}
                         {onOpenTemplate}
                         {onFieldsSettled}
+                        {onPickScreenColor}
                         {isDefault}
                         {isLocked}
                     />
@@ -776,6 +780,7 @@
                 searchQuery={isMissing(entry) ? null : searchQuery}
                 onChange={(newValue, visit) => changeValue(entry, newValue, visit)}
                 onOpenSettings={() => void openEntrySettings(entry)}
+                {onPickScreenColor}
                 addVisit={isList && newEntry?.value.id === entry.value.id ? newEntry.visit : undefined}
                 nameBox={isList || isMissing(entry) || isLocked ? undefined : nameBox}
                 actions={isMissing(entry) ? undefined : rowButtons}

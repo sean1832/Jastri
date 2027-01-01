@@ -49,6 +49,7 @@ Rust reads and writes text. It never parses the JSON of the user.
 | `write_text_file` | Write text safely, return the new stamp |
 | `read_stamp` | Return the stamp of a file, to spot outside changes |
 | `read_system_info` | Return the version of the system, the web view, and Tauri |
+| `pick_screen_color` | Let the user pick a pixel of the screen, return its colour |
 
 - A stamp is the modified time and the size of a file.
 - Every command for a file takes the path it works on. Rust remembers no current file.
@@ -554,6 +555,8 @@ A Colour holds text in hex or RGB form:
 
 - The picker keeps the form in the file, and the case of its hex letters. A new colour is hex.
 - The picker shows numbers for RGB or HSB. This choice does not change the form.
+- The eyedropper in the picker takes the colour of any pixel on the screen, also outside Jastri. The opacity stays, as a pixel has none. Escape cancels.
+- Windows uses the eyedropper of the web view. WebKit has none, so `pick_screen_color` asks the system on macOS and Linux. A message says so when the system refuses.
 - Any other text stays as typed, such as `red`. A message says that it is not a hex or RGB colour.
 
 A Choice holds one of its options, each a text:

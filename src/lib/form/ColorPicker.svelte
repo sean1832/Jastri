@@ -5,7 +5,10 @@
 </script>
 
 <script lang="ts">
+    import PipetteIcon from "@lucide/svelte/icons/pipette";
     import { untrack } from "svelte";
+    import { toast } from "svelte-sonner";
+    import Button from "../controls/Button.svelte";
     import Select from "../controls/Select.svelte";
     import { findColorNotation, fromChannels, readColor, toChannels, writeColor } from "../document/color-text";
     import type { Channels, Color } from "../document/color-text";
@@ -16,6 +19,8 @@
         text: string;
         /** Receives a color on every change, in the notation of the file. Hex without one. */
         onPick: (text: string) => void;
+        /** Color that the user picks from the screen, null when they cancel. Undefined where there is no eyedropper. */
+        onPickScreenColor?: () => Promise<string | null>;
     }
 
     const START: Color = { hue: 0, saturation: 1, brightness: 1, opacity: 1 }; // the hue bar then shows a change at once
@@ -27,11 +32,13 @@
     const KEY_STEP = 0.01;
     const KEY_STEP_WITH_SHIFT = 0.1;
 
-    let { text, onPick }: Props = $props();
+    let { text, onPick, onPickScreenColor }: Props = $props();
 
     let area = $state<HTMLElement>();
     // a gray in the file has no hue, so the picked color is kept beside its text
     let pickedColor = $state.raw<{ color: Color; text: string } | null>(null);
+
+    let isScreenInUse = false;
 
     let notation = untrack(() => findColorNotation(text));
 
@@ -59,6 +66,24 @@
     function changeChannel(newChannel: Partial<Channels>): void {
         const { hue, saturation, brightness } = fromChannels({ ...channels, ...newChannel });
         change({ hue: saturation === 0 ? color.hue : hue, saturation, brightness }); // a gray keeps the hue
+    }
+
+    async function pickFromScreen(pickColor: () => Promise<string | null>): Promise<void> {
+        if (isScreenInUse) {
+            return; // one eyedropper at a time
+        }
+        isScreenInUse = true;
+        try {
+            const pickedText = await pickColor();
+            const screenColor = pickedText === null ? null : readColor(pickedText);
+            if (screenColor !== null && area) {
+                changeChannel(toChannels(screenColor)); // a pixel has no opacity, so the one of the color stays
+            }
+        } catch {
+            toast("Could not pick a colour from the screen.", { id: "eyedropper" });
+        } finally {
+            isScreenInUse = false;
+        }
     }
 
     function startDrag(event: PointerEvent & { currentTarget: HTMLElement }): void {
@@ -190,14 +215,27 @@
         (percent) => change({ opacity: percent / 100 }),
     )}
     <div class="grid gap-1.5">
-        <Select
-            label="Numbers"
-            text={mode.toUpperCase()}
-            value={mode}
-            groups={[MODES]}
-            class="-ml-1.5 w-fit"
-            onSelect={(newMode) => (mode = newMode === "hsb" ? "hsb" : "rgb")}
-        />
+        <div class="flex items-center justify-between">
+            <Select
+                label="Numbers"
+                text={mode.toUpperCase()}
+                value={mode}
+                groups={[MODES]}
+                class="-ml-1.5 w-fit"
+                onSelect={(newMode) => (mode = newMode === "hsb" ? "hsb" : "rgb")}
+            />
+            {#if onPickScreenColor}
+                <Button
+                    variant="ghost"
+                    class="text-muted-foreground size-6.5 p-0"
+                    data-tooltip="Pick from the screen"
+                    aria-label="Pick a colour from the screen"
+                    onclick={() => void pickFromScreen(onPickScreenColor)}
+                >
+                    <PipetteIcon />
+                </Button>
+            {/if}
+        </div>
         <div class="flex gap-1">
             {#if mode === "rgb"}
                 <ColorNumberBox

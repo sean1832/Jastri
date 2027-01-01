@@ -2,6 +2,7 @@
     import { onMount, tick, untrack } from "svelte";
     import Button from "../controls/Button.svelte";
     import { readClipboard } from "../disk/clipboard";
+    import { canPickScreenColor, pickScreenColor } from "../disk/screen-color";
     import DocumentForm from "../form/DocumentForm.svelte";
     import type { Edit } from "../document/edits";
     import type { SearchDirection, SearchQuery } from "../document/search";
@@ -288,6 +289,7 @@
     onEdit={runEdit}
     onShowTemplate={(key) => file.showTemplate(key)}
     onReadClipboard={readClipboard}
+    onPickScreenColor={canPickScreenColor() ? pickScreenColor : undefined}
     {onOpenPanel}
     {onResizePanel}
 />

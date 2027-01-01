@@ -29,6 +29,21 @@ tauri-plugin-clipboard-manager = "2.5.0"
 [target.'cfg(windows)'.dependencies]
 windows-version = "0.1.7"
 
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6.2"
+objc2 = "0.6.5"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "NSColor",
+    "NSColorSampler",
+    "NSColorSpace",
+    "block2",
+    "objc2-core-foundation",
+] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# 0.14 needs zbus 6, and tauri-plugin-opener already brings zbus 5
+ashpd = { version = "0.13.10", default-features = false, features = ["async-io", "screenshot"] }
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

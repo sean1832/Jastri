@@ -84,6 +84,8 @@
         onFieldsSettled: (ids: readonly number[]) => void;
         /** Gives the text on the clipboard, empty without any. */
         onReadClipboard: () => Promise<string>;
+        /** Color that the user picks from the screen, null when they cancel. Undefined where there is no eyedropper. */
+        onPickScreenColor?: () => Promise<string | null>;
     }
 
     /** A change that loses data, to confirm first. */
@@ -116,6 +118,7 @@
         onOpenTemplate,
         onFieldsSettled,
         onReadClipboard,
+        onPickScreenColor,
     }: Props = $props();
 
     const { rootShape, templates, itemShapes, isLocked } = $derived(schema);
@@ -568,6 +571,7 @@
                     {onOpenSettings}
                     {onOpenTemplate}
                     {onFieldsSettled}
+                    {onPickScreenColor}
                     isDefault={template !== undefined}
                     templateObject={template !== undefined && root.kind === "object" ? root : undefined}
                     templateName={template?.name}
@@ -609,6 +613,7 @@
                 {isLocked}
                 onChange={(newValue, visit) => onEdit((document) => replaceValue(document, root.id, newValue), visit)}
                 onOpenSettings={() => onOpenSettings(root.id)}
+                {onPickScreenColor}
                 actions={typeButton}
             />
         </div>

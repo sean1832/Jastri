@@ -31,6 +31,7 @@
     import type { PathStyle } from "../document/file-path-text";
     import { changePathStyle } from "../document/file-paths";
     import { changeIdentifierStyle } from "../document/identifiers";
+    import type { RestyledDocument } from "../document/identifiers";
     import type { IdentifierStyle } from "../document/identifier-text";
     import type { ValuePlace } from "../document/value-range";
     import CollapseButtons from "./CollapseButtons.svelte";
@@ -45,6 +46,8 @@
     import { buildProblemMarks } from "./problem-marks";
     import ProblemsPanel from "./ProblemsPanel.svelte";
     import { buildReplaceMessage } from "./replace-message";
+    import { findShownSelection } from "./row-selection";
+    import type { RowSelection } from "./row-selection";
     import SearchBar from "./SearchBar.svelte";
     import type { ReplaceProblem } from "./SearchBar.svelte";
     import { findSearchSpace } from "./search-space";
@@ -184,6 +187,7 @@
     let copiesView = $state.raw<CopiesView | null>(null);
     let updateToast = $state.raw<UpdateToast | null>(null);
     let isFindingMatches = $state(false);
+    let rowSelection = $state.raw<RowSelection | null>(null); // only holds while its active row is the selected one
     let visitStart: VisitStart | null = null;
     let editedDocument: JastriDocument | null = null; // after the last edit of a template page
 
@@ -192,6 +196,16 @@
     const content = $derived(template === undefined ? document : buildTemplatePage(document, template));
     const copiesTemplate = $derived(templates.find(({ key }) => key === copiesView?.field.templateKey));
     const copiesDefault = $derived(copiesView === null ? undefined : findDefaultValue(templates, copiesView.field));
+
+    const selectedRows = $derived.by(() => {
+        if (rowSelection === null || rowSelection.activeId !== selectedId) {
+            return null;
+        }
+        return findShownSelection(content.root, openIds, rowSelection);
+    });
+    const selectedIds: ReadonlySet<number> = $derived(
+        selectedRows?.ids ?? new Set(selectedId === null ? [] : [selectedId]),
+    );
 
     const problemMarks = $derived(buildProblemMarks(problemList.problems));
 
@@ -227,6 +241,13 @@
         }
         if (updateToast !== null && findDefaultValue(templates, updateToast.field) === undefined) {
             dismissUpdateToast();
+        }
+    });
+
+    // another row was selected, such as by a search
+    $effect(() => {
+        if (rowSelection !== null && rowSelection.activeId !== selectedId) {
+            rowSelection = null;
         }
     });
 
@@ -424,20 +445,41 @@
         editedDocument = document;
     }
 
-    function restyleIdentifiers(valueId: number, style: IdentifierStyle): void {
-        const restyled = changeIdentifierStyle(document, valueId, style, templateKey ?? undefined);
+    function selectRows(selection: RowSelection | null): void {
+        rowSelection = selection;
+        if (selection !== null) {
+            onSelect(selection.activeId);
+        }
+    }
+
+    function restyleIdentifiers(styles: ReadonlyMap<number, IdentifierStyle>): void {
+        let restyled: RestyledDocument = { document, changedCount: 0, linkCount: 0 };
+        for (const [valueId, style] of styles) {
+            const next = changeIdentifierStyle(restyled.document, valueId, style, templateKey ?? undefined);
+            restyled = {
+                document: next.document,
+                changedCount: restyled.changedCount + next.changedCount,
+                linkCount: restyled.linkCount + next.linkCount,
+            };
+        }
         onEdit(() => restyled.document);
         if (restyled.changedCount > 0) {
             toast(buildIdentifierMessage(restyled), { id: "identifiers" }); // most of them may be off screen
         }
     }
 
-    function restylePaths(valueId: number, style: PathStyle): void {
+    function restylePaths(valueIds: readonly number[], style: PathStyle): void {
         const { folder } = systemAccess;
-        const restyled = changePathStyle(document, valueId, style, folder, templateKey ?? undefined);
-        onEdit(() => restyled.document);
-        if (restyled.changedCount > 0) {
-            toast(buildPathStyleMessage(restyled.changedCount), { id: "file-path" });
+        let restyled = document;
+        let changedCount = 0;
+        for (const valueId of valueIds) {
+            const next = changePathStyle(restyled, valueId, style, folder, templateKey ?? undefined);
+            restyled = next.document;
+            changedCount += next.changedCount;
+        }
+        onEdit(() => restyled);
+        if (changedCount > 0) {
+            toast(buildPathStyleMessage(changedCount), { id: "file-path" });
         }
     }
 
@@ -447,7 +489,8 @@
             onSelect(id); // a root has no row
         }
         onOpenPanel();
-        await focusFirst(`settings-${id}-options`, `settings-${id}-minimum`, `description-${id}`);
+        const [firstId = id] = selectedRows?.ids ?? []; // the boxes for several rows have the id of the first
+        await focusFirst(`settings-${firstId}-options`, `settings-${firstId}-minimum`, `description-${firstId}`);
     }
 
     function extendTemplate(edit: Edit, valueIds: readonly number[]): void {
@@ -496,7 +539,7 @@
 
     // the copies keep their fields when the template changes, unless the user says otherwise
     function settleFields(valueIds: readonly number[]): void {
-        const [valueId] = valueIds; // several are all new
+        const [valueId] = valueIds; // several are all new, or all gone
         const start = visitStart;
         // an undo is no edit to ask about, and a name box that goes away still sees the document from before
         if (start === null || document !== editedDocument) {
@@ -511,11 +554,13 @@
         }
         const oldKey = oldField.keys[oldField.keys.length - 1];
         if (newField === undefined) {
-            askAboutCopies(findCopiesWith(document, oldField).size, {
-                title: `Remove ${oldKey}`,
+            const oldFields = valueIds.flatMap((id) => findPageField(start.document, id) ?? []);
+            const copyIds = new Set(oldFields.flatMap((field) => [...findCopiesWith(document, field)]));
+            askAboutCopies(copyIds.size, {
+                title: `Remove ${oldFields.length === 1 ? oldKey : `${oldFields.length} fields`}`,
                 variant: "destructive",
                 start,
-                edit: (current) => removeCopyFields(current, oldField),
+                edit: (current) => oldFields.reduce(removeCopyFields, current),
             });
             return;
         }
@@ -667,9 +712,11 @@
                         {template}
                         {openIds}
                         {selectedId}
+                        {selectedRows}
                         {problemMarks}
                         {searchQuery}
                         {onSelect}
+                        onSelectRows={selectRows}
                         onEdit={editContent}
                         onExtendTemplate={extendTemplate}
                         onEditCopies={editCopies}
@@ -739,12 +786,14 @@
     <SidePanel
         {content}
         {template}
-        {selectedId}
+        {selectedIds}
+        countLabel={selectedRows?.countLabel}
         isDisabled={hasDraft}
         width={panelWidth}
         onEdit={editContent}
-        onChangeIdentifierStyle={restyleIdentifiers}
+        onChangeIdentifierStyles={restyleIdentifiers}
         onChangePathStyle={restylePaths}
+        onLeave={() => void focusFirst(`row-${selectedId}`, `value-${content.root.id}`)}
         onResize={onResizePanel}
     />
 {/if}

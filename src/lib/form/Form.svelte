@@ -10,17 +10,26 @@
     import { findCommand } from "../controls/shortcuts";
     import { findTextBox } from "../controls/text-box";
     import type { Clip } from "../document/clip";
-    import { findItems, findParent, findValue, replaceValue, retypeValue } from "../document/edits";
+    import {
+        findItems,
+        findOuterIds,
+        findParent,
+        findValue,
+        removeEntries,
+        replaceValue,
+        retypeValue,
+    } from "../document/edits";
     import type { Edit } from "../document/edits";
     import type { JastriDocument } from "../document/document";
     import { fillIdentifiers } from "../document/identifiers";
     import { JsonError } from "../document/json";
+    import { keepItemKind } from "../document/lock";
     import type { FoundProblem } from "../document/problems";
     import type { Schema } from "../document/schema";
     import type { SearchQuery } from "../document/search";
-    import { makeMixedList } from "../document/shape-home";
+    import { findPlacedEntries, makeMixedList } from "../document/shape-home";
     import type { Template } from "../document/template";
-    import type { JsonValue } from "../document/value";
+    import type { Entry, JsonValue } from "../document/value";
     import type { ValuePlace } from "../document/value-range";
     import type { Conversion, TypedList } from "./conversion";
     import { buildCount } from "./entry-labels";
@@ -46,12 +55,15 @@
     import { buildClipboardText, readClipboardText } from "./row-clipboard";
     import type { PasteRequest, RowClipboard } from "./row-clipboard";
     import { ROW_GRID } from "./row-grid";
+    import { selectRange, toggleRow } from "./row-selection";
+    import type { RowSelection, ShownSelection } from "./row-selection";
     import RowDrag from "./RowDrag.svelte";
     import RowInsert from "./RowInsert.svelte";
     import { buildTypeItems } from "./type-items";
     import TypeButton from "./TypeButton.svelte";
     import type { SystemAccess } from "./system-access";
     import ValueRow from "./ValueRow.svelte";
+    import { buildVisit } from "./visit";
 
     interface Props {
         /** Root value of the file, or the default values of a template. */
@@ -68,12 +80,16 @@
         openIds: SvelteSet<number>;
         /** Id of the value in the selected row. Null when no row is selected. */
         selectedId: number | null;
+        /** Rows that are selected together. Null for fewer than two. */
+        selectedRows: ShownSelection | null;
         /** Problems that the rows show. */
         problemMarks: ProblemMarks;
         /** Text to mark in the keys and values. Null marks nothing. */
         searchQuery: SearchQuery | null;
         /** Receives null when the focus goes to an Add button, which is not a row. */
         onSelect: (id: number | null) => void;
+        /** Receives several rows to select together. Null goes back to the active one. */
+        onSelectRows: (selection: RowSelection | null) => void;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
         /** Receives an edit that adds fields to a template, and the ids of the values in those fields. */
@@ -112,9 +128,11 @@
         template,
         openIds,
         selectedId,
+        selectedRows,
         problemMarks,
         searchQuery,
         onSelect,
+        onSelectRows,
         onEdit,
         onExtendTemplate,
         onEditCopies,
@@ -128,6 +146,7 @@
     const { rootShape, templates, itemShapes, isLocked } = $derived(schema);
 
     let form: HTMLElement;
+    let isSelecting = false; // the button went down to select several rows
     let rowInsert = $state.raw<ReturnType<typeof RowInsert>>();
     let question = $state.raw<Question | null>(null);
     let typeMenuAnchor = $state.raw<HTMLElement | null>(null); // for a root that is a primitive value
@@ -355,6 +374,38 @@
         }
     }
 
+    // one undo step, and the row after the last one gets the focus
+    function removeSelected(): void {
+        if (selectedRows === null) {
+            return;
+        }
+        const ids = findOuterIds(root, selectedRows.ids);
+        const placedEntries = findPlacedEntries({ root, schema }, ids);
+        const fieldIds = placedEntries
+            .filter(({ container }) => container.kind === "object")
+            .map(({ entry }) => entry.value.id);
+        if (isLocked && fieldIds.length > 0) {
+            showLockMessage();
+            return;
+        }
+        const listIds = new Set(placedEntries.map(({ container }) => container.id));
+        const last = placedEntries[placedEntries.length - 1];
+        const siblings: readonly Entry[] =
+            last.container.kind === "object" ? last.container.fields : last.container.items;
+        const before = siblings.slice(0, last.index).filter(({ value }) => !ids.has(value.id));
+        const neighbor = siblings.at(last.index + 1) ?? before.at(-1);
+        onSelectRows(null);
+        onEdit((document) => {
+            // a locked list without items could not get a type again
+            const kept = isLocked ? [...listIds].reduce(keepItemKind, document) : document;
+            return removeEntries(kept, ids);
+        }, buildVisit());
+        void focusFirst(...(neighbor === undefined ? [] : [`row-${neighbor.value.id}`]), `add-${last.container.id}`);
+        if (fieldIds.length > 0) {
+            onFieldsSettled(fieldIds);
+        }
+    }
+
     function insertBeside(id: number, side: RowSide): void {
         const place = findPlaceBeside(root, id, side);
         if (place === undefined) {
@@ -427,6 +478,11 @@
         if (selectedId === null || isTextSelected || !isForRows(event)) {
             return;
         }
+        if (selectedRows !== null) {
+            event.preventDefault();
+            showOneRowMessage();
+            return;
+        }
         if (event.type === "cut" && isFixedField(selectedId)) {
             event.preventDefault();
             showLockMessage();
@@ -490,15 +546,110 @@
             return;
         }
         event.preventDefault();
+        activateRow(id);
         await focusFirst(`row-${id}`);
         clipboard.openRows.get(parent.id)?.openMenu(id, buildMenuPoint(event));
     }
 
+    // the other selected rows stay selected
+    function activateRow(id: number): void {
+        if (selectedRows?.ids.has(id) === true) {
+            onSelectRows({ ...selectedRows, activeId: id });
+        }
+    }
+
+    // a drag, a box, or a heading must not get the press
+    function pressRow(event: PointerEvent): void {
+        isSelecting = false;
+        const id = findMenuRowId(event);
+        if (event.button !== 0 || id === null) {
+            return;
+        }
+        const isAdding = IS_MAC ? event.metaKey : event.ctrlKey; // Ctrl+click is a right-click on a Mac
+        if ((!isAdding && !event.shiftKey) || isTyping(event)) {
+            const isMenuButton = event.target instanceof Element && event.target.closest("[id^=menu-]") !== null;
+            if (isMenuButton && selectedRows?.ids.has(id) === true) {
+                activateRow(id);
+            } else {
+                onSelectRows(null);
+            }
+            return;
+        }
+        event.stopPropagation();
+        isSelecting = true;
+        if (event.shiftKey) {
+            selectUpTo(id);
+            return;
+        }
+        const isInFile = selectedId !== null && findParent(root, selectedId) !== undefined;
+        const selection = toggleRow(selectedRows?.ids ?? new Set(isInFile ? [selectedId] : []), id);
+        onSelectRows(selection);
+        document.getElementById(`row-${selection.activeId}`)?.focus({ preventScroll: true });
+    }
+
+    // a click of the keyboard has no detail
+    function blockClick(event: MouseEvent): void {
+        if (isSelecting && (event.type !== "click" || event.detail > 0)) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
+    }
+
+    function selectUpTo(id: number): void {
+        onSelectRows(selectRange(findShownRowIds(), selectedRows?.anchorId ?? selectedId, id));
+        document.getElementById(`row-${id}`)?.focus({ preventScroll: true });
+    }
+
+    // without the rows of missing fields
+    function findShownRowIds(): readonly number[] {
+        const rows = form.querySelectorAll("[id^=row-]:not([data-container])");
+        return Array.from(rows, ({ id }) => Number(id.slice("row-".length)));
+    }
+
+    function showOneRowMessage(): void {
+        toast("This works on one row at a time.", { id: "one-row" });
+    }
+
     // a stop is what the arrow keys move between: a row, or a button at the end of rows
-    function clearSelection(event: FocusEvent): void {
-        const isRow = event.target instanceof Element && event.target.closest("[id^=row-]") !== null;
+    function followFocus({ target }: FocusEvent): void {
+        const isRow = target instanceof Element && target.closest("[id^=row-]") !== null;
         if (!isRow) {
             onSelect(null);
+            return;
+        }
+        // typing in a box changes only one of them
+        if (!target.matches("[id^=row-], [id^=menu-]")) {
+            onSelectRows(null);
+        }
+    }
+
+    // keys of several selected rows. All others go to the active one
+    function runSelectedRowsKey(event: KeyboardEvent): void {
+        const { target, key } = event;
+        const isOnRow = target instanceof Element && target.matches("[id^=row-], [id^=menu-]");
+        if (selectedRows === null || !isOnRow || event.isComposing) {
+            return;
+        }
+        const command = findCommand("row", event);
+        const isPlain = !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
+        if (command === "openMenu" || (command === null && !isPlain)) {
+            return;
+        }
+        if (command === null && key !== "Escape" && key !== "Delete") {
+            if (target.matches("[id^=row-]") && ROW_KEYS.includes(key)) {
+                onSelectRows(null);
+            }
+            return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        if (command !== null) {
+            showOneRowMessage();
+        } else if (key === "Escape") {
+            onSelectRows(null);
+            document.getElementById(`row-${selectedId}`)?.focus({ preventScroll: true });
+        } else if (!event.repeat) {
+            removeSelected(); // a held key would clear the whole object
         }
     }
 
@@ -515,7 +666,27 @@
             runArrow(event, target);
             return;
         }
+        const isExtending = event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey;
+        if (isExtending && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+            extendSelection(event, target);
+            return;
+        }
         runSelectedRowKey(event, target);
+    }
+
+    // one row further from the one where the range started, or back to it
+    function extendSelection(event: KeyboardEvent, target: Element): void {
+        const rowIds = findShownRowIds();
+        const index = rowIds.findIndex((id) => id === selectedId);
+        if (index === -1 || target.matches("input:not([type=checkbox]), textarea")) {
+            return; // selects text
+        }
+        event.preventDefault(); // no scrolling
+        const nextId = rowIds.at(Math.max(index + (event.key === "ArrowDown" ? 1 : -1), 0));
+        if (nextId !== undefined) {
+            selectUpTo(nextId);
+            document.getElementById(`row-${nextId}`)?.scrollIntoView({ block: "nearest" });
+        }
     }
 
     function runArrow(event: KeyboardEvent, target: Element): void {
@@ -537,7 +708,8 @@
 
     // the selected row takes its keys while the focus is elsewhere, such as on the Undo button
     function runSelectedRowKey(event: KeyboardEvent, target: Element): void {
-        const isRowKey = target === document.body && ROW_KEYS.includes(event.key);
+        const isLeaving = event.key === "Escape" && selectedRows !== null;
+        const isRowKey = target === document.body && (ROW_KEYS.includes(event.key) || isLeaving);
         if (!isRowKey && findCommand("row", event) === null) {
             return;
         }
@@ -559,7 +731,11 @@
     bind:this={form}
     role="presentation"
     class="@container relative isolate mx-auto max-w-[900px] px-9.5 pt-6 pb-[45vh]"
-    onfocusin={clearSelection}
+    onfocusin={followFocus}
+    onpointerdowncapture={pressRow}
+    onmousedowncapture={blockClick}
+    onclickcapture={blockClick}
+    onkeydowncapture={runSelectedRowsKey}
     onmousedown={keepFocus}
     oncontextmenu={(event) => void openRowMenu(event)}
 >
@@ -577,6 +753,7 @@
                     {itemShapes}
                     {openIds}
                     {selectedId}
+                    {selectedRows}
                     {problemMarks}
                     {searchQuery}
                     {clipboard}
@@ -589,6 +766,7 @@
                     {onOpenSettings}
                     {onOpenTemplate}
                     {onFieldsSettled}
+                    onRemoveSelected={removeSelected}
                     {systemAccess}
                     isDefault={template !== undefined}
                     templateObject={template !== undefined && root.kind === "object" ? root : undefined}

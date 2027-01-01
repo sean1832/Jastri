@@ -1,5 +1,8 @@
 <script lang="ts">
+    import SlidersHorizontalIcon from "@lucide/svelte/icons/sliders-horizontal";
+    import Trash2Icon from "@lucide/svelte/icons/trash-2";
     import Menu from "../controls/Menu.svelte";
+    import type { MenuItem } from "../controls/MenuEntries.svelte";
     import type { Edit } from "../document/edits";
     import type { Template } from "../document/template";
     import { attachToTemplate, detachFromTemplate, makeTemplate } from "../document/template-edits";
@@ -22,6 +25,7 @@
     import type { ItemType } from "./item-type";
     import type { RowClipboard } from "./row-clipboard";
     import type { RowPopupSet } from "./row-popup.svelte";
+    import type { ShownSelection } from "./row-selection";
     import RowMenu from "./RowMenu.svelte";
     import TemplateForm from "./TemplateForm.svelte";
     import { buildTypeItems } from "./type-items";
@@ -29,6 +33,8 @@
     interface Props {
         /** Which of the menus and forms are open, and for which row. */
         popups: RowPopupSet;
+        /** Rows that are selected together. Null for fewer than two. */
+        selectedRows: ShownSelection | null;
         /** Object or list of the rows. */
         holder: EntryHolder;
         /** Ids of the open objects and lists. */
@@ -62,10 +68,13 @@
         /** Receives the place of the row and the one it goes to. */
         onMove: (index: number, target: number) => void;
         onRemove: (index: number) => void;
+        /** Remove all selected rows. */
+        onRemoveSelected: () => void;
     }
 
     let {
         popups,
+        selectedRows,
         holder,
         openIds,
         isLocked,
@@ -84,6 +93,7 @@
         onDuplicate,
         onMove,
         onRemove,
+        onRemoveSelected,
     }: Props = $props();
 
     const templates = $derived(holder.templates);
@@ -99,6 +109,27 @@
             return [];
         }
         return findMatchingTemplates(menuEntry.value, templates);
+    });
+
+    // empty while the row of the menu is not one of several
+    const selectedItems = $derived.by((): MenuItem[][] => {
+        const { valueId } = popups.menu;
+        if (valueId === null || selectedRows?.ids.has(valueId) !== true) {
+            return [];
+        }
+        const settings: MenuItem = {
+            label: "Settings",
+            icon: SlidersHorizontalIcon,
+            onSelect: () => onOpenSettings(valueId),
+        };
+        const remove: MenuItem = {
+            label: `Remove ${selectedRows.countLabel}`,
+            icon: Trash2Icon,
+            hint: "Del",
+            isDestructive: true,
+            onSelect: onRemoveSelected,
+        };
+        return isLocked ? [[remove]] : [[settings], [remove]];
     });
 
     const typeItems = $derived.by(() => {
@@ -167,7 +198,9 @@
     }
 </script>
 
-{#if menuEntry !== undefined}
+{#if selectedItems.length > 0}
+    <Menu anchor={popups.menu.anchor} groups={selectedItems} onClose={() => popups.menu.close()} />
+{:else if menuEntry !== undefined}
     <RowMenu
         anchor={popups.menu.anchor}
         value={menuEntry.value}

@@ -1,5 +1,6 @@
 <script lang="ts">
     import ResizeHandle from "../controls/ResizeHandle.svelte";
+    import { SHORTCUT_KEY } from "../controls/shortcut-key";
     import { isComparable } from "../document/checks";
     import type { Edit } from "../document/edits";
     import type { PathStyle } from "../document/file-path-text";
@@ -10,9 +11,8 @@
     import { getFieldType, getFieldTypeLook } from "./field-types";
     import type { FieldType } from "./field-types";
     import FieldSettingsForm from "./FieldSettingsForm.svelte";
-    import { focusFirst } from "./focus";
     import { buildListName, getItemType } from "./item-type";
-    import { findSelectedValue } from "./selected-value";
+    import { findSelectedValues } from "./selected-value";
     import type { SelectedValue } from "./selected-value";
     import SettingsForm from "./SettingsForm.svelte";
 
@@ -21,18 +21,22 @@
         content: Content;
         /** Template that the values belong to. Undefined for the data. */
         template?: Template;
-        /** Id of the value in the selected row. Null when no row is selected. */
-        selectedId: number | null;
+        /** Ids of the values in the selected rows, in file order. Empty when no row is selected. */
+        selectedIds: ReadonlySet<number>;
+        /** Number and kind of several selected rows, such as "3 fields". Undefined for fewer than two. */
+        countLabel?: string;
         /** Whether the settings can be changed. */
         isDisabled: boolean;
         /** Width in pixels. */
         width: number;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
-        /** Receives the id of a value in an ID field, and the new style of the field. */
-        onChangeIdentifierStyle: (valueId: number, style: IdentifierStyle) => void;
-        /** Receives the new style of a file path. The paths in the field change with it. */
-        onChangePathStyle: (valueId: number, style: PathStyle) => void;
+        /** Receives the new style of some ID fields, by the id of a value in each. */
+        onChangeIdentifierStyles: (styles: ReadonlyMap<number, IdentifierStyle>) => void;
+        /** Receives the id of a value in each of some file path fields, and their new style. The paths change with it. */
+        onChangePathStyle: (valueIds: readonly number[], style: PathStyle) => void;
+        /** Go back to the selected row. */
+        onLeave: () => void;
         /** Receives the new width in pixels. */
         onResize: (width: number) => void;
     }
@@ -43,12 +47,14 @@
     let {
         content,
         template,
-        selectedId,
+        selectedIds,
+        countLabel,
         isDisabled,
         width,
         onEdit,
-        onChangeIdentifierStyle,
+        onChangeIdentifierStyles,
         onChangePathStyle,
+        onLeave,
         onResize,
     }: Props = $props();
 
@@ -56,25 +62,60 @@
     let shownWidth = $state(0); // less than asked for in a narrow window
 
     // a root that is a primitive value has no row to select
-    const shownId = $derived(
-        content.root.kind === "object" || content.root.kind === "list" ? selectedId : content.root.id,
-    );
-    const selected = $derived(shownId === null ? undefined : findSelectedValue(content, shownId, template));
+    const hasRows = $derived(content.root.kind === "object" || content.root.kind === "list");
+    const shownIds = $derived(hasRows ? selectedIds : new Set([content.root.id]));
+    const selectedValues = $derived(findSelectedValues(content, shownIds, template));
+    const first = $derived(selectedValues.at(0));
 
-    const type = $derived(selected && findType(selected));
-    const hasSettings = $derived(
-        selected?.field !== undefined || (type !== undefined && getFieldTypeLook(type).settings !== undefined),
+    const name = $derived(countLabel ?? first?.name ?? "");
+    const names = $derived([...new Set(selectedValues.map((selected) => selected.name))]);
+    const typeNames = $derived([...new Set(selectedValues.map(nameType))]);
+
+    // one for each place, as a change to one reaches all that share it
+    const settingsOwners = $derived(findFirstOfEachPlace(selectedValues));
+    const ownerIds = $derived(settingsOwners.map(({ value }) => value.id));
+    // undefined when one of them is an item
+    const fields = $derived.by(() => {
+        const found = settingsOwners.flatMap(({ field }) => field ?? []);
+        return found.length === settingsOwners.length ? found : undefined;
+    });
+    const takesUnique = $derived(
+        selectedValues.every(({ value, isItemField }) => isItemField === true && isComparable(value)),
     );
-    const typeName = $derived.by(() => {
-        if (selected === undefined || type === undefined) {
+    // undefined when they differ
+    const type = $derived.by(() => {
+        const types = new Set(selectedValues.map(findType));
+        return types.size === 1 ? [...types][0] : undefined;
+    });
+    const hasSettings = $derived(
+        fields !== undefined || (type !== undefined && getFieldTypeLook(type).settings !== undefined),
+    );
+    const reachText = $derived.by(() => {
+        const reaches = new Set(selectedValues.map(({ reach }) => reach));
+        const known = [...reaches].filter((reach) => reach !== undefined).join(", ");
+        if (known === "") {
             return "";
         }
+        return reaches.size === 1 ? `Applies to ${known}` : `Some of these apply to ${known}`;
+    });
+
+    function findFirstOfEachPlace(values: readonly SelectedValue[]): readonly SelectedValue[] {
+        const firstByPlace = new Map<string, SelectedValue>();
+        for (const selected of values) {
+            if (!firstByPlace.has(selected.settingsPlace)) {
+                firstByPlace.set(selected.settingsPlace, selected);
+            }
+        }
+        return [...firstByPlace.values()];
+    }
+
+    function nameType(selected: SelectedValue): string {
         const { value, shape } = selected;
         if (value.kind === "list") {
             return buildListName(getItemType(value, shape, content.schema.templates));
         }
-        return getFieldTypeLook(type).label;
-    });
+        return getFieldTypeLook(findType(selected)).label;
+    }
 
     function findType({ value, shape }: SelectedValue): FieldType {
         return isClearedNumber(value) ? "number" : getFieldType(value, shape);
@@ -83,7 +124,8 @@
     // a cleared number is a null. It stays a number while its box or its settings have the focus
     function isClearedNumber({ kind, id }: JsonValue): boolean {
         const focusedId = document.activeElement?.id ?? "";
-        return kind === "null" && (focusedId === `value-${id}` || focusedId.startsWith(`settings-${id}-`));
+        const [firstId] = shownIds; // the boxes have the id of the first
+        return kind === "null" && (focusedId === `value-${id}` || focusedId.startsWith(`settings-${firstId}-`));
     }
 
     function resize(newWidth: number): void {
@@ -92,11 +134,11 @@
     }
 
     function runKey(event: KeyboardEvent): void {
-        if (event.key !== "Escape" || event.isComposing || shownId === null) {
+        if (event.key !== "Escape" || event.isComposing || shownIds.size === 0) {
             return;
         }
         event.preventDefault();
-        void focusFirst(`row-${shownId}`, `value-${shownId}`);
+        onLeave();
     }
 </script>
 
@@ -119,41 +161,50 @@
     <div class="bg-background rounded-panel flex h-full flex-col overflow-hidden border">
         <h2 class="flex h-9 shrink-0 items-center px-4">Settings</h2>
         <div class="min-h-0 flex-1 overflow-auto px-4 pt-1 pb-3.5" inert={isDisabled}>
-            {#if shownId === null}
+            {#if shownIds.size === 0}
                 <p class="text-muted-foreground">Select a field to see its settings.</p>
-            {:else if selected === undefined || type === undefined}
+            {:else if first === undefined}
                 <p class="text-muted-foreground">This field is not in the file.</p>
             {:else}
-                <h3 class="text-accent-foreground text-base font-semibold wrap-anywhere">{selected.name}</h3>
-                <p class="text-muted-foreground wrap-anywhere">{typeName}</p>
+                <h3 class="text-accent-foreground text-base font-semibold wrap-anywhere">{name}</h3>
+                <p class="text-muted-foreground wrap-anywhere">{typeNames.join(", ")}</p>
+                {#if countLabel !== undefined}
+                    <p class="text-muted-foreground mt-1 line-clamp-4 text-xs wrap-anywhere">{names.join(", ")}</p>
+                {/if}
                 {#if content.schema.isLocked}
-                    {#if selected.field?.description !== undefined}
-                        <p class="mt-4 wrap-anywhere whitespace-pre-line">{selected.field.description}</p>
+                    {#if countLabel === undefined && first.field?.description !== undefined}
+                        <p class="mt-4 wrap-anywhere whitespace-pre-line">{first.field.description}</p>
                     {/if}
                     <p class="text-muted-foreground mt-4">The structure is locked.</p>
                 {:else}
-                    {#key selected.value.id}
+                    {#key [...shownIds].join()}
                         <div class="mt-4 grid gap-3">
-                            {#if selected.field !== undefined}
-                                <FieldSettingsForm
-                                    valueId={selected.value.id}
-                                    field={selected.field}
-                                    takesUnique={selected.isItemField === true && isComparable(selected.value)}
+                            {#if fields !== undefined}
+                                <FieldSettingsForm valueIds={ownerIds} {fields} {takesUnique} {onEdit} />
+                            {/if}
+                            {#if type !== undefined}
+                                <SettingsForm
+                                    valueIds={ownerIds}
+                                    {type}
+                                    shapes={settingsOwners.map(({ shape }) => shape)}
                                     {onEdit}
+                                    {onChangeIdentifierStyles}
+                                    {onChangePathStyle}
                                 />
                             {/if}
-                            <SettingsForm
-                                valueId={selected.value.id}
-                                {type}
-                                shape={selected.shape}
-                                {onEdit}
-                                onChangeIdentifierStyle={(style) => onChangeIdentifierStyle(selected.value.id, style)}
-                                onChangePathStyle={(style) => onChangePathStyle(selected.value.id, style)}
-                            />
                             {#if !hasSettings}
-                                <p class="text-muted-foreground">No settings for this type.</p>
-                            {:else if selected.reach !== undefined}
-                                <p class="text-muted-foreground text-xs wrap-anywhere">{selected.reach}</p>
+                                <p class="text-muted-foreground">
+                                    {countLabel === undefined
+                                        ? "No settings for this type."
+                                        : "These have no settings in common."}
+                                </p>
+                            {:else if reachText !== ""}
+                                <p class="text-muted-foreground text-xs wrap-anywhere">{reachText}</p>
+                            {/if}
+                            {#if hasRows && countLabel === undefined}
+                                <p class="text-muted-foreground text-xs">
+                                    {SHORTCUT_KEY}+click or Shift+click rows to edit several.
+                                </p>
                             {/if}
                         </div>
                     {/key}

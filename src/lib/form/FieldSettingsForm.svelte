@@ -1,41 +1,43 @@
 <script lang="ts">
-    import Checkbox from "../controls/Checkbox.svelte";
     import Textarea from "../controls/Textarea.svelte";
     import { changeFieldSettings } from "../document/edits";
     import type { Edit } from "../document/edits";
     import type { FieldSettings } from "../document/shape";
+    import { MIXED_TEXT, findSharedSettings } from "./shared-settings";
+    import SettingCheckbox from "./SettingCheckbox.svelte";
     import { buildVisit } from "./visit";
 
     interface Props {
-        /** Id of the value in the field. */
-        valueId: number;
-        field: FieldSettings;
-        /** Whether the items of a list can be told to differ in the field. */
+        /** Ids of the values in the fields, at least one. A change goes to all of the fields. */
+        valueIds: readonly number[];
+        /** Settings of each field, in the same order. */
+        fields: readonly FieldSettings[];
+        /** Whether the items of a list can be told to differ in the fields. */
         takesUnique: boolean;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
     }
 
-    let { valueId, field, takesUnique, onEdit }: Props = $props();
+    let { valueIds, fields, takesUnique, onEdit }: Props = $props();
 
     let visit = 0;
     let draft = $state.raw<string | null>(null); // with the spaces around it, until the text changes elsewhere
 
+    const [firstId] = $derived(valueIds);
+    const { shape: field, mixedNames } = $derived(findSharedSettings(fields));
     const shownDescription = $derived(
         draft !== null && toSetting(draft) === field.description ? draft : (field.description ?? ""),
     );
 
+    function change(settings: FieldSettings, editVisit?: number): void {
+        onEdit((document) => {
+            return valueIds.reduce((current, id) => changeFieldSettings(current, id, settings), document);
+        }, editVisit);
+    }
+
     function setDescription(typed: string): void {
         draft = typed;
-        onEdit((document) => changeFieldSettings(document, valueId, { description: toSetting(typed) }), visit);
-    }
-
-    function setRequired(isRequired: boolean): void {
-        onEdit((document) => changeFieldSettings(document, valueId, { isRequired: isRequired || undefined }));
-    }
-
-    function setUnique(isUnique: boolean): void {
-        onEdit((document) => changeFieldSettings(document, valueId, { isUnique: isUnique || undefined }));
+        change({ description: toSetting(typed) }, visit);
     }
 
     function dropDraft(event: FocusEvent): void {
@@ -51,34 +53,32 @@
 
 <div role="presentation" class="grid gap-3" onfocusin={() => (visit = buildVisit())}>
     <div class="grid gap-1">
-        <label for={`description-${valueId}`}>Description</label>
+        <label for={`description-${firstId}`}>Description</label>
         <Textarea
-            id={`description-${valueId}`}
+            id={`description-${firstId}`}
             class="max-h-60 min-h-14"
             value={shownDescription}
-            placeholder="None"
+            placeholder={mixedNames.has("description") ? MIXED_TEXT : "None"}
             onblur={dropDraft}
             oninput={(event) => setDescription(event.currentTarget.value)}
         />
     </div>
     <div class="flex flex-wrap gap-x-5 gap-y-3">
-        <label class="flex items-center gap-2">
-            <Checkbox
-                id={`required-${valueId}`}
-                checked={field.isRequired === true}
-                onchange={(event) => setRequired(event.currentTarget.checked)}
-            />
-            Required
-        </label>
+        <SettingCheckbox
+            id={`required-${firstId}`}
+            label="Required"
+            isChecked={field.isRequired === true}
+            isMixed={mixedNames.has("isRequired")}
+            onChange={(isRequired) => change({ isRequired: isRequired || undefined })}
+        />
         {#if takesUnique}
-            <label class="flex items-center gap-2">
-                <Checkbox
-                    id={`unique-${valueId}`}
-                    checked={field.isUnique === true}
-                    onchange={(event) => setUnique(event.currentTarget.checked)}
-                />
-                Unique
-            </label>
+            <SettingCheckbox
+                id={`unique-${firstId}`}
+                label="Unique"
+                isChecked={field.isUnique === true}
+                isMixed={mixedNames.has("isUnique")}
+                onChange={(isUnique) => change({ isUnique: isUnique || undefined })}
+            />
         {/if}
     </div>
 </div>

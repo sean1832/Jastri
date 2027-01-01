@@ -56,6 +56,7 @@
     import type { ProblemMarks } from "./problem-marks";
     import type { RowClipboard } from "./row-clipboard";
     import { runMissingRowKey, runRowKey } from "./row-keys";
+    import type { ShownSelection } from "./row-selection";
     import { buildRowPopups } from "./row-popup.svelte";
     import { ROW_GRID } from "./row-grid";
     import RowButtons from "./RowButtons.svelte";
@@ -97,6 +98,8 @@
         openIds: SvelteSet<number>;
         /** Id of the value in the selected row. Null when no row is selected. */
         selectedId: number | null;
+        /** Rows that are selected together. Null for fewer than two. */
+        selectedRows: ShownSelection | null;
         /** Problems that the rows show. */
         problemMarks: ProblemMarks;
         /** Text to mark in the keys and values. Null marks nothing. */
@@ -119,6 +122,8 @@
         onOpenTemplate: (key: string) => void;
         /** Receives the id of a value once its field got its name, or was removed. Several for fields that were pasted at once. */
         onFieldsSettled: (ids: readonly number[]) => void;
+        /** Remove all selected rows. */
+        onRemoveSelected: () => void;
         /** What a box can ask of the system. */
         systemAccess: SystemAccess;
     }
@@ -147,6 +152,7 @@
         itemShapes,
         openIds,
         selectedId,
+        selectedRows,
         problemMarks,
         searchQuery,
         clipboard,
@@ -159,6 +165,7 @@
         onOpenSettings,
         onOpenTemplate,
         onFieldsSettled,
+        onRemoveSelected,
         systemAccess,
     }: Props = $props();
 
@@ -249,6 +256,10 @@
 
     function findIndex(id: number): number {
         return entries.findIndex((entry) => entry.value.id === id);
+    }
+
+    function isSelected(id: number): boolean {
+        return selectedId === id || selectedRows?.ids.has(id) === true;
     }
 
     function isMissing(entry: Entry): boolean {
@@ -724,7 +735,7 @@
             {isLocked}
             isTypeMenuOpen={popups.typeMenu.isOpen(entry.value.id)}
             isMenuOpen={popups.menu.isOpen(entry.value.id)}
-            isSelected={selectedId === entry.value.id}
+            isSelected={isSelected(entry.value.id)}
             onUpdateTemplate={() => extendTemplate(entry)}
             onToggleTypeMenu={() => toggleTypeMenu(entry.value.id)}
             onToggleMenu={() => popups.menu.toggle(entry.value.id)}
@@ -757,7 +768,8 @@
                 {isLocked}
                 hasInnerProblem={problemMarks.holderIds.has(entry.value.id)}
                 isOpen={openIds.has(entry.value.id)}
-                isSelected={selectedId === entry.value.id}
+                isSelected={isSelected(entry.value.id)}
+                isOneOfSeveral={selectedRows?.ids.has(entry.value.id)}
                 {searchQuery}
                 nameBox={namingId === entry.value.id && !isLocked ? nameBox : undefined}
                 actions={rowButtons}
@@ -787,6 +799,7 @@
                         {itemShapes}
                         {openIds}
                         {selectedId}
+                        {selectedRows}
                         {problemMarks}
                         {searchQuery}
                         {clipboard}
@@ -799,6 +812,7 @@
                         {onOpenSettings}
                         {onOpenTemplate}
                         {onFieldsSettled}
+                        {onRemoveSelected}
                         {systemAccess}
                         {isDefault}
                         {isLocked}
@@ -832,7 +846,8 @@
                 type={findEntryType(holder, entry)}
                 shape={findBoxShape(entry)}
                 repeatMessage={problemMarks.repeatMessages.get(entry.value.id)}
-                isSelected={selectedId === entry.value.id}
+                isSelected={isSelected(entry.value.id)}
+                isOneOfSeveral={selectedRows?.ids.has(entry.value.id)}
                 searchQuery={isMissing(entry) ? null : searchQuery}
                 onChange={(newValue, visit) => changeValue(entry, newValue, visit)}
                 onOpenSettings={() => void openEntrySettings(entry)}
@@ -859,6 +874,7 @@
 
 <RowPopups
     {popups}
+    {selectedRows}
     {holder}
     {openIds}
     {isLocked}
@@ -877,4 +893,5 @@
     onDuplicate={duplicate}
     onMove={(index, target) => void move(index, target)}
     onRemove={(index) => void remove(index)}
+    {onRemoveSelected}
 />

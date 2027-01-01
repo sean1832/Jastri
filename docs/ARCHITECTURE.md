@@ -724,7 +724,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - The up and down arrows move the selection through the rows and Add buttons on screen. Enter or Space opens or closes an object or list, and goes into the box of a primitive value.
 - On a selected row, left goes to the name and right to the content. Escape leaves either box for the row.
 - Del removes the selected row and selects the next one. It does not ask, since undo brings the row back.
-- The side panel shows the settings of the selected field, at the right of the form. It follows the selection and does not take the focus.
+- The side panel shows the settings of the selected fields, at the right of the form. It follows the selection and does not take the focus.
 - "Settings" in the row menu, and a Choice without options, open the panel and go to one of its boxes: the options, the min, or else the description. Escape goes back to the row.
 - The title bar button and Ctrl+Alt+B open and close the panel, as in VS Code. It starts closed.
 - In a narrow window the panel gives way first, so the form stays usable.
@@ -743,6 +743,20 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - A blank step is 1, or 0.01 when the range is 1 or less. For integers it is always 1.
 - Inside a list of one type, the panel and the types that change a setting say "Applies to every item". For a template the panel names it, such as "Applies to every Dish". An item of a mixed list has its own settings.
 - "Same as last" in a mixed list also copies the settings of the last item. "Same as above" and "Same as below" do so when inserting in between.
+
+### Selecting several rows
+
+- Ctrl+click adds a row or takes it out, Cmd+click on a Mac. Shift+click selects every row up to the clicked one, and Shift+Up and Shift+Down go on by one row. Escape goes back to one row, and so does a plain click.
+- Ctrl+click works anywhere in a row, also on a box, a heading, or the drag handle. Only the box that the user is typing in keeps its own clicks.
+- The last picked row is the active one. It has the focus, the JSON marks it, and `OpenFile` keeps its id as the selected row. `DocumentForm` keeps the others, and drops them when another row becomes the selected one.
+- The colour of several rows is stronger than that of one, with a line at the left, so the user can count them. It goes on behind the drag handle.
+- The side panel shows only the settings that all of them have. One that differs says "Mixed" and stays as it is until the user changes it. A click on a mixed checkbox ticks it for all.
+- A change goes to all of them as one undo step. Rows that share their settings, such as the same field in two copies of a template, get it once.
+- The side panel has no box for the value, as the same value in many fields is rarely wanted. "Edit in every Dish" sets one field in every copy.
+- Del removes all of them as one undo step, and so does the row menu. On the page of a template, one question covers the copies. In a locked file nothing is removed when a field is among them.
+- Every other command of a row works on one row at a time, and says so. Going into a box or onto a heading goes back to one row, as typing changes only that one.
+- An object can be selected together with rows inside it. Removing it removes them too.
+- `findPlacedEntries` and `removeEntries` go through the file once, however many rows are selected. One pass for each row would take seconds in a large file.
 
 ### Inserting rows
 

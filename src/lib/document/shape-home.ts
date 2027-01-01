@@ -27,6 +27,19 @@ export interface PlacedText {
     readonly shape: Shape;
 }
 
+/** A field or item, with its place in the document. */
+export interface PlacedEntry {
+    readonly entry: Entry;
+    /** Object or list that holds it. */
+    readonly container: ObjectValue | ListValue;
+    /** Place in the object or list, from 0. */
+    readonly index: number;
+    /** Home of its place. */
+    readonly home: ShapeHome;
+    /** Home of the settings of the object or list. */
+    readonly containerHome: ShapeHome;
+}
+
 /** An item with settings of its own. */
 export interface MixedItem {
     readonly id: number;
@@ -69,6 +82,64 @@ export function findOwnHome({ root, schema }: Content, id: number): ShapeHome | 
         home = buildEntryHomes(schema, findContentHome(schema, home, container), container)(entry);
     }
     return home;
+}
+
+/**
+ * Fields and items that hold some values, found in one pass.
+ *
+ * @param content - Values and settings.
+ * @param ids - Ids of the values.
+ * @returns Entries in file order. None for the root and for an unknown id.
+ */
+export function findPlacedEntries({ root, schema }: Content, ids: ReadonlySet<number>): readonly PlacedEntry[] {
+    const holderIds = new Set<number>();
+    addHolderIds(root, ids, holderIds);
+    const placedEntries: PlacedEntry[] = [];
+    addPlacedEntries(root, { place: [], base: root }, schema, ids, holderIds, placedEntries);
+    return placedEntries;
+}
+
+// every object and list on the way to one of the values. Tells whether the value holds any
+function addHolderIds(value: JsonValue, ids: ReadonlySet<number>, holderIds: Set<number>): boolean {
+    if (value.kind !== "object" && value.kind !== "list") {
+        return false;
+    }
+    let isHolder = false;
+    for (const entry of value.kind === "object" ? value.fields : value.items) {
+        const isInside = addHolderIds(entry.value, ids, holderIds);
+        isHolder = isHolder || isInside || ids.has(entry.value.id);
+    }
+    if (isHolder) {
+        holderIds.add(value.id);
+    }
+    return isHolder;
+}
+
+function addPlacedEntries(
+    value: JsonValue,
+    home: ShapeHome,
+    schema: Schema,
+    ids: ReadonlySet<number>,
+    holderIds: ReadonlySet<number>,
+    placedEntries: PlacedEntry[],
+): void {
+    if ((value.kind !== "object" && value.kind !== "list") || !holderIds.has(value.id)) {
+        return;
+    }
+    const containerHome = findContentHome(schema, home, value);
+    const findHome = buildEntryHomes(schema, containerHome, value);
+    const entries: readonly Entry[] = value.kind === "object" ? value.fields : value.items;
+    for (const [index, entry] of entries.entries()) {
+        const isWanted = ids.has(entry.value.id);
+        if (!isWanted && !holderIds.has(entry.value.id)) {
+            continue;
+        }
+        const entryHome = findHome(entry);
+        if (isWanted) {
+            placedEntries.push({ entry, container: value, index, home: entryHome, containerHome });
+        }
+        addPlacedEntries(entry.value, entryHome, schema, ids, holderIds, placedEntries);
+    }
 }
 
 /**

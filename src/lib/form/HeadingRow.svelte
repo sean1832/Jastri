@@ -12,6 +12,7 @@
     import FieldMarks from "./FieldMarks.svelte";
     import MarkedKey from "./MarkedKey.svelte";
     import RequiredMark from "./RequiredMark.svelte";
+    import { getRowColor } from "./row-color";
     import TemplateTag from "./TemplateTag.svelte";
 
     interface Props {
@@ -38,6 +39,8 @@
         hasInnerProblem: boolean;
         isOpen: boolean;
         isSelected: boolean;
+        /** Whether other rows are selected with it. */
+        isOneOfSeveral?: boolean;
         /** Text to mark in the name. Null marks nothing. */
         searchQuery: SearchQuery | null;
         /** Box for the name, in place of the label. Undefined while the name is not edited. */
@@ -64,6 +67,7 @@
         hasInnerProblem,
         isOpen,
         isSelected,
+        isOneOfSeveral = false,
         searchQuery,
         nameBox,
         actions,
@@ -93,8 +97,9 @@
     role="presentation"
     id={`row-${value.id}`}
     class={[
-        "group/row hover:bg-accent relative -mr-7.75 -ml-3.5 flex h-9 items-center border-t pr-7.75 whitespace-nowrap outline-none",
-        isSelected && "bg-muted",
+        "group/row relative -mr-7.75 -ml-3.5 flex h-9 items-center border-t pr-7.75 whitespace-nowrap outline-none",
+        getRowColor(isSelected, isOneOfSeveral),
+        isOneOfSeveral && "before:-top-px", // over the line above the heading
     ]}
     tabindex="-1"
     data-stop

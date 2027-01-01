@@ -10,9 +10,11 @@ import {
     changeItemSettings,
     copyShape,
     findFieldShape,
+    findOuterIds,
     findParent,
     findSharingValues,
     moveEntry,
+    removeEntries,
     removeEntry,
     renameField,
     replaceValue,
@@ -234,6 +236,37 @@ test("keeps the settings of a repeated key until the last field with it is remov
     const once = removeEntry(dated, first.value.id);
     expect(once.schema.rootShape).toEqual({ fields: new Map([["day", DATE]]) });
     expect(removeEntry(once, second.value.id).schema.rootShape).toEqual({ fields: new Map() });
+});
+
+test("removes several fields and items at once, with their settings and comments", () => {
+    const shop = readDocument(SHOP);
+    const price = findValue(shop.root, "price");
+    const tags = findValue(shop.root, "tags");
+    const limited = changeSettings(shop, price.id, { minimum: "1" });
+
+    const edited = removeEntries(limited, new Set([price.id, findItem(tags, 0).id, findItem(tags, 2).id]));
+
+    expect(writeJson(edited)).toBe('{\n  "stock": 3,\n  "tags": ["b"]\n}\n');
+    expect(edited.schema.rootShape).toEqual({ fields: new Map() });
+});
+
+test("keeps the settings of the items when an item is removed along with its fields", () => {
+    const trips = readTrips();
+    const item = findItem(trips.root, 1);
+
+    const edited = removeEntries(trips, new Set([findValue(item, "day").id, item.id]));
+
+    expect(edited.schema).toBe(trips.schema);
+    expect(edited).toEqual(removeEntry(trips, item.id));
+});
+
+test("finds the values that are not inside another one", () => {
+    const trips = readTrips();
+    const first = findItem(trips.root, 0);
+    const second = findItem(trips.root, 1);
+    const ids = new Set([findValue(second, "day").id, findValue(first, "day").id, first.id, -1]);
+
+    expect([...findOuterIds(trips.root, ids)]).toEqual([first.id, findValue(second, "day").id]);
 });
 
 test("drops the settings when the type changes", () => {

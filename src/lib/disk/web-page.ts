@@ -1,6 +1,16 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 
-const PROJECT_PAGE = "https://github.com/sean1832/Jastri"; // capabilities/default.json allows it and the pages below
+const PROJECT_PAGE = "https://github.com/sean1832/Jastri";
+
+/**
+ * Open a web page in the browser.
+ *
+ * @param url - Address in its standard form. `capabilities/default.json` allows only `http` and `https`.
+ * @throws When the address is not allowed, or the system has no browser for it.
+ */
+export function openWebPage(url: string): Promise<void> {
+    return openUrl(url);
+}
 
 /** Open the GitHub page of Jastri in the browser. */
 export function openProjectPage(): Promise<void> {

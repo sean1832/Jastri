@@ -80,6 +80,13 @@ test("keeps a format of an ID that it does not know, and takes a UUID v4 with hy
     expect([uuid.textType, uuid.identifierFormat, uuid.isCompact]).toEqual(["identifier", undefined, undefined]);
 });
 
+test("writes a URL as an input, and keeps the wider format of other tools", () => {
+    expect(writeRootShape({ textType: "url" })).toBe(`{\n${VERSION_LINE},\n  "x-input": "url"\n}\n`);
+    const uri = readRootShape('{ "format": "uri" }'); // takes mailto: and urn: too
+    expect(uri.textType).toBeUndefined();
+    expect(writeRootShape(uri)).toContain('"format": "uri"');
+});
+
 test("keeps any other format, and a UUID with an input of its own", () => {
     const email = readRootShape('{ "format": "email" }');
     expect(email.textType).toBeUndefined();

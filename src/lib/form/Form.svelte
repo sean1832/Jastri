@@ -86,6 +86,8 @@
         onReadClipboard: () => Promise<string>;
         /** Color that the user picks from the screen, null when they cancel. Undefined where there is no eyedropper. */
         onPickScreenColor?: () => Promise<string | null>;
+        /** Open a web address in the browser of the user. */
+        onOpenWebPage: (url: string) => Promise<void>;
     }
 
     /** A change that loses data, to confirm first. */
@@ -119,6 +121,7 @@
         onFieldsSettled,
         onReadClipboard,
         onPickScreenColor,
+        onOpenWebPage,
     }: Props = $props();
 
     const { rootShape, templates, itemShapes, isLocked } = $derived(schema);
@@ -572,6 +575,7 @@
                     {onOpenTemplate}
                     {onFieldsSettled}
                     {onPickScreenColor}
+                    {onOpenWebPage}
                     isDefault={template !== undefined}
                     templateObject={template !== undefined && root.kind === "object" ? root : undefined}
                     templateName={template?.name}
@@ -614,6 +618,7 @@
                 onChange={(newValue, visit) => onEdit((document) => replaceValue(document, root.id, newValue), visit)}
                 onOpenSettings={() => onOpenSettings(root.id)}
                 {onPickScreenColor}
+                {onOpenWebPage}
                 actions={typeButton}
             />
         </div>

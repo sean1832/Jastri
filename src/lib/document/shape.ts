@@ -2,7 +2,7 @@ import type { IdentifierStyle } from "./identifier-text";
 import type { Field, JsonValue } from "./value";
 
 /** Every text type. */
-export const TEXT_TYPES = ["multiline", "dateTime", "color", "choice", "identifier"] as const;
+export const TEXT_TYPES = ["multiline", "dateTime", "color", "url", "choice", "identifier"] as const;
 
 /** A field type derived from Text. The file holds plain text for each of them. */
 export type TextType = (typeof TEXT_TYPES)[number];

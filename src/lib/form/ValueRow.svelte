@@ -45,6 +45,8 @@
         onOpenSettings: () => void;
         /** Color that the user picks from the screen, null when they cancel. Undefined where there is no eyedropper. */
         onPickScreenColor?: () => Promise<string | null>;
+        /** Open a web address in the browser of the user. */
+        onOpenWebPage: (url: string) => Promise<void>;
         /** Visit that added the item. Filling it in is then part of the same undo step. */
         addVisit?: number;
         /** Box that renames the field. The label shows without it. */
@@ -72,6 +74,7 @@
         onChange,
         onOpenSettings,
         onPickScreenColor,
+        onOpenWebPage,
         addVisit,
         nameBox,
         actions,
@@ -153,6 +156,7 @@
         {onChange}
         onOpenSettings={isLocked ? undefined : onOpenSettings}
         {onPickScreenColor}
+        {onOpenWebPage}
     />
     {@render actions?.()}
 </div>

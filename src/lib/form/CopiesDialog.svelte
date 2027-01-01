@@ -51,6 +51,8 @@
         onEdit: (edit: Edit, visit?: number) => void;
         /** Color that the user picks from the screen, null when they cancel. Undefined where there is no eyedropper. */
         onPickScreenColor?: () => Promise<string | null>;
+        /** Open a web address in the browser of the user. */
+        onOpenWebPage: (url: string) => Promise<void>;
         onClose: () => void;
     }
 
@@ -66,6 +68,7 @@
         onPickField,
         onEdit,
         onPickScreenColor,
+        onOpenWebPage,
         onClose,
     }: Props = $props();
 
@@ -240,6 +243,7 @@
                         shape={dropFieldSettings(shape)}
                         onChange={setForAll}
                         {onPickScreenColor}
+                        {onOpenWebPage}
                     />
                     <Button type="submit" variant="primary" class="h-7" disabled={valueForAll === null}>Apply</Button>
                 </form>
@@ -298,6 +302,7 @@
             isRemembered={value.kind === defaultValue.kind}
             onChange={(newValue, visit) => changeCopy(copyId, value, newValue, visit)}
             {onPickScreenColor}
+            {onOpenWebPage}
         />
     {:else}
         <span class="text-muted-foreground flex min-h-7 items-center px-1.75">{buildCount(value)}</span>

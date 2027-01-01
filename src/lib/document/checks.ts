@@ -5,6 +5,7 @@ import { fitsItemKind } from "./item-kind";
 import type { FieldSettings, ItemKind, Settings, Shape } from "./shape";
 import { findItemTemplate } from "./template";
 import type { Template } from "./template";
+import { readUrl } from "./url-text";
 import type { Item, JsonValue, ListValue, ObjectValue } from "./value";
 
 /** What is wrong with a value. */
@@ -33,6 +34,7 @@ export function checkValue(value: JsonValue, shape: Shape, label: string): Probl
         checkChoice(value, shape, label) ??
         checkDateTime(value, shape, label) ??
         checkColor(value, shape, label) ??
+        checkUrl(value, shape, label) ??
         checkIdentifier(value, shape, label)
     );
 }
@@ -211,6 +213,21 @@ export function checkColor(value: JsonValue, shape: Shape, label: string): Probl
         return null;
     }
     return { message: `${label} must be a hex or RGB colour, such as #3994bc or rgb(57, 148, 188).` };
+}
+
+/**
+ * Problem of a URL field whose text is something else.
+ *
+ * @param value - Value to check.
+ * @param shape - Settings of its place.
+ * @param label - Name of the value, for the message.
+ * @returns Problem, null for an `http` or `https` address, a blank text, and for any other value.
+ */
+export function checkUrl(value: JsonValue, shape: Shape, label: string): Problem | null {
+    if (value.kind !== "text" || shape.textType !== "url" || value.text === "" || readUrl(value.text) !== null) {
+        return null;
+    }
+    return { message: `${label} must be a web address, such as https://example.com.` };
 }
 
 /**

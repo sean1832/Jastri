@@ -28,6 +28,7 @@ test("starts every field type with a value of its kind", () => {
         '{"a":""}',
         '{"a":""}',
         '{"a":""}',
+        '{"a":""}',
         '{"a":0}',
         '{"a":false}',
         '{"a":{}}',
@@ -38,7 +39,7 @@ test("starts every field type with a value of its kind", () => {
 
 test("takes an emptied box for a cleared value, but not for a Text or a Multiline", () => {
     const [emptyText, nothing] = [readJson('""').root, readJson("null").root];
-    const texts: FieldType[] = ["dateTime", "color", "choice", "identifier"];
+    const texts: FieldType[] = ["dateTime", "color", "url", "choice", "identifier"];
     expect(texts.every((type) => isCleared(emptyText, type))).toBe(true);
     expect(isCleared(nothing, "number")).toBe(true);
     expect(isCleared(emptyText, "text") || isCleared(emptyText, "multiline")).toBe(false);

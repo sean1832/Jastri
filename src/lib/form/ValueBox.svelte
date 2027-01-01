@@ -14,6 +14,7 @@
     import IdentifierBox from "./IdentifierBox.svelte";
     import { findSliderRange } from "./slider-range";
     import TextBox from "./TextBox.svelte";
+    import UrlBox from "./UrlBox.svelte";
     import { buildVisit } from "./visit";
 
     interface Props {
@@ -47,6 +48,8 @@
         onOpenSettings?: () => void;
         /** Color that the user picks from the screen, null when they cancel. Undefined where there is no eyedropper. */
         onPickScreenColor?: () => Promise<string | null>;
+        /** Open a web address in the browser of the user. */
+        onOpenWebPage: (url: string) => Promise<void>;
     }
 
     let {
@@ -66,6 +69,7 @@
         onChange,
         onOpenSettings,
         onPickScreenColor,
+        onOpenWebPage,
     }: Props = $props();
 
     let visit = 0;
@@ -154,6 +158,16 @@
         <DateTimeBox id={boxId} {label} text={value.text} problem={message} onInput={replaceText} />
     {:else if value.kind === "text" && type === "color"}
         <ColorBox id={boxId} {label} text={value.text} problem={message} onInput={replaceText} {onPickScreenColor} />
+    {:else if value.kind === "text" && type === "url"}
+        <UrlBox
+            id={boxId}
+            {label}
+            text={value.text}
+            {placeholder}
+            problem={message}
+            onInput={replaceText}
+            {onOpenWebPage}
+        />
     {:else if value.kind === "text" && type === "choice"}
         <ChoiceBox
             id={boxId}

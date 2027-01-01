@@ -47,6 +47,7 @@
     import { findSearchSpace } from "./search-space";
     import SidePanel from "./SidePanel.svelte";
     import TemplateHeader from "./TemplateHeader.svelte";
+    import type { SystemAccess } from "./system-access";
     import { buildCopiesQuestion, buildUpdateMessage } from "./update-message";
 
     interface Props {
@@ -80,10 +81,8 @@
         onShowTemplate: (key: string | null) => void;
         /** Gives the text on the clipboard, empty without any. */
         onReadClipboard: () => Promise<string>;
-        /** Color that the user picks from the screen, null when they cancel. Undefined where there is no eyedropper. */
-        onPickScreenColor?: () => Promise<string | null>;
-        /** Open a web address in the browser of the user. */
-        onOpenWebPage: (url: string) => Promise<void>;
+        /** What a box can ask of the system. */
+        systemAccess: SystemAccess;
         /** Area that scrolls. */
         page?: HTMLElement;
         /** Receives the distance the page is scrolled down, in pixels. */
@@ -156,8 +155,7 @@
         onEdit,
         onShowTemplate,
         onReadClipboard,
-        onPickScreenColor,
-        onOpenWebPage,
+        systemAccess,
         page = $bindable(),
         onScroll,
         problemList,
@@ -664,8 +662,7 @@
                         onOpenTemplate={onShowTemplate}
                         onFieldsSettled={settleFields}
                         {onReadClipboard}
-                        {onPickScreenColor}
-                        {onOpenWebPage}
+                        {systemAccess}
                     />
                 </div>
             </main>
@@ -750,8 +747,7 @@
         isFilteredFirst={copiesView.isFiltered}
         onPickField={(field) => (copiesView = { field, isFiltered: false })}
         {onEdit}
-        {onPickScreenColor}
-        {onOpenWebPage}
+        {systemAccess}
         onClose={closeCopies}
     />
 {/if}

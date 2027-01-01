@@ -10,6 +10,7 @@
     import FieldMarks from "./FieldMarks.svelte";
     import MarkedKey from "./MarkedKey.svelte";
     import RequiredMark from "./RequiredMark.svelte";
+    import type { SystemAccess } from "./system-access";
     import ValueBox from "./ValueBox.svelte";
 
     interface Props {
@@ -43,10 +44,8 @@
         /** Receives the new value, with the same id. Changes with the same visit are one undo step. */
         onChange: (newValue: JsonValue, visit?: number) => void;
         onOpenSettings: () => void;
-        /** Color that the user picks from the screen, null when they cancel. Undefined where there is no eyedropper. */
-        onPickScreenColor?: () => Promise<string | null>;
-        /** Open a web address in the browser of the user. */
-        onOpenWebPage: (url: string) => Promise<void>;
+        /** What a box can ask of the system. */
+        systemAccess: SystemAccess;
         /** Visit that added the item. Filling it in is then part of the same undo step. */
         addVisit?: number;
         /** Box that renames the field. The label shows without it. */
@@ -73,8 +72,7 @@
         searchQuery,
         onChange,
         onOpenSettings,
-        onPickScreenColor,
-        onOpenWebPage,
+        systemAccess,
         addVisit,
         nameBox,
         actions,
@@ -155,8 +153,7 @@
         isMarked={isValueFound(value, searchQuery)}
         {onChange}
         onOpenSettings={isLocked ? undefined : onOpenSettings}
-        {onPickScreenColor}
-        {onOpenWebPage}
+        {systemAccess}
     />
     {@render actions?.()}
 </div>

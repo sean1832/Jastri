@@ -13,6 +13,7 @@
     import NumberBox from "./NumberBox.svelte";
     import IdentifierBox from "./IdentifierBox.svelte";
     import { findSliderRange } from "./slider-range";
+    import type { SystemAccess } from "./system-access";
     import TextBox from "./TextBox.svelte";
     import UrlBox from "./UrlBox.svelte";
     import { buildVisit } from "./visit";
@@ -46,10 +47,8 @@
         onChange: (newValue: JsonValue, visit?: number) => void;
         /** Open the settings, where the options of a choice are. A choice does not offer it without. */
         onOpenSettings?: () => void;
-        /** Color that the user picks from the screen, null when they cancel. Undefined where there is no eyedropper. */
-        onPickScreenColor?: () => Promise<string | null>;
-        /** Open a web address in the browser of the user. */
-        onOpenWebPage: (url: string) => Promise<void>;
+        /** What a box can ask of the system. */
+        systemAccess: SystemAccess;
     }
 
     let {
@@ -68,8 +67,7 @@
         isMarked = false,
         onChange,
         onOpenSettings,
-        onPickScreenColor,
-        onOpenWebPage,
+        systemAccess,
     }: Props = $props();
 
     let visit = 0;
@@ -157,7 +155,14 @@
     {:else if value.kind === "text" && type === "dateTime"}
         <DateTimeBox id={boxId} {label} text={value.text} problem={message} onInput={replaceText} />
     {:else if value.kind === "text" && type === "color"}
-        <ColorBox id={boxId} {label} text={value.text} problem={message} onInput={replaceText} {onPickScreenColor} />
+        <ColorBox
+            id={boxId}
+            {label}
+            text={value.text}
+            problem={message}
+            onInput={replaceText}
+            onPickScreenColor={systemAccess.pickScreenColor}
+        />
     {:else if value.kind === "text" && type === "url"}
         <UrlBox
             id={boxId}
@@ -166,7 +171,7 @@
             {placeholder}
             problem={message}
             onInput={replaceText}
-            {onOpenWebPage}
+            onOpenWebPage={systemAccess.openWebPage}
         />
     {:else if value.kind === "text" && type === "choice"}
         <ChoiceBox

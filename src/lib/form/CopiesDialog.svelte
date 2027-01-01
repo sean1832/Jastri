@@ -30,6 +30,7 @@
     import { getFieldType, isCleared } from "./field-types";
     import type { FieldType } from "./field-types";
     import { focusFirst } from "./focus";
+    import type { SystemAccess } from "./system-access";
     import ValueBox from "./ValueBox.svelte";
 
     interface Props {
@@ -49,10 +50,8 @@
         onPickField: (field: TemplateField) => void;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
-        /** Color that the user picks from the screen, null when they cancel. Undefined where there is no eyedropper. */
-        onPickScreenColor?: () => Promise<string | null>;
-        /** Open a web address in the browser of the user. */
-        onOpenWebPage: (url: string) => Promise<void>;
+        /** What a box can ask of the system. */
+        systemAccess: SystemAccess;
         onClose: () => void;
     }
 
@@ -67,8 +66,7 @@
         isFilteredFirst,
         onPickField,
         onEdit,
-        onPickScreenColor,
-        onOpenWebPage,
+        systemAccess,
         onClose,
     }: Props = $props();
 
@@ -242,8 +240,7 @@
                         type={findType(shownForAll)}
                         shape={dropFieldSettings(shape)}
                         onChange={setForAll}
-                        {onPickScreenColor}
-                        {onOpenWebPage}
+                        {systemAccess}
                     />
                     <Button type="submit" variant="primary" class="h-7" disabled={valueForAll === null}>Apply</Button>
                 </form>
@@ -301,8 +298,7 @@
             isLocked={schema.isLocked}
             isRemembered={value.kind === defaultValue.kind}
             onChange={(newValue, visit) => changeCopy(copyId, value, newValue, visit)}
-            {onPickScreenColor}
-            {onOpenWebPage}
+            {systemAccess}
         />
     {:else}
         <span class="text-muted-foreground flex min-h-7 items-center px-1.75">{buildCount(value)}</span>

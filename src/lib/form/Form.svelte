@@ -47,6 +47,7 @@
     import RowDrag from "./RowDrag.svelte";
     import { buildTypeItems } from "./type-items";
     import TypeButton from "./TypeButton.svelte";
+    import type { SystemAccess } from "./system-access";
     import ValueRow from "./ValueRow.svelte";
 
     interface Props {
@@ -84,10 +85,8 @@
         onFieldsSettled: (ids: readonly number[]) => void;
         /** Gives the text on the clipboard, empty without any. */
         onReadClipboard: () => Promise<string>;
-        /** Color that the user picks from the screen, null when they cancel. Undefined where there is no eyedropper. */
-        onPickScreenColor?: () => Promise<string | null>;
-        /** Open a web address in the browser of the user. */
-        onOpenWebPage: (url: string) => Promise<void>;
+        /** What a box can ask of the system. */
+        systemAccess: SystemAccess;
     }
 
     /** A change that loses data, to confirm first. */
@@ -120,8 +119,7 @@
         onOpenTemplate,
         onFieldsSettled,
         onReadClipboard,
-        onPickScreenColor,
-        onOpenWebPage,
+        systemAccess,
     }: Props = $props();
 
     const { rootShape, templates, itemShapes, isLocked } = $derived(schema);
@@ -574,8 +572,7 @@
                     {onOpenSettings}
                     {onOpenTemplate}
                     {onFieldsSettled}
-                    {onPickScreenColor}
-                    {onOpenWebPage}
+                    {systemAccess}
                     isDefault={template !== undefined}
                     templateObject={template !== undefined && root.kind === "object" ? root : undefined}
                     templateName={template?.name}
@@ -617,8 +614,7 @@
                 {isLocked}
                 onChange={(newValue, visit) => onEdit((document) => replaceValue(document, root.id, newValue), visit)}
                 onOpenSettings={() => onOpenSettings(root.id)}
-                {onPickScreenColor}
-                {onOpenWebPage}
+                {systemAccess}
                 actions={typeButton}
             />
         </div>

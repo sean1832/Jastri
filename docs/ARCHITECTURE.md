@@ -104,16 +104,18 @@ interface Schema {
 
 A list is a list of one type, a list of a template, or a mixed list. `["apple", { "name": "pear" }]` is mixed.
 
-- A list that never got an item type takes the one that all its items have. Items that differ make it mixed, and so does an empty list. `null` has no say, as it stands for a blank value.
-- Adding an item of another type to a list of one type makes it mixed. So does changing one item alone. Each item then gets its own copy of the settings that they shared.
+- A list that never got an item type takes the one that all its items have, or is mixed when they differ. `null` has no say, as it stands for a blank value. An empty list has no item type until its first item gives it one.
+- Only the user makes a list of one type mixed, by picking Mixed. Each item then gets its own copy of the settings that they shared. Adding, pasting, dragging, or changing one item never does it, as few would notice.
 - A text type counts as a type here. A list with a Colour and a Choice is mixed.
-- Changing one item to another type asks whether to change this item or every item.
+- The type belongs to the list, so an item of a list of one type cannot change its own. Each item of a mixed list can.
+- A list keeps its item type in its settings when its last item is removed.
 - A new item type converts every item, and those of the lists that share its settings. An item that cannot be converted starts blank, after a question.
 - The settings of the items go with their old type, and so do the own settings of the items of a mixed list.
-- A list of a template works like a list of one type. An item of another kind, or a copy of another template, makes it mixed.
+- A list of a template works like a list of one type.
+- A list of one type converts a pasted or dragged value when nothing is lost, such as `5` to `"5"`, and says so. It refuses any other value. The message gives the reason, and its button makes the list mixed and adds the value. `item-fit.ts` decides this.
 - A list that stops following a template keeps a copy of its settings, as long as the kind of the items stays. In one that becomes mixed, each item follows the template on its own.
-- An item that does not fit is kept, such as after an edit by another program. Its type icon turns red and says what the item must be.
-- An item type alone never asks for a sidecar, as the items mostly tell it. It is saved once there is a sidecar.
+- An item that does not fit is kept, such as after an edit by another program. It has a red type icon, which says what the item must be. Its menu changes the item to the type of the list, or makes the list mixed.
+- An item type alone asks for no sidecar, as the items mostly tell it. It is saved once there is a sidecar. A mixed list whose items all have one type does ask, as it would open again as a list of that type. `sidecar-need.ts` decides this.
 
 ### Blank values
 
@@ -242,13 +244,12 @@ Jastri draws its own title bar, as VS Code does.
 - All of this holds for every object that follows a template, and for the objects inside it. An object inside may follow another template, which then counts for it.
 - A template added to an object or a mixed list is copied. The copy follows the template on its own.
 - The link belongs to the place, as settings do. A rename moves it, a duplicate copies it, and it goes when the field is removed or changes its type.
-- "Detach from template" removes the link. The object or list keeps a copy of the settings. Its list becomes mixed when it was one of the template.
+- "Detach from template" removes the link. The object or list keeps a copy of the settings. A list of a template detaches as a whole, not one item alone.
 - "Attach to Dish" sets the link again. The menu offers it for an object or list that fits the template: its fields are all in the template, with the same kinds, in any order. It may lack some, but not all. An extra field or a value of another kind does not fit. With several such templates it lists them, those without a missing field first. The settings of the template replace the ones of the object or list, and no value changes.
-- An item attaches with its whole list when that makes all items follow the template, or when all items of a list of one type fit it. Otherwise it follows on its own, in a mixed list.
+- An item of a list of one type attaches with its whole list, so the menu offers it only when all items fit. An item of a mixed list follows on its own. Once all items of the list do, the list follows the template.
 - "Find matches" on the page of a template lists every object and list of the file that fits it and follows no template. The ones that lack fields start without a tick, as they may be something else. The ticked ones attach as one undo step. This runs in short slices, so the window never freezes. Past the first slice the dialog shows the progress, and Cancel leaves the file as it was.
 - Values that share their settings are one match there, such as all items of a list, or one field in every item. They are left out when one of them does not fit, except that the items of a list are then offered one by one. The values inside a match are not looked at.
 - A link has no effect while its template is gone, or while the place holds another kind of value.
-- The first template added to an empty list without an item type becomes the item type.
 - Several lists and fields may follow one template. A setting made in one of them, or in a field inside it, then reaches all of them.
 - The template takes over the settings that the items of the list shared. From then on they belong to the template and reach every list that follows it.
 
@@ -406,9 +407,8 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 - The lock is a setting like any other, so a locked file gets a sidecar.
 - The lock fixes fields. Values stay free, and so do the items of a list.
 - A locked object takes the missing fields of its template, as they belong to its structure.
-- A locked list takes new and pasted items of its item type. A mixed list takes none, but its items can be duplicated, moved, and removed.
+- A locked list takes new and pasted items of its item type. A mixed list and one without an item type take none, but the items can be duplicated, moved, and removed.
 - No new object is offered in a list of objects without a template, as it could not get any fields.
-- A locked list keeps its item type in its settings when an item is removed. Without items it would become a mixed list.
 - A locked number cannot be cleared to `null` where its settings do not say that it is a number. The old number comes back.
 - In a locked file the side panel shows the name, type, and description of a field as text. Its value keeps a box.
 - A template cannot be opened while the file is locked, as its page is only for changing it. A page on screen makes way for the data.
@@ -681,11 +681,14 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - The headings themselves stay in place, as dragging, linked scrolling, and going to a row measure them.
 - Nothing that opens under a box moves the rows below it. Pickers and messages float.
 - A box with a problem has a red border. Its message shows while the box has the focus or the pointer is over it.
-- Every Add button opens a menu of field types. The chosen field appears in place, ready to name or fill.
+- The Add button of an object or a mixed list opens a menu of types. The chosen field or item appears in place, ready to name or fill. In a list of one type, the button adds a blank item at once.
+- In a list without an item type, the type of the first item becomes the one of the list. "Mixed" in that menu holds the types again, for a first item in a mixed list.
 - Every menu of types lists the text types under Text. A click or Enter on Text picks Text. Hovering, its arrow, or the right arrow key opens the text types.
-- A thin line before the arrow marks a label that can be picked, such as Text and List. Without the line, a click on the label opens the items, as with Templates.
-- List holds the item types in the same way. A click on it makes a mixed list.
-- The root has no row, so the Add menu of a root list also changes its item type.
+- A thin line before the arrow marks a label that can be picked, such as Text. Without the line, a click on the label opens the items, as with Templates.
+- The heading of a list names its item type beside the count, or says "Choose type". A click opens the menu of item types, which ticks the current one. "Change item type" in the row menu does the same for the keyboard.
+- That menu says how many items each type would blank, such as "Loses 3 of 3". It counts once, when it opens, as a long list takes time to go through.
+- "Paste JSON..." in the row menu of a list adds at its end.
+- The root has no row, so a root list has a line with both above its first row.
 - A new number starts at 0. A null there would lose the type the user picked.
 - Adding a field and naming it is one undo step. Escape on the first name takes the field back.
 - Enter in the last item of a list adds another of its type. Enter in a new item with nothing typed takes it back and ends the run.
@@ -702,14 +705,14 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - Pasted text that is not JSON opens the Paste JSON dialog, with the problem. The dialog takes the same texts as Ctrl+V.
 - A primitive value or an object that becomes a list is kept as its first item.
 - A type change that loses data has a red note in the menu, and asks first. Undo brings the data back.
-- Every field and item shows the icon of its type. A click on it opens the list of types.
+- Every field and every item of a mixed list shows the icon of its type. A click on it opens the list of types. An item of a list of one type shows none, except for a blank `null` and an item that does not fit.
 - The heading of an object shows its number of fields as `{6}`, and the one of a list its number of items as `[500]`. Pointing at it shows the number in words. `EntryCount` draws it, in the outline too.
 - Objects are purple and lists are teal, on the count and on the type icon. The brackets differ as well, so the colour is never the only sign. A type icon with a problem stays red.
 - A null shows as plain text. Enter or the right arrow on its row opens the same list.
 - The rows of an object or list share one row menu and one menu of types, so a long list stays quick to draw.
 - A right-click on a row, or on its drag handle, selects the row and opens the row menu at the pointer. A box the user is typing in has the menu for its text. A box without the focus gives the row menu, as the name and value boxes fill most of a row.
-- A list puts its template or item type first in its Add menu, and the other types and templates under "Other type". A mixed list puts the type of its last item first, or of the item beside the new one when it is inserted in between.
-- The heading of a list names its template. Every object or list that follows one shows its name in a tag. The tooltip of its type icon names its item type.
+- A mixed list puts the type of its last item first in its Add menu, or of the item beside the new one when it is inserted in between.
+- Every object or list that follows a template shows its name in a tag.
 - A list always shows its items as rows below each other, whatever they hold. A table for some lists would show the same kind of data in two ways.
 - The whole form scrolls as one page, however long a list is.
 - Only the first part of a very long list is drawn, until the user asks for more. Going to a hidden row, or moving a row to a hidden place, draws about 100 rows around it, with a "Show more" button in each gap.
@@ -766,9 +769,9 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 ### Inserting rows
 
 - "Insert above" and "Insert below" are the first entries of the row menu, which a click on the drag handle opens. Ctrl+Shift+Enter and Ctrl+Enter do the same for the selected row, also in a box.
-- They open the same menu as the Add button. While it is open, a line with a plus across the form shows the exact place.
+- They do the same as the Add button. While they ask for a type, a line with a plus across the form shows the exact place.
 - Nothing for inserting shows while the pointer moves over the form. A plus between the rows was in the way, as the pointer crosses them all the time and a new row is rarely wanted.
-- Inserting always asks for the type, in a list of one type too. Its own type is the first one in the menu, so Ctrl+Enter and then Enter adds the next item.
+- A list of one type does not ask, so Ctrl+Enter adds the next item at once.
 - "Insert below" on an open object or list adds the row after all of it, beside that object or list. "Insert above" on its first row adds a row at the start of it. An empty one has only its Add button.
 - Escape in the menu goes back to where the user was. Escape on the first name takes the field back and goes to the row beside it.
 - In a locked file, only a list of one type takes new items. Elsewhere the menu leaves the two entries out, and the shortcuts say that the file is locked.
@@ -793,7 +796,7 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - A drop is never refused for a conflict. The row lands, and the problems panel shows what is wrong.
 - A field keeps its key, even when the object has that key already. Both are then marked as not unique. Pasting gives a number instead, as a copy is a new field.
 - A field that goes into a list loses its key, as items have none. An item that goes into an object becomes `new_field`, as in pasting.
-- An item of another type makes a list of one type mixed, as in pasting and adding. That is no problem to show.
+- A list of one type converts or refuses a value of another type, as in pasting. See "Item types".
 - The settings and comments of the row go with it. Where the new place has settings or a field with the same key, the settings of that place count, and a short message says that some of the row are gone. The same message shows when a field loses its description in a list.
 - The document changes once, when the row is dropped, so a drag is one undo step.
 - `moveEntry` in `document/edits.ts` moves an entry inside its object or list, with its comments. `moveEntryInto` in `document/entry-move.ts` moves it into another one, as one edit. The value keeps its id, so open objects stay open.

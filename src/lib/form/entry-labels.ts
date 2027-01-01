@@ -43,23 +43,11 @@ export function buildCount(value: ObjectValue | ListValue): string {
  *
  * @param value - Object or list.
  * @param isItem - Whether it is an item. The first values then tell the items of a list apart.
- * @param templateName - Name of the template that a list follows. Undefined for none.
  * @param shape - Settings of the object or list.
- * @returns First values that are no ID, or the name of the template. Empty for neither.
+ * @returns First values that are no ID. Empty for a list and for a field.
  */
-export function buildSummary(
-    value: ObjectValue | ListValue,
-    isItem: boolean,
-    templateName?: string,
-    shape: Shape = EMPTY_SHAPE,
-): string {
-    if (value.kind === "list") {
-        return templateName ?? "";
-    }
-    if (!isItem) {
-        return "";
-    }
-    return buildPreview(value, shape);
+export function buildSummary(value: ObjectValue | ListValue, isItem: boolean, shape: Shape = EMPTY_SHAPE): string {
+    return isItem && value.kind === "object" ? buildPreview(value, shape) : "";
 }
 
 function findTitle(value: ObjectValue | ListValue, shape: Shape): string | undefined {

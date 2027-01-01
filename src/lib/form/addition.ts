@@ -4,17 +4,16 @@ import type { JastriDocument } from "../document/document";
 import { addFields, addItems, copyShape, resolveShape } from "../document/edits";
 import type { Edit } from "../document/edits";
 import { renewIdentifiers } from "../document/identifiers";
-import { makeMixedList } from "../document/shape-home";
 import type { Template } from "../document/template";
 import { linkCopy } from "../document/template-edits";
 import { copyValue } from "../document/value";
 import type { Entry, Field, JsonValue, ListValue, ObjectValue } from "../document/value";
-import { findEntryTemplate, findEntryType, isOtherItemType } from "./entry-settings";
+import { findEntryTemplate, findEntryType } from "./entry-settings";
 import type { EntryHolder } from "./entry-settings";
 import { buildNewName, buildNewNames } from "./field-name";
 import { buildFirstValue, setFieldType } from "./field-types";
 import type { FieldType } from "./field-types";
-import { setItemType } from "./item-type";
+import { startItemType } from "./item-type";
 import type { ItemType } from "./item-type";
 
 /** Values to add to an object or list, with their settings. */
@@ -31,7 +30,7 @@ export interface Addition {
  * @param holder - Object or list to add to.
  * @param type - Type of the value, or the template to copy.
  * @param index - Place of the value, from 0.
- * @param itemType - Item type of a new list. Undefined for one that takes it from its place.
+ * @param itemType - Item type for the list to add to, which has none yet. Undefined for any other list and for an object.
  * @returns Addition of one value. In a mixed list it gets the settings of the item above it when that has the same type.
  * The first one gets those of the item below.
  */
@@ -44,7 +43,9 @@ export function buildAddition(
     const { container, listType } = holder;
     if (typeof type !== "string") {
         const copy = copyValue(type.value);
-        return makeAddition(container, copy, undefined, (document) => linkCopy(document, copy.id, type));
+        return makeAddition(container, copy, undefined, (document) => {
+            return linkCopy(startList(document, container.id, itemType), copy.id, type);
+        });
     }
     const value = buildFirstValue(type);
     const isMixed = container.kind === "list" && listType === "mixed";
@@ -54,15 +55,15 @@ export function buildAddition(
         findEntryType(holder, neighbor) === type &&
         findEntryTemplate(holder, neighbor) === undefined;
     return makeAddition(container, value, undefined, (document) => {
-        if (itemType !== undefined) {
-            return setItemType(document, value.id, itemType);
-        }
         if (isSameAsNeighbor) {
             return copyShape(document, neighbor.value.id, value.id);
         }
-        const list = isOtherItemType(holder, type) ? makeMixedList(document, container.id) : document;
-        return setFieldType(list, value.id, type);
+        return setFieldType(startList(document, container.id, itemType), value.id, type);
     });
+}
+
+function startList(document: JastriDocument, listId: number, itemType: ItemType | undefined): JastriDocument {
+    return itemType === undefined ? document : startItemType(document, listId, itemType);
 }
 
 /**

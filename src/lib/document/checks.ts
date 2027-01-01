@@ -245,7 +245,8 @@ export function checkIdentifier(value: JsonValue, shape: Shape, label: string): 
     return isIdentifier(value.text, shape) ? null : { message: `${label} must be ${describeIdentifier(shape)}.` };
 }
 
-const ITEM_KIND_NAMES: Readonly<Record<ItemKind, string>> = {
+/** Kinds of JSON with their article, for messages. */
+export const KIND_NAMES: Readonly<Record<ItemKind, string>> = {
     mixed: "of any type",
     text: "a text",
     number: "a number",
@@ -273,7 +274,7 @@ export function checkItemKind(
     if (itemKind === undefined || fitsItemKind(value.kind, itemKind)) {
         return null;
     }
-    return { message: `${label} must be ${ITEM_KIND_NAMES[itemKind]}.` };
+    return { message: `${label} must be ${KIND_NAMES[itemKind]}.` };
 }
 
 /**

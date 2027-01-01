@@ -12,6 +12,7 @@
     import FilesIcon from "@lucide/svelte/icons/files";
     import LayoutTemplateIcon from "@lucide/svelte/icons/layout-template";
     import LinkIcon from "@lucide/svelte/icons/link";
+    import ListTreeIcon from "@lucide/svelte/icons/list-tree";
     import PencilIcon from "@lucide/svelte/icons/pencil";
     import ScissorsIcon from "@lucide/svelte/icons/scissors";
     import ShapesIcon from "@lucide/svelte/icons/shapes";
@@ -24,14 +25,11 @@
     import type { MenuPoint } from "../controls/menu-point";
     import { SHORTCUT_KEY } from "../controls/shortcut-key";
     import { getShortcutHint } from "../controls/shortcuts";
-    import type { Shape } from "../document/shape";
     import type { Template } from "../document/template";
     import type { JsonValue } from "../document/value";
     import { getFieldTypeLook } from "./field-types";
     import type { FieldType } from "./field-types";
     import type { RowSide } from "./insert-place";
-    import type { ItemType } from "./item-type";
-    import { buildTypeItems } from "./type-items";
 
     interface Props {
         /** Button the menu hangs from, or the place of a right-click. The menu is open while there is one. */
@@ -39,23 +37,23 @@
         /** Value of the row. */
         value: JsonValue;
         type: FieldType;
-        /** Settings of the value. */
-        shape: Shape;
-        /** Templates of the file. */
-        templates: readonly Template[];
+        /** Entries that change the type. Empty for an item that has the type of its list. */
+        typeItems: readonly (MenuItem | Submenu)[];
         isItem: boolean;
         /** Whether the structure is locked. Fields then stay as they are, items come and go. */
         isLocked: boolean;
         /** Whether something can be pasted below the row. */
         canPaste: boolean;
-        /** Whether other values share its settings, as in a list of one type. */
-        isShared: boolean;
-        /** Whether the user is asked how far a change of type goes, as for an item of a list of one type. */
-        isAsking: boolean;
+        /** Whether the value is a list that takes items. */
+        canPasteInto: boolean;
+        /** Whether the link of the value or of its items to a template can go. */
+        canDetach: boolean;
         /** Whether the value follows a template. */
         isFollowing: boolean;
         /** Templates that the value could follow, as it has their structure. */
         matchingTemplates: readonly Template[];
+        /** Note on what follows the template together with the value. Undefined for nothing else. */
+        attachHint?: string;
         /** Name of the template that the value or its items follow. Undefined for none. */
         linkedTemplateName?: string;
         /** Whether the template around the value does not have the field. */
@@ -70,8 +68,8 @@
         isLast: boolean;
         onClose: () => void;
         onRename: () => void;
-        /** Receives the picked type, and the picked item type of a list. */
-        onConvert: (type: FieldType, itemType?: ItemType) => void;
+        /** Show the menu of item types of the list. */
+        onChangeItemType: () => void;
         onOpenSettings: () => void;
         onMakeTemplate: () => void;
         onUpdateTemplate: () => void;
@@ -90,7 +88,9 @@
         onCopyValue: () => void;
         /** Paste below the row. */
         onPaste: () => void;
-        /** Ask for the type of a new value beside the row. */
+        /** Ask for JSON to add to the list. */
+        onPasteInto: () => void;
+        /** Add a value beside the row. */
         onInsert: (side: RowSide) => void;
         onDuplicate: () => void;
         /** Receives -1 for up, 1 for down. */
@@ -103,17 +103,18 @@
     let props: Props = $props();
 
     const groups = $derived.by((): (MenuItem | Submenu)[][] => {
-        const { value, shape, templates, isShared, isAsking, onConvert } = props;
+        const { value, attachHint } = props;
         const rename: MenuItem = {
             label: "Rename",
             icon: PencilIcon,
             hint: getShortcutHint("rename"),
             onSelect: props.onRename,
         };
-        const changeType: Submenu = {
-            label: "Types",
-            icon: ShapesIcon,
-            groups: [buildTypeItems(value, shape, templates, isShared, isAsking, onConvert)],
+        const changeType: Submenu = { label: "Types", icon: ShapesIcon, groups: [[...props.typeItems]] };
+        const changeItemType: MenuItem = {
+            label: "Change item type",
+            icon: ListTreeIcon,
+            onSelect: props.onChangeItemType,
         };
         const copyValue: MenuItem = {
             label: "Copy value",
@@ -154,12 +155,12 @@
         const detach: MenuItem = {
             label: "Detach from template",
             icon: UnlinkIcon,
-            hint: isAsking ? "Makes a mixed list" : undefined,
             onSelect: props.onDetach,
         };
         const attachItems = props.matchingTemplates.map((template): MenuItem => ({
             label: template.name,
             icon: LayoutTemplateIcon,
+            hint: attachHint,
             onSelect: () => props.onAttach(template),
         }));
         const attach: MenuItem | Submenu =
@@ -172,7 +173,8 @@
         const copyItems = props.copiesLabel === undefined ? [] : [editCopies];
         const structureItems = [
             ...(props.isItem ? [] : [rename]),
-            changeType,
+            ...(props.typeItems.length === 0 ? [] : [changeType]),
+            ...(value.kind === "list" ? [changeItemType] : []),
             ...(hasSettings ? [settings] : []),
             ...(canMakeTemplate ? [makeTemplate] : []),
             ...(attachItems.length === 0 ? [] : [attach]),
@@ -180,7 +182,7 @@
             ...(props.isExtra ? [addToTemplate] : []),
             ...copyItems,
             ...(props.linkedTemplateName === undefined ? [] : [openTemplate]),
-            ...(props.isFollowing ? [detach] : []),
+            ...(props.canDetach ? [detach] : []),
         ];
         const cut: MenuItem = {
             label: "Cut",
@@ -193,6 +195,11 @@
             icon: ClipboardPasteIcon,
             hint: `${SHORTCUT_KEY}+V`,
             onSelect: props.onPaste,
+        };
+        const pasteInto: MenuItem = {
+            label: "Paste JSON...",
+            icon: ClipboardPasteIcon,
+            onSelect: props.onPasteInto,
         };
         const noun = props.isItem ? "item" : "field";
         const insertItems: MenuItem[] = [
@@ -218,6 +225,7 @@
                 { label: "Copy", icon: CopyIcon, hint: `${SHORTCUT_KEY}+C`, onSelect: props.onCopy },
                 ...(props.isItem ? [] : [copyValue]),
                 ...(props.canPaste ? [paste] : []),
+                ...(props.canPasteInto ? [pasteInto] : []),
             ],
         ].filter((entries) => entries.length > 0);
         if (isFixed) {

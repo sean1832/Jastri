@@ -79,60 +79,66 @@ function isTemplateItem({ templateKey, place }: ShapeHome): boolean {
 
 /**
  * Document with a new copy of a template that follows it. No value changes.
- * In a list without an item type yet, the list follows the template. A list of another type becomes a mixed list.
+ * In a list without an item type yet, the list follows the template. In a list of another type, the copy follows
+ * nothing.
  *
  * @param document - Document to edit. It holds the copy already.
  * @param copyId - Id of the copy.
  * @param template - Template that the copy was made from.
- * @returns New document, or the same document when the copy follows the template already, when its place shares other
- * settings, and when no value has the id.
+ * @returns New document, or the same document when the copy follows the template already, when its place has or shares
+ * other settings, and when no value has the id.
  */
 export function linkCopy(document: JastriDocument, copyId: number, template: Template): JastriDocument {
     const parent = findParent(document.root, copyId);
     if (parent?.kind !== "list") {
         return writeLink(document, copyId, template);
     }
-    const { itemKind, itemTemplateKey, items } = resolveShape(document, parent.id);
-    if (itemTemplateKey === template.key) {
-        return document;
-    }
-    const hasItemType = itemKind !== undefined || itemTemplateKey !== undefined || items !== undefined;
-    if (!hasItemType && parent.items.length === 1) {
+    const listShape = resolveShape(document, parent.id);
+    const others = parent.items.filter(({ value }) => value.id !== copyId);
+    if (resolveItemKind({ ...parent, items: others }, listShape, document.schema.templates) === undefined) {
         return retypeItems(document, parent.id, template, (item) => item);
+    }
+    if (resolveItemKind(parent, listShape, document.schema.templates) !== "mixed") {
+        return document;
     }
     return writeLink(makeMixedList(document, parent.id), copyId, template);
 }
 
 /**
  * Document with a value that no longer follows its template. It keeps a copy of the settings. No value changes.
- * Its list becomes a mixed list when it was one of the template.
+ * A list of a template is detached as a whole, from the list itself or from any of its items.
  *
  * @param document - Document to edit.
  * @param valueId - Id of the object or list.
- * @returns New document, or the same document when the value follows no template.
+ * @returns New document, or the same document when neither the value nor its items follow a template.
  */
 export function detachFromTemplate(document: JastriDocument, valueId: number): JastriDocument {
-    const oldHome = findOwnHome(document, valueId);
-    const parent = findParent(document.root, valueId);
-    const isListItem = oldHome !== undefined && isTemplateItem(oldHome) && parent !== undefined;
-    const loose = isListItem ? makeMixedList(document, parent.id) : document;
-
-    const home = findOwnHome(loose, valueId);
-    const value = findValue(loose.root, valueId);
+    const home = findOwnHome(document, valueId);
+    const value = findValue(document.root, valueId);
     if (home === undefined || value === undefined) {
         return document;
     }
-    const oldShape = readHomeShape(loose.schema, home);
-    const template = findOwnTemplate(loose.schema.templates, oldShape, value);
-    if (template === undefined) {
-        return document;
+    const parent = findParent(document.root, valueId);
+    if (isTemplateItem(home) && parent !== undefined) {
+        return detachItems(document, parent.id);
     }
-    return writeHomeShape(loose, home, { ...dropFieldSettings(template.shape), ...pickFieldSettings(oldShape) });
+    const oldShape = readHomeShape(document.schema, home);
+    const template = findOwnTemplate(document.schema.templates, oldShape, value);
+    if (template === undefined) {
+        return detachItems(document, valueId);
+    }
+    return writeHomeShape(document, home, { ...dropFieldSettings(template.shape), ...pickFieldSettings(oldShape) });
+}
+
+function detachItems(document: JastriDocument, listId: number): JastriDocument {
+    const template = findItemTemplate(document.schema.templates, resolveShape(document, listId));
+    return template === undefined ? document : retypeItems(document, listId, template.value.kind, (item) => item);
 }
 
 /**
  * Document with a value that follows a template from now on. The settings of the template replace its own. No value
- * changes. An item takes its list along where `attachItems` does.
+ * changes. An item of a list of one type takes the whole list along. One of a mixed list does so once every item follows
+ * the template.
  *
  * @param document - Document to edit.
  * @param valueId - Id of the object or list.
@@ -150,7 +156,10 @@ export function attachToTemplate(document: JastriDocument, valueId: number, temp
     }
     const parent = findParent(document.root, valueId);
     if (parent?.kind === "list") {
-        return attachItems(document, parent.id, new Set([valueId]), template);
+        const itemKind = resolveItemKind(parent, resolveShape(document, parent.id), document.schema.templates);
+        return itemKind === "mixed"
+            ? attachItems(document, parent.id, new Set([valueId]), template)
+            : retypeItems(document, parent.id, template, (item) => item);
     }
     return writeHomeShape(document, home, linkShape(document.schema, home, template));
 }
@@ -309,10 +318,11 @@ export function setItemKinds(
         }
         const lists = values.filter((value) => value.kind === "list" && value.items.length > 0);
         const itemKinds = new Set(
-            lists.map((list) => (list.kind === "list" ? resolveItemKind(list, shape, templates) : "mixed")),
+            lists.map((list) => (list.kind === "list" ? resolveItemKind(list, shape, templates) : undefined)),
         );
         const [itemKind] = itemKinds;
-        return itemKinds.size === 1 && itemKind !== "mixed" ? { ...shape, itemKind } : shape;
+        const isKnown = itemKinds.size === 1 && itemKind !== undefined && itemKind !== "mixed";
+        return isKnown ? { ...shape, itemKind } : shape;
     }
     if (source.kind !== "object") {
         return shape;

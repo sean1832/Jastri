@@ -11,6 +11,8 @@
         /** Label of the row, for screen readers. */
         rowLabel: string;
         type: FieldType;
+        /** Whether the row shows its type. False for an item that has the type of its list. */
+        hasTypeButton: boolean;
         /** Name of the type, such as "List of Text". The one of the field type by default. */
         typeName?: string;
         /** What is wrong with the type. Null when nothing is. */
@@ -32,6 +34,7 @@
         valueId,
         rowLabel,
         type,
+        hasTypeButton,
         typeName,
         problem,
         updateLabel,
@@ -57,16 +60,18 @@
             <span class="truncate">{updateLabel}</span>
         </Button>
     {/if}
-    <TypeButton
-        id={`type-${valueId}`}
-        {type}
-        {typeName}
-        {problem}
-        {rowLabel}
-        {isLocked}
-        isOpen={isTypeMenuOpen}
-        onclick={onToggleTypeMenu}
-    />
+    {#if hasTypeButton}
+        <TypeButton
+            id={`type-${valueId}`}
+            {type}
+            {typeName}
+            {problem}
+            {rowLabel}
+            {isLocked}
+            isOpen={isTypeMenuOpen}
+            onclick={onToggleTypeMenu}
+        />
+    {/if}
     <!-- in the margin of the form, so it takes no room from the box -->
     <Button
         id={`menu-${valueId}`}

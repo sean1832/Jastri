@@ -24,16 +24,15 @@
     import type { JastriDocument } from "../document/document";
     import { fillIdentifiers } from "../document/identifiers";
     import { JsonError } from "../document/json";
-    import { keepItemKind } from "../document/lock";
     import type { FoundProblem } from "../document/problems";
     import type { Schema } from "../document/schema";
     import type { SearchQuery } from "../document/search";
-    import { findPlacedEntries, makeMixedList } from "../document/shape-home";
+    import { findPlacedEntries } from "../document/shape-home";
     import type { Template } from "../document/template";
     import type { ClearedField } from "../document/missing-fields";
     import type { Entry, JsonValue } from "../document/value";
     import type { ValuePlace } from "../document/value-range";
-    import type { Conversion, TypedList } from "./conversion";
+    import type { Conversion, ItemConversion, ListConversion, ValueConversion } from "./conversion";
     import { buildCount } from "./entry-labels";
     import EntryRows from "./EntryRows.svelte";
     import { buildFirstValue, convertValue, getFieldType, getFieldTypeLook, setFieldType } from "./field-types";
@@ -41,14 +40,13 @@
     import { findPlaceBeside } from "./insert-place";
     import type { RowSide } from "./insert-place";
     import {
+        buildBlankItem,
         buildListName,
         changeItemType,
-        convertToList,
+        convertItem,
         countItemLosses,
-        getItemType,
-        setItemType,
+        getItemTypeName,
     } from "./item-type";
-    import type { ItemType } from "./item-type";
     import { showLockMessage } from "./lock-message";
     import { findPlaceAtEnd, findPlaceBelow } from "./paste-place";
     import type { PastePlace } from "./paste-place";
@@ -161,6 +159,7 @@
         onCopyValue: (id) => void copyRow(id, "copyValue"),
         onPaste: (id) => void pasteFromMenu(id),
         onAskForJson: (request) => (pasteRequest = request),
+        onPasteInto: askForItems,
     };
 
     /**
@@ -223,81 +222,79 @@
         }
     }
 
-    // asks first when the change loses data, or could be meant for the whole list
+    // asks first when the change loses data
     function convert(conversion: Conversion): void {
-        const { value, shape, type, itemType, list } = conversion;
-        if (value.kind === "list" && type === "list" && itemType !== undefined) {
-            convertItems({ id: value.id, itemType: getItemType(value, shape, templates) }, itemType, conversion);
-            return;
+        switch (conversion.kind) {
+            case "value":
+                convertOne(conversion);
+                break;
+            case "list":
+                convertList(conversion);
+                break;
+            case "item":
+                convertMisfit(conversion);
+                break;
+            default:
+                conversion satisfies never;
         }
-        if (list === undefined || type === "null") {
-            convertValueAlone(conversion);
-            return;
-        }
-        const convertAll = (): void => {
-            convertItems(list, type, conversion);
-        };
-        if (findItems({ root, schema }, list.id).every((item) => item.id === value.id || item.kind === "null")) {
-            convertAll(); // no other item to ask about
-            return;
-        }
-        question = {
-            title: `Change this item or every item to ${getFieldTypeLook(type).label}?`,
-            choices: [
-                { label: "This item", answer: "item", variant: "secondary" },
-                { label: "Every item", answer: "all", variant: "primary" },
-            ],
-            onAnswer: (answer) => {
-                question = null;
-                switch (answer) {
-                    case "item":
-                        convertValueAlone(conversion);
-                        break;
-                    case "all":
-                        convertAll();
-                        break;
-                    default:
-                        focusValue(value.id);
-                }
-            },
-        };
     }
 
-    function convertItems(list: TypedList, itemType: ItemType, conversion: Conversion): void {
+    function convertList({ list, oldType, itemType }: ListConversion): void {
         const change = (): void => {
             onEdit((document) => fillNew(changeItemType(document, list.id, itemType), list.id));
-            void finish(conversion);
+            void focusConverted(list.id);
         };
-        const lossCount = countItemLosses({ root, schema }, list.id, itemType);
+        const lossCount = countItemLosses(findItems({ root, schema }, list.id), itemType);
         if (lossCount === 0) {
             change();
             return;
         }
         const items = lossCount === 1 ? "1 item" : `${lossCount} items`;
         askToLoseData({
-            title: `Change ${buildListName(list.itemType)} to ${buildListName(itemType)}?`,
+            title: `Change ${buildListName(oldType)} to ${buildListName(itemType)}?`,
             text: `This removes the current value of ${items}.`,
-            value: conversion.value,
+            value: list,
             onChange: change,
         });
     }
 
-    function convertValueAlone(conversion: Conversion): void {
-        const { value, shape, type, itemType } = conversion;
-        const newValue = itemType === undefined ? convertValue(value, type) : convertToList(value, itemType);
+    // in a list of one type, so the settings stay with the other items
+    function convertMisfit({ value, itemType }: ItemConversion): void {
+        const change = (newValue: JsonValue): void => {
+            onEdit((document) => fillNew(replaceValue(document, value.id, newValue), value.id));
+            void focusConverted(value.id);
+        };
+        const newValue = value.kind === "null" ? buildBlankItem(itemType) : convertItem(value, itemType);
         if (newValue !== null) {
-            replace(conversion, newValue);
+            change(newValue);
             return;
         }
-        const isContainer = value.kind === "object" || value.kind === "list";
-        const loss = isContainer ? `everything in it (${buildCount(value)})` : "its current value";
-        const newName = itemType === undefined ? getFieldTypeLook(type).label : buildListName(itemType);
         askToLoseData({
-            title: `Change ${getFieldTypeLook(getFieldType(value, shape)).label} to ${newName}?`,
-            text: `This removes ${loss}.`,
+            title: `Change ${getFieldTypeLook(value.kind).label} to ${getItemTypeName(itemType)}?`,
+            text: `This removes ${describeContent(value)}.`,
             value,
-            onChange: () => replace(conversion, buildFirstValue(type)),
+            onChange: () => change(buildBlankItem(itemType)),
         });
+    }
+
+    function convertOne(conversion: ValueConversion): void {
+        const { value, shape, type } = conversion;
+        const newValue = convertValue(value, type);
+        if (newValue !== null) {
+            void replace(conversion, newValue);
+            return;
+        }
+        askToLoseData({
+            title: `Change ${getFieldTypeLook(getFieldType(value, shape)).label} to ${getFieldTypeLook(type).label}?`,
+            text: `This removes ${describeContent(value)}.`,
+            value,
+            onChange: () => void replace(conversion, buildFirstValue(type)),
+        });
+    }
+
+    function describeContent(value: JsonValue): string {
+        const isContainer = value.kind === "object" || value.kind === "list";
+        return isContainer ? `everything in it (${buildCount(value)})` : "its current value";
     }
 
     function askToLoseData({ title, text, value, onChange }: LossQuestion): void {
@@ -316,19 +313,19 @@
         };
     }
 
-    function replace(conversion: Conversion, newValue: JsonValue): void {
-        const { value, type, itemType, list } = conversion;
+    async function replace({ value, type }: ValueConversion, newValue: JsonValue): Promise<void> {
         const { id } = value;
         if (newValue.kind === "object" || newValue.kind === "list") {
             openIds.add(id);
         }
         onEdit((document) => {
-            const mixed = list === undefined ? document : makeMixedList(document, list.id);
-            const retyped = newValue === value ? mixed : retypeValue(mixed, id, newValue);
-            const isList = itemType !== undefined;
-            return fillNew(isList ? setItemType(retyped, id, itemType) : setFieldType(retyped, id, type), id);
+            const retyped = newValue === value ? document : retypeValue(document, id, newValue);
+            return fillNew(setFieldType(retyped, id, type), id);
         });
-        void finish(conversion);
+        await focusConverted(id);
+        if (type === "choice") {
+            onOpenSettings(id); // for its options
+        }
     }
 
     // an ID in a template would be the same in every copy
@@ -336,13 +333,9 @@
         return template === undefined ? fillIdentifiers(document, id) : document;
     }
 
-    async function finish({ value, type }: Conversion): Promise<void> {
-        const { id } = value;
-        // a null has no box, a root has no heading and no row
+    // a null has no box, a root has no heading and no row
+    async function focusConverted(id: number): Promise<void> {
         await focusFirst(`value-${id}`, `heading-${id}`, `row-${id}`, `add-${id}`, `type-${id}`);
-        if (type === "choice") {
-            onOpenSettings(id); // for its options
-        }
     }
 
     function focusValue(id: number): void {
@@ -379,6 +372,20 @@
         );
     }
 
+    // the list may be closed, which has no rows to paste into
+    function askForItems(listId: number): void {
+        const onPaste = async (clip: Clip): Promise<void> => {
+            openIds.add(listId);
+            await tick();
+            clipboard.openRows.get(listId)?.paste(clip);
+        };
+        pasteRequest = {
+            text: "",
+            onPaste: (clip) => void onPaste(clip),
+            onCancel: () => void focusFirst(`row-${listId}`, `add-${listId}`),
+        };
+    }
+
     function remove(id: number): void {
         const parent = findParent(root, id);
         if (parent !== undefined) {
@@ -400,18 +407,13 @@
             showLockMessage();
             return;
         }
-        const listIds = new Set(placedEntries.map(({ container }) => container.id));
         const last = placedEntries[placedEntries.length - 1];
         const siblings: readonly Entry[] =
             last.container.kind === "object" ? last.container.fields : last.container.items;
         const before = siblings.slice(0, last.index).filter(({ value }) => !ids.has(value.id));
         const neighbor = siblings.at(last.index + 1) ?? before.at(-1);
         onSelectRows(null);
-        onEdit((document) => {
-            // a locked list without items could not get a type again
-            const kept = isLocked ? [...listIds].reduce(keepItemKind, document) : document;
-            return removeEntries(kept, ids);
-        }, buildVisit());
+        onEdit((document) => removeEntries(document, ids), buildVisit());
         void focusFirst(...(neighbor === undefined ? [] : [`row-${neighbor.value.id}`]), `add-${last.container.id}`);
         if (fieldIds.length > 0) {
             onFieldsSettled(fieldIds);
@@ -423,11 +425,14 @@
         if (place === undefined) {
             return;
         }
-        if (clipboard.openRows.get(place.containerId)?.takesNew() !== true) {
+        const rows = clipboard.openRows.get(place.containerId);
+        if (rows?.takesNew() !== true) {
             showLockMessage();
             return;
         }
-        void rowInsert?.ask(place);
+        if (!rows.addBlank(place.index)) {
+            void rowInsert?.ask(place);
+        }
     }
 
     function drop(id: number, { containerId, index }: PastePlace): void {
@@ -437,10 +442,12 @@
             rows?.move(id, index);
             return;
         }
-        if (parent !== undefined) {
-            clipboard.openRows.get(parent.id)?.forget(id);
+        const value = findValue(root, id);
+        if (parent === undefined || value === undefined) {
+            return;
         }
-        rows?.receive(id, index);
+        clipboard.openRows.get(parent.id)?.forget(id);
+        rows?.receive(value, index);
     }
 
     // text that is not JSON can be corrected first
@@ -466,12 +473,12 @@
             }
             pasteRequest = {
                 text,
-                onPaste: (pasted) => rows.paste(place.index, pasted),
+                onPaste: (pasted) => rows.paste(pasted, place.index),
                 onCancel: () => void focusFirst(`row-${rowId}`, `add-${place.containerId}`),
             };
             return;
         }
-        rows.paste(place.index, clip);
+        rows.paste(clip, place.index);
     }
 
     // a box keeps its own cut, copy, and paste
@@ -777,6 +784,7 @@
                     {problemMarks}
                     {searchQuery}
                     {clipboard}
+                    findListItems={(listId) => findItems({ root, schema }, listId)}
                     {onSelect}
                     onInsert={insertBeside}
                     onConvert={convert}
@@ -840,8 +848,8 @@
         <Menu
             anchor={typeMenuAnchor}
             groups={[
-                buildTypeItems(root, rootShape, templates, false, false, (type, itemType) => {
-                    convert({ value: root, shape: rootShape, type, itemType });
+                buildTypeItems(root, rootShape, false, (type) => {
+                    convert({ kind: "value", value: root, shape: rootShape, type });
                 }),
             ]}
             onClose={() => (typeMenuAnchor = null)}

@@ -1,6 +1,7 @@
 import { checkItemKind, isComparable } from "../document/checks";
 import { isFillable } from "../document/copy-fields";
 import { findExtraFields } from "../document/extra-fields";
+import { fitsItemKind } from "../document/item-kind";
 import { EMPTY_SHAPE, pickFieldSettings } from "../document/shape";
 import type { FieldSettings, Shape } from "../document/shape";
 import { findItemTemplate, findOwnTemplate, resolveItemShape } from "../document/template";
@@ -8,7 +9,7 @@ import type { Template } from "../document/template";
 import type { Entry, ListValue, ObjectValue } from "../document/value";
 import { getFieldType } from "./field-types";
 import type { FieldType } from "./field-types";
-import { buildListName, getItemType } from "./item-type";
+import { getItemKind, getItemType } from "./item-type";
 import type { ItemType } from "./item-type";
 
 /** An object or list, with all that tells the settings and templates of its entries. */
@@ -16,7 +17,7 @@ export interface EntryHolder {
     readonly container: ObjectValue | ListValue;
     /** Settings of the object or list. */
     readonly shape: Shape;
-    /** Type of the items of a list. Undefined for an object. */
+    /** Type of the items of a list. Undefined for an object, and for a list that has none yet. */
     readonly listType?: ItemType;
     /** Template that the items of a list follow. Undefined for none and for an object. */
     readonly itemTemplate?: Template;
@@ -49,24 +50,39 @@ export function resolveEntryShape(holder: EntryHolder, entry: Entry): Shape {
  *
  * @param holder - Object or list that holds the entry.
  * @param entry - Entry to look at.
- * @returns Type, number for a cleared number with a limit.
+ * @returns Type, number for a cleared number with a limit or in a list of numbers.
  */
 export function findEntryType(holder: EntryHolder, entry: Entry): FieldType {
+    if (entry.value.kind === "null" && holder.listType === "number") {
+        return "number";
+    }
     return getFieldType(entry.value, resolveEntryShape(holder, entry));
 }
 
 /**
- * Whether an item of some type makes a list of one type mixed.
+ * Type that the list gives to its items, so that none of them has one of its own.
  *
  * @param holder - Object or list to look at.
- * @param type - Type of the item.
- * @returns False for the item type of the list and for null. Always false for an object and for a mixed list.
+ * @returns Item type. Undefined for an object, a mixed list, and a list that has no item type yet.
  */
-export function isOtherItemType({ listType, itemTemplate }: EntryHolder, type: FieldType): boolean {
-    if (listType === undefined || listType === "mixed" || type === "null") {
-        return false;
+export function findSharedType({ listType }: EntryHolder): Exclude<ItemType, "mixed"> | undefined {
+    return listType === "mixed" ? undefined : listType;
+}
+
+/**
+ * Whether the row of an entry offers to change its type.
+ *
+ * @param holder - Object or list that holds the entry.
+ * @param entry - Entry to look at.
+ * @returns False for an item that has the type of its list. True for null and for an item of another kind, which the user
+ * may turn into that type.
+ */
+export function hasTypeButton(holder: EntryHolder, entry: Entry): boolean {
+    const sharedType = findSharedType(holder);
+    if (sharedType === undefined) {
+        return true;
     }
-    return type !== (itemTemplate?.value.kind ?? listType);
+    return findEntryType(holder, entry) === "null" || !fitsItemKind(entry.value.kind, getItemKind(sharedType));
 }
 
 /**
@@ -181,18 +197,15 @@ export function findLinkedTemplate(holder: EntryHolder, entry: Entry): Template 
 }
 
 /**
- * Name of the type of a list, with the one of its items.
+ * Item type of the list in an entry.
  *
  * @param holder - Object or list that holds the entry.
  * @param entry - Entry to look at.
- * @returns Name such as "List of Text", undefined for anything but a list.
+ * @returns Item type. Undefined for a list that has none yet, and for anything but a list.
  */
-export function findTypeName(holder: EntryHolder, entry: Entry): string | undefined {
+export function findInnerType(holder: EntryHolder, entry: Entry): ItemType | undefined {
     const { value } = entry;
-    if (value.kind !== "list") {
-        return undefined;
-    }
-    return buildListName(getItemType(value, resolveEntryShape(holder, entry), holder.templates));
+    return value.kind === "list" ? getItemType(value, resolveEntryShape(holder, entry), holder.templates) : undefined;
 }
 
 /**

@@ -7,6 +7,7 @@ import { toggleLock } from "../document/lock";
 import { readSchema, writeSchema } from "../document/schema";
 import { findShape } from "../document/shape";
 import type { TextType } from "../document/shape";
+import { makeMixedList } from "../document/shape-home";
 import { deleteTemplate, makeTemplate } from "../document/template-edits";
 import type { JsonValue } from "../document/value";
 import { buildNewFile, readOpenFile, OpenFile } from "./open-file.svelte";
@@ -361,6 +362,15 @@ test("asks for no sidecar for an item type alone, and saves it in one that is th
     expect(withSidecar.isUnsaved).toBe(true);
     await withSidecar.saveSidecar();
     expect(disk.sidecarText).toContain("string");
+});
+
+test("asks for a sidecar for a mixed list whose items all have one type", async () => {
+    new PretendDisk('{"tags": ["a"]}');
+    const file = await readOpenFile(PATH);
+    const { root } = file.document;
+    const tags = root.kind === "object" ? root.fields[0].value : root;
+    file.edit(makeMixedList(file.document, tags.id));
+    expect(file.isSidecarUnsaved).toBe(true);
 });
 
 function setTagKind(file: OpenFile): void {

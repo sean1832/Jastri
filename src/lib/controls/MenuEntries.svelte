@@ -34,6 +34,8 @@
         readonly hint?: string;
         /** Short note on the right in red, such as a loss of data. */
         readonly warning?: string;
+        /** Whether a check mark shows, as the label is the current one of several choices. */
+        readonly isChecked?: boolean;
         /** Entries with a line between the groups. */
         readonly groups: MenuGroups;
         /** Makes the label an action too, for a click, Enter, or Space. Its arrow, the right arrow key, and hovering open the items. */
@@ -162,6 +164,9 @@
         disabled={item.isDisabled}
         onSelect={() => onPick(item.onSelect)}
     >
+        {#if item.icon}
+            <item.icon class="text-muted-foreground size-4 shrink-0" />
+        {/if}
         {@render labelAndNotes(item)}
         <CheckIcon class={["text-muted-foreground size-4 shrink-0", !item.isChecked && "invisible"]} />
     </DropdownMenu.CheckboxItem>
@@ -212,6 +217,10 @@
                 <submenu.icon class="text-muted-foreground size-4 shrink-0" />
             {/if}
             {@render labelAndNotes(submenu)}
+            {#if submenu.isChecked}
+                <CheckIcon class="text-muted-foreground size-4 shrink-0" />
+                <span class="sr-only">, current</span>
+            {/if}
             <!-- a line sets the arrow apart from a label that is an action, as in a split button -->
             <span class="-mr-2.5 flex shrink-0 items-center gap-2 self-stretch pr-2.5" data-arrow>
                 {#if submenu.onSelect !== undefined}

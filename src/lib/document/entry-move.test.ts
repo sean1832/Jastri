@@ -8,6 +8,7 @@ import { readJson, writeJson } from "./json";
 import { toggleLock } from "./lock";
 import { makeMixedList } from "./shape-home";
 import { makeTemplate } from "./template-edits";
+import { buildId } from "./value";
 import type { JsonValue } from "./value";
 
 function readDocument(text: string): JastriDocument {
@@ -53,6 +54,17 @@ test("keeps the key of a field even when the object has it already", () => {
 test("drops the key of a field in a list, and gives an item one in an object", () => {
     expect(moveText('{ "x": 1, "list": [2] }', ["x"], ["list"], 1)).toBe('{ "list": [2, 1] }');
     expect(moveText('{ "x": 1, "list": [2] }', ["list", 0], [], 0)).toBe('{ "new_field": 2, "x": 1, "list": [] }');
+});
+
+test("moves a converted value, and leaves the list it was in with its type", () => {
+    const file = readDocument('{ "numbers": [5], "texts": ["a"] }');
+    const five = findAt(file, "numbers", 0);
+    const texts = findAt(file, "texts");
+    const newValue: JsonValue = { kind: "text", id: buildId(), text: "5" };
+    const { document } = moveEntryInto(file, five.id, texts.id, 1, "", newValue);
+    expect(writeJson(document)).toBe('{ "numbers": [], "texts": ["a", "5"] }');
+    expect(findAt(document, "texts", 1).id).toBe(five.id);
+    expect(resolveShape(document, findAt(file, "numbers").id).itemKind).toBe("number");
 });
 
 test("does not move a value into itself", () => {

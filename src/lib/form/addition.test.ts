@@ -10,7 +10,10 @@ import type { ListValue, ObjectValue } from "../document/value";
 import { applyAddition, buildAddition, buildDuplicate, buildPasted, findStartId } from "./addition";
 import type { Addition } from "./addition";
 import type { EntryHolder } from "./entry-settings";
+import { getFieldType } from "./field-types";
+import type { FieldType } from "./field-types";
 import { getItemType } from "./item-type";
+import type { ItemType } from "./item-type";
 
 function getRoot({ root }: JastriDocument): ObjectValue | ListValue {
     if (root.kind !== "object" && root.kind !== "list") {
@@ -72,11 +75,16 @@ test("takes the settings of the item above in the middle of a mixed list, and of
     expect(findOptions(3)).toEqual(["small", "large"]);
 });
 
-test("makes a list of one type mixed with an item of another type", () => {
-    const document = buildDocument(readJson('["red"]'));
-    const added = add(document, 1, buildAddition(buildHolder(document), "number", 1));
-    expect(readRows(added)).toEqual(["red", 0]);
-    expect(buildHolder(added).listType).toBe("mixed");
+test.each<[ItemType, FieldType]>([
+    ["number", "number"],
+    ["color", "color"],
+    ["mixed", "color"],
+])("gives a list without an item type the one that comes with its first item: %s", (itemType, type) => {
+    const document = buildDocument(readJson("[]"));
+    const addition = buildAddition(buildHolder(document), type, 0, itemType);
+    const added = add(document, 0, addition);
+    expect(buildHolder(added).listType).toBe(itemType);
+    expect(getFieldType(addition.fields[0].value, resolveShape(added, addition.fields[0].value.id))).toBe(type);
 });
 
 test("adds a copy of a template that stays linked to it", () => {

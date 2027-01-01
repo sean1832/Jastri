@@ -28,6 +28,12 @@ feat(window): list the tabs that do not fit in the bar
 fix(form): line up a tall row with the first line of its text
 ```
 
+A change to the website has the type `website`, without brackets. `feat` and `fix` are for the app.
+
+```
+website: show both Linux downloads in hero
+```
+
 ## Tests
 
 GitHub runs these on Windows, macOS, and Linux for every pull request that changes more than docs.

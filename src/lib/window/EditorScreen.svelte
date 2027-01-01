@@ -2,6 +2,8 @@
     import { onMount, tick, untrack } from "svelte";
     import Button from "../controls/Button.svelte";
     import { readClipboard } from "../disk/clipboard";
+    import { chooseFilePath } from "../disk/file-dialog";
+    import { canReadFiles, readPreview, showFile } from "../disk/file-preview";
     import { canPickScreenColor, pickScreenColor } from "../disk/screen-color";
     import { openWebPage } from "../disk/web-page";
     import DocumentForm from "../form/DocumentForm.svelte";
@@ -82,6 +84,7 @@
     const systemAccess = $derived<SystemAccess>({
         pickScreenColor: canPickScreenColor() ? pickScreenColor : undefined,
         openWebPage,
+        files: canReadFiles() ? { choose: chooseFilePath, readPreview, show: showFile } : undefined,
         folder: file.folder,
     });
 

@@ -10,6 +10,7 @@
     import DateTimeBox from "./DateTimeBox.svelte";
     import { getFieldType } from "./field-types";
     import type { FieldType } from "./field-types";
+    import FilePathBox from "./FilePathBox.svelte";
     import NumberBox from "./NumberBox.svelte";
     import IdentifierBox from "./IdentifierBox.svelte";
     import { findSliderRange } from "./slider-range";
@@ -172,6 +173,18 @@
             problem={message}
             onInput={replaceText}
             onOpenWebPage={systemAccess.openWebPage}
+        />
+    {:else if value.kind === "text" && type === "filePath"}
+        <FilePathBox
+            id={boxId}
+            {label}
+            text={value.text}
+            {placeholder}
+            pathStyle={shape}
+            problem={message}
+            files={systemAccess.files}
+            folder={systemAccess.folder}
+            onInput={replaceText}
         />
     {:else if value.kind === "text" && type === "choice"}
         <ChoiceBox

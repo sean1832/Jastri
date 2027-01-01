@@ -14,6 +14,8 @@
         hasSpellCheck?: boolean;
         /** Id of the message that says what is wrong with the text. Undefined when nothing is. */
         messageId?: string;
+        /** Small icon or button inside the box of a short text, before the text. */
+        start?: Snippet;
         /** Controls inside the box of a short text, after the text. */
         controls?: Snippet;
         onInput: (text: string) => void;
@@ -26,6 +28,7 @@
         isMultiline = false,
         hasSpellCheck = true,
         messageId,
+        start,
         controls,
         onInput,
     }: Props = $props();
@@ -62,6 +65,7 @@
         aria-invalid={messageId !== undefined}
         aria-describedby={messageId}
         spellcheck={hasSpellCheck ? undefined : false}
+        {start}
         {controls}
         oninput={(event) => onInput(event.currentTarget.value)}
     />

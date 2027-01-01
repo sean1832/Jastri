@@ -8,10 +8,12 @@
         /** Button the menu hangs from, or the place of a right-click. The menu is open while there is one. */
         anchor: HTMLElement | MenuPoint | null;
         groups: MenuGroups;
+        /** Whether the menu is as wide as its button, as for the list of a box. */
+        hasAnchorWidth?: boolean;
         onClose: () => void;
     }
 
-    let { anchor, groups, onClose }: Props = $props();
+    let { anchor, groups, hasAnchorWidth = false, onClose }: Props = $props();
 
     let picked: (() => void) | null = null;
 
@@ -43,7 +45,7 @@
             preventScroll={false}
             onInteractOutside={keepForAnchor}
             onCloseAutoFocus={runPicked}
-            class={[MENU_LIST_CLASS, "w-65"]}
+            class={[MENU_LIST_CLASS, hasAnchorWidth ? "w-(--bits-dropdown-menu-anchor-width) min-w-40" : "w-65"]}
         >
             <MenuEntries {groups} {onClose} onPick={(action) => (picked = action)} />
         </DropdownMenu.Content>

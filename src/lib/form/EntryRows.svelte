@@ -222,6 +222,7 @@
             takesDrop: (value) => !isLocked || takesPasted(value) || (isList && findIndex(value.id) !== -1),
             receive: (valueId, index) => void receive(valueId, index),
             forget: (valueId) => missingRows.forget(valueId),
+            keep: (clearedField) => missingRows.keep(clearedField),
             openMenu: (valueId, point) => popups.menu.open(valueId, point),
             reveal: (valueId) => shownRows.reveal(findIndex(valueId)),
             findLabel: (valueId) => {

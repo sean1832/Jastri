@@ -82,4 +82,4 @@
         <ChevronDownIcon class="text-muted-foreground size-3.5 shrink-0" />
     </button>
 </ValidationMessage>
-<Menu {anchor} {groups} onClose={() => (anchor = null)} />
+<Menu {anchor} {groups} hasAnchorWidth onClose={() => (anchor = null)} />

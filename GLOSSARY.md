@@ -214,7 +214,7 @@ The last picked of several selected rows. It has the focus.
 _Avoid_: Current row, primary row
 
 **Side panel**:
-The settings of the selected **Fields** or **Items**, at the right of the window. It follows the selection.
+The settings of the selected **Fields** or **Items**, at the right of the window. For one of them, its name and value too. It follows the selection.
 _Avoid_: Inspector, drawer, sidebar
 _Reference_: https://code.visualstudio.com/docs/getstarted/userinterface
 

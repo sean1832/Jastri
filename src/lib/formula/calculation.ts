@@ -5,8 +5,15 @@ import type { FormulaNode } from "./syntax-tree";
 
 const ROUNDING_ERROR_FRACTION = 2 ** -50; // of the larger number, in a sum
 
-/** What a formula finds in a field. Blank for one that is not filled in, other for a value that is no number. */
-export type FieldValue = { readonly kind: "number"; readonly number: number } | { readonly kind: "blank" | "other" };
+/** What a formula finds in a field. */
+export type FieldValue =
+    | { readonly kind: "number"; readonly number: number }
+    /** Not filled in. */
+    | { readonly kind: "blank" }
+    /** Value that is no number. */
+    | { readonly kind: "other" }
+    /** Field that this formula must not use, with one sentence for the user. */
+    | { readonly kind: "unusable"; readonly message: string };
 
 /** Gives the value of a field by its key. Undefined for a field that is not there. */
 export type FindFieldValue = (key: string) => FieldValue | undefined;
@@ -21,23 +28,15 @@ export interface FormulaMistakes {
 /** Result of a formula, or why it has none. */
 export type FormulaResult = { readonly kind: "number"; readonly number: number } | FormulaMistakes;
 
-/** Field that holds the result of a formula. */
-export interface ResultField {
-    readonly key: string;
-    /** Keys that the formula uses and that use the result themselves, directly or through others. */
-    readonly circularKeys: ReadonlySet<string>;
-}
-
 /**
  * Result of a formula.
  *
  * @param node - Node of the whole formula.
- * @param resultField - Field that holds the result.
  * @param findValue - Gives the fields that the formula uses.
  * @returns Result with 15 significant digits, or every mistake that does not follow from another one.
  */
-export function calculate(node: FormulaNode, resultField: ResultField, findValue: FindFieldValue): FormulaResult {
-    const calculation = new Calculation(resultField, findValue);
+export function calculate(node: FormulaNode, findValue: FindFieldValue): FormulaResult {
+    const calculation = new Calculation(findValue);
     const number = calculation.calculateNode(node);
     if (number === undefined) {
         return { kind: "mistakes", mistakes: calculation.mistakes };
@@ -52,10 +51,7 @@ export function calculate(node: FormulaNode, resultField: ResultField, findValue
 class Calculation {
     readonly mistakes: FormulaMistake[] = [];
 
-    constructor(
-        private readonly resultField: ResultField,
-        private readonly findValue: FindFieldValue,
-    ) {}
+    constructor(private readonly findValue: FindFieldValue) {}
 
     calculateNode(node: FormulaNode): number | undefined {
         switch (node.kind) {
@@ -111,13 +107,6 @@ class Calculation {
     }
 
     private readField({ key, span }: Extract<FormulaNode, { kind: "field" }>): number | undefined {
-        const { key: resultKey, circularKeys } = this.resultField;
-        if (key === resultKey) {
-            return this.addMistake(`'${key}' must not be used in its own formula.`, span);
-        }
-        if (circularKeys.has(key)) {
-            return this.addMistake(`'${key}' must not be used, as it depends on '${resultKey}'.`, span);
-        }
         const value = this.findValue(key);
         if (value === undefined) {
             const definition = findFunction(key);
@@ -134,6 +123,8 @@ class Calculation {
                 return this.addMistake(`'${key}' must be filled in.`, span);
             case "other":
                 return this.addMistake(`'${key}' must be a number.`, span);
+            case "unusable":
+                return this.addMistake(value.message, span);
             default:
                 return value satisfies never;
         }

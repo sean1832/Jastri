@@ -162,6 +162,7 @@
                 class={isShort ? "w-24 shrink-0 @max-[280px]:w-full @max-[280px]:shrink" : "w-full"}
                 messageClass={isShort ? "max-w-[min(20rem,50cqw)]" : undefined}
                 {label}
+                name={subject}
                 text={numberText}
                 {placeholder}
                 isReadOnly={formula !== undefined}

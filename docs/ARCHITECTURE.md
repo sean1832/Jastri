@@ -547,6 +547,15 @@ Signs, from the first to the last that is calculated:
 - Tarjan's algorithm gives that order and finds the circles in one pass. It uses a stack of its own, as recursion overflows on a long chain of formulas.
 - A rename of a field changes its name in the formulas too, in the same undo step. Items share their formulas, so there it changes once no item has the old name.
 
+### Calculate once
+
+A formula cannot use its own result. Each calculation would start from the last one, so `sqrt(size)` would turn 16 into 4, then 2, then 1.41. To change a number once, the user types a calculation in its box:
+
+- Enter or Tab keeps the result as a plain number. Leaving the box by a click brings the old number back, as for any text that is no number.
+- `value` stands for the number in the box, as an item of a list has no name. The name of the field works too. Other fields do not, as a saved formula is for a result that follows from them.
+- A box changes the document on every key, so `12` on the way to `12 * value` is in the file for a moment. The first character that makes it a calculation puts the old number back. All of it is one undo step.
+- `formula/calculate-once.ts` uses the same parser and functions as a formula.
+
 ### Limits
 
 - A formula has at most 10 levels of parentheses and 2,000 characters on one line. The cases of one `if` are one level. A formula over a limit is kept, and not calculated.

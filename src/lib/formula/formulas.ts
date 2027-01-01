@@ -1,14 +1,18 @@
 import { calculate } from "./calculation";
-import type { FindFieldValue, FormulaMistakes, FormulaResult, ResultField } from "./calculation";
+import type { FieldValue, FindFieldValue, FormulaMistakes, FormulaResult } from "./calculation";
 import { FormulaError } from "./formula-error";
 import { groupKeys } from "./key-groups";
 import { readSyntaxTree } from "./syntax-tree";
 import type { FormulaNode } from "./syntax-tree";
 
 /** Formula of one field, ready to calculate. */
-export interface Formula extends ResultField {
+export interface Formula {
+    /** Key of the field that holds the result. */
+    readonly key: string;
     /** Keys of the fields that the formula uses. Empty for one that cannot be read. */
     readonly usedKeys: ReadonlySet<string>;
+    /** Keys that the formula uses and that use its result themselves, directly or through others. */
+    readonly circularKeys: ReadonlySet<string>;
     readonly content: FormulaNode | FormulaMistakes;
 }
 
@@ -47,7 +51,28 @@ export function readFormulas(texts: ReadonlyMap<string, string>): readonly Formu
  */
 export function calculateFormula(formula: Formula, findValue: FindFieldValue): FormulaResult {
     const { content } = formula;
-    return content.kind === "mistakes" ? content : calculate(content, formula, findValue);
+    if (content.kind === "mistakes") {
+        return content;
+    }
+    return calculate(content, (key) => findCircle(formula, key) ?? findValue(key));
+}
+
+/**
+ * Parts of a formula in the order of their calculation.
+ *
+ * @param text - Formula as typed.
+ * @returns Node of the whole formula, or the mistake of one that cannot be read.
+ */
+export function readFormulaText(text: string): FormulaNode | FormulaMistakes {
+    try {
+        return readSyntaxTree(text);
+    } catch (error) {
+        if (error instanceof FormulaError) {
+            const { message, span } = error;
+            return { kind: "mistakes", mistakes: [{ message, span }] };
+        }
+        throw error;
+    }
 }
 
 /**
@@ -76,20 +101,22 @@ export function findDependentKeys(formulas: readonly Formula[], key: string): Re
 }
 
 function readFormula(key: string, text: string): Formula {
-    const circularKeys: ReadonlySet<string> = new Set(); // known once all formulas are read
-    try {
-        const content = readSyntaxTree(text);
-        const usedKeys = new Set<string>();
+    const content = readFormulaText(text);
+    const usedKeys = new Set<string>();
+    if (content.kind !== "mistakes") {
         addUsedKeys(content, usedKeys);
-        return { key, usedKeys, circularKeys, content };
-    } catch (error) {
-        if (error instanceof FormulaError) {
-            const { message, span } = error;
-            const content: FormulaMistakes = { kind: "mistakes", mistakes: [{ message, span }] };
-            return { key, usedKeys: new Set(), circularKeys, content };
-        }
-        throw error;
     }
+    return { key, usedKeys, circularKeys: new Set(), content }; // the circles are known once all formulas are read
+}
+
+function findCircle({ key: resultKey, circularKeys }: Formula, key: string): FieldValue | undefined {
+    if (key === resultKey) {
+        return { kind: "unusable", message: `'${key}' must not be used in its own formula.` };
+    }
+    if (circularKeys.has(key)) {
+        return { kind: "unusable", message: `'${key}' must not be used, as it depends on '${resultKey}'.` };
+    }
+    return undefined;
 }
 
 function addUsedKeys(node: FormulaNode, usedKeys: Set<string>): void {

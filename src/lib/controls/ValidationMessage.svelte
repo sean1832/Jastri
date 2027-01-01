@@ -15,6 +15,8 @@
         id: string;
         /** What is wrong with the content of the box. Null when nothing is. */
         text: string | null;
+        /** What to do next, while nothing is wrong. */
+        hint?: string;
         /** Shows while the focus is in the box. */
         fix?: Fix;
         /** Class of the area around the box. */
@@ -25,23 +27,24 @@
         children: Snippet;
     }
 
-    let { id, text, fix, class: className, messageClass, children }: Props = $props();
+    let { id, text, hint, fix, class: className, messageClass, children }: Props = $props();
 </script>
 
 <!-- the message floats, so nothing below it moves. It shows only while the box is used, as it covers the next row -->
 <div class={twMerge("group/validation relative", className)}>
     {@render children()}
-    {#if text !== null}
+    {#if text !== null || hint !== undefined}
         <p
             {id}
             role="status"
             class={twMerge(
-                "border-destructive bg-popover text-popover-foreground pointer-events-none absolute top-full left-0 z-10 mt-0.5 w-max max-w-full rounded-sm border px-2 py-1 wrap-anywhere whitespace-normal shadow-lg",
+                "bg-popover text-popover-foreground pointer-events-none absolute top-full left-0 z-10 mt-0.5 w-max max-w-full rounded-sm border px-2 py-1 wrap-anywhere whitespace-normal shadow-lg",
                 "hidden group-focus-within/validation:block group-hover/validation:block",
+                text === null ? "border-border" : "border-destructive",
                 messageClass,
             )}
         >
-            {text}
+            {text ?? hint}
             {#if fix}
                 <!-- a press leaves the cursor in the box, or the message would close first -->
                 <button

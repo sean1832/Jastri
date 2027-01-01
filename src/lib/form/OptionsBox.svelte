@@ -6,11 +6,13 @@
         id: string;
         /** Undefined for none. */
         options: readonly string[] | undefined;
+        /** Text in an empty box. */
+        placeholder?: string;
         /** Receives the options after a change, undefined for none. */
         onInput: (options: readonly string[] | undefined) => void;
     }
 
-    let { id, options, onInput }: Props = $props();
+    let { id, options, placeholder = "light\ndark", onInput }: Props = $props();
 
     // typed text, which may end in a new line. Shown until the options change elsewhere or the box is left
     let draft = $state.raw<string | null>(null);
@@ -44,7 +46,7 @@
     {id}
     class="max-h-60 min-h-24"
     spellcheck="false"
-    placeholder={"light\ndark"}
+    {placeholder}
     value={shownText}
     oninput={(event) => update(event.currentTarget.value)}
     onblur={dropDraft}

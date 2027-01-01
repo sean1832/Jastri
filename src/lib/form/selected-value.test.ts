@@ -5,11 +5,18 @@ import { changeFieldSettings, changeSettings } from "../document/edits";
 import { readJson } from "../document/json";
 import { makeTemplate } from "../document/template-edits";
 import { buildTemplatePage } from "../document/template-page";
+import type { Content } from "../document/shape-home";
+import type { Template } from "../document/template";
 import type { JsonValue } from "../document/value";
-import { findSelectedValue } from "./selected-value";
+import { findSelectedValues } from "./selected-value";
+import type { SelectedValue } from "./selected-value";
 
 function openJson(json: string): JastriDocument {
     return buildDocument(readJson(json));
+}
+
+function findSelectedValue(content: Content, id: number, template?: Template): SelectedValue | undefined {
+    return findSelectedValues(content, new Set([id]), template).at(0);
 }
 
 /** Value at a path of keys and item numbers. */
@@ -43,6 +50,26 @@ test("gives the name and settings of a field", () => {
     expect(selected?.reach).toBeUndefined();
 });
 
+test("gives several values in file order, without the ones that are gone", () => {
+    const { root, schema } = openJson('{ "host": "x", "sizes": [1, 2], "port": 80 }');
+    const ids = new Set([findAt(root, "port").id, -1, findAt(root, "sizes", 1).id, findAt(root, "host").id]);
+
+    const names = findSelectedValues({ root, schema }, ids).map(({ name }) => name);
+
+    expect(names).toEqual(["host", "Item 2", "port"]);
+});
+
+test("gives one settings place to values that share their settings", () => {
+    const { root, schema } = openJson('{ "dishes": [{ "price": 4 }, { "price": 5, "0": 1 }], "mixed": [1, "a"] }');
+    const getPlace = (...path: (string | number)[]): string | undefined =>
+        findSelectedValue({ root, schema }, findAt(root, ...path).id)?.settingsPlace;
+
+    expect(getPlace("dishes", 0, "price")).toBe(getPlace("dishes", 1, "price"));
+    expect(getPlace("dishes", 0)).toBe(getPlace("dishes", 1));
+    expect(getPlace("dishes", 1, "0")).not.toBe(getPlace("dishes", 1, "price"));
+    expect(getPlace("mixed", 0)).not.toBe(getPlace("mixed", 1));
+});
+
 test("names an item by its number or its title", () => {
     const { root, schema } = openJson('{ "sizes": [1, 2], "dishes": [{ "name": "Pie" }] }');
 
@@ -53,7 +80,7 @@ test("names an item by its number or its title", () => {
 test("tells that the settings in a list of one type reach every item", () => {
     const { root, schema } = openJson('{ "sizes": [1, 2], "mixed": [1, "a"] }');
 
-    expect(findSelectedValue({ root, schema }, findAt(root, "sizes", 0).id)?.reach).toBe("Applies to every item");
+    expect(findSelectedValue({ root, schema }, findAt(root, "sizes", 0).id)?.reach).toBe("every item");
     expect(findSelectedValue({ root, schema }, findAt(root, "mixed", 0).id)?.reach).toBeUndefined();
 });
 
@@ -66,8 +93,8 @@ test("tells the template that the settings reach, in a copy and on its own page"
     const priceInCopy = findAt(made.root, "dishes", 0, "price").id;
     const priceOnPage = findAt(page.root, "price").id;
 
-    expect(findSelectedValue(made, priceInCopy)?.reach).toBe("Applies to every Dish");
-    expect(findSelectedValue(page, priceOnPage, template)?.reach).toBe("Applies to every Dish");
+    expect(findSelectedValue(made, priceInCopy)?.reach).toBe("every Dish");
+    expect(findSelectedValue(page, priceOnPage, template)?.reach).toBe("every Dish");
 });
 
 test("tells a field of an item, which can be unique, from any other field", () => {
@@ -119,5 +146,5 @@ test("gives the description of a field, and tells what it reaches", () => {
         field: { description: "Changes daily" },
     });
     expect(findSelectedValue(made, special)?.reach).toBeUndefined(); // the description is not in the template
-    expect(findSelectedValue(made, name)?.reach).toBe("Applies to every Dish");
+    expect(findSelectedValue(made, name)?.reach).toBe("every Dish");
 });

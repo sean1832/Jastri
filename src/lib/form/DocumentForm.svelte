@@ -31,6 +31,7 @@
     import type { PathStyle } from "../document/file-path-text";
     import { changePathStyle } from "../document/file-paths";
     import { changeIdentifierStyle } from "../document/identifiers";
+    import type { RestyledDocument } from "../document/identifiers";
     import type { IdentifierStyle } from "../document/identifier-text";
     import type { ValuePlace } from "../document/value-range";
     import CollapseButtons from "./CollapseButtons.svelte";
@@ -192,6 +193,8 @@
     const content = $derived(template === undefined ? document : buildTemplatePage(document, template));
     const copiesTemplate = $derived(templates.find(({ key }) => key === copiesView?.field.templateKey));
     const copiesDefault = $derived(copiesView === null ? undefined : findDefaultValue(templates, copiesView.field));
+
+    const selectedIds: ReadonlySet<number> = $derived(new Set(selectedId === null ? [] : [selectedId]));
 
     const problemMarks = $derived(buildProblemMarks(problemList.problems));
 
@@ -424,20 +427,34 @@
         editedDocument = document;
     }
 
-    function restyleIdentifiers(valueId: number, style: IdentifierStyle): void {
-        const restyled = changeIdentifierStyle(document, valueId, style, templateKey ?? undefined);
+    function restyleIdentifiers(styles: ReadonlyMap<number, IdentifierStyle>): void {
+        let restyled: RestyledDocument = { document, changedCount: 0, linkCount: 0 };
+        for (const [valueId, style] of styles) {
+            const next = changeIdentifierStyle(restyled.document, valueId, style, templateKey ?? undefined);
+            restyled = {
+                document: next.document,
+                changedCount: restyled.changedCount + next.changedCount,
+                linkCount: restyled.linkCount + next.linkCount,
+            };
+        }
         onEdit(() => restyled.document);
         if (restyled.changedCount > 0) {
             toast(buildIdentifierMessage(restyled), { id: "identifiers" }); // most of them may be off screen
         }
     }
 
-    function restylePaths(valueId: number, style: PathStyle): void {
+    function restylePaths(valueIds: readonly number[], style: PathStyle): void {
         const { folder } = systemAccess;
-        const restyled = changePathStyle(document, valueId, style, folder, templateKey ?? undefined);
-        onEdit(() => restyled.document);
-        if (restyled.changedCount > 0) {
-            toast(buildPathStyleMessage(restyled.changedCount), { id: "file-path" });
+        let restyled = document;
+        let changedCount = 0;
+        for (const valueId of valueIds) {
+            const next = changePathStyle(restyled, valueId, style, folder, templateKey ?? undefined);
+            restyled = next.document;
+            changedCount += next.changedCount;
+        }
+        onEdit(() => restyled);
+        if (changedCount > 0) {
+            toast(buildPathStyleMessage(changedCount), { id: "file-path" });
         }
     }
 
@@ -739,12 +756,13 @@
     <SidePanel
         {content}
         {template}
-        {selectedId}
+        {selectedIds}
         isDisabled={hasDraft}
         width={panelWidth}
         onEdit={editContent}
-        onChangeIdentifierStyle={restyleIdentifiers}
+        onChangeIdentifierStyles={restyleIdentifiers}
         onChangePathStyle={restylePaths}
+        onLeave={() => void focusFirst(`row-${selectedId}`, `value-${content.root.id}`)}
         onResize={onResizePanel}
     />
 {/if}

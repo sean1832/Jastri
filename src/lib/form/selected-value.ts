@@ -1,14 +1,13 @@
-import { findParent } from "../document/edits";
 import { EVERY_ITEM, pickFieldSettings } from "../document/shape";
 import type { FieldSettings, Shape } from "../document/shape";
-import { findOwnHome, findShapeHome, isSharedHome, readHomeShape } from "../document/shape-home";
-import type { Content, ShapeHome } from "../document/shape-home";
+import { findContentHome, findPlacedEntries, isSharedHome, readHomeShape } from "../document/shape-home";
+import type { Content, PlacedEntry, ShapeHome } from "../document/shape-home";
 import { findItemTemplate } from "../document/template";
 import type { Template } from "../document/template";
-import type { Entry, JsonValue } from "../document/value";
+import type { JsonValue } from "../document/value";
 import { buildLabel } from "./entry-labels";
 
-/** The value of the selected row, as the side panel shows it. */
+/** The value of a selected row, as the side panel shows it. */
 export interface SelectedValue {
     readonly value: JsonValue;
     /** Name of the field or item on screen. */
@@ -19,49 +18,69 @@ export interface SelectedValue {
     readonly isItemField?: boolean;
     /** Settings of the value. */
     readonly shape: Shape;
-    /** Which values its settings reach, such as "Applies to every Dish". Undefined for this value alone. */
+    /** Which values its settings apply to, such as "every Dish". Undefined for this value alone. */
     readonly reach?: string;
+    /** Name of the place of its settings. Values that share their settings have the same one. */
+    readonly settingsPlace: string;
 }
 
 /**
- * Value of the selected row, with its name and settings.
+ * Values of the selected rows, with their names and settings.
  *
  * @param content - Values and settings on screen.
- * @param id - Id of the value.
+ * @param ids - Ids of the values. The root can only be selected alone.
  * @param template - Template that the values belong to. Undefined for the data.
- * @returns Selected value, undefined for one that is not in the file, such as a missing field.
+ * @returns Selected values in file order. None for one that is not in the file, such as a missing field.
  */
-export function findSelectedValue(content: Content, id: number, template?: Template): SelectedValue | undefined {
-    const home = findShapeHome(content, id);
-    const ownHome = findOwnHome(content, id);
-    if (home === undefined || ownHome === undefined) {
-        return undefined;
+export function findSelectedValues(
+    content: Content,
+    ids: ReadonlySet<number>,
+    template?: Template,
+): readonly SelectedValue[] {
+    const { root, schema } = content;
+    if (!ids.has(root.id)) {
+        return findPlacedEntries(content, ids).map((placed) => buildSelectedValue(content, placed, template));
     }
-    const shape = readHomeShape(content.schema, home);
-    const reach = findReach(content, ownHome, template);
-    const parent = findParent(content.root, id);
-    if (parent === undefined) {
-        return { value: content.root, name: "Value", shape, reach };
-    }
-    const entries: readonly Entry[] = parent.kind === "object" ? parent.fields : parent.items;
-    const index = entries.findIndex((entry) => entry.value.id === id);
-    const entry = entries[index];
-    const { value } = entry;
-    if ("key" in entry) {
-        const field = pickFieldSettings(readHomeShape(content.schema, ownHome));
-        const isItemField = isFieldOfItem(ownHome, template);
-        return { value, name: buildLabel(entry, index), field, isItemField, shape, reach };
-    }
-    if (value.kind === "object" || value.kind === "list") {
-        return { value, name: buildLabel(entry, index, findItemName(content, parent.id), shape), shape, reach };
-    }
-    return { value, name: `Item ${index + 1}`, shape, reach }; // its row shows only the number
+    const home = { place: [], base: root };
+    return [
+        {
+            value: root,
+            name: "Value",
+            shape: readHomeShape(schema, findContentHome(schema, home, root)),
+            reach: findReach(content, home, template),
+            settingsPlace: nameSettingsPlace(home),
+        },
+    ];
 }
 
-function findItemName(content: Content, listId: number): string | undefined {
-    const home = findShapeHome(content, listId);
+function buildSelectedValue(
+    content: Content,
+    { entry, container, index, home, containerHome }: PlacedEntry,
+    template: Template | undefined,
+): SelectedValue {
     const { schema } = content;
-    return home && findItemTemplate(schema.templates, readHomeShape(schema, home))?.name;
+    const { value } = entry;
+    const shape = readHomeShape(schema, findContentHome(schema, home, value));
+    const selected = {
+        value,
+        shape,
+        reach: findReach(content, home, template),
+        settingsPlace: nameSettingsPlace(home),
+    };
+    if (container.kind === "object") {
+        const field = pickFieldSettings(readHomeShape(schema, home));
+        return { ...selected, name: buildLabel(entry, index), field, isItemField: isFieldOfItem(home, template) };
+    }
+    if (value.kind === "object" || value.kind === "list") {
+        const itemName = findItemTemplate(schema.templates, readHomeShape(schema, containerHome))?.name;
+        return { ...selected, name: buildLabel(entry, index, itemName, shape) };
+    }
+    return { ...selected, name: `Item ${index + 1}` }; // its row shows only the number
+}
+
+// no key is a number, so an item never has the name of a field
+function nameSettingsPlace({ templateKey, mixedItem, place }: ShapeHome): string {
+    return JSON.stringify([templateKey, mixedItem?.id, place.map((step) => (step === EVERY_ITEM ? 0 : step))]);
 }
 
 // directly in the item. Without a template key, a template is the one whose page is open
@@ -75,7 +94,7 @@ function isFieldOfItem({ templateKey, mixedItem, place }: ShapeHome, template: T
 function findReach({ schema }: Content, home: ShapeHome, template: Template | undefined): string | undefined {
     const owner = schema.templates.find(({ key }) => key === home.templateKey) ?? template;
     if (owner !== undefined) {
-        return `Applies to every ${owner.name}`;
+        return `every ${owner.name}`;
     }
-    return isSharedHome(home) ? "Applies to every item" : undefined;
+    return isSharedHome(home) ? "every item" : undefined;
 }

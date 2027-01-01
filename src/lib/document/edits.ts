@@ -5,6 +5,7 @@ import type { FieldSettings, ItemKind, Settings, Shape } from "./shape";
 import {
     findHomeValues,
     findOwnHome,
+    findPlacedEntries,
     findShapeHome,
     getItemsHome,
     isSharedHome,
@@ -438,15 +439,64 @@ export function findFieldShape(content: Content, valueId: number): Shape {
  * @returns New document, or the same document when no field or item holds the value.
  */
 export function removeEntry(document: JastriDocument, valueId: number): JastriDocument {
-    const removed = dropUnusedItemShapes(
-        changeSiblings(document, valueId, (entries) => entries.filter((entry) => entry.value.id !== valueId)),
-    );
-    const home = findOwnHome(document, valueId);
-    const isItem = findParent(document.root, valueId)?.kind === "list";
-    if (home === undefined || isItem || isHomeUsed(removed, home)) {
-        return removed; // a list keeps the settings that its items share, for the next one
+    return removeEntries(document, new Set([valueId]));
+}
+
+/**
+ * Document without several fields and items. Their comments go with them, and so do their settings when nothing else
+ * shares them.
+ *
+ * @param document - Document to edit.
+ * @param valueIds - Ids of the values in the fields and items. One may be inside another.
+ * @returns New document, or the same document when no field or item holds the values.
+ */
+export function removeEntries(document: JastriDocument, valueIds: ReadonlySet<number>): JastriDocument {
+    const outerIds = findOuterIds(document.root, valueIds);
+    const placedEntries = findPlacedEntries(document, outerIds);
+    const containerIds = new Set(placedEntries.map(({ container }) => container.id));
+    const root = changeValues(document.root, containerIds, (value) => {
+        if (value.kind !== "object" && value.kind !== "list") {
+            return value;
+        }
+        const changed = changeEntries(value, (entries) => {
+            const kept = entries.filter((entry) => !outerIds.has(entry.value.id));
+            return respace(entries, kept);
+        });
+        return closeUp(changed);
+    });
+    const removed = dropUnusedItemShapes(replaceRoot(document, root));
+    let cleaned = removed;
+    for (const { container, home } of placedEntries) {
+        // a list keeps the settings that its items share, for the next one
+        if (container.kind === "object" && !isHomeUsed(removed, home)) {
+            cleaned = writeHomeShape(cleaned, home, EMPTY_SHAPE);
+        }
     }
-    return writeHomeShape(removed, home, EMPTY_SHAPE);
+    return cleaned;
+}
+
+/**
+ * Values that are not inside another one of them.
+ *
+ * @param value - Value to look in, such as the root.
+ * @param ids - Ids of the values.
+ * @returns Ids in file order, without those of unknown values.
+ */
+export function findOuterIds(value: JsonValue, ids: ReadonlySet<number>): ReadonlySet<number> {
+    const outerIds = new Set<number>();
+    addOuterIds(value, ids, outerIds);
+    return outerIds;
+}
+
+function addOuterIds(value: JsonValue, ids: ReadonlySet<number>, outerIds: Set<number>): void {
+    if (ids.has(value.id)) {
+        outerIds.add(value.id);
+        return;
+    }
+    const entries = value.kind === "object" || value.kind === "list" ? getEntries(value) : [];
+    for (const entry of entries) {
+        addOuterIds(entry.value, ids, outerIds);
+    }
 }
 
 /**

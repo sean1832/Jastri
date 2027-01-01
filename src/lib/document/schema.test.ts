@@ -87,6 +87,17 @@ test("writes a URL as an input, and keeps the wider format of other tools", () =
     expect(writeRootShape(uri)).toContain('"format": "uri"');
 });
 
+test("reads back the style of a file path, and keeps one that it does not know", () => {
+    const shape: Shape = { textType: "filePath", isFullPath: true };
+    const text = writeRootShape(shape);
+    expect(text).toBe(`{\n${VERSION_LINE},\n  "x-input": "file-path",\n  "x-path-style": "full"\n}\n`);
+    expect(readRootShape(text)).toMatchObject(shape);
+    expect(writeRootShape({ textType: "filePath" })).not.toContain("x-path-style");
+    const newer = readRootShape('{ "x-input": "file-path", "x-path-style": "home" }');
+    expect(newer.isFullPath).toBeUndefined();
+    expect(writeRootShape(newer)).toContain('"x-path-style": "home"');
+});
+
 test("keeps any other format, and a UUID with an input of its own", () => {
     const email = readRootShape('{ "format": "email" }');
     expect(email.textType).toBeUndefined();

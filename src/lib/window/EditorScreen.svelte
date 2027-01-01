@@ -82,6 +82,7 @@
     const systemAccess = $derived<SystemAccess>({
         pickScreenColor: canPickScreenColor() ? pickScreenColor : undefined,
         openWebPage,
+        folder: file.folder,
     });
 
     onMount(() => {

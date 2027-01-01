@@ -20,6 +20,7 @@ const INPUT_KEYWORD = "x-input";
 const STEP_KEYWORD = "x-step";
 const IDENTIFIER_KEYWORD = "x-id-format";
 const HYPHENS_KEYWORD = "x-hyphens";
+const PATH_STYLE_KEYWORD = "x-path-style";
 const UNIQUE_KEYWORD = "x-unique";
 const LOCK_KEYWORD = "x-locked";
 const ITEMS_KEYWORD = "x-items";
@@ -27,6 +28,7 @@ const PATH_KEYWORD = "x-path";
 const HASH_KEYWORD = "x-hash";
 
 const SLIDER_NAME = "slider";
+const FULL_PATH_NAME = "full";
 
 // known to other tools, https://json-schema.org/draft/2020-12/json-schema-validation#name-resource-identifiers
 const FORMAT_KEYWORD = "format";
@@ -37,6 +39,7 @@ const TEXT_TYPE_NAMES: Readonly<Record<Exclude<TextType, "identifier">, string>>
     dateTime: "date-time",
     color: "color",
     url: "url",
+    filePath: "file-path",
     choice: "choice",
 };
 
@@ -222,6 +225,7 @@ function readShape(schema: JsonValue, subject: string): Shape {
     let textType: TextType | undefined;
     let identifierFormat: IdentifierFormat | undefined;
     let isCompact: boolean | undefined;
+    let isFullPath: boolean | undefined;
     let options: readonly string[] | undefined;
     let minimum: string | undefined;
     let maximum: string | undefined;
@@ -276,6 +280,10 @@ function readShape(schema: JsonValue, subject: string): Shape {
                 isCompact = value.kind === "boolean" && !value.isTrue ? true : undefined;
                 isRead = isCompact !== undefined;
                 break;
+            case PATH_STYLE_KEYWORD:
+                isFullPath = value.kind === "text" && value.text === FULL_PATH_NAME ? true : undefined;
+                isRead = isFullPath !== undefined;
+                break;
             case "enum":
                 options = findOptions(value);
                 isRead = options !== undefined;
@@ -327,6 +335,7 @@ function readShape(schema: JsonValue, subject: string): Shape {
         textType,
         identifierFormat: identifierFormat === "uuidV4" ? undefined : identifierFormat, // the default
         isCompact,
+        isFullPath,
         options,
         minimum,
         maximum,
@@ -554,7 +563,7 @@ function buildSavedItemSchema({ path, hash, shape }: SavedItem): ObjectValue {
 
 function buildSchema({ items, fields, otherKeywords = [], ...shape }: Shape): ObjectValue {
     const { textType, options, minimum, maximum, isInteger, isSlider, step, itemKind, itemTemplateKey } = shape;
-    const { description, isUnique, templateKey, identifierFormat, isCompact } = shape;
+    const { description, isUnique, templateKey, identifierFormat, isCompact, isFullPath } = shape;
     const leadingKeywords: Field[] = [];
     const settings: Field[] = [];
     if (templateKey !== undefined) {
@@ -590,6 +599,9 @@ function buildSchema({ items, fields, otherKeywords = [], ...shape }: Shape): Ob
     }
     if (textType !== undefined && textType !== "identifier") {
         settings.push({ key: INPUT_KEYWORD, value: buildText(TEXT_TYPE_NAMES[textType]) });
+    }
+    if (isFullPath) {
+        settings.push({ key: PATH_STYLE_KEYWORD, value: buildText(FULL_PATH_NAME) });
     }
     if (textType === undefined && isSlider) {
         settings.push({ key: INPUT_KEYWORD, value: buildText(SLIDER_NAME) });

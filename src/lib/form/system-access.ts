@@ -4,4 +4,6 @@ export interface SystemAccess {
     readonly pickScreenColor?: () => Promise<string | null>;
     /** Open a web address in the browser of the user. */
     readonly openWebPage: (url: string) => Promise<void>;
+    /** Full path of the folder of the JSON file. Null while the file was never saved. */
+    readonly folder: string | null;
 }

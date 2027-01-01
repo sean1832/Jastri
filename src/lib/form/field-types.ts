@@ -2,6 +2,7 @@ import BracesIcon from "@lucide/svelte/icons/braces";
 import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
 import CircleDotIcon from "@lucide/svelte/icons/circle-dot";
 import CircleSlashIcon from "@lucide/svelte/icons/circle-slash";
+import FileIcon from "@lucide/svelte/icons/file";
 import FingerprintIcon from "@lucide/svelte/icons/fingerprint-pattern";
 import HashIcon from "@lucide/svelte/icons/hash";
 import LinkIcon from "@lucide/svelte/icons/link";
@@ -13,6 +14,7 @@ import TypeIcon from "@lucide/svelte/icons/type";
 import type { Component } from "svelte";
 import type { JastriDocument } from "../document/document";
 import { changeSettings, findSharingValues, resolveShape } from "../document/edits";
+import { isFullPath } from "../document/file-path-text";
 import { findIdentifierStyle } from "../document/identifier-text";
 import { isNumberText } from "../document/json";
 import type { Settings, Shape, TextType } from "../document/shape";
@@ -46,6 +48,14 @@ export const FIELD_TYPES: readonly FieldTypeLook[] = [
     { type: "dateTime", label: "Date and time", icon: CalendarClockIcon, kind: "text", textType: "dateTime" },
     { type: "color", label: "Colour", icon: PaletteIcon, kind: "text", textType: "color" },
     { type: "url", label: "URL", icon: LinkIcon, kind: "text", textType: "url" },
+    {
+        type: "filePath",
+        label: "File path",
+        icon: FileIcon,
+        kind: "text",
+        textType: "filePath",
+        settings: ["isFullPath"],
+    },
     { type: "choice", label: "Choice", icon: CircleDotIcon, kind: "text", textType: "choice", settings: ["options"] },
     {
         type: "identifier",
@@ -175,7 +185,7 @@ export function setFieldType(document: JastriDocument, id: number, type: FieldTy
  * @param type - Text or a text type.
  * @param values - Values that share the settings.
  * @returns Settings to change. The texts among the values become the options of a choice, and the first ID among them
- * gives its style to an ID.
+ * gives its style to an ID. The first path gives its style to a file path.
  */
 export function buildTypeSettings(type: FieldType, values: readonly JsonValue[]): Settings {
     const { textType } = getFieldTypeLook(type);
@@ -183,7 +193,14 @@ export function buildTypeSettings(type: FieldType, values: readonly JsonValue[])
     const options = textType === "choice" ? readOptions(texts.join("\n")) : undefined;
     const styles = textType === "identifier" ? texts.map((text) => findIdentifierStyle(text)) : [];
     const style = styles.find((found) => found !== null);
-    return { textType, options, identifierFormat: style?.identifierFormat, isCompact: style?.isCompact };
+    const firstPath = textType === "filePath" ? texts.find((text) => text !== "") : undefined;
+    return {
+        textType,
+        options,
+        identifierFormat: style?.identifierFormat,
+        isCompact: style?.isCompact,
+        isFullPath: firstPath !== undefined && isFullPath(firstPath) ? true : undefined,
+    };
 }
 
 /**

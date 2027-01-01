@@ -4,6 +4,7 @@
     import type { SelectItem } from "../controls/Select.svelte";
     import { changeSettings } from "../document/edits";
     import type { Edit } from "../document/edits";
+    import type { PathStyle } from "../document/file-path-text";
     import { IDENTIFIER_FORMATS, isUuidFormat } from "../document/identifier-text";
     import type { IdentifierFormat, IdentifierStyle } from "../document/identifier-text";
     import type { Settings, Shape } from "../document/shape";
@@ -23,6 +24,8 @@
         onEdit: (edit: Edit, visit?: number) => void;
         /** Receives the new style of an ID. The IDs in the field change with it. */
         onChangeIdentifierStyle: (style: IdentifierStyle) => void;
+        /** Receives the new style of a file path. The paths in the field change with it. */
+        onChangePathStyle: (style: PathStyle) => void;
     }
 
     const LABELS: Readonly<Record<SettingName, string>> = {
@@ -34,6 +37,7 @@
         step: "Step",
         identifierFormat: "Format",
         isCompact: "Hyphens",
+        isFullPath: "Path",
     };
 
     const FORMAT_LABELS: Readonly<Record<IdentifierFormat, string>> = {
@@ -52,7 +56,20 @@
         return { value: format, label: FORMAT_LABELS[format], description: FORMAT_DESCRIPTIONS[format] };
     });
 
-    let { valueId, type, shape, onEdit, onChangeIdentifierStyle }: Props = $props();
+    const PATH_ITEMS: readonly SelectItem[] = [
+        {
+            value: "relative",
+            label: "Relative",
+            description: "Starts at the folder of the JSON file, so you can move or share that folder.",
+        },
+        {
+            value: "full",
+            label: "Full",
+            description: "Starts at the drive, so it works wherever the JSON file is on this computer.",
+        },
+    ];
+
+    let { valueId, type, shape, onEdit, onChangeIdentifierStyle, onChangePathStyle }: Props = $props();
 
     let visit = 0;
 
@@ -162,6 +179,18 @@
                     />
                     {LABELS[name]}
                 </label>
+            {:else if name === "isFullPath"}
+                <div class="col-span-2 grid justify-items-start gap-1">
+                    <span>{LABELS[name]}</span>
+                    <Select
+                        label={LABELS[name]}
+                        text={shape.isFullPath ? "Full" : "Relative"}
+                        value={shape.isFullPath ? "full" : "relative"}
+                        groups={[PATH_ITEMS]}
+                        class="border-input bg-box border"
+                        onSelect={(picked) => onChangePathStyle({ isFullPath: picked === "full" ? true : undefined })}
+                    />
+                </div>
             {:else if name === "minimum"}
                 {@render numberSetting(name, "None", isCrossed ? "Min must not be more than Max." : null)}
             {:else if name === "maximum"}

@@ -1,8 +1,9 @@
+import type { PathStyle } from "./file-path-text";
 import type { IdentifierStyle } from "./identifier-text";
 import type { Field, JsonValue } from "./value";
 
 /** Every text type. */
-export const TEXT_TYPES = ["multiline", "dateTime", "color", "url", "choice", "identifier"] as const;
+export const TEXT_TYPES = ["multiline", "dateTime", "color", "url", "filePath", "choice", "identifier"] as const;
 
 /** A field type derived from Text. The file holds plain text for each of them. */
 export type TextType = (typeof TEXT_TYPES)[number];
@@ -16,8 +17,8 @@ export const EVERY_ITEM = Symbol("every item");
 /** Way from the root to one place in the data: the key of a field, or `EVERY_ITEM`. Empty for the root. */
 export type Place = readonly (string | typeof EVERY_ITEM)[];
 
-/** The settings of one place in the data. The style is that of an ID, and has no effect on any other value. */
-export interface Shape extends IdentifierStyle {
+/** The settings of one place in the data. The styles of an ID and a file path have no effect on any other value. */
+export interface Shape extends IdentifierStyle, PathStyle {
     /** Help text of the field, never blank. Undefined for none. Has no effect on an item. */
     readonly description?: string;
     /** Whether the field must not be blank. Undefined for no. Has no effect on an item. */

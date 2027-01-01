@@ -2,6 +2,7 @@
     import ResizeHandle from "../controls/ResizeHandle.svelte";
     import { isComparable } from "../document/checks";
     import type { Edit } from "../document/edits";
+    import type { PathStyle } from "../document/file-path-text";
     import type { IdentifierStyle } from "../document/identifier-text";
     import type { Content } from "../document/shape-home";
     import type { Template } from "../document/template";
@@ -30,6 +31,8 @@
         onEdit: (edit: Edit, visit?: number) => void;
         /** Receives the id of a value in an ID field, and the new style of the field. */
         onChangeIdentifierStyle: (valueId: number, style: IdentifierStyle) => void;
+        /** Receives the new style of a file path. The paths in the field change with it. */
+        onChangePathStyle: (valueId: number, style: PathStyle) => void;
         /** Receives the new width in pixels. */
         onResize: (width: number) => void;
     }
@@ -37,8 +40,17 @@
     const MIN_WIDTH_PIXELS = 220;
     const MAX_WIDTH_PIXELS = 480;
 
-    let { content, template, selectedId, isDisabled, width, onEdit, onChangeIdentifierStyle, onResize }: Props =
-        $props();
+    let {
+        content,
+        template,
+        selectedId,
+        isDisabled,
+        width,
+        onEdit,
+        onChangeIdentifierStyle,
+        onChangePathStyle,
+        onResize,
+    }: Props = $props();
 
     let draggedWidth = $state<number | null>(null);
     let shownWidth = $state(0); // less than asked for in a narrow window
@@ -136,6 +148,7 @@
                                 shape={selected.shape}
                                 {onEdit}
                                 onChangeIdentifierStyle={(style) => onChangeIdentifierStyle(selected.value.id, style)}
+                                onChangePathStyle={(style) => onChangePathStyle(selected.value.id, style)}
                             />
                             {#if !hasSettings}
                                 <p class="text-muted-foreground">No settings for this type.</p>

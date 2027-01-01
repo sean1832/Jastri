@@ -28,12 +28,15 @@
     import type { SearchDirection, SearchQuery, SearchResult } from "../document/search";
     import { deleteTemplate, renameTemplate } from "../document/template-edits";
     import { buildTemplatePage, editTemplatePage } from "../document/template-page";
+    import type { PathStyle } from "../document/file-path-text";
+    import { changePathStyle } from "../document/file-paths";
     import { changeIdentifierStyle } from "../document/identifiers";
     import type { IdentifierStyle } from "../document/identifier-text";
     import type { ValuePlace } from "../document/value-range";
     import CollapseButtons from "./CollapseButtons.svelte";
     import CopiesDialog from "./CopiesDialog.svelte";
     import { focusFirst } from "./focus";
+    import { buildPathStyleMessage } from "./file-note";
     import { buildIdentifierMessage } from "./identifier-message";
     import Form from "./Form.svelte";
     import { findRowsToClose, findRowsToOpen } from "./open-rows";
@@ -426,6 +429,15 @@
         }
     }
 
+    function restylePaths(valueId: number, style: PathStyle): void {
+        const { folder } = systemAccess;
+        const restyled = changePathStyle(document, valueId, style, folder, templateKey ?? undefined);
+        onEdit(() => restyled.document);
+        if (restyled.changedCount > 0) {
+            toast(buildPathStyleMessage(restyled.changedCount), { id: "file-path" });
+        }
+    }
+
     // the user asked for the settings, so their first box takes the focus
     async function openSettings(id: number): Promise<void> {
         if (id !== content.root.id) {
@@ -729,6 +741,7 @@
         width={panelWidth}
         onEdit={editContent}
         onChangeIdentifierStyle={restyleIdentifiers}
+        onChangePathStyle={restylePaths}
         onResize={onResizePanel}
     />
 {/if}

@@ -45,6 +45,7 @@
     import type { PasteRequest, RowClipboard } from "./row-clipboard";
     import { ROW_GRID } from "./row-grid";
     import RowDrag from "./RowDrag.svelte";
+    import RowInsert from "./RowInsert.svelte";
     import { buildTypeItems } from "./type-items";
     import TypeButton from "./TypeButton.svelte";
     import type { SystemAccess } from "./system-access";
@@ -370,7 +371,7 @@
         if (place === undefined || rows === undefined) {
             return; // the root is a primitive value
         }
-        if (!rows.takesPaste()) {
+        if (!rows.takesNew()) {
             showLockMessage();
             return;
         }
@@ -587,6 +588,7 @@
             takesDrop={(containerId, value) => clipboard.openRows.get(containerId)?.takesDrop(value) ?? false}
             onDrop={drop}
         />
+        <RowInsert {root} {openIds} openRows={clipboard.openRows} />
     {:else}
         {#snippet typeButton()}
             <div class="flex h-7 items-center">

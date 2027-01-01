@@ -1,4 +1,5 @@
 import type { MenuPoint } from "../controls/menu-point";
+import type { MenuGroups } from "../controls/MenuEntries.svelte";
 import { buildClip, readClip, writeClip } from "../document/clip";
 import type { Clip } from "../document/clip";
 import type { Content } from "../document/shape-home";
@@ -6,8 +7,10 @@ import type { JsonValue } from "../document/value";
 
 /** Rows of an object or list on screen, for commands that start outside them. */
 export interface OpenRows {
-    /** Tells whether anything can be pasted. False for an object and for a mixed list while the structure is locked. */
-    readonly takesPaste: () => boolean;
+    /** Tells whether rows can be added. False for an object and for a mixed list while the structure is locked. */
+    readonly takesNew: () => boolean;
+    /** Menu entries that add a value at a place, from 0. */
+    readonly buildNewItems: (index: number) => MenuGroups;
     /** Add a clip at a place, from 0. */
     readonly paste: (index: number, clip: Clip) => void;
     /** Remove the row of a value. */

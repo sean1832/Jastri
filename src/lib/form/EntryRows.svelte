@@ -203,7 +203,8 @@
         }
         const { id } = container;
         clipboard.openRows.set(id, {
-            takesPaste: () => takesEntries,
+            takesNew: () => takesEntries,
+            buildNewItems,
             paste: (index, clip) => void paste(index, clip),
             remove: (valueId) => void remove(findIndex(valueId)),
             move: (valueId, index) => void move(findIndex(valueId), index),

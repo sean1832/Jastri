@@ -113,9 +113,9 @@
     <div class="pointer-events-none relative flex min-w-0 flex-1 items-center gap-1.5 pl-1.5">
         <ChevronRightIcon class="text-muted-foreground size-4 shrink-0 data-[open=true]:rotate-90" data-open={isOpen} />
         {#if nameBox !== undefined}
-            <div class="pointer-events-auto -ml-2 min-w-60">{@render nameBox()}</div>
+            <div class="pointer-events-auto -ml-2 min-w-60" data-name>{@render nameBox()}</div>
         {:else if isItem || isLocked}
-            <span class="text-accent-foreground flex min-w-0 font-semibold">
+            <span class="text-accent-foreground flex min-w-0 font-semibold" data-name>
                 <span class={["truncate", isRepeated && "text-destructive underline"]}>
                     <MarkedKey text={label} searchQuery={isItem ? null : searchQuery} />
                 </span>
@@ -133,6 +133,7 @@
                 ]}
                 data-tooltip={isRepeated ? `${REPEATED_NAME_MESSAGE} Click to rename` : "Rename"}
                 data-tooltip-keys={getShortcutHint("rename")}
+                data-name
                 tabindex={-1}
                 onclick={onRename}
             >

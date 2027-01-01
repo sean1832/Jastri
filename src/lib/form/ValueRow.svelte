@@ -100,7 +100,7 @@
         isSelected && "bg-muted",
     ]}
 >
-    <div class={isItem ? "min-w-0" : "min-w-12"}>
+    <div class={isItem ? "min-w-0" : "min-w-12"} data-name>
         {#if nameBox}
             <!-- the box border and padding stay left of the text column. A long name covers the value while in use -->
             <div

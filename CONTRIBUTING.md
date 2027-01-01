@@ -14,10 +14,10 @@ Choose "Report an issue" in the Help menu of Jastri. It opens the form on GitHub
 
 ## Making a change
 
-1. For a new feature, open an [issue](https://github.com/sean1832/Jastri/issues/new/choose) first. It may be planned already, or listed under "Not planned" in [FEATURES.md](FEATURES.md).
+1. For a new feature, open an [issue](https://github.com/sean1832/Jastri/issues/new/choose) first. It may be planned already in [docs/milestones/](docs/milestones/), or listed under "Not planned" in [FEATURES.md](FEATURES.md).
 2. Start a branch from `master`, named after the kind of change, the part, and the topic, such as `feat/window-outline` or `fix/form-drag-rows`.
 3. Keep to the [conventions](docs/CONVENTIONS.md). A fixed bug gets a test that failed before the fix.
-4. Update the docs in the same change: FEATURES.md for a finished feature, ARCHITECTURE.md for how it behaves, and GLOSSARY.md for a new term.
+4. Update the docs in the same change: the milestone in [docs/milestones/](docs/milestones/) for a finished feature, ARCHITECTURE.md for how it behaves, and GLOSSARY.md for a new term.
 5. Run the [tests](#tests).
 6. Open a pull request to `master`. Say why the change is needed. Add a screenshot when something on screen changes.
 
@@ -55,7 +55,8 @@ After a library was added, updated, or removed, also run `npm run licenses`. It 
 
 | File | Holds |
 | --- | --- |
-| [FEATURES.md](FEATURES.md) | What Jastri does, what is planned, and what is not |
+| [FEATURES.md](FEATURES.md) | Milestones, the backlog, and what is not planned |
+| [docs/milestones/](docs/milestones/) | Features of each milestone, done and planned |
 | [GLOSSARY.md](GLOSSARY.md) | What each term means, in the code and on screen |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the app is built, and why |
 | [docs/CONVENTIONS.md](docs/CONVENTIONS.md) | Where code lives, names, messages, style, and tests |

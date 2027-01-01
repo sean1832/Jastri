@@ -9,7 +9,7 @@ body:
           options:
               - label: I searched the [existing issues](https://github.com/sean1832/Jastri/issues?q=is%3Aissue)
                 required: true
-              - label: It is not in [FEATURES.md](https://github.com/sean1832/Jastri/blob/master/FEATURES.md)
+              - label: It is not in [FEATURES.md](https://github.com/sean1832/Jastri/blob/master/FEATURES.md) or the milestones it links to
                 required: true
     - type: textarea
       id: problem

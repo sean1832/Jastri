@@ -19,6 +19,7 @@ src/
 src-tauri/src/       Rust
 docs/                design docs, and guides for setup and release
 docs/images/         pictures in the README
+docs/milestones/     features of each milestone, one file per minor version
 examples/            JSON files to try the app with
 licenses/            licence texts that libraries lack, and the script that collects them all
 scripts/             scripts that npm runs, such as the one that builds the installers

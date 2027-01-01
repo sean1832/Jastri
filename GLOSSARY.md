@@ -129,6 +129,15 @@ _Avoid_: Unknown field
 The settings of one place in the data, such as its **Field type** and **Item type**.
 _Avoid_: Schema, definition
 
+**Formula**:
+A setting that calculates a number or a boolean from other **Fields**, such as `price * quantity`.
+_Avoid_: Expression, script, computed field
+_Reference_: https://support.microsoft.com/en-us/office/overview-of-formulas-in-excel-ecfdc708-9162-49e8-b993-c311f47ca173
+
+**Result**:
+The value that a **Formula** gives. The data file holds it as a plain number or boolean.
+_Avoid_: Output, computed value
+
 **Lock**:
 A setting of a file that stops changes to **Keys**, types, and **Templates**.
 _Avoid_: Read-only, protection

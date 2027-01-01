@@ -421,6 +421,90 @@ A sidecar is a schema file: JSON in a subset of JSON Schema 2020-12, so other to
 - The default values of a template are not in the data, so the list leaves them out. A required field may be blank there.
 - A problem names its field by key and shows the path to its object, such as `menu > dishes[4]`. Items are counted from 0 there, as in code. Choosing it opens the field.
 
+## Formulas, from 0.1.2
+
+A formula is a setting of a number or a boolean. The data file holds the result, a plain value, and the sidecar holds the formula on one line:
+
+```json
+"total": { "x-formula": "\"unit-price\" * quantity" }
+```
+
+Another program then reads the data as before. A version of Jastri that does not know `x-formula` keeps it.
+
+### Parts of a formula
+
+The language is a folder of its own. Like `document/`, it is plain TypeScript, and it imports nothing. It gets the fields and their values, and gives back results or mistakes. It knows no JSON files, sidecars, or templates.
+
+| Part | Job | New imports |
+| --- | --- | --- |
+| `formula/` | Read, check, and calculate a formula, find circles, lay it out, and tell what can come next | nothing |
+| `code-editor/` | CodeMirror in a shadow root, with the colours that the formula editor and the JSON view share | `controls/` |
+| `document/` | Say when a result changes, undo, problems, renames, and the sidecar | `formula/` |
+| `form/` | The formula editor, and the formula beside its result | `formula/`, `code-editor/` |
+| `json-view/` | As before, without its own setup of CodeMirror | `code-editor/` |
+
+`formula/` becomes a package when a second program needs it, such as a command that updates results without the window. Until then, a package only adds a build and a version to keep.
+
+### Language
+
+A formula is one expression. It has no variables, loops, or functions of the user, so it always ends.
+
+| Part | Form |
+| --- | --- |
+| Field of the same object | `quantity`, or `"unit-price"` when the key is not a plain word |
+| One item of a list | `lines[2].quantity`, counted from 0 |
+| Field of every item, in a function for lists | `lines.total` |
+| List of numbers, in a function for lists | `scores` |
+| Text | `'paid'` |
+| Number, boolean | `12.5`, `true`, `false` |
+| Function of a number | `sqrt(number)`, `round(number, decimals)` |
+| Function for a list | `sum`, `count`, `min`, `max`, `average` |
+| Condition | `if(condition, result, condition, result, else)` |
+
+Signs, from the first to the last that is calculated:
+
+1. `^`, from right to left
+2. `-` before a value
+3. `*` and `/`
+4. `+` and `-`
+5. `<`, `<=`, `>`, `>=`, `==`, and `!=`
+6. `not`
+7. `and`
+8. `or`
+
+- As in SQL, a key is in double quotes and a text in single ones. A quote inside is written twice. Brackets are for the items of a list.
+- The keys `and`, `or`, `not`, `true`, and `false` always need quotes. A function name is a function only before a parenthesis, so a field may be named `sum`.
+- `-2 ^ 2` is -4 and `2 ^ 3 ^ 2` is 512, as in mathematics and most programming languages. Excel gives 4 and 64.
+- `round` moves halves away from zero, as Excel does.
+- A result has 15 significant digits, so `0.1 + 0.2` gives `0.3`.
+- `if` calculates only the result that it takes, so `if(quantity == 0, 0, total / quantity)` never divides by zero. All its results have the same type.
+- An `if` without an else gives a blank. Inside a calculation or a comparison it needs the else, also while its condition is true. The formula would otherwise stop working when a value changes.
+- Functions for lists leave out blank items.
+- A formula uses fields of its own object and lists of that object. An item cannot use the fields around its list.
+- `lines[2]` is a position. It does not follow an item that moves.
+
+### Results
+
+- An edit in the form updates the formulas that use the changed field, also through other formulas. It is one undo step with the edit.
+- Opening a file and editing its JSON change no result. One that does not fit its formula is a problem, with "Set to 12".
+- A formula with a mistake keeps its old result, and the mistake is a problem.
+- Each field is calculated once, after the fields that it uses. Without this, 30 formulas that each use the one before twice take hours.
+- Tarjan's algorithm gives that order and finds the circles in one pass. It uses a stack of its own, as recursion overflows on a long chain of formulas.
+- A rename of a field changes its name in the formulas too, in the same undo step.
+
+### Limits
+
+- A formula has at most 10 levels of parentheses and 2,000 characters on one line. The cases of one `if` are one level. A formula over a limit is kept, and not calculated.
+- A chain of formulas has no limit.
+- A formula is never passed to `eval` or made into code. It can only calculate.
+
+### Formula editor
+
+- The sidecar keeps one line, and the editor lays it out the same way each time. Line breaks of the user are not kept, as the settings of a file must not differ by layout.
+- A click in the form always selects the row. Putting the clicked field in the formula was tried in a prototype and dropped, as a user who only wants another row would change the formula by accident.
+- The list of fields leaves out those that would make a circle.
+- The editor has no undo history of its own, as in the JSON view.
+
 ## Growth points
 
 Three things grow, so each is a plain list with one entry per thing. Everything else is direct code.

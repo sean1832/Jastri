@@ -90,8 +90,12 @@ const REARRANGE: Example = {
     sidecarText: "{}",
     hasViewButtons: false,
     steps: [
-        { kind: "drag", row: { selector: LUNCH_ROWS, text: "3" }, above: { selector: LUNCH_ROWS, text: "1" } },
-        { kind: "drag", row: { selector: LUNCH_ROWS, text: "3" }, above: { selector: DINNER_ROWS, text: "2" } },
+        { kind: "click-handle", row: { selector: LUNCH_ROWS, text: "1" } },
+        { kind: "click", target: { selector: "[role=menuitem]", text: "Insert item below" } },
+        { kind: "click", target: { selector: "[role=menuitem]", text: "Text" } },
+        { kind: "type", target: { row: "2", selector: '[id^="value-"]' }, text: "Pasta" },
+        { kind: "drag", row: { selector: LUNCH_ROWS, text: "4" }, above: { selector: LUNCH_ROWS, text: "1" } },
+        { kind: "drag", row: { selector: LUNCH_ROWS, text: "4" }, above: { selector: DINNER_ROWS, text: "2" } },
     ],
 };
 

@@ -45,7 +45,10 @@
             preventScroll={false}
             onInteractOutside={keepForAnchor}
             onCloseAutoFocus={runPicked}
-            class={[MENU_LIST_CLASS, hasAnchorWidth ? "w-(--bits-dropdown-menu-anchor-width) min-w-40" : "w-65"]}
+            class={[
+                MENU_LIST_CLASS,
+                hasAnchorWidth ? "w-(--bits-dropdown-menu-anchor-width) min-w-40" : "w-max max-w-80 min-w-70",
+            ]}
         >
             <MenuEntries {groups} {onClose} onPick={(action) => (picked = action)} />
         </DropdownMenu.Content>

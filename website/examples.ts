@@ -75,7 +75,6 @@ const TEMPLATE: Example = {
         { kind: "type", target: { selector: "#template-name" }, text: "Dish" },
         { kind: "click", target: { selector: '[aria-label="Create template"]' } },
         { kind: "click", target: { selector: "button", text: "Add item" } },
-        { kind: "click", target: { selector: "[role=menuitem]", text: "Dish" } },
         { kind: "type", target: { row: "name", selector: '[id^="value-"]' }, text: "Iced tea" },
         { kind: "type", target: { row: "price", selector: '[id^="value-"]' }, text: "4.80" },
     ],
@@ -92,7 +91,6 @@ const REARRANGE: Example = {
     steps: [
         { kind: "click-handle", row: { selector: LUNCH_ROWS, text: "1" } },
         { kind: "click", target: { selector: "[role=menuitem]", text: "Insert item below" } },
-        { kind: "click", target: { selector: "[role=menuitem]", text: "Text" } },
         { kind: "type", target: { row: "2", selector: '[id^="value-"]' }, text: "Pasta" },
         { kind: "drag", row: { selector: LUNCH_ROWS, text: "4" }, above: { selector: LUNCH_ROWS, text: "1" } },
         { kind: "drag", row: { selector: LUNCH_ROWS, text: "4" }, above: { selector: DINNER_ROWS, text: "2" } },

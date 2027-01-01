@@ -1,11 +1,10 @@
-import { defaultKeymap, indentWithTab } from "@codemirror/commands";
-import { bracketMatching, HighlightStyle, indentOnInput, indentUnit, syntaxHighlighting } from "@codemirror/language";
+import { indentWithTab } from "@codemirror/commands";
+import { bracketMatching, indentOnInput, indentUnit } from "@codemirror/language";
 import { Compartment, EditorState, StateEffect, StateField, Transaction } from "@codemirror/state";
 import type { Extension, Text } from "@codemirror/state";
 import { Decoration, EditorView, hoverTooltip, keymap, lineNumbers, scrollPastEnd } from "@codemirror/view";
 import type { DecorationSet, Tooltip } from "@codemirror/view";
-import { tags } from "@lezer/highlight";
-import scrollBarStyles from "../controls/scroll-bar.css?inline";
+import { buildCodeEditor } from "../code-editor/code-editor";
 import { findTextChange } from "../document/text-change";
 import { jsonIndentation } from "./json-indentation";
 import { jsonLanguage } from "./json-language";
@@ -43,23 +42,11 @@ export interface TextEditorOptions {
 }
 
 const BRACKET_DISTANCE_MAX = 100_000; // characters, a longer search makes the cursor slow
-const STEP_PAUSE_MILLISECONDS = 500; // as in the history of CodeMirror
 const MARKED_LINE_MAX = 200; // characters. Of a longer line, such as of a file without line breaks, only one place
 
-const COLORS = HighlightStyle.define([
-    { tag: tags.propertyName, color: "var(--color-json-key)" },
-    { tag: tags.string, color: "var(--color-json-text)" },
-    { tag: tags.number, color: "var(--color-json-number)" },
-    { tag: [tags.bool, tags.null], color: "var(--color-json-constant)" },
-    { tag: tags.comment, color: "var(--color-json-comment)" },
-]);
-
 const LOOK = EditorView.theme({
-    "&": { height: "100%", color: "var(--color-foreground)", fontSize: "var(--text-sm)" },
-    "&.cm-focused": { outline: "none" }, // the cursor shows the focus
-    ".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "1.5" },
-    // lets the first lines scroll clear of the search bar
-    ".cm-content": { padding: "var(--search-space, 0px) 0 0", caretColor: "var(--color-foreground)" },
+    "&": { height: "100%" },
+    ".cm-content": { padding: "var(--search-space, 0px) 0 0" }, // lets the first lines scroll clear of the search bar
     ".cm-line": { padding: "0 16px 0 4px" },
     ".cm-gutters": {
         border: "none",
@@ -67,22 +54,6 @@ const LOOK = EditorView.theme({
         color: "var(--color-muted-foreground)",
     },
     ".cm-lineNumbers .cm-gutterElement": { minWidth: "44px", padding: "0 4px 0 8px" },
-    "&.cm-focused .cm-matchingBracket": {
-        backgroundColor: "var(--color-json-bracket)",
-        outline: "1px solid var(--color-border)",
-    },
-    "&.cm-focused .cm-nonmatchingBracket": { backgroundColor: "transparent" }, // the mistake has a mark of its own
-    ".cm-mistake": { textDecoration: "underline wavy var(--color-destructive)", textDecorationSkipInk: "none" },
-    ".cm-tooltip": {
-        maxWidth: "300px",
-        padding: "4px 8px",
-        border: "none",
-        borderRadius: "6px",
-        backgroundColor: "var(--color-tooltip)",
-        color: "var(--color-tooltip-foreground)",
-        fontFamily: "var(--font-sans)",
-        fontSize: "var(--text-xs)",
-    },
 });
 
 const readOnly = new Compartment();
@@ -110,11 +81,10 @@ const EXTENSIONS: Extension = [
     jsonLanguage,
     jsonIndentation,
     indentOnInput(),
-    syntaxHighlighting(COLORS),
     selectionMark,
     textSearch,
     mistakeMark,
-    keymap.of([...defaultKeymap, indentWithTab]), // Escape and then Tab leaves the text
+    keymap.of([indentWithTab]), // Escape and then Tab leaves the text
     scrollPastEnd(),
     hoverTooltip(findMistakeTooltip, { hideOnChange: true }),
     LOOK,
@@ -129,21 +99,14 @@ const EXTENSIONS: Extension = [
  * @returns Editor. The caller destroys it.
  */
 export function buildTextEditor(host: HTMLElement, text: string, options: TextEditorOptions): EditorView {
-    // CodeMirror adds a <style> element to a page, which the content security policy blocks. Not to a shadow root
-    const parent = host.attachShadow({ mode: "open" });
-    const scrollBarSheet = new CSSStyleSheet(); // the styles of the page end at a shadow root
-    scrollBarSheet.replaceSync(scrollBarStyles);
-    parent.adoptedStyleSheets = [scrollBarSheet];
-
-    const top = Math.min(options.topOffset, text.length); // the text may be shorter than last time
-    const editor = new EditorView({
-        doc: text,
+    const editor = buildCodeEditor(host, text, {
+        label: options.label,
+        topOffset: options.topOffset,
+        onType: options.onType,
         extensions: [
             EXTENSIONS,
             indentation.of(buildIndentation(options.indentation)),
             readOnly.of(EditorState.readOnly.of(false)),
-            EditorView.contentAttributes.of({ "aria-label": options.label }),
-            followTyping(options.onType),
             guardInput(options.onBlockedType),
             followCursor(options.onMoveCursor),
             EditorView.updateListener.of(({ docChanged, selectionSet }) => {
@@ -152,34 +115,11 @@ export function buildTextEditor(host: HTMLElement, text: string, options: TextEd
                 }
             }),
         ],
-        parent,
-        scrollTo: EditorView.scrollIntoView(top, { y: "start", yMargin: 0 }),
     });
     editor.scrollDOM.addEventListener("scroll", () => {
         options.onScroll(editor.lineBlockAtHeight(editor.scrollDOM.scrollTop).from);
     });
     return editor;
-}
-
-/**
- * Change the text to another one. Only the part that differs changes, so the cursor and the scroll position stay.
- * While the user is in the text, as after an undo, the cursor goes to the change.
- *
- * @param editor - Editor to change.
- * @param text - New text, with `\n` as line ending.
- */
-export function showText(editor: EditorView, text: string): void {
-    const change = findTextChange(editor.state.doc.toString(), text);
-    if (change === null) {
-        return;
-    }
-    const isInText = editor.hasFocus;
-    editor.dispatch({
-        changes: change,
-        selection: isInText ? { anchor: change.from + change.insert.length } : undefined,
-        scrollIntoView: isInText,
-        annotations: Transaction.remote.of(true), // not typed by the user
-    });
 }
 
 /** Where the user is in the text. */
@@ -293,23 +233,6 @@ function buildIndentation(level: string): Extension {
     return indentUnit.of(unit);
 }
 
-function followTyping(onType: (isNewStep: boolean) => void): Extension {
-    let typedAt = 0;
-    let typedHead = -1;
-    return EditorView.updateListener.of(({ docChanged, startState, state, transactions }) => {
-        const isRemote = transactions.some((transaction) => transaction.annotation(Transaction.remote) === true);
-        if (!docChanged || isRemote) {
-            return;
-        }
-        const now = performance.now();
-        const isReplace = transactions.some((transaction) => transaction.isUserEvent("input.replace"));
-        const isMoved = startState.selection.main.head !== typedHead;
-        onType(isReplace || isMoved || now - typedAt > STEP_PAUSE_MILLISECONDS);
-        typedAt = now;
-        typedHead = isReplace ? -1 : state.selection.main.head; // typing after a replace is a step of its own
-    });
-}
-
 function followCursor(onMoveCursor: () => void): Extension {
     return EditorView.updateListener.of(({ docChanged, selectionSet, view }) => {
         if (selectionSet && !docChanged && view.hasFocus) {
@@ -320,11 +243,10 @@ function followCursor(onMoveCursor: () => void): Extension {
 
 function guardInput(onBlockedType: () => void): Extension {
     return EditorView.domEventHandlers({
-        beforeinput(event, { state }) {
+        beforeinput(_event, { state }) {
             if (state.readOnly) {
                 onBlockedType();
             }
-            return event.inputType.startsWith("history"); // the web view would undo without the document
         },
     });
 }

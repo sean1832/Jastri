@@ -1,6 +1,7 @@
 <script lang="ts">
     import type { EditorView } from "@codemirror/view";
     import { onMount, tick, untrack } from "svelte";
+    import { showText } from "../code-editor/code-editor";
     import type { JastriDocument } from "../document/document";
     import { isDraft } from "../document/draft";
     import type { Draft } from "../document/draft";
@@ -23,7 +24,6 @@
         setReadOnly,
         showMistake,
         showNewLayout,
-        showText,
     } from "./text-editor";
     import type { TextPosition } from "./text-editor";
     import { findNextPlace, findSelectedNumber, highlightText } from "./text-search";

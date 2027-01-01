@@ -13,15 +13,16 @@ Jastri is a desktop app that edits a JSON file through a form. Terms are defined
 ## Parts
 
 ```
-src/lib/disk/       calls to Rust
-src/lib/formula/    reads and calculates formulas
-src/lib/document/   data, edits, undo, templates, schema, checks
-src/lib/form/       rows, boxes, add menu
-src/lib/json-view/  the file as text
-src/lib/window/     title bar, tab bar, outline, panel, search, start screen
-src/lib/controls/   button, menu, dialog, and other plain controls
-src/lib/icons/      icons that Lucide lacks, one component each
-src-tauri/          files, encodings
+src/lib/disk/         calls to Rust
+src/lib/formula/      reads, calculates, and lays out formulas
+src/lib/document/     data, edits, undo, templates, schema, checks
+src/lib/code-editor/  text with colours, for the JSON view and formulas
+src/lib/form/         rows, boxes, add menu
+src/lib/json-view/    the file as text
+src/lib/window/       title bar, tab bar, outline, panel, search, start screen
+src/lib/controls/     button, menu, dialog, and other plain controls
+src/lib/icons/        icons that Lucide lacks, one component each
+src-tauri/            files, encodings
 ```
 
 Imports go one way:
@@ -33,8 +34,9 @@ Imports go one way:
 | `disk/` | nothing |
 | `icons/` | nothing |
 | `controls/` | nothing |
+| `code-editor/` | `document/`, `controls/` |
 | `form/` | `document/`, `controls/`, `icons/` |
-| `json-view/` | `document/`, `controls/` |
+| `json-view/` | `document/`, `code-editor/`, `controls/` |
 | `window/` | all of the above |
 
 - `document/` is plain TypeScript. It imports no Svelte and no Tauri, so tests need no window.
@@ -485,7 +487,7 @@ The language is a folder of its own. Like `document/`, it is plain TypeScript, a
 | Part | Job | New imports |
 | --- | --- | --- |
 | `formula/` | Read, check, and calculate a formula, find circles, lay it out, and tell what can come next | nothing |
-| `code-editor/` | CodeMirror in a shadow root, with the colours that the formula editor and the JSON view share | `controls/` |
+| `code-editor/` | CodeMirror in a shadow root, with the colours and the undo steps that the formula editor and the JSON view share | `document/`, `controls/` |
 | `document/` | Say when a result changes, undo, problems, renames, and the sidecar | `formula/` |
 | `form/` | The formula editor, and the formula beside its result | `formula/`, `code-editor/` |
 | `json-view/` | As before, without its own setup of CodeMirror | `code-editor/` |
@@ -952,7 +954,7 @@ Text that is not JSON yet is a draft. `document/draft.ts` keeps it as the last d
 
 ### Text editor
 
-- CodeMirror 6 draws the text. It draws only the lines on screen, so a large file stays usable. Only `json-view/` imports it.
+- CodeMirror 6 draws the text. It draws only the lines on screen, so a large file stays usable. Only `code-editor/` and `json-view/` import it.
 - Highlighting is a small reader of our own. The JSON package of CodeMirror marks comments and trailing commas as errors, and Jastri allows both.
 - Keys, texts, numbers, `true`, `false`, `null`, and comments have a colour. Brackets, colons, and commas have the colour of plain text.
 - The colours are theme colours in `app.css`, from the VS Code default themes.

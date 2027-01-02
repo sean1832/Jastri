@@ -529,7 +529,7 @@ Operators, from the first to the last that is calculated:
 - `round` moves halves away from zero, as Excel does.
 - A result has 15 significant digits, so `0.1 + 0.2` gives `0.3`.
 - `if` calculates only the result that it takes, so `if(quantity == 0, 0, total / quantity)` never divides by zero. All its results have the same type.
-- `and` and `or` stop as soon as the answer is known, so `quantity != 0 and total / quantity > 3` never divides by zero.
+- `and` and `or` stop as soon as the answer is known, so `quantity != 0 and total / quantity > 3` never divides by zero. A wrong name or type in the rest is still a mistake, as it is one with any values.
 - Two texts are equal only when every character is, as in JSON. `'Paid' == 'paid'` is false.
 - Two numbers are rounded to 15 digits before a comparison, as results are, so `0.1 + 0.2 == 0.3` is true.
 - Only values of the same type can be compared. A number beside a text is a mistake, and not false, as the user meant something else. So is a blank field.
@@ -558,7 +558,7 @@ Files hold formulas, so a released formula must keep its result:
 - A formula with a mistake keeps its old result, and the mistake is a problem.
 - A formula uses the values in the file, also where another formula should have given a different one. Each mistake is then listed once, at the field that has it, and not at every field after it.
 - A new object, such as a new or pasted item, gets all its results, as every field in it is new.
-- A result replaces only a number or a blank value. A text that another program wrote there stays, and is a problem.
+- A result replaces only a value of its own type or a blank one. A formula that gives true or false for a number is a mistake. A text that another program wrote there stays, and is a problem.
 - `document/results.ts` compares the document before and after each edit, and looks only into what changed. Undo and the JSON view do not call it.
 - Each field is calculated once, after the fields that it uses. Without this, 30 formulas that each use the one before twice take hours.
 - Tarjan's algorithm gives that order and finds the circles in one pass. It uses a stack of its own, as recursion overflows on a long chain of formulas.
@@ -597,7 +597,7 @@ A formula cannot use its own result. Each calculation would start from the last 
 - The list comes from the completion package of CodeMirror, with its keys and its support for screen readers. What it offers comes from `formula/completion.ts`, as a key may hold spaces and signs: `unit-pr` is the start of `unit-price`.
 - Enter and Tab pick from the list only after the user has typed a part of a name or moved in the list. Else Enter starts a line, and Tab leaves the box. Ctrl+Enter leaves it too, as a click elsewhere does, and first sets the number of a formula that uses its own field. Held too long, it does not insert a row in the form.
 - The hint of a function shows above the box, and not above the line of the cursor, as it would cover the formula there. It opens when the user types, as a cursor that only passes by needs none.
-- A click opens the list only where a field or a number is missing, such as after the operator of `price *`. A click on an operator just puts the cursor there.
+- A click opens the list only where a field or a value is missing, such as after the operator of `price *`. A click on an operator just puts the cursor there.
 - The first click on a field name only selects it, and the second one puts the cursor in it. The editor draws the cursor itself, as the browser hides it while anything is selected. The list opens when the user deletes the name or types over it, as a click alone does not tell that they want another field.
 
 ## Growth points

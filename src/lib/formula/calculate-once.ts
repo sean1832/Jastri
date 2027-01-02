@@ -37,5 +37,9 @@ export function calculateOnce(
         }
         return { kind: "unusable", message: `'${key}' must be '${SELF_WORD}', the number in this box.` };
     };
-    return calculate(content, findValue, ownValue);
+    const result = calculate(content, findValue, ownValue, "number");
+    // without an else, it would clear the box
+    return result.kind === "blank"
+        ? { kind: "mistakes", mistakes: [{ message: "Formula must give a number." }] }
+        : result;
 }

@@ -1,4 +1,12 @@
-import type { FieldValue, FindFieldValue, FormulaMistakes, FormulaResult } from "../formula/calculation";
+import { writeResult } from "../formula/calculation";
+import type {
+    FieldValue,
+    FindFieldValue,
+    FormulaMistakes,
+    FormulaResult,
+    ResultKind,
+    ResultValue,
+} from "../formula/calculation";
 import { calculateFormula, calculateFromItself, findDependentKeys, readFormulas } from "../formula/formulas";
 import type { Formula } from "../formula/formulas";
 import { roundOff } from "../formula/rounding-error";
@@ -10,7 +18,7 @@ import type { Shape } from "./shape";
 import { buildEntryHomes, findContentHome, readHomeShape } from "./shape-home";
 import type { ShapeHome } from "./shape-home";
 import { buildId, isPrimitive } from "./value";
-import type { Entry, Item, JsonValue, NumberValue, ObjectValue } from "./value";
+import type { BooleanValue, Entry, Item, JsonValue, NullValue, NumberValue, ObjectValue } from "./value";
 
 // a formula uses the values that the file holds, also where another formula should have given another one. Each mistake
 // then shows at one field, and not at every field that uses it
@@ -18,8 +26,12 @@ import type { Entry, Item, JsonValue, NumberValue, ObjectValue } from "./value";
 /** Field that a formula can name. */
 export interface FormulaField {
     readonly key: string;
-    /** Number as in the file. Null for a blank field. */
-    readonly number: string | null;
+    /** Type of the value. Blank for one that is not filled in. */
+    readonly kind: "number" | "boolean" | "text" | "blank";
+    /** Value as in the file, a text without quotes. Empty for a blank field. */
+    readonly text: string;
+    /** Texts that a Choice field offers. Undefined for any other field, and for one without options. */
+    readonly options?: readonly string[];
     /** Whether a formula that names the field would use its own result. */
     readonly isCircular: boolean;
 }
@@ -28,12 +40,21 @@ export interface FormulaField {
 export interface FormulaDetails {
     /** Key of the field with the formula. */
     readonly key: string;
-    /** Number fields of the object, in their order. */
+    /** Fields of the object with a number, a boolean, or a text, in their order. */
     readonly fields: readonly FormulaField[];
-    /** What the formula gives now, also when the file holds another number. Undefined without a formula. */
+    /** What the formula gives now, also when the file holds another value. Undefined without a formula. */
     readonly result?: FormulaResult;
-    /** What a formula that uses its own field gives once, from the number in the field. Undefined for any other one. */
+    /** What a formula that uses its own field gives once, from the value in the field. Undefined for any other one. */
     readonly resultOnce?: FormulaResult;
+}
+
+/** What a field with a formula holds. */
+type ResultJson = NumberValue | BooleanValue | NullValue;
+
+/** What is wrong with a formula or its result. */
+export interface ResultProblem extends Problem {
+    /** Result that the field should have. Undefined for a formula with a mistake. */
+    readonly result?: ResultValue;
 }
 
 /** A value and the home of its place. */
@@ -48,7 +69,10 @@ interface OldObject {
     readonly shape: Shape;
 }
 
-const NO_PROBLEMS: ReadonlyMap<string, Problem> = new Map();
+const NO_PROBLEMS: ReadonlyMap<string, ResultProblem> = new Map();
+
+// a text that another program wrote stays
+const RESULT_HOLDERS: readonly JsonValue["kind"][] = ["number", "boolean", "null"];
 
 // a shape never changes, and every item of a list may share one
 const formulasByShape = new WeakMap<Shape, readonly Formula[]>();
@@ -87,34 +111,33 @@ export function updateResults(before: JastriDocument, after: JastriDocument): Ja
  * @param object - Object that holds the fields.
  * @param shape - Settings of the object.
  * @param templateObject - Object of a template that stands for it. Undefined for one that follows none.
- * @returns Problems by key. One with a number has a result to set. A field that only the template has is there too.
+ * @returns Problems by key. One with a result offers to set it. A field that only the template has is there too.
  */
 export function findResultProblems(
     object: ObjectValue,
     shape: Shape,
     templateObject: ObjectValue | undefined,
-): ReadonlyMap<string, Problem> {
+): ReadonlyMap<string, ResultProblem> {
     const formulas = readShapeFormulas(shape);
     if (formulas.length === 0) {
         return NO_PROBLEMS;
     }
     const values = findValues(object);
-    const templateKeys = findKeys(templateObject);
-    const findValue = buildFindValue(values, templateKeys);
-    const problems = new Map<string, Problem>();
+    const templateValues = findValues(templateObject);
+    const findValue = buildFindValue(values, templateValues);
+    const problems = new Map<string, ResultProblem>();
     for (const formula of formulas) {
         const { key } = formula;
         const value = values.get(key);
-        if (value === undefined && !templateKeys.has(key)) {
+        if (value === undefined && !templateValues.has(key)) {
             continue; // settings of a field that is gone
         }
         const label = key === "" ? '""' : key;
-        const result = calculateFormula(formula, findValue);
+        const result = calculateFormula(formula, findValue, findResultKind(value, templateValues.get(key)));
         if (result.kind === "mistakes") {
             problems.set(key, { message: `${label}: ${summarizeMistakes(result)}` });
-        } else if (!isResult(value, result.number)) {
-            const nearestNumber = String(result.number);
-            problems.set(key, { message: `${label} must be ${nearestNumber}, as its formula gives.`, nearestNumber });
+        } else if (!isResult(value, result)) {
+            problems.set(key, { message: `${label} must be ${writeResult(result)}, as its formula gives.`, result });
         }
     }
     return problems;
@@ -137,27 +160,39 @@ export function findFormulaDetails(
 ): FormulaDetails {
     const formulas = readShapeFormulas(shape);
     const values = findValues(object);
-    const templateValues = templateObject === undefined ? new Map<string, JsonValue>() : findValues(templateObject);
+    const templateValues = findValues(templateObject);
     const dependentKeys = findDependentKeys(formulas, key);
     const fields = [...new Set([...values.keys(), ...templateValues.keys()])].flatMap((fieldKey): FormulaField[] => {
         const value = values.get(fieldKey);
-        const isCircular = dependentKeys.has(fieldKey);
-        if (value?.kind === "number") {
-            return [{ key: fieldKey, number: value.text, isCircular }];
+        const options = shape.fields?.get(fieldKey)?.options;
+        const common = { key: fieldKey, options, isCircular: dependentKeys.has(fieldKey) };
+        switch (value?.kind) {
+            case "number":
+            case "text":
+                return [{ ...common, kind: value.kind, text: value.text }];
+            case "boolean":
+                return [{ ...common, kind: value.kind, text: String(value.isTrue) }];
+            case "object":
+            case "list":
+                return [];
+            case "null":
+            case undefined: {
+                const templateKind = templateValues.get(fieldKey)?.kind; // a blank value does not tell its type
+                const isUsable = templateKind !== "object" && templateKind !== "list";
+                return isUsable ? [{ ...common, kind: "blank", text: "" }] : [];
+            }
+            default:
+                return value satisfies never;
         }
-        const isBlank = value === undefined || value.kind === "null";
-        const templateKind = templateValues.get(fieldKey)?.kind ?? "null"; // a blank value does not tell its type
-        return isBlank && ["number", "null"].includes(templateKind)
-            ? [{ key: fieldKey, number: null, isCircular }]
-            : [];
     });
     const formula = formulas.find((one) => one.key === key);
-    const findValue = buildFindValue(values, findKeys(templateObject));
+    const findValue = buildFindValue(values, templateValues);
+    const resultKind = findResultKind(values.get(key), templateValues.get(key));
     return {
         key,
         fields,
-        result: formula && calculateFormula(formula, findValue),
-        resultOnce: formula && calculateFromItself(formula, findValue),
+        result: formula && calculateFormula(formula, findValue, resultKind),
+        resultOnce: formula && calculateFromItself(formula, findValue, resultKind),
     };
 }
 
@@ -174,7 +209,27 @@ export function findFieldValue(
     templateObject: ObjectValue | undefined,
     key: string,
 ): FieldValue | undefined {
-    return buildFindValue(findValues(object), findKeys(templateObject))(key);
+    return buildFindValue(findValues(object), findValues(templateObject))(key);
+}
+
+/**
+ * JSON value of a result.
+ *
+ * @param result - Result of a formula.
+ * @param id - Id of the value.
+ * @returns Number, boolean, or null for a blank result.
+ */
+export function buildResult(result: ResultValue, id: number): ResultJson {
+    switch (result.kind) {
+        case "number":
+            return { kind: "number", id, text: writeResult(result) };
+        case "boolean":
+            return { kind: "boolean", id, isTrue: result.isTrue };
+        case "blank":
+            return { kind: "null", id };
+        default:
+            return result satisfies never;
+    }
 }
 
 /**
@@ -259,22 +314,22 @@ function updateObject(
         return object;
     }
     const templateObject = findTemplateObject(document.schema, contentHome);
-    const templateKeys = findKeys(templateObject);
-    const findValue = buildFindValue(values, templateKeys);
-    const results = new Map<string, NumberValue>();
+    const templateValues = findValues(templateObject);
+    const findValue = buildFindValue(values, templateValues);
+    const results = new Map<string, ResultJson>();
     for (const formula of formulas) {
         const { key, usedKeys } = formula;
         const isAffected = changedKeys.has(key) || [...usedKeys].some((used) => changedKeys.has(used));
         const value = values.get(key);
-        const canHold = value === undefined ? templateKeys.has(key) : value.kind === "number" || value.kind === "null";
+        const canHold = value === undefined ? templateValues.has(key) : RESULT_HOLDERS.includes(value.kind);
         if (!isAffected || !canHold) {
             continue;
         }
-        const result = calculateFormula(formula, findValue);
-        if (result.kind === "mistakes" || isResult(value, result.number)) {
+        const result = calculateFormula(formula, findValue, findResultKind(value, templateValues.get(key)));
+        if (result.kind === "mistakes" || isResult(value, result)) {
             continue;
         }
-        const newValue: NumberValue = { kind: "number", id: value?.id ?? buildId(), text: String(result.number) };
+        const newValue = buildResult(result, value?.id ?? buildId());
         values.set(key, newValue); // for the formulas that come after
         changedKeys.add(key);
         results.set(key, newValue);
@@ -284,14 +339,14 @@ function updateObject(
 
 function putResults(
     object: ObjectValue,
-    results: ReadonlyMap<string, NumberValue>,
+    results: ReadonlyMap<string, ResultJson>,
     templateObject: ObjectValue | undefined,
     document: JastriDocument,
 ): JsonValue {
     if (results.size === 0) {
         return object;
     }
-    const keys = findKeys(object);
+    const keys = new Set(object.fields.map(({ key }) => key));
     const fields = object.fields.map((field) => {
         const value = results.get(field.key);
         return value === undefined ? field : { ...field, value: { ...value, id: field.value.id } }; // a key may repeat
@@ -385,19 +440,18 @@ function readShapeFormulas(shape: Shape): readonly Formula[] {
 }
 
 // the last one of a repeated key, as most programs read it
-function findValues(object: ObjectValue): Map<string, JsonValue> {
-    return new Map(object.fields.map(({ key, value }) => [key, value]));
+function findValues(object: ObjectValue | undefined): Map<string, JsonValue> {
+    return new Map(object?.fields.map(({ key, value }) => [key, value]));
 }
 
-function findKeys(object: ObjectValue | undefined): ReadonlySet<string> {
-    return new Set(object?.fields.map(({ key }) => key));
-}
-
-function buildFindValue(values: ReadonlyMap<string, JsonValue>, templateKeys: ReadonlySet<string>): FindFieldValue {
+function buildFindValue(
+    values: ReadonlyMap<string, JsonValue>,
+    templateValues: ReadonlyMap<string, JsonValue>,
+): FindFieldValue {
     return (key): FieldValue | undefined => {
         const value = values.get(key);
         if (value === undefined) {
-            return templateKeys.has(key) ? { kind: "blank" } : undefined; // cleared out of a copy
+            return templateValues.has(key) ? { kind: "blank" } : undefined; // cleared out of a copy
         }
         switch (value.kind) {
             case "number":
@@ -405,7 +459,9 @@ function buildFindValue(values: ReadonlyMap<string, JsonValue>, templateKeys: Re
             case "null":
                 return { kind: "blank" };
             case "text":
+                return { kind: "text", text: value.text };
             case "boolean":
+                return { kind: "boolean", isTrue: value.isTrue };
             case "object":
             case "list":
                 return { kind: "other" };
@@ -415,7 +471,20 @@ function buildFindValue(values: ReadonlyMap<string, JsonValue>, templateKeys: Re
     };
 }
 
-// `1.0` and a number with more digits than a result stand for the same one
-function isResult(value: JsonValue | undefined, result: number): boolean {
-    return value?.kind === "number" && roundOff(Number(value.text)) === result;
+// undefined for a field that does not tell, such as a blank one without a template
+function findResultKind(value: JsonValue | undefined, templateValue: JsonValue | undefined): ResultKind | undefined {
+    const isBlank = value === undefined || value.kind === "null";
+    const kind = isBlank ? templateValue?.kind : value.kind;
+    return kind === "number" || kind === "boolean" ? kind : undefined;
+}
+
+function isResult(value: JsonValue | undefined, result: ResultValue): boolean {
+    if (result.kind === "blank") {
+        return value === undefined || value.kind === "null"; // a copy of a template may lack the field
+    }
+    if (result.kind === "boolean") {
+        return value?.kind === "boolean" && value.isTrue === result.isTrue;
+    }
+    // `1.0` and a number with more digits than a result stand for the same one
+    return value?.kind === "number" && roundOff(Number(value.text)) === result.number;
 }

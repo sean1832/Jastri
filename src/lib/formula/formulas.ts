@@ -1,5 +1,5 @@
 import { calculate } from "./calculation";
-import type { FieldValue, FindFieldValue, FormulaMistakes, FormulaResult } from "./calculation";
+import type { FieldValue, FindFieldValue, FormulaMistakes, FormulaResult, ResultKind } from "./calculation";
 import { FormulaError } from "./formula-error";
 import { groupKeys } from "./key-groups";
 import { readSyntaxTree } from "./syntax-tree";
@@ -48,32 +48,39 @@ export function readFormulas(texts: ReadonlyMap<string, string>): readonly Formu
  *
  * @param formula - Formula to calculate.
  * @param findValue - Gives the fields of its object.
+ * @param resultKind - What the field takes. Undefined when that is not known.
  * @returns Result, or the mistakes.
  */
-export function calculateFormula(formula: Formula, findValue: FindFieldValue): FormulaResult {
+export function calculateFormula(formula: Formula, findValue: FindFieldValue, resultKind?: ResultKind): FormulaResult {
     const { content } = formula;
     if (content.kind === "mistakes") {
         return content;
     }
-    return calculate(content, (key) => findCircle(formula, key) ?? findValue(key), {
+    const ownValue: FieldValue = {
         kind: "unusable",
         message: `'${SELF_WORD}' must not be used in a saved formula.`,
-    });
+    };
+    return calculate(content, (key) => findCircle(formula, key) ?? findValue(key), ownValue, resultKind);
 }
 
 /**
- * Result of a formula that uses its own field, from the number that is in the field now. Calculated again, it gives
+ * Result of a formula that uses its own field, from the value that is in the field now. Calculated again, it gives
  * another one.
  *
  * @param formula - Formula to calculate.
  * @param findValue - Gives the fields of its object, that of the result too.
+ * @param resultKind - What the field takes. Undefined when that is not known.
  * @returns Result, or the mistakes. Undefined for a formula that does not use its own field.
  */
-export function calculateFromItself(formula: Formula, findValue: FindFieldValue): FormulaResult | undefined {
+export function calculateFromItself(
+    formula: Formula,
+    findValue: FindFieldValue,
+    resultKind?: ResultKind,
+): FormulaResult | undefined {
     const { key, usedKeys, content } = formula;
     return content.kind === "mistakes" || !usedKeys.has(key)
         ? undefined
-        : calculate(content, findValue, findValue(key));
+        : calculate(content, findValue, findValue(key), resultKind);
 }
 
 /**
@@ -119,6 +126,25 @@ export function findDependentKeys(formulas: readonly Formula[], key: string): Re
     return dependentKeys;
 }
 
+/**
+ * Whether a formula is for a boolean, as far as it tells without the values.
+ *
+ * @param text - Formula as typed.
+ * @returns Whether it gives true or false. False for a formula that cannot be read, and for one that is only a field.
+ */
+export function isForBoolean(text: string): boolean {
+    const content = readFormulaText(text);
+    return content.kind !== "mistakes" && givesBoolean(content);
+}
+
+function givesBoolean(node: FormulaNode): boolean {
+    if (node.kind === "if") {
+        const results = [...node.cases.map(({ result }) => result), ...(node.otherwise ? [node.otherwise] : [])];
+        return results.some(givesBoolean);
+    }
+    return ["boolean", "comparison", "logic", "not"].includes(node.kind);
+}
+
 function readFormula(key: string, text: string): Formula {
     const content = readFormulaText(text);
     const usedKeys = new Set<string>();
@@ -141,6 +167,8 @@ function findCircle({ key: resultKey, circularKeys }: Formula, key: string): Fie
 function addUsedKeys(node: FormulaNode, ownKey: string, usedKeys: Set<string>): void {
     switch (node.kind) {
         case "number":
+        case "boolean":
+        case "text":
             break;
         case "field":
             usedKeys.add(node.key);
@@ -149,11 +177,23 @@ function addUsedKeys(node: FormulaNode, ownKey: string, usedKeys: Set<string>): 
             usedKeys.add(ownKey);
             break;
         case "negation":
+        case "not":
             addUsedKeys(node.part, ownKey, usedKeys);
             break;
         case "arithmetic":
+        case "comparison":
+        case "logic":
             addUsedKeys(node.left, ownKey, usedKeys);
             addUsedKeys(node.right, ownKey, usedKeys);
+            break;
+        case "if":
+            for (const { condition, result } of node.cases) {
+                addUsedKeys(condition, ownKey, usedKeys);
+                addUsedKeys(result, ownKey, usedKeys);
+            }
+            if (node.otherwise !== undefined) {
+                addUsedKeys(node.otherwise, ownKey, usedKeys);
+            }
             break;
         case "call":
             for (const part of node.arguments) {

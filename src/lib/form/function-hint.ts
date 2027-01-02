@@ -4,8 +4,7 @@ import { EditorView, hoverTooltip, keymap, showTooltip } from "@codemirror/view"
 import type { Tooltip } from "@codemirror/view";
 import { findCallAt } from "../formula/completion";
 import type { Call } from "../formula/completion";
-import { ANY_NUMBER, writeParameter } from "../formula/functions";
-import type { FormulaFunction } from "../formula/functions";
+import { describeArguments, writeArgument } from "../formula/functions";
 import { readTokens } from "../formula/tokens";
 
 const closeHint = StateEffect.define();
@@ -20,8 +19,8 @@ const shownCall = StateField.define<Call | null>({
             return null;
         }
         const call = findCallAt(newDoc.toString(), newSelection.main.head);
-        const isSame = call?.start === shown?.start && call?.argumentIndex === shown?.argumentIndex;
-        return isSame && call?.definition === shown?.definition ? shown : call; // the same one is not drawn again
+        const names = ["definition", "start", "argumentIndex", "argumentCount"] as const;
+        return names.every((name) => call?.[name] === shown?.[name]) ? shown : call; // the same one is not drawn again
     },
     provide: (field) => showTooltip.from(field, (call) => call && buildHint(call)),
 });
@@ -44,7 +43,8 @@ function findHoverHint({ state }: EditorView, position: number): Tooltip | null 
     for (const token of readTokens(state.doc.toString())) {
         if (token.kind === "function" && token.start <= position && position <= token.end) {
             const { definition, start: pos, end } = token;
-            return { pos, end, above: true, create: () => ({ dom: buildContent(definition) }) };
+            const call = { definition, start: pos, argumentCount: 0 };
+            return { pos, end, above: true, create: () => ({ dom: buildContent(call) }) };
         }
     }
     return null;
@@ -52,7 +52,7 @@ function findHoverHint({ state }: EditorView, position: number): Tooltip | null 
 
 // above the first line, so that it covers no part of the formula
 function buildHint(call: Call): Tooltip {
-    return { pos: 0, above: true, create: () => ({ dom: buildContent(call.definition, call.argumentIndex) }) };
+    return { pos: 0, above: true, create: () => ({ dom: buildContent(call) }) };
 }
 
 // false when it was closed already
@@ -65,15 +65,21 @@ function close({ state, dispatch }: EditorView): boolean {
 }
 
 // without an index, no argument is marked
-function buildContent({ name, parameters, description }: FormulaFunction, argumentIndex?: number): HTMLElement {
+function buildContent({
+    definition,
+    argumentIndex,
+    argumentCount,
+}: Omit<Call, "argumentIndex"> & Partial<Call>): HTMLElement {
+    const { name, description } = definition;
+    const notes = describeArguments(definition, argumentCount);
     const signature = document.createElement("p");
     const title = document.createElement("span");
     title.className = "cm-functionName";
     title.textContent = name;
     signature.append(title, "(");
-    for (const [index, parameter] of parameters.entries()) {
+    for (const [index, note] of notes.entries()) {
         const part = document.createElement(index === argumentIndex ? "strong" : "span");
-        part.textContent = writeParameter(parameter);
+        part.textContent = writeArgument(note);
         signature.append(index === 0 ? "" : ", ", part);
     }
     signature.append(")");
@@ -81,9 +87,9 @@ function buildContent({ name, parameters, description }: FormulaFunction, argume
     const dom = document.createElement("div");
     dom.className = "cm-hint";
     dom.append(signature);
-    const limited = parameters.filter(({ type }) => type !== ANY_NUMBER);
-    const requirements = limited.map((parameter) => `${parameter.name} must be ${parameter.type.requirement}.`);
-    for (const paragraph of [...description, ...requirements]) {
+    const limited = notes.filter(({ requirement }) => requirement !== undefined);
+    const requirements = limited.map(({ name, requirement }) => `${name} must be ${requirement}.`);
+    for (const paragraph of new Set([...description, ...requirements])) {
         const line = document.createElement("p");
         line.textContent = paragraph;
         dom.append(line);

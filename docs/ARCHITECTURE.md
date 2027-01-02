@@ -475,7 +475,7 @@ A message below the box says why there is no preview. The path itself stays as t
 A formula is a setting of a number or a boolean. The data file holds the result, a plain value, and the sidecar holds the formula on one line:
 
 ```json
-"total": { "x-formula": "\"unit-price\" * quantity" }
+"total": { "x-formula": "{unit-price} * quantity" }
 ```
 
 Another program then reads the data as before. A version of Jastri that does not know `x-formula` keeps it.
@@ -502,11 +502,12 @@ A formula is one expression. It has no variables, loops, or functions of the use
 
 | Part | Form |
 | --- | --- |
-| Field of the same object | `quantity`, or `"unit-price"` when the key is not a plain word |
-| One item of a list | `lines[2].quantity`, counted from 0 |
-| Field of every item, in a function for lists | `lines.total` |
+| Field of the same object | `quantity`, or `{unit-price}` when the key is not a plain word |
+| Field inside an object, at any depth | `size.width`, `order.size.width` |
+| Field of every item, in a function for lists | `lines.total`, `order.lines.total` |
 | List of numbers, in a function for lists | `scores` |
-| Text | `'paid'` |
+| Field of one item, picked from a list | `lines[Coffee].price` |
+| Text | `"paid"` or `'paid'` |
 | Number, boolean | `12.5`, `true`, `false` |
 | Function of a number | `sqrt(number)`, `round(number, decimals)` |
 | Function for a list | `sum`, `count`, `min`, `max`, `average` |
@@ -523,16 +524,38 @@ Operators, from the first to the last that is calculated:
 7. `and`
 8. `or`
 
-- As in SQL, a key is in double quotes and a text in single ones. A quote inside is written twice. Brackets are for the items of a list.
-- The keys `self`, `and`, `or`, `not`, `true`, and `false` always need quotes. A function name is a function only before a parenthesis, so a field may be named `sum`.
+- A text is in double quotes, as in JSON and Excel, or in single ones. That quote inside is written twice. People type texts by hand, so the usual quotes are for them.
+- A key that is not a plain word is in braces, as in Airtable. A `}` inside is written twice. The editor adds the braces to a name from its list.
+- Square brackets are for one item of a list, and not for a key, as `[4]` looks like a position in most languages.
+- The keys `self`, `and`, `or`, `not`, `true`, `false`, `null`, `parent`, and `root` always need braces, so `{root} * 2` uses a field named `root`. The last three have no use yet. `null` is kept free for a test for a blank field, and the other two for fields further out. A function name is a function only before a parenthesis, so a field may be named `sum`.
 - `-2 ^ 2` is -4 and `2 ^ 3 ^ 2` is 512, as in mathematics and most programming languages. Excel gives 4 and 64.
 - `round` moves halves away from zero, as Excel does.
 - A result has 15 significant digits, so `0.1 + 0.2` gives `0.3`.
-- `if` calculates only the result that it takes, so `if(quantity == 0, 0, total / quantity)` never divides by zero. All its results have the same type.
+- `if` calculates only the result that it takes, so `if(quantity == 0, 0, total / quantity)` never divides by zero. All its results have the same type, also those that it does not take.
+- `and` and `or` stop as soon as the answer is known, so `quantity != 0 and total / quantity > 3` never divides by zero. A wrong name or type in the rest is still a mistake, as it is one with any values.
+- Two texts are equal only when every character is, as in JSON. `"Paid" == "paid"` is false.
+- Two numbers are rounded to 15 digits before a comparison, as results are, so `0.1 + 0.2 == 0.3` is true.
+- Only values of the same type can be compared. A number beside a text is a mistake, and not false, as the user meant something else. So is a blank field.
+- `1 < size < 5` is a mistake, with `1 < size and size < 5` as the way to write it.
 - An `if` without an else gives a blank. Inside a calculation or a comparison it needs the else, also while its condition is true. The formula would otherwise stop working when a value changes.
-- Functions for lists leave out blank items.
-- A formula uses fields of its own object and lists of that object. An item cannot use the fields around its list.
-- `lines[2]` is a position. It does not follow an item that moves.
+- A function for lists takes a whole calculation and works it out once for each item, as in `sum(lines.price * lines.quantity)`. `lines.price` is then the price of that item, and a plain name such as `budget` is still a field beside the list. All lists in one function must be the same one, as the items of two lists do not belong together.
+- An `if` directly in a function for lists needs no else, as blanks are left out. `sum(if(lines.status == "paid", lines.price))` adds up the paid items, so a condition needs no syntax of its own.
+- There is no loop. A formula on a field of an item already applies to every item, and a loop would need variables and give a list of values.
+- Functions for lists leave out blank items. Without any other item, `sum` and `count` give 0, and `average`, `min`, and `max` are a mistake.
+- A name starts at the object of the formula, and not at the root. From the root, `lines.price` in an item would be the price of that item, while `sum(lines.price)` beside the list is that of every item. The same text would mean two things. A template is used in several places, so no path from the root fits all its copies.
+- A dot goes inside. Each key has its own braces, as in `size.{unit-price}`, while `{size.width}` is one key with a dot in it.
+- `lines.total` outside a function for lists is a mistake, as it is many values. So are `self.width` and a list inside a list, such as `sum(orders.lines.total)`.
+- A formula cannot use the fields around its object or its list yet. Later, `parent.taxRate` can be one level out and `root.taxRate` the top of the file. Formulas of several objects can then form a circle, so the order of calculation must cover the whole file first.
+- An item is never named by its position, such as `lines[4]`. The form counts items from 1 and JSON from 0, and a position does not follow an item that moves. Both would give a wrong number without a word. "One item of a list" below has the way to name one.
+
+### Changes to the language
+
+Files hold formulas, so a released formula must keep its result:
+
+- What a formula means never changes. Another meaning gets another name.
+- What is a mistake can get a meaning later, as no formula uses it. When in doubt, a new part of the language is strict.
+- A new feature is a function or an operator made of signs, and never a new plain word. A word may be the name of a field, while a function name counts only before a parenthesis.
+- Formulas have no version number. If a change must break these rules, the new formulas get another keyword than `x-formula`. An older Jastri keeps a keyword that it does not know, and cannot calculate it in the wrong way.
 
 ### Results
 
@@ -541,18 +564,34 @@ Operators, from the first to the last that is calculated:
 - A formula with a mistake keeps its old result, and the mistake is a problem.
 - A formula uses the values in the file, also where another formula should have given a different one. Each mistake is then listed once, at the field that has it, and not at every field after it.
 - A new object, such as a new or pasted item, gets all its results, as every field in it is new.
-- A result replaces only a number or a blank value. A text that another program wrote there stays, and is a problem.
+- A blank result is `null` in the file, also in a copy of a template. There, a number that the user clears leaves the file. With a blank result, its row would go too, and with it the formula that is being typed.
+- A result replaces only a value of its own type or a blank one. A formula that gives true or false for a number is a mistake. A text that another program wrote there stays, and is a problem.
 - `document/results.ts` compares the document before and after each edit, and looks only into what changed. Undo and the JSON view do not call it.
 - Each field is calculated once, after the fields that it uses. Without this, 30 formulas that each use the one before twice take hours.
 - Tarjan's algorithm gives that order and finds the circles in one pass. It uses a stack of its own, as recursion overflows on a long chain of formulas.
 - A rename of a field changes its name in the formulas too, in the same undo step. Items share their formulas, so there it changes once no item has the old name.
+
+### One item of a list
+
+A formula can use one item of a list, such as `lines[Coffee].price * 2`. The user picks the item, and the formula shows its name. Behind the name is a link, so the formula keeps its item when items are moved, added, or renamed.
+
+| List | Link |
+| --- | --- |
+| Its items have an ID field | The ID. It is in the data, so the link holds whatever another program changes |
+| Any other list | The path and a hash in the sidecar, as for the items of a mixed list |
+
+- While the file is open, the link is the id that every value has in memory. The ID or the path and the hash only bring it back on open and on reload.
+- A link is never guessed. It is lost when the item is removed, when two items have the same ID, or when no ID is there and another program changed the item. The formula then keeps its old result and is a problem, with a way to pick the item again.
+- Without an ID, a changed price in another program loses the link, as the hash no longer fits. The position alone could be another item by then.
+- "New ID" and another ID format change the link in the same undo step.
+- The formula of a list item or of a template is shared, so it cannot pick an item of a list inside itself, as each copy has other items there. This is a mistake.
 
 ### Calculate once
 
 A formula cannot use its own result. Each calculation would start from the last one, so `sqrt(size)` would turn 16 into 4, then 2, then 1.41. To change a number once, the user types a calculation in its box:
 
 - Enter or Tab keeps the result as a plain number. Leaving the box by a click brings the old number back, as for any text that is no number.
-- `self` stands for the number in the box, as an item of a list has no name. The name of the field works too, and so do the other fields of its object, with the numbers that they have then. A field named `self` needs quotes, as the keys `and` and `or` do.
+- `self` stands for the number in the box, as an item of a list has no name. The name of the field works too, and so do the other fields of its object, with the numbers that they have then. A field named `self` needs braces, as the keys `and` and `or` do.
 - The Formula box does the same with Enter when the formula uses its own field, as such a formula can never be saved. Leaving the box changes nothing, and the formula stays as a problem. A number never changes without a key or a click that asks for it.
 - A formula for several fields, such as one of every item, cannot do this. One press would change numbers that are not on screen.
 - A formula on the way to one with its own field may already have a result, such as `discount` in `discount + quantity`. The old number comes back once the formula names its own field.
@@ -580,7 +619,9 @@ A formula cannot use its own result. Each calculation would start from the last 
 - The list comes from the completion package of CodeMirror, with its keys and its support for screen readers. What it offers comes from `formula/completion.ts`, as a key may hold spaces and signs: `unit-pr` is the start of `unit-price`.
 - Enter and Tab pick from the list only after the user has typed a part of a name or moved in the list. Else Enter starts a line, and Tab leaves the box. Ctrl+Enter leaves it too, as a click elsewhere does, and first sets the number of a formula that uses its own field. Held too long, it does not insert a row in the form.
 - The hint of a function shows above the box, and not above the line of the cursor, as it would cover the formula there. It opens when the user types, as a cursor that only passes by needs none.
-- A click opens the list only where a field or a number is missing, such as after the operator of `price *`. A click on an operator just puts the cursor there.
+- After `==` and `!=`, the options of a Choice field come first. Inside quotes, the list has only them, as a text there is no field. Inside braces, it has only fields.
+- A typed `=`, `<>`, `&&`, `||`, or `!` becomes the operator of a formula at the next character, as `=` can still become `==`. A pasted one stays, and its message names the right one. A single `&` or `|` stays too.
+- A click opens the list only where a field or a value is missing, such as after the operator of `price *`. A click on an operator just puts the cursor there.
 - The first click on a field name only selects it, and the second one puts the cursor in it. The editor draws the cursor itself, as the browser hides it while anything is selected. The list opens when the user deletes the name or types over it, as a click alone does not tell that they want another field.
 
 ## Growth points

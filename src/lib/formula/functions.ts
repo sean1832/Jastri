@@ -16,21 +16,38 @@ export interface Parameter {
     readonly defaultValue?: number;
 }
 
-/** Function that a formula can use, with all that the app knows about it. */
-export interface FormulaFunction {
+/** What the user reads about a function. */
+interface FunctionGuide {
     /** Name in lowercase. */
     readonly name: string;
-    readonly parameters: readonly Parameter[];
-    /** Paragraphs for the user. What the types require is added to them. */
+    /** Paragraphs for the user. What the arguments must be is added to them. */
     readonly description: readonly string[];
     /** Right use, for messages. */
     readonly example: string;
+}
+
+/** Function that a formula can use, with all that the app knows about it. */
+export interface FormulaFunction extends FunctionGuide {
+    readonly parameters: readonly Parameter[];
     /** Gives the result. It gets one number for each parameter, and each fits its type. */
     readonly calculate: (...numbers: number[]) => number;
 }
 
-/** Any number. */
-export const ANY_NUMBER: ArgumentType = { requirement: "a number", accepts: () => true };
+/** The `if`, which is a part of the language. It calculates only the result that it takes. */
+export interface IfFunction extends FunctionGuide {
+    readonly calculate?: undefined;
+}
+
+/** One argument of a function, for the user. */
+export interface ArgumentNote {
+    readonly name: string;
+    /** What it is when it is left out. Undefined for one that the function needs. */
+    readonly defaultText?: string;
+    /** Words after "must be". Undefined when any value of the right type fits. */
+    readonly requirement?: string;
+}
+
+const ANY_NUMBER: ArgumentType = { requirement: "a number", accepts: () => true };
 
 const NON_NEGATIVE_NUMBER: ArgumentType = { requirement: "0 or more", accepts: (number) => number >= 0 };
 
@@ -39,7 +56,17 @@ const DECIMAL_COUNT: ArgumentType = {
     accepts: (number) => Number.isInteger(number) && number >= 0 && number <= 15,
 };
 
-/** Functions that a formula can use. A new one needs an entry here, and nothing elsewhere. */
+/** The only `if`. */
+export const IF_FUNCTION: IfFunction = {
+    name: "if",
+    description: [
+        "Return the result after the first condition that is true, or the else when none is.",
+        "More conditions go before the else, each with its result.",
+    ],
+    example: "if(isMember, 10, 0)",
+};
+
+/** Functions that a formula can use beside `if`. A new one needs an entry here, and nothing elsewhere. */
 export const FUNCTIONS: readonly FormulaFunction[] = [
     {
         name: "sqrt",
@@ -77,27 +104,53 @@ export const FUNCTIONS: readonly FormulaFunction[] = [
  * @param name - Name as typed. The case does not matter.
  * @returns Function. Undefined when there is none.
  */
-export function findFunction(name: string): FormulaFunction | undefined {
+export function findFunction(name: string): FormulaFunction | IfFunction | undefined {
     const lowerName = name.toLowerCase();
-    return FUNCTIONS.find((known) => known.name === lowerName);
+    return lowerName === IF_FUNCTION.name ? IF_FUNCTION : FUNCTIONS.find((known) => known.name === lowerName);
 }
 
 /**
- * Parameters of a function, for the user.
+ * Arguments that a function takes, for the user.
  *
- * @param parameters - Parameters in order.
- * @returns Names in parentheses, such as `(number, decimals = 0)`. One with a default value can be left out.
+ * @param definition - Function to look at.
+ * @param argumentCount - Number of arguments that the formula has. An `if` has a condition and a result for every two.
+ * @returns Arguments in order.
  */
-export function writeParameters(parameters: readonly Parameter[]): string {
-    return `(${parameters.map(writeParameter).join(", ")})`;
+export function describeArguments(
+    definition: FormulaFunction | IfFunction,
+    argumentCount: number,
+): readonly ArgumentNote[] {
+    if (definition.calculate !== undefined) {
+        return definition.parameters.map(({ name, type, defaultValue }) => ({
+            name,
+            defaultText: defaultValue === undefined ? undefined : String(defaultValue),
+            requirement: type === ANY_NUMBER ? undefined : type.requirement,
+        }));
+    }
+    const caseCount = Math.max(1, Math.floor(argumentCount / 2));
+    const cases = Array.from({ length: caseCount }, (): ArgumentNote[] => [
+        { name: "condition", requirement: "true or false" },
+        { name: "result" },
+    ]);
+    return [...cases.flat(), { name: "else", defaultText: "blank" }];
 }
 
 /**
- * One parameter of a function, for the user.
+ * Arguments of a function with the fewest that show its form, for the user.
  *
- * @param parameter - Parameter to write.
- * @returns Name, with the default value if it has one.
+ * @param definition - Function to look at.
+ * @returns Names in parentheses, such as `(number, decimals = 0)`. One with a default can be left out.
  */
-export function writeParameter({ name, defaultValue }: Parameter): string {
-    return defaultValue === undefined ? name : `${name} = ${defaultValue}`;
+export function writeArguments(definition: FormulaFunction | IfFunction): string {
+    return `(${describeArguments(definition, 0).map(writeArgument).join(", ")})`;
+}
+
+/**
+ * One argument of a function, for the user.
+ *
+ * @param argument - Argument to write.
+ * @returns Name, with the default if it has one.
+ */
+export function writeArgument({ name, defaultText }: ArgumentNote): string {
+    return defaultText === undefined ? name : `${name} = ${defaultText}`;
 }

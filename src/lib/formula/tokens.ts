@@ -1,26 +1,31 @@
 import { findFunction } from "./functions";
-import type { FormulaFunction } from "./functions";
+import type { FormulaFunction, IfFunction } from "./functions";
 
-// As in SQL, a key that is not a plain word is in double quotes, such as `"unit-price" * quantity`. A quote inside is
-// written twice. A text in single quotes has no use yet.
-const KEY_SOURCE = String.raw`"(?:[^"\r\n]|"")*"|[\p{L}_][\p{L}\p{N}_]*`;
+// A key that is not a plain word is in braces, such as `{unit-price} * quantity`. A `}` inside is written twice. Square
+// brackets have no meaning, as they would look like a position or a list. A text is in double or single quotes, and that
+// quote inside is written twice.
+const KEY_SOURCE = String.raw`\{(?:[^}\r\n]|\}\})*\}|[\p{L}_][\p{L}\p{N}_]*`;
 const PLAIN_KEY_PATTERN = /^[\p{L}_][\p{L}\p{N}_]*$/u;
 const TOKEN_PATTERN = new RegExp(
     [
         String.raw`\s+`,
         `(?<key>${KEY_SOURCE})`,
         String.raw`(?<number>\d+(?:\.\d+)?)`,
-        String.raw`(?<sign>[-+*/^(),])`,
-        String.raw`(?<unclosed>"[^\r\n]*)`,
-        "(?<unknown>.)",
+        String.raw`(?<text>"(?:[^"\r\n]|"")*"|'(?:[^'\r\n]|'')*')`,
+        String.raw`(?<sign>[<>=!]=|<(?!>)|[-+*/^(),>])`,
+        String.raw`(?<unclosed>[{"'][^\r\n]*)`,
+        String.raw`(?<unknown><>|&&|\|\||.)`,
     ].join("|"),
     "gu",
 );
 
-/** Word for the field that the formula or the calculation is for. A field of that name is in quotes. */
+/** Word for the field that the formula or the calculation is for. A field of that name is in braces. */
 export const SELF_WORD = "self";
-/** Words that are a key only in quotes. Conditions use them. */
-const RESERVED_WORDS: readonly string[] = ["and", "or", "not", "true", "false"];
+const OPERATOR_WORDS: readonly string[] = ["and", "or", "not"];
+const BOOLEAN_WORDS: readonly string[] = ["true", "false"];
+const RESERVED_WORDS: readonly string[] = ["null", "parent", "root"]; // kept for later
+/** Words that are a key only in braces, in lowercase. */
+const BRACED_KEYS: readonly string[] = [SELF_WORD, ...OPERATOR_WORDS, ...BOOLEAN_WORDS, ...RESERVED_WORDS];
 
 interface TokenPlace {
     /** Text as typed. */
@@ -33,7 +38,7 @@ interface TokenPlace {
 
 interface KeyToken extends TokenPlace {
     readonly kind: "key";
-    /** Key without quotes. */
+    /** Key without braces. */
     readonly key: string;
 }
 
@@ -43,16 +48,22 @@ interface SelfToken extends TokenPlace {
 
 interface FunctionToken extends TokenPlace {
     readonly kind: "function";
-    readonly definition: FormulaFunction;
+    readonly definition: FormulaFunction | IfFunction;
+}
+
+interface TextToken extends TokenPlace {
+    readonly kind: "text";
+    /** Text without quotes. */
+    readonly content: string;
 }
 
 interface PlainToken extends TokenPlace {
-    /** A sign is an operator, a parenthesis, or a comma. */
-    readonly kind: "number" | "sign" | "reserved" | "unclosed" | "unknown";
+    /** A sign is an operator, a parenthesis, or a comma. A word is an operator in letters, such as `and`. */
+    readonly kind: "number" | "boolean" | "sign" | "word" | "reserved" | "unclosed" | "unknown";
 }
 
 /** Smallest part of a formula, such as a number or an operator. */
-export type Token = KeyToken | SelfToken | FunctionToken | PlainToken;
+export type Token = KeyToken | SelfToken | FunctionToken | TextToken | PlainToken;
 
 /**
  * Parts of a formula in order, without the spaces.
@@ -70,6 +81,8 @@ export function readTokens(formula: string): Token[] {
             tokens.push(readWord(place, formula.slice(place.end)));
         } else if (groups.number !== undefined) {
             tokens.push({ kind: "number", ...place });
+        } else if (groups.text !== undefined) {
+            tokens.push({ kind: "text", content: readText(text), ...place });
         } else if (groups.sign !== undefined) {
             tokens.push({ kind: "sign", ...place });
         } else if (groups.unclosed !== undefined) {
@@ -81,15 +94,27 @@ export function readTokens(formula: string): Token[] {
     return tokens;
 }
 
+function readText(source: string): string {
+    const [quote] = source;
+    return source.slice(1, -1).replaceAll(quote + quote, quote);
+}
+
 function readWord(place: TokenPlace, after: string): Token {
     const { text } = place;
-    if (text.startsWith('"')) {
-        return { kind: "key", key: text.slice(1, -1).replaceAll('""', '"'), ...place };
+    if (text.startsWith("{")) {
+        return { kind: "key", key: text.slice(1, -1).replaceAll("}}", "}"), ...place };
     }
-    if (text.toLowerCase() === SELF_WORD) {
+    const word = text.toLowerCase();
+    if (word === SELF_WORD) {
         return { kind: "self", ...place };
     }
-    if (RESERVED_WORDS.includes(text.toLowerCase())) {
+    if (OPERATOR_WORDS.includes(word)) {
+        return { kind: "word", ...place };
+    }
+    if (BOOLEAN_WORDS.includes(word)) {
+        return { kind: "boolean", ...place };
+    }
+    if (RESERVED_WORDS.includes(word)) {
         return { kind: "reserved", ...place };
     }
     const definition = findFunction(text);
@@ -103,13 +128,23 @@ function readWord(place: TokenPlace, after: string): Token {
  * Key as a formula names it.
  *
  * @param key - Key of a field.
- * @returns The key, in quotes unless it is a plain word.
+ * @returns The key, in braces unless it is a plain word.
  */
 export function writeKey(key: string): string {
-    if (PLAIN_KEY_PATTERN.test(key) && ![SELF_WORD, ...RESERVED_WORDS].includes(key.toLowerCase())) {
+    if (PLAIN_KEY_PATTERN.test(key) && !BRACED_KEYS.includes(key.toLowerCase())) {
         return key;
     }
-    return `"${key.replaceAll('"', '""')}"`;
+    return `{${key.replaceAll("}", "}}")}}`;
+}
+
+/**
+ * Text as a formula has it.
+ *
+ * @param content - Text without quotes.
+ * @returns The text in double quotes.
+ */
+export function writeText(content: string): string {
+    return `"${content.replaceAll('"', '""')}"`;
 }
 
 /**
@@ -152,22 +187,18 @@ export function renameKeys(formula: string, newKeys: ReadonlyMap<string, string>
 }
 
 /**
- * Formula with numbers in the place of its fields, such as `12.5 * 3`.
+ * Formula with values in the place of its fields, such as `12.5 * 3`.
  *
  * @param formula - Formula as typed.
  * @param ownKey - Key of the field with the formula.
- * @param findNumber - Gives the number of a field by its key, as text. Undefined for a name that stays.
+ * @param findText - Gives the value of a field by its key, as the formula would have it. Undefined for a name that stays.
  * @returns Text for the user. A negative number is in parentheses.
  */
-export function fillInNumbers(
-    formula: string,
-    ownKey: string,
-    findNumber: (key: string) => string | undefined,
-): string {
+export function fillInValues(formula: string, ownKey: string, findText: (key: string) => string | undefined): string {
     return replaceTokens(formula, (token) => {
         const key = findFieldKey(token, ownKey);
-        const number = key === undefined ? undefined : findNumber(key);
-        return number?.startsWith("-") ? `(${number})` : number;
+        const text = key === undefined ? undefined : findText(key);
+        return text?.startsWith("-") ? `(${text})` : text;
     });
 }
 
@@ -186,21 +217,24 @@ function replaceTokens(formula: string, findText: (token: Token) => string | und
 }
 
 /**
- * Whether a part is an operator, such as `*`.
+ * Whether a part is an operator, such as `*` or `and`.
  *
  * @param token - Part of a formula.
  * @returns Whether it is one. False for a parenthesis and a comma.
  */
 export function isOperator({ kind, text }: Token): boolean {
-    return kind === "sign" && !["(", ")", ","].includes(text);
+    return kind === "word" || (kind === "sign" && !["(", ")", ","].includes(text));
 }
 
 /**
  * Whether a part ends a value, so that an operator comes next.
  *
  * @param token - Part of a formula. Undefined at the start.
- * @returns Whether it is a field, a number, or a closing parenthesis.
+ * @returns Whether it is a field, a value, or a closing parenthesis.
  */
 export function isOperandEnd(token: Token | undefined): boolean {
-    return token?.kind === "key" || token?.kind === "self" || token?.kind === "number" || token?.text === ")";
+    if (token === undefined) {
+        return false;
+    }
+    return ["key", "self", "number", "text", "boolean"].includes(token.kind) || token.text === ")";
 }

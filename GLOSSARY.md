@@ -164,7 +164,7 @@ _Avoid_: Expression, script, computed field
 _Reference_: https://support.microsoft.com/en-us/office/overview-of-formulas-in-excel-ecfdc708-9162-49e8-b993-c311f47ca173
 
 **Operator**:
-A part of a **Formula** that says how to combine the values beside it, such as `+` or `*`.
+A part of a **Formula** that says how to combine the values beside it, such as `+` or `and`.
 _Avoid_: Sign, symbol
 _Reference_: https://en.wikipedia.org/wiki/Operator_(computer_programming)
 

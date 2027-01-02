@@ -102,6 +102,8 @@ test("takes a null with a limit for a cleared number", () => {
     const cleared = readJson("null").root;
     expect(getFieldType(cleared, { maximum: "5" })).toBe("number");
     expect(getFieldType(cleared, { isInteger: true })).toBe("number");
+    expect(getFieldType(cleared, { formula: "if(isMember, 20)" })).toBe("number");
+    expect(getFieldType(cleared, { formula: "if(isMember, total > 20)" })).toBe("boolean");
     expect(getFieldType(cleared, {})).toBe("null");
 });
 

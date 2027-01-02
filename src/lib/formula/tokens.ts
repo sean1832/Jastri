@@ -210,20 +210,6 @@ export function usesOwnField(formula: string, ownKey: string): boolean {
 }
 
 /**
- * Key of the field that a part of a formula stands for.
- *
- * @param token - Part of a formula.
- * @param ownKey - Key of the field with the formula, for `self`.
- * @returns Key, undefined for a part that is no field.
- */
-export function findFieldKey(token: Token, ownKey: string): string | undefined {
-    if (token.kind === "self") {
-        return ownKey;
-    }
-    return token.kind === "key" ? token.key : undefined;
-}
-
-/**
  * Formula with the keys of its fields changed, all at once. It may hold a mistake, and nothing else of it changes.
  *
  * @param formula - Formula as typed.

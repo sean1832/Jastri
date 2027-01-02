@@ -17,9 +17,10 @@ import type { Extension } from "@codemirror/state";
 import { Decoration, drawSelection, EditorView, hoverTooltip, keymap, placeholder, ViewPlugin } from "@codemirror/view";
 import type { DecorationSet, ViewUpdate } from "@codemirror/view";
 import { buildCodeEditor } from "../code-editor/code-editor";
+import { findFormulaField } from "../document/results";
 import type { FormulaDetails, FormulaField } from "../document/results";
 import {
-    findComparedKey,
+    findComparedPath,
     findCompletion,
     findFieldAt,
     findMatches,
@@ -31,8 +32,8 @@ import type { FormulaMistake } from "../formula/formula-error";
 import { FUNCTIONS, IF_FUNCTION, writeArguments } from "../formula/functions";
 import { buildIndentation } from "../formula/layout";
 import { FORMULA_LENGTH_MAX } from "../formula/syntax-tree";
-import { findFieldKey, isOperator, readTokens, SELF_WORD, writeKey, writeText } from "../formula/tokens";
-import type { Token } from "../formula/tokens";
+import { isOperator, readTokens, SELF_WORD, writeKey, writeText } from "../formula/tokens";
+import type { FieldPath, Token } from "../formula/tokens";
 import { writeFieldValue } from "./field-value-text";
 import { functionHint } from "./function-hint";
 
@@ -415,23 +416,38 @@ function offerChoices({ readDetails, canSetOnce }: FormulaEditorOptions): Extens
         const text = state.doc.toString();
         const { from, to, empty } = state.selection.main;
         const { key: ownKey, fields } = readDetails();
-        const previous = readTokens(text).findLast(({ end }) => end <= from);
-        const isInCalculation = previous !== undefined && CALCULATION_SIGNS.includes(previous.text);
-        const usableFields = fields.filter(({ kind, isCircular }) => {
-            return !isCircular && !(isInCalculation && (kind === "text" || kind === "boolean"));
-        });
-        const fieldChoices = usableFields.map((field): Choice => {
-            return { name: field.key, detail: writeFieldValue(field), kind: "field", icon: field.kind };
-        });
+        const before = readTokens(text).filter(({ end }) => end <= from);
+        while (before.at(-1)?.kind === "dot") {
+            before.splice(-2); // the object and its dot, to get to the sign before the path
+        }
+        const isInCalculation = CALCULATION_SIGNS.includes(before.at(-1)?.text ?? "");
+        const findFieldsIn = (objectPath: FieldPath): readonly FormulaField[] => {
+            return objectPath.length === 0 ? fields : (findFormulaField(fields, objectPath)?.findFields?.() ?? []);
+        };
+        const buildFieldChoices = (objectPath: FieldPath): readonly Choice[] => {
+            const usableFields = findFieldsIn(objectPath).filter(({ kind, isCircular }) => {
+                return !isCircular && !(isInCalculation && (kind === "text" || kind === "boolean"));
+            });
+            return usableFields.map((field) => {
+                return { name: field.key, detail: writeFieldValue(field), kind: "field", icon: field.kind };
+            });
+        };
         if (!empty) {
-            const field = findFieldAt(text, from);
-            const isWholeName = field?.start === from && field.end === to;
-            const others = fieldChoices.filter(({ name }) => name !== (field && findFieldKey(field, ownKey)));
-            return isWholeName ? { start: from, end: to, query: "", choices: others } : null;
+            const field = findFieldAt(text, from, ownKey);
+            if (field?.start !== from || field.end !== to) {
+                return null;
+            }
+            const choices = buildFieldChoices(field.path.slice(0, -1));
+            return {
+                start: from,
+                end: to,
+                query: "",
+                choices: choices.filter(({ name }) => name !== field.path.at(-1)),
+            };
         }
         const optionsAt = (start: number): readonly Choice[] => {
-            const comparedKey = findComparedKey(text, start, ownKey);
-            const options = fields.find(({ key }) => key === comparedKey)?.options ?? [];
+            const comparedPath = findComparedPath(text, start, ownKey);
+            const options = (comparedPath && findFormulaField(fields, comparedPath)?.options) ?? [];
             return options.map((option) => ({ name: option, detail: "", kind: "option", icon: "text" }));
         };
         const openText = findOpenText(text, from);
@@ -439,19 +455,21 @@ function offerChoices({ readDetails, canSetOnce }: FormulaEditorOptions): Extens
             const options = findMatches(optionsAt(openText.start), openText.query);
             return options.length === 0 ? null : { ...openText, choices: options };
         }
-        const choices = [...fieldChoices, ...FUNCTION_CHOICES];
+        const choices = [...buildFieldChoices([]), ...FUNCTION_CHOICES];
         const ownField = fields.find(({ key }) => key === ownKey);
         if (ownField !== undefined && canSetOnce()) {
             choices.push({ name: SELF_WORD, detail: writeFieldValue(ownField), kind: "self", icon: ownField.kind });
         }
         const names = [...choices.map(({ name }) => name), ...fields.flatMap(({ options = [] }) => options)];
-        const completion = findCompletion(text, from, names);
+        const completion = findCompletion(text, from, (objectPath) => {
+            return objectPath.length === 0 ? names : findFieldsIn(objectPath).map(({ key }) => key);
+        });
         if (completion === null) {
             return null;
         }
-        const { start, query } = completion;
-        if (text[start] === "{") {
-            return { ...completion, choices: findMatches(fieldChoices, query) }; // braces hold only a key
+        const { start, query, objectPath } = completion;
+        if (objectPath.length > 0 || text[start] === "{") {
+            return { ...completion, choices: findMatches(buildFieldChoices(objectPath), query) }; // only a key can come
         }
         return { ...completion, choices: findMatches([...optionsAt(start), ...choices], query) };
     }
@@ -464,8 +482,8 @@ function offerChoices({ readDetails, canSetOnce }: FormulaEditorOptions): Extens
         const { start, end, choices } = offer;
         const [best] = choices;
         const isWholeName = best !== undefined && writeName(best) === state.sliceDoc(start, end);
-        const needsParenthesis = best?.kind === "function" && state.sliceDoc(end, end + 1) !== "(";
-        if (isWholeName && !needsParenthesis) {
+        const needsMore = best !== undefined && findFollower(best, state, end) !== null;
+        if (isWholeName && !needsMore) {
             return null; // nothing left to add
         }
         return {
@@ -523,7 +541,7 @@ function offerChoices({ readDetails, canSetOnce }: FormulaEditorOptions): Extens
         EditorView.domEventHandlers({
             mousedown(_event, { state }) {
                 const { from, to } = state.selection.main;
-                const field = findFieldAt(state.doc.toString(), from);
+                const field = findFieldAt(state.doc.toString(), from, readDetails().key);
                 pressedStart = field?.start === from && field.end === to ? from : null;
             },
             click,
@@ -557,16 +575,27 @@ function buildOption(choice: Choice, { start, end }: Offer): Completion {
                 userEvent: "input.complete",
                 scrollIntoView: true,
             });
-            const isCalled = named.state.sliceDoc(caret, caret + 1) === "(";
-            const opened = choice.kind === "function" && !isCalled ? insertBracket(named.state, "(") : null;
-            if (opened === null) {
+            const follower = findFollower(choice, named.state, caret);
+            if (follower === null) {
                 view.dispatch(named);
                 return;
             }
-            view.dispatch([named, opened]); // typing the other half then steps over it
+            const followed =
+                insertBracket(named.state, follower) ?? // typing the other half then steps over it
+                named.state.update(named.state.replaceSelection(follower));
+            view.dispatch([named, followed]);
             startCompletion(view);
         },
     };
+}
+
+// sign that a name needs to be of use, unless it is there already
+function findFollower({ kind, icon }: Choice, state: EditorState, end: number): "(" | "." | null {
+    const next = state.sliceDoc(end, end + 1);
+    if (kind === "function" && next !== "(") {
+        return "(";
+    }
+    return kind === "field" && icon === "object" && next !== "." ? "." : null;
 }
 
 // start and end of the typed letters in a name, which the list shows in another color
@@ -619,23 +648,28 @@ function writeName({ name, kind }: Choice): string {
 function showValues(readDetails: () => FormulaDetails): Extension {
     return hoverTooltip(
         ({ state }, position) => {
-            const token = findFieldAt(state.doc.toString(), position);
             const { key: ownKey, fields } = readDetails();
-            const usedKey = token && findFieldKey(token, ownKey);
-            const field = fields.find(({ key }) => key === usedKey);
-            if (token === undefined || field === undefined) {
+            const place = findFieldAt(state.doc.toString(), position, ownKey);
+            const field = place && findFormulaField(fields, place.path);
+            if (place === undefined || field === undefined) {
                 return null; // the mistake says what is wrong with it
             }
-            return { pos: token.start, end: token.end, above: true, create: () => ({ dom: buildValueHint(field) }) };
+            const name = place.path.join(".");
+            return {
+                pos: place.start,
+                end: place.end,
+                above: true,
+                create: () => ({ dom: buildValueHint(name, field) }),
+            };
         },
         { hideOnChange: true },
     );
 }
 
-function buildValueHint(field: FormulaField): HTMLElement {
+function buildValueHint(fieldName: string, field: FormulaField): HTMLElement {
     const name = document.createElement("span");
     name.className = "cm-fieldName";
-    name.textContent = field.key;
+    name.textContent = fieldName;
     const value = document.createElement("span");
     value.className = `cm-value-${field.kind}`;
     value.textContent = writeFieldValue(field);

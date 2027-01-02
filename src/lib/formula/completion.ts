@@ -1,6 +1,6 @@
 import type { FormulaFunction, IfFunction } from "./functions";
-import { findFieldKey, isOperandEnd, isOperator, readTokens } from "./tokens";
-import type { Token } from "./tokens";
+import { findFieldReferences, isOperandEnd, isOperator, readTokens } from "./tokens";
+import type { FieldPath, Token } from "./tokens";
 
 const WORD_BEFORE_CARET = /[\p{L}_][\p{L}\p{N}_]*$/u;
 const WORD_AFTER_CARET = /^[\p{L}\p{N}_]*/u;
@@ -15,6 +15,22 @@ export interface Completion {
     readonly end: number;
     /** What the user typed of the name, without braces or quotes. */
     readonly query: string;
+}
+
+/** Name of a field to complete. */
+export interface NameCompletion extends Completion {
+    /** Object that holds the fields to offer, such as `size` after `size.`. Empty for the object of the formula. */
+    readonly objectPath: FieldPath;
+}
+
+/** Name of a field in a formula, and the field that it leads to. */
+export interface FieldPlace {
+    /** Offset of the name in the formula. */
+    readonly start: number;
+    /** Offset after the last character. */
+    readonly end: number;
+    /** Keys up to this name. Those that come after it in the formula are left out. */
+    readonly path: FieldPath;
 }
 
 /** Function that the caret is inside of. */
@@ -33,10 +49,15 @@ export interface Call {
  *
  * @param text - Formula as typed.
  * @param caret - Offset of the caret.
- * @param names - Names that can come next. They tell that `unit-pr` is the start of one key, and not a minus.
- * @returns Part to complete. Null where an operator must come.
+ * @param findNames - Gives the names that can come next, those inside an object for a path that is not empty. They tell
+ * that `unit-pr` is the start of one key, and not a minus.
+ * @returns Part to complete. Null where an operator must come, and after a dot that no object is before.
  */
-export function findCompletion(text: string, caret: number, names: readonly string[]): Completion | null {
+export function findCompletion(
+    text: string,
+    caret: number,
+    findNames: (objectPath: FieldPath) => readonly string[],
+): NameCompletion | null {
     const before = text.slice(0, caret);
     const after = text.slice(caret);
     if (findOpenText(text, caret) !== null) {
@@ -44,18 +65,21 @@ export function findCompletion(text: string, caret: number, names: readonly stri
     }
     const last = readTokens(before).at(-1);
     const wordEnd = caret + (WORD_AFTER_CARET.exec(after)?.[0].length ?? 0);
-    const start = findNameStart(before, names);
-    if (start !== undefined) {
-        const typed = before.slice(start);
-        return { start, end: findBraceEnd(typed, after, caret) ?? wordEnd, query: readTypedKey(typed) };
+    const name = findNameStart(before, findNames);
+    if (name !== undefined) {
+        const typed = before.slice(name.start);
+        return { ...name, end: findBraceEnd(typed, after, caret) ?? wordEnd, query: readTypedKey(typed) };
     }
     const word = WORD_BEFORE_CARET.exec(before);
     const wordStart = word?.index ?? caret;
     const isFinished = word !== null && (last?.kind === "word" || last?.kind === "boolean"); // `not`, `true`
-    if (isFinished || !takesValue(before.slice(0, wordStart))) {
+    const objectPath = findObjectPath(before.slice(0, wordStart));
+    if (isFinished || objectPath === undefined || !takesValue(before.slice(0, wordStart))) {
         return null;
     }
-    return word === null ? { start: caret, end: caret, query: "" } : { start: wordStart, end: wordEnd, query: word[0] };
+    return word === null
+        ? { start: caret, end: caret, query: "", objectPath }
+        : { start: wordStart, end: wordEnd, query: word[0], objectPath };
 }
 
 /**
@@ -83,12 +107,14 @@ export function findOpenText(text: string, caret: number): Completion | null {
  * @param text - Formula as typed.
  * @param start - Offset where the other side starts.
  * @param ownKey - Key of the field with the formula.
- * @returns Key of the field. Undefined where no `==` or `!=` after a field comes before.
+ * @returns Path of the field. Undefined where no `==` or `!=` after a field comes before.
  */
-export function findComparedKey(text: string, start: number, ownKey: string): string | undefined {
-    const [field, operator] = readTokens(text.slice(0, start)).slice(-2);
+export function findComparedPath(text: string, start: number, ownKey: string): FieldPath | undefined {
+    const tokens = readTokens(text.slice(0, start));
+    const operator = tokens.at(-1);
+    const field = findFieldReferences(tokens, ownKey).at(-1);
     const isCompared = operator?.text === "==" || operator?.text === "!=";
-    return isCompared ? findFieldKey(field, ownKey) : undefined;
+    return isCompared && field?.steps.at(-1) === tokens.at(-2) ? field?.path : undefined;
 }
 
 /**
@@ -131,12 +157,16 @@ export function findMatches<Choice extends { readonly name: string }>(
  *
  * @param text - Formula as typed.
  * @param caret - Offset of the caret.
- * @returns Key or `self` with its place, braces included. Undefined when the caret touches none.
+ * @param ownKey - Key of the field with the formula, for `self`.
+ * @returns Name with its place, braces included. In `size.width`, it is the one that the caret touches. Undefined when it
+ * touches none.
  */
-export function findFieldAt(text: string, caret: number): Extract<Token, { kind: "key" | "self" }> | undefined {
-    for (const token of readTokens(text)) {
-        if ((token.kind === "key" || token.kind === "self") && token.start <= caret && caret <= token.end) {
-            return token;
+export function findFieldAt(text: string, caret: number, ownKey: string): FieldPlace | undefined {
+    for (const { path, steps } of findFieldReferences(readTokens(text), ownKey)) {
+        const index = steps.findIndex(({ start, end }) => start <= caret && caret <= end);
+        if (index !== -1) {
+            const { start, end } = steps[index];
+            return { start, end, path: path.slice(0, index + 1) };
         }
     }
     return undefined;
@@ -199,23 +229,44 @@ function findCommas(tokens: readonly Token[], openIndex: number): readonly Token
 }
 
 // start of a name that is typed up to the caret, its signs and spaces included. Undefined for a plain word
-function findNameStart(before: string, names: readonly string[]): number | undefined {
-    const lowerNames = names.map((name) => name.toLowerCase());
-    const lengthMax = lowerNames.reduce((longest, name) => Math.max(longest, name.length), 0);
-    const startMin = Math.max(0, before.length - lengthMax - 1); // one more for the opening brace
-    for (let start = startMin; start < before.length; start++) {
+function findNameStart(
+    before: string,
+    findNames: (objectPath: FieldPath) => readonly string[],
+): Pick<NameCompletion, "start" | "objectPath"> | undefined {
+    const outerNames = findNames([]).map((name) => name.toLowerCase());
+    const lengthMax = outerNames.reduce((longest, name) => Math.max(longest, name.length), 0);
+    const startMin = before.length - lengthMax - 1; // one more for the opening brace
+    for (let start = 0; start < before.length; start++) {
         const isWordStart = start === 0 || !WORD_CHARACTER.test(before[start - 1]);
-        if (!isWordStart || /[\s)]/.test(before[start])) {
+        if (!isWordStart || /[\s).]/.test(before[start])) {
             continue;
         }
+        const beforeName = before.slice(0, start);
+        const isInside = beforeName.trimEnd().endsWith(".");
+        const objectPath = isInside ? findObjectPath(beforeName) : [];
+        if (objectPath === undefined || (!isInside && start < startMin)) {
+            continue;
+        }
+        const names = isInside ? findNames(objectPath).map((name) => name.toLowerCase()) : outerNames;
         const typed = before.slice(start);
         const query = readTypedKey(typed).toLowerCase();
-        const isOnTheWay = query !== "" && lowerNames.some((name) => name.startsWith(query));
-        if ((typed === "{" || isOnTheWay) && takesValue(before.slice(0, start))) {
-            return start;
+        const isOnTheWay = query !== "" && names.some((name) => name.startsWith(query));
+        if ((typed === "{" || isOnTheWay) && takesValue(beforeName)) {
+            return { start, objectPath };
         }
     }
     return undefined;
+}
+
+// object whose fields come next. Undefined after a dot that no field is before, as in `2.`
+function findObjectPath(before: string): FieldPath | undefined {
+    const tokens = readTokens(before);
+    if (tokens.at(-1)?.kind !== "dot") {
+        return [];
+    }
+    const field = findFieldReferences(tokens, "").at(-1);
+    const isBeforeDot = field?.steps.at(-1) === tokens.at(-2) && tokens.at(-2)?.kind === "key";
+    return isBeforeDot ? field?.path : undefined;
 }
 
 // whether a field, a number, or a function can come after a text

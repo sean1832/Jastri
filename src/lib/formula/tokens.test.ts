@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { fillInNumbers, readTokens, renameKeys, usesOwnField, writeKey } from "./tokens";
+import { fillInValues, readTokens, renameKeys, usesOwnField, writeKey, writeText } from "./tokens";
 
 function findKinds(formula: string): string[] {
     return readTokens(formula).map(({ kind, text }) => `${kind} ${text}`);
@@ -16,7 +16,28 @@ test("takes a function name for a field without a parenthesis after it", () => {
 
 test("keeps what it does not know", () => {
     expect(findKinds('a & "b')).toEqual(["key a", "unknown &", 'unclosed "b']);
-    expect(findKinds("TRUE")).toEqual(["reserved TRUE"]);
+    expect(findKinds("a && 'b")).toEqual(["key a", "unknown &&", "unclosed 'b"]);
+    expect(findKinds("Null")).toEqual(["reserved Null"]);
+});
+
+test("splits a condition into fields, values, and operators", () => {
+    expect(findKinds("a<=2 AND not b!='c d'")).toEqual([
+        "key a",
+        "sign <=",
+        "number 2",
+        "word AND",
+        "word not",
+        "key b",
+        "sign !=",
+        "text 'c d'",
+    ]);
+    expect(findKinds("a<b == True")).toEqual(["key a", "sign <", "key b", "sign ==", "boolean True"]);
+});
+
+test("reads every written text back", () => {
+    for (const content of ["paid", "", "it's", "''", 'say "hi"', "and"]) {
+        expect(readTokens(writeText(content))).toMatchObject([{ kind: "text", content }]);
+    }
 });
 
 test("takes self for the field of the formula, and for a key in quotes", () => {
@@ -24,7 +45,7 @@ test("takes self for the field of the formula, and for a key in quotes", () => {
     expect(usesOwnField("self * 2", "price")).toBe(true);
     expect(usesOwnField("price * 2", "price")).toBe(true);
     expect(usesOwnField('"self" * 2', "price")).toBe(false);
-    expect(fillInNumbers('self * "self"', "price", (key) => (key === "price" ? "-3" : "5"))).toBe("(-3) * 5");
+    expect(fillInValues('self * "self"', "price", (key) => (key === "price" ? "-3" : "5"))).toBe("(-3) * 5");
 });
 
 test("puts a key in quotes unless it is a plain word", () => {

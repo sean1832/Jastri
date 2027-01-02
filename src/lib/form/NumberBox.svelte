@@ -4,6 +4,7 @@
     import type { Fix } from "../controls/ValidationMessage.svelte";
     import { isNumberText } from "../document/json";
     import { calculateOnce } from "../formula/calculate-once";
+    import { writeResult } from "../formula/calculation";
     import type { FindFieldValue, FormulaResult } from "../formula/calculation";
     import { SELF_WORD } from "../formula/tokens";
 
@@ -141,7 +142,7 @@
         }
         draft = null;
         replaced = null;
-        onInput(String(shownResult.number));
+        onInput(writeResult(shownResult));
     }
 
     // a draft is not in the document, so the undo of the app would skip it and change another value

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import type { FieldValue } from "./calculation";
+import type { FieldValue, FormulaResult, ResultKind } from "./calculation";
 import { calculateFormula, findDependentKeys, readFormulas } from "./formulas";
 import { readTokens } from "./tokens";
 
@@ -10,21 +10,37 @@ const VALUES: ReadonlyMap<string, FieldValue> = new Map<string, FieldValue>([
     ["zero", { kind: "number", number: 0 }],
     ["debt", { kind: "number", number: -5 }],
     ["discount", { kind: "blank" }],
-    ["name", { kind: "other" }],
+    ["name", { kind: "text", text: "Tea" }],
+    ["status", { kind: "text", text: "paid" }],
+    ["isMember", { kind: "boolean", isTrue: true }],
+    ["isClosed", { kind: "boolean", isTrue: false }],
+    ["lines", { kind: "other" }],
 ]);
 
-// number, or the message of the only mistake
-function calculate(text: string): number | string {
+// result, or the messages of the mistakes
+function calculate(text: string, resultKind?: ResultKind): number | boolean | string {
     const [formula] = readFormulas(new Map([["total", text]]));
-    const result = calculateFormula(formula, (key) => VALUES.get(key));
-    return result.kind === "number" ? result.number : result.mistakes.map(({ message }) => message).join(" ");
+    return summarize(calculateFormula(formula, (key) => VALUES.get(key), resultKind));
+}
+
+function summarize(result: FormulaResult): number | boolean | string {
+    switch (result.kind) {
+        case "number":
+            return result.number;
+        case "boolean":
+            return result.isTrue;
+        case "mistakes":
+            return result.mistakes.map(({ message }) => message).join(" ");
+        default:
+            return result satisfies never;
+    }
 }
 
 // parts of the formula that the mistakes are at. Undefined for the whole formula
 function findMistakeParts(text: string): readonly (string | undefined)[] {
     const [formula] = readFormulas(new Map([["total", text]]));
     const result = calculateFormula(formula, (key) => VALUES.get(key));
-    if (result.kind === "number") {
+    if (result.kind !== "mistakes") {
         return [];
     }
     const tokens = readTokens(text);
@@ -75,18 +91,17 @@ test("rounds off floating-point errors", () => {
 });
 
 test.each([
-    ["", "Formula must end with a field or a number."],
-    ["price *", "Formula must end with a field or a number."],
-    ["* price", "Formula must have a field or a number before '*'."],
+    ["", "Formula must end with a field or a value."],
+    ["price *", "Formula must end with a field or a value."],
+    ["* price", "Formula must have a field or a value before '*'."],
     ["price quantity", "Formula must have an operator before 'quantity'."],
     ["(price", "Formula must close its parenthesis."],
     ["price)", "Formula must open its parenthesis."],
     ["1,5 * price", "Formula must have a comma only in a function, and a point in a number."],
     ['"price', "Formula must close its quote."],
     ["price % 2", "Formula must not contain '%'."],
-    ["price > 2", "Formula must not contain '>'."],
     ["sum(price)", "'sum' must be a function to be before '(', such as sqrt."],
-    ["not * 2", "'not' must be in double quotes to name a field."],
+    ["root * 2", "'root' must be in double quotes to name a field."],
     ["sqrt(1, 2)", "'sqrt' must have the form sqrt(x), such as sqrt(16)."],
     ["round(1, 2, 3)", "'round' must have the form round(number, decimals = 0), such as round(total, 2)."],
 ])("says what is wrong with %s", (text, message) => {
@@ -98,6 +113,8 @@ test.each([
     ["price * round", "'round' must have parentheses, such as round(total, 2)."],
     ["price - discount", "'discount' must be filled in."],
     ["price * name", "'name' must be a number."],
+    ["price * lines", "'lines' must be a number."],
+    ["-isMember", "'isMember' must be a number."],
     ["price / zero", "'zero' must not be 0, as nothing can be divided by it."],
     ["price / (quantity - 3)", "'(quantity - 3)' must not be 0, as nothing can be divided by it."],
     ["sqrt(debt)", "'debt' must be 0 or more for sqrt."],
@@ -140,6 +157,124 @@ test.each([
     expect(findMistakeParts(text)).toEqual(parts);
 });
 
+// ============ conditions ============
+
+test.each([
+    ["price > 12", true],
+    ["price < 12.5", false],
+    ["price <= 12.5", true],
+    ["quantity >= 4", false],
+    ["quantity == 3", true],
+    ["quantity != 3", false],
+    ["status == 'paid'", true],
+    ["status == 'Paid'", false],
+    ["'paid' != status", false],
+    ["isMember == true", true],
+    ["isMember", true],
+    ["not isMember", false],
+    ["NOT isMember OR True", true],
+    ["price + 1 > quantity * 4", true],
+    ["(price > 1) == (quantity > 1)", true],
+])("decides %s", (text, isTrue) => {
+    expect(calculate(text)).toBe(isTrue);
+    expect(calculate(text, "boolean")).toBe(isTrue);
+});
+
+test("joins with not first, then and, then or", () => {
+    expect(calculate("true or false and false")).toBe(true);
+    expect(calculate("(true or false) and false")).toBe(false);
+    expect(calculate("not false and false")).toBe(false);
+    expect(calculate("not (false and false)")).toBe(true);
+    expect(calculate("not quantity == 3")).toBe(false);
+    expect(calculate("not not isMember")).toBe(true);
+});
+
+test("compares numbers without their floating-point errors", () => {
+    expect(calculate("0.1 + 0.2 == 0.3")).toBe(true);
+    expect(calculate("0.1 + 0.2 > 0.3")).toBe(false);
+    expect(calculate("1.1 * 3 <= 3.3")).toBe(true);
+    expect(calculate("0.1 == 0.100000000001")).toBe(false);
+});
+
+test("stops at the first part that decides", () => {
+    expect(calculate("zero != 0 and price / zero > 3")).toBe(false);
+    expect(calculate("zero == 0 or price / zero > 3")).toBe(true);
+    expect(calculate("isClosed and discount > 3")).toBe(false);
+    expect(calculate("isMember and price / zero > 3")).toBe("'zero' must not be 0, as nothing can be divided by it.");
+    expect(calculate("isClosed and (isMember and discount > 3)")).toBe(false);
+    expect(calculate("(isClosed and isMember) or discount > 3")).toBe("'discount' must be filled in.");
+});
+
+test.each([
+    ["isClosed and size > 3", "'size' must be a field of this object."],
+    ["isMember or price", "'price' must be true or false."],
+    ["isMember or name > 3", "'name' must be a number."],
+    ["isMember or total > 3", "'total' must not be used in its own formula."],
+    ["isClosed and name == 3", "'name == 3' must compare values of the same type, and not a text and a number."],
+])("tells what is wrong with any values in %s, also where it is not needed", (text, message) => {
+    expect(calculate(text)).toBe(message);
+});
+
+test.each([
+    ["name > 3", "'name' must be a number."],
+    ["price and isMember", "'price' must be true or false."],
+    ["not 'paid'", "'paid' must be true or false."],
+    ["price * (status == 'paid')", `"(status == 'paid')" must be a number.`],
+    ["price == status", "'price == status' must compare values of the same type, and not a number and a text."],
+    ["isMember != 'yes'", `"isMember != 'yes'" must compare values of the same type, and not a boolean and a text.`],
+    ["lines == lines", "'lines == lines' must not compare objects or lists."],
+    ["discount == 3", "'discount' must be filled in."],
+    ["10 ^ 400 > 3", "'10 ^ 400' must be a smaller number."],
+    ["10 ^ 400 == 3", "'10 ^ 400' must be a smaller number."],
+    ["'paid'", "Formula must give a number, true, or false."],
+    ["lines", "Formula must give a number, true, or false."],
+])("says which value does not fit in the condition %s", (text, message) => {
+    expect(calculate(text)).toBe(message);
+});
+
+test("says that a text is in single quotes, where the other side can be one", () => {
+    const message = "Text must be in single quotes, such as 'open', as there is no field of that name.";
+    expect(calculate('status == "open"')).toBe(message);
+    expect(calculate("open != status")).toBe(message);
+    expect(calculate('discount == "open"')).toBe(`'discount' must be filled in. ${message}`);
+    expect(calculate('price == "open"')).toBe("'open' must be a field of this object.");
+    expect(calculate("statu == 'open'")).toBe("'statu' must be a field of this object.");
+});
+
+test.each([
+    ["1 < price < 5", "'1 < price < 5' must be two comparisons, such as 1 < price and price < 5."],
+    ["price = 2", "'=' must be '=='."],
+    ["price <> 2", "'<>' must be '!='."],
+    ["isMember && isClosed", "'&&' must be 'and'."],
+    ["isMember & isClosed", "'&' must be 'and'."],
+    ["isMember || isClosed", "'||' must be 'or'."],
+    ["isMember | isClosed", "'|' must be 'or'."],
+    ["!isMember", "'!' must be 'not'."],
+    ["isMember == not isClosed", "'not' must be in parentheses after an operator, such as (not isMember)."],
+    ["isMember and", "Formula must end with a field or a value."],
+    ["isMember and or isClosed", "Formula must have a field or a value before 'or'."],
+    ["isMember not isClosed", "Formula must have an operator before 'not'."],
+    ["status 'paid'", "Formula must have an operator before 'paid'."],
+    ["status == 'paid", "Formula must close its quote."],
+])("says what is wrong with the condition %s", (text, message) => {
+    expect(calculate(text)).toBe(message);
+});
+
+test("gives only what the field takes", () => {
+    expect(calculate("price > 2", "number")).toBe("Formula must give a number.");
+    expect(calculate("price * 2", "boolean")).toBe("Formula must give true or false.");
+    expect(calculate("'paid'", "boolean")).toBe("Formula must give true or false.");
+    expect(calculate("size", "boolean")).toBe("'size' must be a field of this object.");
+});
+
+test("reads long conditions within the limits", () => {
+    expect(calculate(`${"not ".repeat(498)}true`)).toBe(true);
+    expect(calculate(`true${" and true".repeat(220)}`)).toBe(true);
+    expect(calculate(`${"(".repeat(10)}1 < 2${")".repeat(10)}`)).toBe(true);
+});
+
+// ============ limits and order ============
+
 test("takes at most 10 levels of parentheses and 2000 characters", () => {
     expect(calculate(`${"(".repeat(10)}1${")".repeat(10)}`)).toBe(1);
     expect(calculate(`${"sqrt(".repeat(11)}1${")".repeat(11)}`)).toBe(
@@ -175,12 +310,12 @@ test("finds formulas that use each other, and not the ones that use those", () =
     ]);
     const messages = readFormulas(texts).map((formula) => {
         const result = calculateFormula(formula, () => ({ kind: "number", number: 1 }));
-        return [formula.key, result.kind === "number" ? "" : result.mistakes.map(({ message }) => message).join(" ")];
+        return [formula.key, summarize(result)];
     });
     expect(Object.fromEntries(messages)).toEqual({
         a: "'b' must not be used, as it depends on 'a'.",
         b: "'a' must not be used, as it depends on 'b'.",
-        c: "",
+        c: 1,
         d: "'d' must not be used in its own formula.",
         e: "'self' must not be used in a saved formula.",
     });

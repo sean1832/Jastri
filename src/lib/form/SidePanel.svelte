@@ -112,10 +112,11 @@
     // undefined when there is no formula to set
     const formulaDetails = $derived.by(() => {
         const details = settingsOwners.length === 1 ? first?.findFormulaDetails?.() : undefined;
-        const isShared = selectedValues.length > 1; // each item has a number of its own
-        return isShared && details?.result?.kind === "number" ? { ...details, result: undefined } : details;
+        const isShared = selectedValues.length > 1; // each item has a result of its own
+        const hasResult = details?.result !== undefined && details.result.kind !== "mistakes";
+        return isShared && hasResult ? { ...details, result: undefined } : details;
     });
-    // field that alone has the formula, so that the formula can change its number once
+    // field that alone has the formula, so that the formula can change its value once
     const formulaField = $derived.by(() => {
         const isAlone = selectedValues.length === 1 && first?.reach === undefined;
         return isAlone && first?.placedField !== undefined ? first.placedField.field : undefined;

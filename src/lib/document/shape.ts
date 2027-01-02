@@ -40,7 +40,7 @@ export interface Shape extends IdentifierStyle, PathStyle {
     /** Distance between two places of the slider, as written in a schema file. Undefined for the default. */
     readonly step?: string;
     /**
-     * Formula that gives the number, as typed and never blank. Undefined for a number that the user fills in. It uses the
+     * Formula that gives the value, as typed and never blank. Undefined for a value that the user fills in. It uses the
      * fields beside it, so it has no effect on an item.
      */
     readonly formula?: string;

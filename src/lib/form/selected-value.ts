@@ -1,6 +1,5 @@
-import type { Problem } from "../document/checks";
 import { findFieldValue, findFormulaDetails, findResultProblems, findTemplateObject } from "../document/results";
-import type { FormulaDetails } from "../document/results";
+import type { FormulaDetails, ResultProblem } from "../document/results";
 import { EVERY_ITEM, pickFieldSettings } from "../document/shape";
 import type { FieldSettings, Shape } from "../document/shape";
 import { findContentHome, findPlacedEntries, isSharedHome, readHomeShape } from "../document/shape-home";
@@ -31,7 +30,7 @@ export interface SelectedValue {
     /** Settings of the value. */
     readonly shape: Shape;
     /** What is wrong with the formula or its result. Undefined when nothing is, and without a formula. */
-    readonly resultProblem?: Problem;
+    readonly resultProblem?: ResultProblem;
     /** Find the fields that a formula of the field can name, and its result. Undefined for an item and for the root. */
     readonly findFormulaDetails?: () => FormulaDetails;
     /** Gives the fields beside the value, for a calculation. Undefined for an item and for the root. */

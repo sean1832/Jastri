@@ -150,6 +150,51 @@ test("returns the same document when there is no formula or nothing to change", 
     expect(updateResults(order, locked)).toBe(locked);
 });
 
+// ============ true or false ============
+
+const SHIPPING = '{ "total": 80, "status": "open", "isMember": true, "isFree": false, "isReady": false }';
+const SHIPPING_SHAPE = buildShape({ isFree: "total >= 100 and isMember", isReady: "isFree and status == 'paid'" });
+
+test("updates a boolean when a number, a text, or another boolean changes", () => {
+    const order = readDocument(SHIPPING, SHIPPING_SHAPE);
+    const free = setNumber(order, ["total"], "120");
+    expect(writeJson(free)).toBe(SHIPPING.replace("80", "120").replace('"isFree": false', '"isFree": true'));
+    const { id } = findValue(free.root, ["status"]);
+    const paid = edit(free, (current) => replaceValue(current, id, { kind: "text", id, text: "paid" }));
+    expect(writeJson(paid)).toContain('"isFree": true, "isReady": true');
+    const { id: memberId } = findValue(paid.root, ["isMember"]);
+    const left = edit(paid, (current) => {
+        return replaceValue(current, memberId, { kind: "boolean", id: memberId, isTrue: false });
+    });
+    expect(writeJson(left)).toContain('"isFree": false, "isReady": false');
+});
+
+test("says when a boolean is not what its formula gives", () => {
+    expect(findMessages(readDocument(SHIPPING.replace("80", "120"), SHIPPING_SHAPE))).toEqual([
+        "isFree must be true, as its formula gives.",
+    ]);
+});
+
+test("changes no field to another type", () => {
+    const order = readDocument('{ "a": 2, "b": 0, "c": false }', buildShape({ b: "a > 1", c: "a * 2" }));
+    const edited = setNumber(order, ["a"], "3");
+    expect(writeJson(edited)).toBe('{ "a": 3, "b": 0, "c": false }');
+    expect(findMessages(edited)).toEqual(["b: Formula must give a number.", "c: Formula must give true or false."]);
+});
+
+test("fills in a blank field with either type, unless its template tells", () => {
+    const shape = buildShape({ total: "price > 2" });
+    const order = readDocument('{ "price": 2, "total": null }', shape);
+    expect(writeJson(setNumber(order, ["price"], "3"))).toBe('{ "price": 3, "total": true }');
+    const { root: value } = readJson('{ "price": 0, "total": 0 }');
+    if (value.kind !== "object") {
+        throw new Error("The template must be an object.");
+    }
+    const dish: Template = { key: "Dish", name: "Dish", value, shape };
+    const dishes = readDocument('[{ "price": 2, "total": null }]', { itemTemplateKey: "Dish" }, [dish]);
+    expect(writeJson(setNumber(dishes, [0, "price"], "3"))).toBe('[{ "price": 3, "total": null }]');
+});
+
 // ============ lists and templates ============
 
 test("uses the fields of the same item in a list of one type", () => {
@@ -311,17 +356,21 @@ test("drops the formula when the field gets another type", () => {
 
 // ============ details ============
 
-test("finds the number fields that a formula can name, and those that lead back to it", () => {
-    const { root, schema } = readDocument('{ "name": "Ada", "price": 12.5, "count": null, "total": 1, "tax": 2 }');
+test("finds the fields that a formula can name, and those that lead back to it", () => {
+    const { root, schema } = readDocument(
+        '{ "name": "Ada", "price": 12.50, "isPaid": false, "count": null, "lines": [], "total": 1, "tax": 2 }',
+    );
     if (root.kind !== "object") {
         throw new Error("The root must be an object.");
     }
     const { fields, result } = findFormulaDetails(root, schema.rootShape, undefined, "total");
     expect(fields).toEqual([
-        { key: "price", number: "12.5", isCircular: false },
-        { key: "count", number: null, isCircular: false },
-        { key: "total", number: "1", isCircular: true },
-        { key: "tax", number: "2", isCircular: true },
+        { key: "name", kind: "text", text: "Ada", isCircular: false },
+        { key: "price", kind: "number", text: "12.50", isCircular: false },
+        { key: "isPaid", kind: "boolean", text: "false", isCircular: false },
+        { key: "count", kind: "blank", text: "", isCircular: false },
+        { key: "total", kind: "number", text: "1", isCircular: true },
+        { key: "tax", kind: "number", text: "2", isCircular: true },
     ]);
     expect(result).toMatchObject({
         kind: "mistakes",
@@ -344,16 +393,25 @@ test("calculates a formula that uses its own field once, from the numbers in the
     expect(calculateOnce("price * 2")).toBeUndefined();
 });
 
-test("offers a number field that only the template has", () => {
+test("turns a boolean over once", () => {
+    const { root, schema } = readDocument('{ "isOpen": true }', buildShape({ isOpen: "not self" }));
+    if (root.kind !== "object") {
+        throw new Error("The root must be an object.");
+    }
+    const { resultOnce } = findFormulaDetails(root, schema.rootShape, undefined, "isOpen");
+    expect(resultOnce).toEqual({ kind: "boolean", isTrue: false });
+});
+
+test("offers a field that only the template has", () => {
     const { root, schema } = readDishes('{ "price": 3 }');
     const [dish] = schema.templates;
     if (root.kind !== "object" || dish.value.kind !== "object") {
         throw new Error("The root and the template must be objects.");
     }
     const { fields } = findFormulaDetails(root, dish.shape, dish.value, "total");
-    expect(fields.map(({ key, number }) => [key, number])).toEqual([
-        ["price", "3"],
-        ["count", null],
-        ["total", null],
+    expect(fields.map(({ key, kind }) => [key, kind])).toEqual([
+        ["price", "number"],
+        ["count", "blank"],
+        ["total", "blank"],
     ]);
 });

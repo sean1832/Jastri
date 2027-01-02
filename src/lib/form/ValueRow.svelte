@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
-    import type { Problem } from "../document/checks";
+    import type { ResultProblem } from "../document/results";
     import { isValueFound } from "../document/search";
     import type { SearchQuery } from "../document/search";
     import { EMPTY_SHAPE } from "../document/shape";
@@ -39,12 +39,12 @@
         type: FieldType;
         /** Settings of the value. */
         shape: Shape;
-        /** Formula that gives the number. Undefined for a value that the user fills in. */
+        /** Formula that gives the value. Undefined for one that the user fills in. */
         formula?: string;
         /** Gives the fields beside the value, for a calculation in a number box. Undefined for an item. */
         findOtherValue?: FindFieldValue;
         /** What is wrong with the formula or its result. Undefined when nothing is. */
-        resultProblem?: Problem;
+        resultProblem?: ResultProblem;
         /** Message for a value that another item of the list has too. Undefined for none. */
         repeatMessage?: string;
         isSelected: boolean;

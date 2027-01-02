@@ -1,11 +1,15 @@
 import { expect, test } from "vitest";
 import { calculateOnce } from "./calculate-once";
+import { writeResult } from "./calculation";
 import type { FieldValue } from "./calculation";
 
-// number, or the messages of the mistakes
+// result, or the messages of the mistakes
 function calculate(text: string, number: number | null = 16): number | string {
     const result = calculateOnce(text, number, "unit-price");
-    return result.kind === "number" ? result.number : result.mistakes.map(({ message }) => message).join(" ");
+    if (result.kind === "mistakes") {
+        return result.mistakes.map(({ message }) => message).join(" ");
+    }
+    return result.kind === "number" ? result.number : writeResult(result);
 }
 
 test.each([
@@ -42,7 +46,8 @@ test.each([
     ["price * 2", "'price' must be 'self', the number in this box."],
     ["constructor", "'constructor' must be 'self', the number in this box."],
     ["sqrt", "'sqrt' must have parentheses, such as sqrt(16)."],
-    ["12 *", "Formula must end with a field or a number."],
+    ["12 *", "Formula must end with a field or a value."],
+    ["self > 2", "Formula must give a number."],
     ["self / 0", "'0' must not be 0, as nothing can be divided by it."],
 ])("says what is wrong with %s", (text, message) => {
     expect(calculate(text)).toBe(message);

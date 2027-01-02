@@ -4,7 +4,15 @@ import { isOperandEnd, readTokens } from "./tokens";
 import type { Token } from "./tokens";
 
 const INDENTATION_LENGTH = 2; // spaces
-const SPLIT_OPERATORS: readonly (readonly string[])[] = [["+", "-"], ["*", "/"], ["^"]]; // the last calculated first
+// the last calculated first
+const JOINING_OPERATORS: readonly (readonly string[])[] = [["or"], ["and"]];
+const SPLIT_OPERATORS: readonly (readonly string[])[] = [
+    ...JOINING_OPERATORS,
+    ["<", "<=", ">", ">=", "==", "!="],
+    ["+", "-"],
+    ["*", "/"],
+    ["^"],
+];
 
 /** Tokens between two operators or commas. */
 interface Part {
@@ -67,7 +75,9 @@ function layOut(tokens: readonly Token[], column: number, operatorColumn: number
     if (column + line.length <= lineLength) {
         return line;
     }
-    for (const operators of SPLIT_OPERATORS) {
+    const [start] = tokens;
+    const isNegated = start.kind === "word"; // `not` is for all that comes before the next `and` or `or`
+    for (const operators of isNegated ? JOINING_OPERATORS : SPLIT_OPERATORS) {
         const [first, ...rest] = splitTokens(tokens, operators);
         if (rest.length > 0) {
             const nextColumn = operatorColumn + INDENTATION_LENGTH; // after the operator and its space
@@ -78,7 +88,9 @@ function layOut(tokens: readonly Token[], column: number, operatorColumn: number
             return [firstLine, ...lines].join(startLine(operatorColumn));
         }
     }
-    const [start] = tokens;
+    if (isNegated) {
+        return `${start.text} ${layOut(tokens.slice(1), column + start.text.length + 1, operatorColumn, lineLength)}`;
+    }
     if (start.text === "-") {
         return `-${layOut(tokens.slice(1), column, operatorColumn, lineLength)}`;
     }
@@ -102,7 +114,7 @@ function splitTokens(tokens: readonly Token[], signs: readonly string[]): readon
     const parts: Part[] = [{ tokens: [] }];
     let level = 0;
     for (const [index, token] of tokens.entries()) {
-        if (level === 0 && signs.includes(token.text) && isOperandEnd(tokens[index - 1])) {
+        if (level === 0 && signs.includes(token.text.toLowerCase()) && isOperandEnd(tokens[index - 1])) {
             parts.push({ sign: token.text, tokens: [] });
             continue;
         }

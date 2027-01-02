@@ -19,6 +19,9 @@ test.each([
     ["price * qu|", "qu", "qu"],
     ["pr|ice * 2", "price", "pr"],
     ["price - x|", "x", "x"],
+    ["price > qu|", "qu", "qu"],
+    ["price > 2 and not qu|", "qu", "qu"],
+    ["price == 'qu' or |", "", ""],
 ])("completes %s", (marked, replaced, query) => {
     expect(complete(marked)).toEqual([replaced, query]);
 });
@@ -33,7 +36,18 @@ test.each([
     expect(complete(marked)).toEqual([replaced, query]);
 });
 
-test.each(["price |", "price qu|", "2|", "(price)|", "round(price, 2) |"])("offers nothing for %s", (marked) => {
+test.each([
+    "price |",
+    "price qu|",
+    "2|",
+    "(price)|",
+    "round(price, 2) |",
+    "price == 'qu|'",
+    "price == 'qu|",
+    "price == 'paid'|",
+    "true|",
+    "price > 2 and not|",
+])("offers nothing for %s", (marked) => {
     expect(complete(marked)).toBeNull();
 });
 
@@ -46,6 +60,8 @@ test.each([
     ["price |* 2", false],
     ["price *| 2", false],
     ["price + |-2", false],
+    ["price > 2 and | or price", true],
+    ["price > 2 and |not price", false],
     ["price + |(2)", false],
     ["price * 2|", false],
 ])("tells whether a value is missing in %s", (marked, isMissing) => {

@@ -36,6 +36,10 @@ export interface Call {
 export function findCompletion(text: string, caret: number, names: readonly string[]): Completion | null {
     const before = text.slice(0, caret);
     const after = text.slice(caret);
+    const last = readTokens(before).at(-1);
+    if (last?.kind === "unclosed" && last.text.startsWith("'")) {
+        return null; // inside a text
+    }
     const wordEnd = caret + (WORD_AFTER_CARET.exec(after)?.[0].length ?? 0);
     const start = findNameStart(before, names);
     if (start !== undefined) {
@@ -44,14 +48,15 @@ export function findCompletion(text: string, caret: number, names: readonly stri
     }
     const word = WORD_BEFORE_CARET.exec(before);
     const wordStart = word?.index ?? caret;
-    if (!takesValue(before.slice(0, wordStart))) {
+    const isFinished = word !== null && (last?.kind === "word" || last?.kind === "boolean"); // `not`, `true`
+    if (isFinished || !takesValue(before.slice(0, wordStart))) {
         return null;
     }
     return word === null ? { start: caret, end: caret, query: "" } : { start: wordStart, end: wordEnd, query: word[0] };
 }
 
 /**
- * Whether a field or a number is missing at the caret, as after the operator of `price * `.
+ * Whether a field or a value is missing at the caret, as after the operator of `price * `.
  *
  * @param text - Formula as typed.
  * @param caret - Offset of the caret.
@@ -65,7 +70,7 @@ export function isValueMissing(text: string, caret: number): boolean {
     if (next === undefined || next.text === ")" || next.text === ",") {
         return true;
     }
-    return isOperator(next) && next.text !== "-"; // a minus can be before a value
+    return isOperator(next) && !["-", "not"].includes(next.text.toLowerCase()); // these two can be before a value
 }
 
 /**

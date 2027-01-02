@@ -5,9 +5,10 @@
     import Slider from "../controls/Slider.svelte";
     import ValidationMessage from "../controls/ValidationMessage.svelte";
     import { checkRequired, checkValue } from "../document/checks";
-    import type { Problem } from "../document/checks";
+    import type { ResultProblem } from "../document/results";
     import type { Shape } from "../document/shape";
     import type { JsonValue, PrimitiveValue } from "../document/value";
+    import { writeResult } from "../formula/calculation";
     import type { FindFieldValue } from "../formula/calculation";
     import ChoiceBox from "./ChoiceBox.svelte";
     import ColorBox from "./ColorBox.svelte";
@@ -43,7 +44,7 @@
         /** Gives the fields beside the value, for a calculation in a number box. Undefined for a value without any. */
         findOtherValue?: FindFieldValue;
         /** What is wrong with the formula or its result. Undefined when nothing is. */
-        resultProblem?: Problem;
+        resultProblem?: ResultProblem;
         /** Message for a value that another item of the list has too. Undefined for none. */
         repeatMessage?: string;
         /** Visit that added the item. Filling it in is then part of the same undo step. */
@@ -104,7 +105,13 @@
         return isMissing ? checkRequired(undefined, shape, subject) : checkValue(value, shape, subject);
     });
     // another number than the result would only be a new problem
-    const nearestNumber = $derived(formula === undefined ? problem?.nearestNumber : resultProblem?.nearestNumber);
+    const nearestNumber = $derived.by(() => {
+        if (formula === undefined) {
+            return problem?.nearestNumber;
+        }
+        const result = resultProblem?.result;
+        return result?.kind === "number" ? writeResult(result) : undefined;
+    });
     const hasFormulaBeside = $derived(formula !== undefined && !isRaw);
     const isShort = $derived(sliderRange !== null || hasFormulaBeside);
     const message = $derived(problem?.message ?? repeatMessage ?? null);

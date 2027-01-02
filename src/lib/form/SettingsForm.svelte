@@ -6,9 +6,11 @@
     import type { PathStyle } from "../document/file-path-text";
     import { IDENTIFIER_FORMATS, isUuidFormat } from "../document/identifier-text";
     import type { IdentifierFormat, IdentifierStyle } from "../document/identifier-text";
+    import { buildResult } from "../document/results";
     import type { FormulaDetails } from "../document/results";
     import type { Settings, Shape } from "../document/shape";
     import type { Field, JsonValue } from "../document/value";
+    import type { ResultValue } from "../formula/calculation";
     import { usesOwnField } from "../formula/tokens";
     import { getFieldTypeLook } from "./field-types";
     import type { FieldType, SettingName } from "./field-types";
@@ -172,9 +174,9 @@
         }, visit);
     }
 
-    function setOnce(field: Field, number: number): void {
+    function setOnce(field: Field, result: ResultValue): void {
         const { id } = field.value;
-        const newValue: JsonValue = { kind: "number", id, text: String(number) };
+        const newValue = buildResult(result, id);
         visit = buildVisit();
         onEdit((document) => {
             return replaceValue(changeSettings(document, id, { formula: undefined }), id, newValue);
@@ -245,7 +247,7 @@
                         formula={shape.formula}
                         details={formulaDetails}
                         onInput={changeFormula}
-                        onSetOnce={field === undefined ? undefined : (number) => setOnce(field, number)}
+                        onSetOnce={field === undefined ? undefined : (result) => setOnce(field, result)}
                     />
                 </div>
             {:else if name === "options"}

@@ -37,5 +37,5 @@ export function calculateOnce(
         }
         return { kind: "unusable", message: `'${key}' must be '${SELF_WORD}', the number in this box.` };
     };
-    return calculate(content, findValue, ownValue);
+    return calculate(content, findValue, ownValue, "number");
 }

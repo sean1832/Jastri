@@ -1,4 +1,4 @@
-import { FormulaError } from "./formula-error";
+import { FormulaError, quotePart } from "./formula-error";
 import type { TokenSpan } from "./formula-error";
 import { FUNCTIONS, writeParameters } from "./functions";
 import type { FormulaFunction } from "./functions";
@@ -12,9 +12,34 @@ const NESTING_LEVELS_MAX = 10; // parentheses inside each other, those of functi
 /** Operator between two parts of a calculation. */
 export type ArithmeticOperator = "+" | "-" | "*" | "/" | "^";
 
+const COMPARISON_OPERATORS = ["<", "<=", ">", ">=", "==", "!="] as const;
+/** Operator between two values that gives true or false. */
+export type ComparisonOperator = (typeof COMPARISON_OPERATORS)[number];
+
+// what another language or Excel has, in a pasted formula
+const KNOWN_OPERATORS: ReadonlyMap<string, string> = new Map([
+    ["=", "=="],
+    ["<>", "!="],
+    ["&", "and"],
+    ["&&", "and"],
+    ["|", "or"],
+    ["||", "or"],
+    ["!", "not"],
+]);
+
 interface NumberNode {
     readonly kind: "number";
     readonly number: number;
+}
+
+interface BooleanNode {
+    readonly kind: "boolean";
+    readonly isTrue: boolean;
+}
+
+interface TextNode {
+    readonly kind: "text";
+    readonly text: string;
 }
 
 interface FieldNode {
@@ -39,6 +64,27 @@ interface ArithmeticNode {
     readonly right: FormulaNode;
 }
 
+interface ComparisonNode {
+    readonly kind: "comparison";
+    readonly operator: ComparisonOperator;
+    readonly left: FormulaNode;
+    readonly right: FormulaNode;
+}
+
+/** Two conditions in one. */
+interface LogicNode {
+    readonly kind: "logic";
+    readonly operator: "and" | "or";
+    readonly left: FormulaNode;
+    readonly right: FormulaNode;
+}
+
+/** The opposite of a condition. */
+interface NotNode {
+    readonly kind: "not";
+    readonly part: FormulaNode;
+}
+
 interface CallNode {
     readonly kind: "call";
     readonly definition: FormulaFunction;
@@ -47,7 +93,18 @@ interface CallNode {
 }
 
 /** One kind of calculation in a formula. */
-type NodeContent = NumberNode | FieldNode | SelfNode | NegationNode | ArithmeticNode | CallNode;
+type NodeContent =
+    | NumberNode
+    | BooleanNode
+    | TextNode
+    | FieldNode
+    | SelfNode
+    | NegationNode
+    | ArithmeticNode
+    | ComparisonNode
+    | LogicNode
+    | NotNode
+    | CallNode;
 
 /** Part of a formula, with the parts that it is calculated from. */
 export type FormulaNode = NodeContent & {
@@ -100,7 +157,7 @@ class Parser {
     ) {}
 
     readFormula(): FormulaNode {
-        const node = this.readSum();
+        const node = this.readOr();
         const rest = this.tokens.at(this.index);
         if (rest === undefined) {
             return node;
@@ -109,6 +166,55 @@ class Parser {
             throw this.buildError("Formula must open its parenthesis.", this.index);
         }
         throw this.buildOperatorError(rest);
+    }
+
+    private readOr(): FormulaNode {
+        const start = this.index;
+        let node = this.readAnd();
+        for (let operator = this.take("or"); operator !== null; operator = this.take("or")) {
+            node = this.buildNode(start, { kind: "logic", operator, left: node, right: this.readAnd() });
+        }
+        return node;
+    }
+
+    private readAnd(): FormulaNode {
+        const start = this.index;
+        let node = this.readNot();
+        for (let operator = this.take("and"); operator !== null; operator = this.take("and")) {
+            node = this.buildNode(start, { kind: "logic", operator, left: node, right: this.readNot() });
+        }
+        return node;
+    }
+
+    private readNot(): FormulaNode {
+        const start = this.index;
+        if (this.take("not") !== null) {
+            return this.buildNode(start, { kind: "not", part: this.readNot() });
+        }
+        return this.readComparison();
+    }
+
+    private readComparison(): FormulaNode {
+        const start = this.index;
+        const left = this.readSum();
+        const operator = this.take(...COMPARISON_OPERATORS);
+        if (operator === null) {
+            return left;
+        }
+        const right = this.readSum();
+        const node = this.buildNode(start, { kind: "comparison", operator, left, right });
+        const nextOperator = this.take(...COMPARISON_OPERATORS);
+        if (nextOperator === null) {
+            return node;
+        }
+        const next = this.readSum();
+        const { source } = this.buildNode(start, node); // all three parts
+        const example = `${node.source} and ${right.source} ${nextOperator} ${next.source}`;
+        throw this.buildError(
+            `${quotePart(source)} must be two comparisons, such as ${example}.`,
+            start,
+            this.index - 1,
+        );
     }
 
     private readSum(): FormulaNode {
@@ -147,12 +253,16 @@ class Parser {
         const start = this.index;
         const token = this.tokens.at(start);
         if (token === undefined) {
-            throw this.buildError("Formula must end with a field or a number.", start - 1);
+            throw this.buildError("Formula must end with a field or a value.", start - 1);
         }
         this.index += 1;
         switch (token.kind) {
             case "number":
                 return this.buildNode(start, { kind: "number", number: Number(token.text) });
+            case "text":
+                return this.buildNode(start, { kind: "text", text: token.content });
+            case "boolean":
+                return this.buildNode(start, { kind: "boolean", isTrue: token.text.toLowerCase() === "true" });
             case "key":
                 return this.buildNode(start, { kind: "field", key: token.key });
             case "self":
@@ -161,18 +271,25 @@ class Parser {
                 return this.readCall(start, token.definition);
             case "sign": {
                 if (token.text !== "(") {
-                    throw this.buildError(`Formula must have a field or a number before '${token.text}'.`, start);
+                    throw this.buildError(`Formula must have a field or a value before '${token.text}'.`, start);
                 }
-                const node = this.readSum();
+                const node = this.readOr();
                 this.closeParenthesis(start);
                 return this.buildNode(start, node);
+            }
+            case "word": {
+                const message =
+                    token.text.toLowerCase() === "not"
+                        ? `'${token.text}' must be in parentheses after an operator, such as (not isMember).`
+                        : `Formula must have a field or a value before '${token.text}'.`;
+                throw this.buildError(message, start);
             }
             case "reserved":
                 throw this.buildError(`'${token.text}' must be in double quotes to name a field.`, start);
             case "unclosed":
                 throw this.buildError("Formula must close its quote.", start);
             case "unknown":
-                throw this.buildError(`Formula must not contain '${token.text}'.`, start);
+                throw this.buildUnknownError(token.text, start);
             default:
                 return token satisfies never;
         }
@@ -183,12 +300,12 @@ class Parser {
         const neededParameters = parameters.filter(({ defaultValue }) => defaultValue === undefined);
         const openIndex = this.index;
         this.take("(");
-        const parts = [this.readSum()];
+        const parts = [this.readOr()];
         while (this.take(",") !== null) {
             if (parts.length === parameters.length) {
                 throw this.buildCallError(start, definition);
             }
-            parts.push(this.readSum());
+            parts.push(this.readOr());
         }
         this.closeParenthesis(openIndex);
         if (parts.length < neededParameters.length) {
@@ -230,20 +347,28 @@ class Parser {
             case "unclosed":
                 return this.buildError("Formula must close its quote.", this.index);
             case "unknown":
-                return this.buildError(`Formula must not contain '${token.text}'.`, this.index);
+                return this.buildUnknownError(token.text, this.index);
             default:
-                return this.buildError(`Formula must have an operator before '${token.text}'.`, this.index);
+                return this.buildError(`Formula must have an operator before ${quotePart(token.text)}.`, this.index);
         }
+    }
+
+    private buildUnknownError(text: string, index: number): FormulaError {
+        const operator = KNOWN_OPERATORS.get(text);
+        const message =
+            operator === undefined ? `Formula must not contain '${text}'.` : `'${text}' must be '${operator}'.`;
+        return this.buildError(message, index);
     }
 
     private buildError(message: string, first: number, last = first): FormulaError {
         return new FormulaError(message, first < 0 ? undefined : { first, last }); // an empty formula has no token
     }
 
-    // the sign when it is the next token, which is then read
+    // the sign or word when it is the next token, which is then read
     private take<Sign extends string>(...signs: readonly Sign[]): Sign | null {
         const token = this.tokens.at(this.index);
-        const sign = token?.kind === "sign" ? signs.find((known) => known === token.text) : undefined;
+        const text = token?.kind === "sign" || token?.kind === "word" ? token.text.toLowerCase() : undefined;
+        const sign = signs.find((known) => known === text);
         if (sign === undefined) {
             return null;
         }

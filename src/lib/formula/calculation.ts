@@ -1,6 +1,6 @@
 import { quotePart } from "./formula-error";
 import type { FormulaMistake, TokenSpan } from "./formula-error";
-import { findFunction } from "./functions";
+import { findFunction, IF_FUNCTION } from "./functions";
 import { roundOff } from "./rounding-error";
 import type { ComparisonOperator, FormulaNode } from "./syntax-tree";
 import { writeText } from "./tokens";
@@ -31,10 +31,13 @@ export interface FormulaMistakes {
 
 /** What a formula gives to its field. */
 export type ResultValue =
-    { readonly kind: "number"; readonly number: number } | { readonly kind: "boolean"; readonly isTrue: boolean };
+    | { readonly kind: "number"; readonly number: number }
+    | { readonly kind: "boolean"; readonly isTrue: boolean }
+    /** From an `if` without an else. */
+    | { readonly kind: "blank" };
 
-/** What a field with a formula takes. */
-export type ResultKind = ResultValue["kind"];
+/** What a field with a formula takes, beside a blank. */
+export type ResultKind = Exclude<ResultValue["kind"], "blank">;
 
 /** Result of a formula, or why it has none. */
 export type FormulaResult = ResultValue | FormulaMistakes;
@@ -45,7 +48,7 @@ type OperandKind = "number" | "boolean" | "text" | "other";
 interface Operand {
     /** Undefined when nothing tells, as for a blank field. */
     readonly kind?: OperandKind;
-    /** Undefined for a part with a mistake, for one that is not needed, and for an object or a list. */
+    /** Undefined for a part with a mistake, for one that is not needed, for an object or a list, and for a blank result. */
     readonly value?: number | boolean | string;
 }
 
@@ -81,20 +84,32 @@ export function calculate(
     if (typeof value === "number" && !Number.isFinite(value)) {
         mistakes.push({ message: "Result must be a smaller number.", span: node.span });
     }
-    if (mistakes.length > 0 || value === undefined || typeof value === "string") {
+    if (mistakes.length > 0 || typeof value === "string") {
         return { kind: "mistakes", mistakes };
+    }
+    if (value === undefined) {
+        return { kind: "blank" };
     }
     return typeof value === "number" ? { kind: "number", number: roundOff(value) } : { kind: "boolean", isTrue: value };
 }
 
 /**
- * Result as the data file has it.
+ * Result for the user.
  *
  * @param result - Result of a formula.
- * @returns JSON number, `true`, or `false`.
+ * @returns JSON number, `true`, `false`, or `blank`.
  */
 export function writeResult(result: ResultValue): string {
-    return String(result.kind === "number" ? result.number : result.isTrue);
+    switch (result.kind) {
+        case "number":
+            return String(result.number);
+        case "boolean":
+            return String(result.isTrue);
+        case "blank":
+            return "blank";
+        default:
+            return result satisfies never;
+    }
 }
 
 function buildResultMessage(resultKind: ResultKind | undefined): string {
@@ -151,6 +166,8 @@ class Calculation {
                 const isTrue = this.requireBoolean(node.part);
                 return { kind: "boolean", value: isTrue === undefined ? undefined : !isTrue };
             }
+            case "if":
+                return this.choose(node);
             case "call":
                 return { kind: "number", value: this.calculateCall(node) };
             default:
@@ -162,8 +179,18 @@ class Calculation {
         return this.isSkipping ? { kind } : { kind, value };
     }
 
+    // a part that another one uses. Without an else, the formula would stop working once no condition is true
+    private calculatePart(node: FormulaNode): Operand {
+        const openIf = findOpenIf(node);
+        if (openIf !== undefined) {
+            const message = `'if' must have an else when another part uses its result, such as ${IF_FUNCTION.example}.`;
+            this.addMistake(message, openIf.span);
+        }
+        return this.calculateNode(node);
+    }
+
     private requireNumber(node: FormulaNode): number | undefined {
-        const { kind, value } = this.calculateNode(node);
+        const { kind, value } = this.calculatePart(node);
         if (typeof value === "number") {
             return value;
         }
@@ -174,7 +201,7 @@ class Calculation {
     }
 
     private requireBoolean(node: FormulaNode): boolean | undefined {
-        const { kind, value } = this.calculateNode(node);
+        const { kind, value } = this.calculatePart(node);
         if (typeof value === "boolean") {
             return value;
         }
@@ -196,6 +223,34 @@ class Calculation {
         this.requireBoolean(right); // a wrong name there is a mistake with any values
         this.isSkipping = wasSkipping;
         return isLeftTrue;
+    }
+
+    // only the result that it takes is needed
+    private choose({ cases, otherwise, span }: Extract<FormulaNode, { kind: "if" }>): Operand {
+        const wasSkipping = this.isSkipping;
+        const results: Operand[] = [];
+        let value: Operand["value"];
+        for (const { condition, result } of cases) {
+            const isTrue = this.requireBoolean(condition);
+            const isDecidedBefore = this.isSkipping;
+            this.isSkipping = isDecidedBefore || isTrue !== true;
+            const operand = this.calculateNode(result);
+            value ??= operand.value;
+            results.push(operand);
+            this.isSkipping = isDecidedBefore || isTrue !== false;
+        }
+        if (otherwise !== undefined) {
+            const operand = this.calculateNode(otherwise);
+            value ??= operand.value;
+            results.push(operand);
+        }
+        this.isSkipping = wasSkipping;
+        const kinds = [...new Set(results.flatMap(({ kind }) => kind ?? []))];
+        if (kinds.length > 1) {
+            const names = kinds.map((kind) => KIND_NAMES[kind]).join(" and ");
+            return { value: this.addMistake(`'if' must give results of the same type, and not ${names}.`, span) };
+        }
+        return { kind: kinds.at(0), value };
     }
 
     private compare(node: Extract<FormulaNode, { kind: "comparison" }>): boolean | undefined {
@@ -233,7 +288,7 @@ class Calculation {
             const message = `Text must be in single quotes, such as ${writeText(node.key)}, as there is no field of that name.`;
             return { value: this.addMistake(message, node.span) };
         }
-        return this.calculateNode(node);
+        return this.calculatePart(node);
     }
 
     // 0.1 + 0.2 is then 0.3 in a comparison too
@@ -357,6 +412,17 @@ function compareNumbers(operator: Exclude<ComparisonOperator, "==" | "!=">, left
         default:
             return operator satisfies never;
     }
+}
+
+// the `if` that can give a blank
+function findOpenIf(node: FormulaNode): FormulaNode | undefined {
+    if (node.kind !== "if") {
+        return undefined;
+    }
+    const { cases, otherwise } = node;
+    return otherwise === undefined
+        ? node
+        : [...cases.map(({ result }) => result), otherwise].map(findOpenIf).find(Boolean);
 }
 
 // a field by its key, without the quotes that the formula needs

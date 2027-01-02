@@ -20,6 +20,7 @@ import { isNumberText } from "../document/json";
 import type { Settings, Shape, TextType } from "../document/shape";
 import { buildId, indentObject } from "../document/value";
 import type { JsonValue } from "../document/value";
+import { isForBoolean } from "../formula/formulas";
 import { readOptions } from "./options-text";
 
 /** What the user picks when adding a value. */
@@ -98,15 +99,18 @@ export function getFieldTypeLook(type: FieldType): FieldTypeLook {
  *
  * @param value - Value to look at.
  * @param shape - Settings of its place.
- * @returns Text type for a text that has one, number for a null with a limit or a formula, otherwise the kind of the
- * value.
+ * @returns Text type for a text that has one, number for a null with a limit, number or boolean for a null with a
+ * formula, otherwise the kind of the value.
  */
 export function getFieldType(value: JsonValue, shape: Shape): FieldType {
     if (value.kind === "text" && shape.textType !== undefined) {
         return shape.textType;
     }
+    if (value.kind === "null" && shape.formula !== undefined) {
+        return isForBoolean(shape.formula) ? "boolean" : "number"; // a blank result
+    }
     const isLimited = shape.minimum !== undefined || shape.maximum !== undefined || shape.isInteger === true;
-    if (value.kind === "null" && (isLimited || shape.formula !== undefined)) {
+    if (value.kind === "null" && isLimited) {
         return "number"; // cleared
     }
     return value.kind;

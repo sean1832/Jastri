@@ -195,6 +195,33 @@ test("fills in a blank field with either type, unless its template tells", () =>
     expect(writeJson(setNumber(dishes, [0, "price"], "3"))).toBe('[{ "price": 3, "total": null }]');
 });
 
+test("clears a number and fills it in again, as its if has no else", () => {
+    const shape = buildShape({ discount: "if(price > 10, 20)", half: "if(price > 10, discount / 2, 0)" });
+    const order = readDocument('{ "price": 12, "discount": 20, "half": 10 }', shape);
+    const cheap = setNumber(order, ["price"], "5");
+    expect(writeJson(cheap)).toBe('{ "price": 5, "discount": null, "half": 0 }');
+    expect(findMessages(cheap)).toEqual([]);
+    expect(writeJson(setNumber(cheap, ["price"], "12"))).toBe('{ "price": 12, "discount": 20, "half": 10 }');
+    expect(findMessages(readDocument('{ "price": 5, "discount": 20, "half": 0 }', shape))).toEqual([
+        "discount must be blank, as its formula gives.",
+    ]);
+});
+
+test("leaves a field out of a copy while its result is blank", () => {
+    const { root: value } = readJson('{ "price": 0, "discount": 0 }');
+    if (value.kind !== "object") {
+        throw new Error("The template must be an object.");
+    }
+    const dish: Template = { key: "Dish", name: "Dish", value, shape: buildShape({ discount: "if(price > 10, 20)" }) };
+    const dishes = readDocument('[{ "price": 1 }]', { itemTemplateKey: "Dish" }, [dish]);
+    const cheap = setNumber(dishes, [0, "price"], "5");
+    expect(writeJson(cheap)).toBe('[{ "price": 5 }]');
+    expect(findMessages(cheap)).toEqual([]);
+    const filled = setNumber(cheap, [0, "price"], "12");
+    expect(writeJson(filled)).toBe('[{ "price": 12, "discount": 20 }]');
+    expect(writeJson(setNumber(filled, [0, "price"], "5"))).toBe('[{ "price": 5, "discount": null }]');
+});
+
 // ============ lists and templates ============
 
 test("uses the fields of the same item in a list of one type", () => {

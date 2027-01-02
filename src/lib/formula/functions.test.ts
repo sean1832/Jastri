@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { calculateFormula, readFormulas } from "./formulas";
-import { findFunction, FUNCTIONS } from "./functions";
+import { describeArguments, findFunction, FUNCTIONS, IF_FUNCTION, writeArguments } from "./functions";
 
 // every function, so that a new one is tested too
 const CASES = FUNCTIONS.map((definition) => ({ ...definition, definition }));
@@ -28,6 +28,13 @@ test.each(CASES)("accepts the default values of $name", ({ parameters }) => {
     for (const { type, defaultValue } of parameters) {
         expect(defaultValue === undefined || type.accepts(defaultValue)).toBe(true);
     }
+});
+
+test("shows a condition and a result for every two arguments of an if", () => {
+    expect(findFunction("If")).toBe(IF_FUNCTION);
+    expect(writeArguments(IF_FUNCTION)).toBe("(condition, result, else = blank)");
+    const counts = [1, 2, 3, 4, 5, 6].map((count) => describeArguments(IF_FUNCTION, count).length);
+    expect(counts).toEqual([3, 3, 3, 5, 5, 7]);
 });
 
 test.each(["constructor", "__proto__", "sum"])("finds no function named %s", (name) => {

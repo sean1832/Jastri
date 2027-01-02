@@ -1,4 +1,4 @@
-import type { FormulaFunction } from "./functions";
+import type { FormulaFunction, IfFunction } from "./functions";
 import { isOperandEnd, isOperator, readTokens } from "./tokens";
 import type { Token } from "./tokens";
 
@@ -18,11 +18,13 @@ export interface Completion {
 
 /** Function that the caret is inside of. */
 export interface Call {
-    readonly definition: FormulaFunction;
+    readonly definition: FormulaFunction | IfFunction;
     /** Offset of the name in the formula. */
     readonly start: number;
     /** Number of the argument at the caret, counted from 0. Too large when the formula has too many. */
     readonly argumentIndex: number;
+    /** Number of arguments up to the closing parenthesis. One more than the commas, so at least 1. */
+    readonly argumentCount: number;
 }
 
 /**
@@ -114,24 +116,52 @@ export function findFieldAt(text: string, caret: number): Extract<Token, { kind:
  * @returns Function with the argument at the caret. Null outside the parentheses of a function.
  */
 export function findCallAt(text: string, caret: number): Call | null {
-    const openCalls: (Call | null)[] = []; // null for parentheses without a function
-    let previous: Token | undefined;
-    for (const token of readTokens(text)) {
+    const tokens = readTokens(text);
+    const openIndexes: number[] = []; // of the parentheses around the caret
+    for (const [index, token] of tokens.entries()) {
         if (token.end > caret) {
             break;
         }
-        const call = openCalls.at(-1);
         if (token.text === "(") {
-            const named = previous?.kind === "function" ? previous : undefined;
-            openCalls.push(named ? { definition: named.definition, start: named.start, argumentIndex: 0 } : null);
-        } else if (token.text === ")") {
-            openCalls.pop();
-        } else if (token.text === "," && call) {
-            openCalls[openCalls.length - 1] = { ...call, argumentIndex: call.argumentIndex + 1 };
+            openIndexes.push(index);
         }
-        previous = token;
+        if (token.text === ")") {
+            openIndexes.pop();
+        }
     }
-    return openCalls.findLast((call) => call !== null) ?? null;
+    const openIndex = openIndexes.findLast((index) => tokens.at(index - 1)?.kind === "function" && index > 0);
+    const named = openIndex === undefined ? undefined : tokens[openIndex - 1];
+    if (openIndex === undefined || named?.kind !== "function") {
+        return null;
+    }
+    const commas = findCommas(tokens, openIndex);
+    return {
+        definition: named.definition,
+        start: named.start,
+        argumentIndex: commas.filter(({ end }) => end <= caret).length,
+        argumentCount: commas.length + 1,
+    };
+}
+
+// those between the arguments of one function
+function findCommas(tokens: readonly Token[], openIndex: number): readonly Token[] {
+    const commas: Token[] = [];
+    let level = 0;
+    for (const token of tokens.slice(openIndex)) {
+        if (token.text === "(") {
+            level += 1;
+        }
+        if (token.text === ")") {
+            level -= 1;
+        }
+        if (level === 0) {
+            break;
+        }
+        if (token.text === "," && level === 1) {
+            commas.push(token);
+        }
+    }
+    return commas;
 }
 
 // start of a name that is typed up to the caret, its signs and spaces included. Undefined for a plain word

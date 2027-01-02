@@ -18,7 +18,7 @@ import type { Shape } from "./shape";
 import { buildEntryHomes, findContentHome, readHomeShape } from "./shape-home";
 import type { ShapeHome } from "./shape-home";
 import { buildId, isPrimitive } from "./value";
-import type { BooleanValue, Entry, Item, JsonValue, NumberValue, ObjectValue } from "./value";
+import type { BooleanValue, Entry, Item, JsonValue, NullValue, NumberValue, ObjectValue } from "./value";
 
 // a formula uses the values that the file holds, also where another formula should have given another one. Each mistake
 // then shows at one field, and not at every field that uses it
@@ -45,6 +45,9 @@ export interface FormulaDetails {
     /** What a formula that uses its own field gives once, from the value in the field. Undefined for any other one. */
     readonly resultOnce?: FormulaResult;
 }
+
+/** What a field with a formula holds. */
+type ResultJson = NumberValue | BooleanValue | NullValue;
 
 /** What is wrong with a formula or its result. */
 export interface ResultProblem extends Problem {
@@ -211,12 +214,19 @@ export function findFieldValue(
  *
  * @param result - Result of a formula.
  * @param id - Id of the value.
- * @returns Number or boolean.
+ * @returns Number, boolean, or null for a blank result.
  */
-export function buildResult(result: ResultValue, id: number): NumberValue | BooleanValue {
-    return result.kind === "number"
-        ? { kind: "number", id, text: writeResult(result) }
-        : { kind: "boolean", id, isTrue: result.isTrue };
+export function buildResult(result: ResultValue, id: number): ResultJson {
+    switch (result.kind) {
+        case "number":
+            return { kind: "number", id, text: writeResult(result) };
+        case "boolean":
+            return { kind: "boolean", id, isTrue: result.isTrue };
+        case "blank":
+            return { kind: "null", id };
+        default:
+            return result satisfies never;
+    }
 }
 
 /**
@@ -303,7 +313,7 @@ function updateObject(
     const templateObject = findTemplateObject(document.schema, contentHome);
     const templateValues = findValues(templateObject);
     const findValue = buildFindValue(values, templateValues);
-    const results = new Map<string, NumberValue | BooleanValue>();
+    const results = new Map<string, ResultJson>();
     for (const formula of formulas) {
         const { key, usedKeys } = formula;
         const isAffected = changedKeys.has(key) || [...usedKeys].some((used) => changedKeys.has(used));
@@ -326,7 +336,7 @@ function updateObject(
 
 function putResults(
     object: ObjectValue,
-    results: ReadonlyMap<string, NumberValue | BooleanValue>,
+    results: ReadonlyMap<string, ResultJson>,
     templateObject: ObjectValue | undefined,
     document: JastriDocument,
 ): JsonValue {
@@ -466,6 +476,9 @@ function findResultKind(value: JsonValue | undefined, templateValue: JsonValue |
 }
 
 function isResult(value: JsonValue | undefined, result: ResultValue): boolean {
+    if (result.kind === "blank") {
+        return value === undefined || value.kind === "null"; // a copy of a template may lack the field
+    }
     if (result.kind === "boolean") {
         return value?.kind === "boolean" && value.isTrue === result.isTrue;
     }

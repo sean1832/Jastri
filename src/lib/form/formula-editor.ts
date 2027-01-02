@@ -20,7 +20,7 @@ import { buildCodeEditor } from "../code-editor/code-editor";
 import type { FormulaDetails, FormulaField } from "../document/results";
 import { findCompletion, findFieldAt, findMatches, isValueMissing } from "../formula/completion";
 import type { FormulaMistake } from "../formula/formula-error";
-import { FUNCTIONS, writeParameters } from "../formula/functions";
+import { FUNCTIONS, IF_FUNCTION, writeArguments } from "../formula/functions";
 import { buildIndentation } from "../formula/layout";
 import { FORMULA_LENGTH_MAX } from "../formula/syntax-tree";
 import { findFieldKey, isOperator, readTokens, SELF_WORD, writeKey } from "../formula/tokens";
@@ -67,8 +67,8 @@ interface Offer {
 
 const LINE_PADDING_PIXELS = 7;
 const CALCULATION_SIGNS: readonly string[] = ["+", "-", "*", "/", "^"]; // only a number can come after them
-const FUNCTION_CHOICES: readonly Choice[] = FUNCTIONS.map(({ name, parameters }) => {
-    return { name, detail: writeParameters(parameters), kind: "function", icon: "function" };
+const FUNCTION_CHOICES: readonly Choice[] = [IF_FUNCTION, ...FUNCTIONS].map((definition) => {
+    return { name: definition.name, detail: writeArguments(definition), kind: "function", icon: "function" };
 });
 
 // the icons of the field types and "square-function" of Lucide, https://lucide.dev. The list is no Svelte component, so it

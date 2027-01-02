@@ -17,6 +17,7 @@ test.each([
     ["sqrt(self)", 4],
     ['"unit-price" * 1.1', 17.6],
     ["self - SELF / 2", 8],
+    ["if(self > 10, 10, self)", 10],
 ])("calculates %s from the number in the box", (text, result) => {
     expect(calculate(text)).toBe(result);
 });
@@ -48,6 +49,7 @@ test.each([
     ["sqrt", "'sqrt' must have parentheses, such as sqrt(16)."],
     ["12 *", "Formula must end with a field or a value."],
     ["self > 2", "Formula must give a number."],
+    ["if(self > 20, 20)", "Formula must give a number."],
     ["self / 0", "'0' must not be 0, as nothing can be divided by it."],
 ])("says what is wrong with %s", (text, message) => {
     expect(calculate(text)).toBe(message);

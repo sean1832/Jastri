@@ -159,7 +159,8 @@
     }
 
     function findType({ value, shape }: SelectedValue): FieldType {
-        return isClearedNumber(value) ? "number" : getFieldType(value, shape);
+        const isNumber = shape.formula === undefined && isClearedNumber(value); // a formula tells the type itself
+        return isNumber ? "number" : getFieldType(value, shape);
     }
 
     // a cleared number is a null. It stays a number while its box or its settings have the focus

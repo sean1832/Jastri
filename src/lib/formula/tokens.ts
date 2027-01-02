@@ -1,5 +1,5 @@
 import { findFunction } from "./functions";
-import type { FormulaFunction } from "./functions";
+import type { FormulaFunction, IfFunction } from "./functions";
 
 // As in SQL, a key that is not a plain word is in double quotes, such as `"unit-price" * quantity`. A quote inside is
 // written twice. A text is in single quotes, with the same rule.
@@ -47,7 +47,7 @@ interface SelfToken extends TokenPlace {
 
 interface FunctionToken extends TokenPlace {
     readonly kind: "function";
-    readonly definition: FormulaFunction;
+    readonly definition: FormulaFunction | IfFunction;
 }
 
 interface TextToken extends TokenPlace {

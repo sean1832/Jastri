@@ -113,6 +113,9 @@
             return problem?.nearestNumber;
         }
         const result = resultProblem?.result;
+        if (result?.kind === "blank") {
+            return "";
+        }
         return result?.kind === "number" ? writeResult(result) : undefined;
     });
     const resultFix = $derived.by((): Fix | undefined => {
@@ -134,6 +137,8 @@
         return isMissing ? "Not set" : "Empty";
     });
     const numberText = $derived(value.kind === "number" && !isMissing ? value.text : "");
+    const isTrue = $derived(value.kind === "boolean" && value.isTrue);
+    const isBlankResult = $derived(value.kind === "null" && formula !== undefined);
     // a cleared number without limits is null, its box stays until the user leaves
     const isNumber = $derived(type === "number" || (type === "null" && isNumberVisited));
 
@@ -154,6 +159,11 @@
 
     function replaceText(text: string): void {
         onChange({ kind: "text", id: value.id, text }, visit);
+    }
+
+    function fixNumber(text: string): void {
+        const { id } = value;
+        onChange(text === "" ? { kind: "null", id } : { kind: "number", id, text });
     }
 
     function replaceNumber(text: string): void {
@@ -207,7 +217,7 @@
                 problem={message}
                 {nearestNumber}
                 onInput={replaceNumber}
-                onFix={(text) => onChange({ kind: "number", id: value.id, text })}
+                onFix={fixNumber}
             />
             {#if sliderRange !== null}
                 <!-- a cleared number shows at the min. Every drag is an undo step of its own -->
@@ -305,13 +315,14 @@
                 onInput={replaceText}
             />
         </ValidationMessage>
-    {:else if value.kind === "boolean" && isRaw && formula !== undefined}
+    {:else if type === "boolean" && isRaw && formula !== undefined}
         <ValidationMessage id={`${boxId}-message`} text={message} fix={resultFix}>
             <Input
                 id={boxId}
                 class="border-transparent bg-transparent"
                 readonly
-                value={String(value.isTrue)}
+                placeholder="Empty"
+                value={isBlankResult ? "" : String(isTrue)}
                 aria-invalid={message !== null}
                 aria-describedby={messageId}
             />
@@ -331,15 +342,15 @@
                 onSelect={(picked) => onChange({ kind: "boolean", id: value.id, isTrue: picked === "true" })}
             />
         </ValidationMessage>
-    {:else if value.kind === "boolean"}
+    {:else if value.kind === "boolean" || (type === "boolean" && isBlankResult)}
         <div class="flex items-center gap-3">
             <ValidationMessage id={`${boxId}-message`} text={message} fix={resultFix} {messageClass}>
                 <Checkbox
                     id={boxId}
-                    checked={value.isTrue}
-                    indeterminate={isMissing}
+                    checked={isTrue}
+                    indeterminate={isMissing || isBlankResult}
                     isReadOnly={formula !== undefined}
-                    data-tooltip={isMissing && message === null ? "Not set" : undefined}
+                    data-tooltip={(isMissing || isBlankResult) && message === null ? "Not set" : undefined}
                     aria-invalid={message !== null}
                     aria-describedby={messageId}
                     onchange={(event) => {

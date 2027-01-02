@@ -1,7 +1,7 @@
 import { FormulaError, quotePart } from "./formula-error";
 import type { TokenSpan } from "./formula-error";
-import { FUNCTIONS, writeParameters } from "./functions";
-import type { FormulaFunction } from "./functions";
+import { FUNCTIONS, writeArguments } from "./functions";
+import type { FormulaFunction, IfFunction } from "./functions";
 import { readTokens } from "./tokens";
 import type { Token } from "./tokens";
 
@@ -85,6 +85,20 @@ interface NotNode {
     readonly part: FormulaNode;
 }
 
+/** A condition of an `if`, and the result when it is the first that is true. */
+interface IfCase {
+    readonly condition: FormulaNode;
+    readonly result: FormulaNode;
+}
+
+interface IfNode {
+    readonly kind: "if";
+    /** At least one. */
+    readonly cases: readonly IfCase[];
+    /** Result when no condition is true. Undefined for a blank one. */
+    readonly otherwise?: FormulaNode;
+}
+
 interface CallNode {
     readonly kind: "call";
     readonly definition: FormulaFunction;
@@ -104,6 +118,7 @@ type NodeContent =
     | ComparisonNode
     | LogicNode
     | NotNode
+    | IfNode
     | CallNode;
 
 /** Part of a formula, with the parts that it is calculated from. */
@@ -268,7 +283,9 @@ class Parser {
             case "self":
                 return this.buildNode(start, { kind: "self" });
             case "function":
-                return this.readCall(start, token.definition);
+                return token.definition.calculate === undefined
+                    ? this.readIf(start, token.definition)
+                    : this.readCall(start, token.definition);
             case "sign": {
                 if (token.text !== "(") {
                     throw this.buildError(`Formula must have a field or a value before '${token.text}'.`, start);
@@ -298,25 +315,44 @@ class Parser {
     private readCall(start: number, definition: FormulaFunction): FormulaNode {
         const { parameters } = definition;
         const neededParameters = parameters.filter(({ defaultValue }) => defaultValue === undefined);
-        const openIndex = this.index;
-        this.take("(");
-        const parts = [this.readOr()];
-        while (this.take(",") !== null) {
-            if (parts.length === parameters.length) {
-                throw this.buildCallError(start, definition);
-            }
-            parts.push(this.readOr());
-        }
-        this.closeParenthesis(openIndex);
+        const parts = this.readArguments(start, definition, parameters.length);
         if (parts.length < neededParameters.length) {
             throw this.buildCallError(start, definition);
         }
         return this.buildNode(start, { kind: "call", definition, arguments: parts });
     }
 
+    private readIf(start: number, definition: IfFunction): FormulaNode {
+        const parts = this.readArguments(start, definition, Infinity);
+        if (parts.length < 2) {
+            throw this.buildCallError(start, definition);
+        }
+        const cases: IfCase[] = [];
+        for (let i = 0; i + 1 < parts.length; i += 2) {
+            cases.push({ condition: parts[i], result: parts[i + 1] });
+        }
+        const otherwise = parts.length % 2 === 1 ? parts.at(-1) : undefined;
+        return this.buildNode(start, { kind: "if", cases, otherwise });
+    }
+
+    private readArguments(start: number, definition: FormulaFunction | IfFunction, countMax: number): FormulaNode[] {
+        const openIndex = this.index;
+        this.take("(");
+        const parts = [this.readOr()];
+        while (this.take(",") !== null) {
+            if (parts.length === countMax) {
+                throw this.buildCallError(start, definition);
+            }
+            parts.push(this.readOr());
+        }
+        this.closeParenthesis(openIndex);
+        return parts;
+    }
+
     // too many or too few arguments
-    private buildCallError(start: number, { name, parameters, example }: FormulaFunction): FormulaError {
-        const message = `'${name}' must have the form ${name}${writeParameters(parameters)}, such as ${example}.`;
+    private buildCallError(start: number, definition: FormulaFunction | IfFunction): FormulaError {
+        const { name, example } = definition;
+        const message = `'${name}' must have the form ${name}${writeArguments(definition)}, such as ${example}.`;
         return this.buildError(message, start, this.index - 1);
     }
 

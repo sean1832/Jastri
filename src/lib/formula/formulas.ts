@@ -126,6 +126,25 @@ export function findDependentKeys(formulas: readonly Formula[], key: string): Re
     return dependentKeys;
 }
 
+/**
+ * Whether a formula is for a boolean, as far as it tells without the values.
+ *
+ * @param text - Formula as typed.
+ * @returns Whether it gives true or false. False for a formula that cannot be read, and for one that is only a field.
+ */
+export function isForBoolean(text: string): boolean {
+    const content = readFormulaText(text);
+    return content.kind !== "mistakes" && givesBoolean(content);
+}
+
+function givesBoolean(node: FormulaNode): boolean {
+    if (node.kind === "if") {
+        const results = [...node.cases.map(({ result }) => result), ...(node.otherwise ? [node.otherwise] : [])];
+        return results.some(givesBoolean);
+    }
+    return ["boolean", "comparison", "logic", "not"].includes(node.kind);
+}
+
 function readFormula(key: string, text: string): Formula {
     const content = readFormulaText(text);
     const usedKeys = new Set<string>();
@@ -166,6 +185,15 @@ function addUsedKeys(node: FormulaNode, ownKey: string, usedKeys: Set<string>): 
         case "logic":
             addUsedKeys(node.left, ownKey, usedKeys);
             addUsedKeys(node.right, ownKey, usedKeys);
+            break;
+        case "if":
+            for (const { condition, result } of node.cases) {
+                addUsedKeys(condition, ownKey, usedKeys);
+                addUsedKeys(result, ownKey, usedKeys);
+            }
+            if (node.otherwise !== undefined) {
+                addUsedKeys(node.otherwise, ownKey, usedKeys);
+            }
             break;
         case "call":
             for (const part of node.arguments) {

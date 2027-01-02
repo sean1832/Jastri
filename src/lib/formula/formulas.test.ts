@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { FieldValue, FormulaResult, ResultKind } from "./calculation";
-import { calculateFormula, findDependentKeys, readFormulas } from "./formulas";
+import { calculateFormula, findDependentKeys, isForBoolean, readFormulas } from "./formulas";
 import { readTokens } from "./tokens";
 
 const VALUES: ReadonlyMap<string, FieldValue> = new Map<string, FieldValue>([
@@ -29,6 +29,8 @@ function summarize(result: FormulaResult): number | boolean | string {
             return result.number;
         case "boolean":
             return result.isTrue;
+        case "blank":
+            return "blank";
         case "mistakes":
             return result.mistakes.map(({ message }) => message).join(" ");
         default:
@@ -271,6 +273,91 @@ test("reads long conditions within the limits", () => {
     expect(calculate(`${"not ".repeat(498)}true`)).toBe(true);
     expect(calculate(`true${" and true".repeat(220)}`)).toBe(true);
     expect(calculate(`${"(".repeat(10)}1 < 2${")".repeat(10)}`)).toBe(true);
+});
+
+// ============ if ============
+
+test.each([
+    ["if(isMember, 10, 0)", 10],
+    ["if(isClosed, 10, 0)", 0],
+    ["IF (price > 100, 25, price > 10, 10, 0)", 10],
+    ["if(isMember, 1, isMember, 2, 3)", 1],
+    ["if(isClosed, 1, isClosed, 2, 3)", 3],
+    ["if(isMember, 20)", 20],
+    ["if(isClosed, 20)", "blank"],
+    ["if(isClosed, 20, price > 100, 30)", "blank"],
+    ["price * if(isMember, 2, 1)", 25],
+    ["if(isMember, if(isClosed, 1, 2), 3)", 2],
+    ["if(isMember, if(isClosed, 1), 3)", "blank"],
+    ["if(if(isMember, isClosed, true), 1, 2)", 2],
+    ["if(isMember, price > 100, true)", false],
+    ["if(isMember, 'a', 'b') == 'a'", true],
+])("takes the first result with a true condition in %s", (text, result) => {
+    expect(calculate(text)).toBe(result);
+});
+
+test("calculates only the result that it takes", () => {
+    expect(calculate("if(zero == 0, 0, price / zero)")).toBe(0);
+    expect(calculate("if(isMember, 1, price / zero > 3, 2, discount)")).toBe(1);
+    expect(calculate("if(isClosed, discount, 5)")).toBe(5);
+    expect(calculate("if(isMember, discount, 5)")).toBe("'discount' must be filled in.");
+    expect(calculate("if(discount > 3, price / zero, 5)")).toBe("'discount' must be filled in.");
+    expect(calculate("isClosed and if(isMember, price / zero, 1) > 0")).toBe(false);
+});
+
+test.each([
+    ["if(isMember, 1, size)", "'size' must be a field of this object."],
+    ["if(isMember, 1, total)", "'total' must not be used in its own formula."],
+    ["if(isMember, 1, name * 2)", "'name' must be a number."],
+    ["if(isMember, 1, price, 2, 3)", "'price' must be true or false."],
+    ["if(isMember, 1, 'none')", "'if' must give results of the same type, and not a number and a text."],
+    ["if(isMember, 1, isClosed)", "'if' must give results of the same type, and not a number and a boolean."],
+    ["if(isMember, lines)", "Formula must give a number, true, or false."],
+    ["if(price, 1, 2)", "'price' must be true or false."],
+])("tells what is wrong with any values in %s", (text, message) => {
+    expect(calculate(text)).toBe(message);
+});
+
+test.each([
+    "2 * if(isMember, 1)",
+    "if(isMember, 1) > 0",
+    "not if(isMember, true)",
+    "if(if(isMember, true), 1, 2)",
+    "sqrt(if(isMember, 1))",
+    "2 * if(isMember, 1, if(isMember, 2))",
+])("needs an else in %s, also while the condition is true", (text) => {
+    expect(calculate(text)).toBe(
+        "'if' must have an else when another part uses its result, such as if(isMember, 10, 0).",
+    );
+});
+
+test.each([
+    ["if(isMember)", "'if' must have the form if(condition, result, else = blank), such as if(isMember, 10, 0)."],
+    ["if()", "Formula must have a field or a value before ')'."],
+    ["if(isMember, 1", "Formula must close its parenthesis."],
+    ["if", "'if' must have parentheses, such as if(isMember, 10, 0)."],
+])("says what is wrong with %s", (text, message) => {
+    expect(calculate(text)).toBe(message);
+});
+
+test("takes many conditions, and 10 of them inside each other", () => {
+    expect(calculate(`if(${"isClosed, 1, ".repeat(150)}2)`)).toBe(2);
+    expect(calculate(`${"if(isMember, ".repeat(10)}1${", 2)".repeat(10)}`)).toBe(1);
+    expect(calculate(`${"if(isMember, ".repeat(11)}1${", 2)".repeat(11)}`)).toBe(
+        "Formula must have at most 10 levels of parentheses, so move a part to another field.",
+    );
+});
+
+test("knows a formula for a boolean without the values", () => {
+    expect(["price > 2", "not isOpen", "true", "if(isOpen, price > 2)", "if(a, b, false)"].map(isForBoolean)).toEqual(
+        Array(5).fill(true),
+    );
+    expect(["price", "price * 2", "if(isOpen, 2)", "price >"].map(isForBoolean)).toEqual(Array(4).fill(false));
+});
+
+test("finds the fields in every part of an if", () => {
+    const [formula] = readFormulas(new Map([["total", "if(a, b, c > 1, d, e)"]]));
+    expect([...formula.usedKeys]).toEqual(["a", "b", "c", "d", "e"]);
 });
 
 // ============ limits and order ============

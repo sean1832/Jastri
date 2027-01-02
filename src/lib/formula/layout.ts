@@ -1,4 +1,5 @@
 import { FormulaError } from "./formula-error";
+import { IF_FUNCTION } from "./functions";
 import { readSyntaxTree } from "./syntax-tree";
 import { isOperandEnd, readTokens } from "./tokens";
 import type { Token } from "./tokens";
@@ -17,7 +18,7 @@ const SPLIT_OPERATORS: readonly (readonly string[])[] = [
 /** Tokens between two operators or commas. */
 interface Part {
     /** Operator or comma before the part. Undefined for the first one. */
-    readonly sign?: string;
+    readonly sign?: Token;
     readonly tokens: Token[];
 }
 
@@ -82,7 +83,7 @@ function layOut(tokens: readonly Token[], column: number, operatorColumn: number
         if (rest.length > 0) {
             const nextColumn = operatorColumn + INDENTATION_LENGTH; // after the operator and its space
             const lines = rest.map((part) => {
-                return `${part.sign} ${layOut(part.tokens, nextColumn, nextColumn, lineLength)}`;
+                return `${part.sign?.text} ${layOut(part.tokens, nextColumn, nextColumn, lineLength)}`;
             });
             const firstLine = layOut(first.tokens, column, nextColumn, lineLength);
             return [firstLine, ...lines].join(startLine(operatorColumn));
@@ -100,9 +101,24 @@ function layOut(tokens: readonly Token[], column: number, operatorColumn: number
     }
     const innerColumn = column + INDENTATION_LENGTH;
     const parts = splitTokens(tokens.slice(openIndex + 1, -1), [","]);
-    const lines = parts.map((part) => layOut(part.tokens, innerColumn, innerColumn, lineLength));
+    const isIf = start.kind === "function" && start.definition === IF_FUNCTION;
+    const lines = (isIf ? joinCases(parts, lineLength - innerColumn) : parts).map((part) => {
+        return layOut(part.tokens, innerColumn, innerColumn, lineLength);
+    });
     const name = start.kind === "function" ? start.text : "";
     return `${name}(${startLine(innerColumn)}${lines.join(`,${startLine(innerColumn)}`)}${startLine(column)})`;
+}
+
+// each condition of an `if` on one line with its result, where both fit
+function joinCases(parts: readonly Part[], lineLength: number): readonly Part[] {
+    const joined: Part[] = [];
+    for (let i = 0; i < parts.length; i += 2) {
+        const pair = parts.slice(i, i + 2);
+        const tokens = pair.flatMap(({ sign, tokens: own }, index) => (index === 1 && sign ? [sign, ...own] : own));
+        const isFitting = writeTokens(tokens).length + 1 <= lineLength; // and the comma after it
+        joined.push(...(isFitting ? [{ tokens }] : pair));
+    }
+    return joined;
 }
 
 function startLine(column: number): string {
@@ -115,7 +131,7 @@ function splitTokens(tokens: readonly Token[], signs: readonly string[]): readon
     let level = 0;
     for (const [index, token] of tokens.entries()) {
         if (level === 0 && signs.includes(token.text.toLowerCase()) && isOperandEnd(tokens[index - 1])) {
-            parts.push({ sign: token.text, tokens: [] });
+            parts.push({ sign: token, tokens: [] });
             continue;
         }
         if (token.text === "(") {

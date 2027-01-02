@@ -95,6 +95,13 @@ test.each([
     expect(findCallAt(marked.replace("|", ""), caret)).toMatchObject({ definition: { name }, argumentIndex });
 });
 
+test("counts the arguments up to the end of the function", () => {
+    const text = "2 + if(a, round(b, 2), c, d, e) + f";
+    expect(findCallAt(text, text.indexOf("c,"))).toMatchObject({ argumentIndex: 2, argumentCount: 5 });
+    expect(findCallAt(text, text.indexOf("2)"))).toMatchObject({ argumentIndex: 1, argumentCount: 2 });
+    expect(findCallAt("if(a, ", 6)).toMatchObject({ argumentIndex: 1, argumentCount: 2 });
+});
+
 test.each(["|round(1)", "round|(1)", "round(1)|", "(price |)", "round |"])("finds no function around %s", (marked) => {
     expect(findCallAt(marked.replace("|", ""), marked.indexOf("|"))).toBeNull();
 });

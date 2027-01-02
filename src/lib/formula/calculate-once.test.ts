@@ -22,6 +22,15 @@ test.each([
     expect(calculate(text)).toBe(result);
 });
 
+test("takes a calculation without the number when there is no single one, and explains why `self` has no value", () => {
+    const message = "'self' must be one number.";
+    expect(calculateOnce("3 * 4", { kind: "unusable", message }, "price")).toEqual({ kind: "number", number: 12 });
+    expect(calculateOnce("self * 4", { kind: "unusable", message }, "price")).toMatchObject({
+        kind: "mistakes",
+        mistakes: [{ message }],
+    });
+});
+
 test("uses the fields beside the number, and its own name for the number in the box", () => {
     const fields = new Map<string, FieldValue>([
         ["quantity", { kind: "number", number: 99 }],

@@ -450,16 +450,20 @@
     }
 
     // the side panel keeps the box of a cleared value while it is in use
-    function leaveOutBlank(valueId: number, visit: number | undefined): void {
-        editContent((current) => {
-            const object = findParent(current.root, valueId);
-            const clearing = leaveOutBlankField(current, valueId, templateKey ?? undefined);
-            if (object === undefined || clearing === null) {
-                return current;
-            }
-            form?.keepRow(object.id, clearing.clearedField);
-            return clearing.document;
-        }, visit);
+    function leaveOutBlanks(valueIds: readonly number[], visit: number | undefined): void {
+        if (valueIds.length > 0) {
+            editContent((current) => valueIds.reduce(leaveOutBlank, current), visit);
+        }
+    }
+
+    function leaveOutBlank(current: JastriDocument, valueId: number): JastriDocument {
+        const object = findParent(current.root, valueId);
+        const clearing = leaveOutBlankField(current, valueId, templateKey ?? undefined);
+        if (object === undefined || clearing === null) {
+            return current;
+        }
+        form?.keepRow(object.id, clearing.clearedField);
+        return clearing.document;
     }
 
     function selectRows(selection: RowSelection | null): void {
@@ -828,7 +832,7 @@
         {systemAccess}
         width={panelWidth}
         onEdit={editContent}
-        onLeaveValue={leaveOutBlank}
+        onLeaveValues={leaveOutBlanks}
         onLeaveName={(valueId) => settleFields([valueId])}
         onChangeIdentifierStyles={restyleIdentifiers}
         onChangePathStyle={restylePaths}

@@ -86,20 +86,34 @@ function resolveTemplateKey(
     return isTaken ? key : newKey;
 }
 
-function renameFields<V extends JsonValue>(value: V, newKeys: ReadonlyMap<number, string>): V;
-function renameFields(value: JsonValue, newKeys: ReadonlyMap<number, string>): JsonValue {
+/**
+ * Value with new keys for the fields in it. No setting changes.
+ *
+ * @param value - Value to look in, such as the root.
+ * @param newKeys - New keys, by the id of the value in the field.
+ * @returns New value. It shares every part without a new key.
+ */
+export function renameFields<V extends JsonValue>(value: V, newKeys: ReadonlyMap<number, string>): V;
+export function renameFields(value: JsonValue, newKeys: ReadonlyMap<number, string>): JsonValue {
     if (isPrimitive(value)) {
         return value;
     }
     if (value.kind === "list") {
-        return { ...value, items: value.items.map((item) => ({ ...item, value: renameFields(item.value, newKeys) })) };
+        const items = value.items.map((item): Item => {
+            const itemValue = renameFields(item.value, newKeys);
+            return itemValue === item.value ? item : { ...item, value: itemValue };
+        });
+        return items.every((item, index) => item === value.items[index]) ? value : { ...value, items };
     }
     const fields = value.fields.map((field): Field => {
+        const fieldValue = renameFields(field.value, newKeys);
         const key = newKeys.get(field.value.id) ?? field.key;
-        const keySource = key === field.key ? field.keySource : undefined;
-        return { ...field, key, keySource, value: renameFields(field.value, newKeys) };
+        if (key === field.key) {
+            return fieldValue === field.value ? field : { ...field, value: fieldValue };
+        }
+        return { ...field, key, keySource: undefined, value: fieldValue };
     });
-    return { ...value, fields };
+    return fields.every((field, index) => field === value.fields[index]) ? value : { ...value, fields };
 }
 
 // `home` and `place` belong to the value itself

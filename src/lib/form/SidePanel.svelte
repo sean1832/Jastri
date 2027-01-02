@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onDestroy } from "svelte";
+    import { onDestroy, tick } from "svelte";
     import ResizeHandle from "../controls/ResizeHandle.svelte";
     import { SHORTCUT_KEY } from "../controls/shortcut-key";
     import { findRepeatedIds, isComparable } from "../document/checks";
@@ -7,6 +7,8 @@
     import type { Edit } from "../document/edits";
     import type { PathStyle } from "../document/file-path-text";
     import type { IdentifierStyle } from "../document/identifier-text";
+    import { findNamedField, renameNamedField } from "../document/named-field";
+    import type { NamedField } from "../document/named-field";
     import { dropFieldSettings } from "../document/shape";
     import type { Content } from "../document/shape-home";
     import type { Template } from "../document/template";
@@ -24,6 +26,7 @@
     import SettingsForm from "./SettingsForm.svelte";
     import type { SystemAccess } from "./system-access";
     import ValueBox from "./ValueBox.svelte";
+    import { buildVisit } from "./visit";
 
     interface Props {
         /** Values and settings on screen. */
@@ -175,6 +178,14 @@
         onEdit((document) => replaceValue(document, newValue.id, newValue), visit);
     }
 
+    async function renameEverywhere(field: NamedField, newKey: string): Promise<void> {
+        const isPage = template !== undefined;
+        onEdit((document) => renameNamedField(document, field, newKey, isPage), buildVisit());
+        await tick();
+        const [valueId] = field.valueIds;
+        onLeaveName(valueId); // on the page of a template, it asks about the copies
+    }
+
     function settleValue(): void {
         const change = lastChange;
         lastChange = null;
@@ -321,6 +332,8 @@
                                     shapes={settingsOwners.map(({ shape }) => shape)}
                                     {formulaDetails}
                                     {formulaField}
+                                    findNamedField={(path) => findNamedField(content, ownerIds[0], path)}
+                                    onRename={(field, newKey) => void renameEverywhere(field, newKey)}
                                     {onEdit}
                                     {onChangeIdentifierStyles}
                                     {onChangePathStyle}

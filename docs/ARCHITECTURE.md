@@ -601,11 +601,13 @@ A formula can use one item of a list in two ways:
 
 F2 in the formula box renames the field at the cursor, as it does for the selected row of the form.
 
-- A small box with the key opens at the name. Enter renames, and Esc leaves everything as it was.
+- A small box with the key opens at the name, and tells how many fields get the new key. Enter renames. Esc and a click elsewhere leave everything as it was.
 - The field gets the new key in the data, its settings, and every formula that uses it, in one undo step.
 - In a list, the field gets the new key in every item that has it, as `lines.price` stands for all of them, and so does the name before the colon of a lookup. A rename in the form reaches only the one item.
+- A field of a template gets the new key in every copy and in the template, as they share the formulas too. On the page of the template, the app asks about the copies, as after every rename there.
 - `self` renames the field with the formula. A function, a text, and a number have no name to change, so F2 does nothing there.
-- A key that the object has already is refused with a message, as two fields would become one. A locked file refuses every rename.
+- A key that the object has already is refused with a message, as two fields would become one. In a list or a template, no object with the field may have it.
+- A locked file shows no formula box, so it needs no message about a rename.
 
 ### Calculate once
 

@@ -45,9 +45,11 @@ import { buildIcon, buildOption, findTypedPart, isWritten } from "./formula-choi
 import type { Choice, Offer } from "./formula-choices";
 import { functionHint } from "./function-hint";
 import { buildItemOffer } from "./item-choices";
+import { offerRename } from "./rename-box";
+import type { RenameBoxOptions } from "./rename-box";
 
 /** What a formula editor asks for, and whom it tells. */
-export interface FormulaEditorOptions {
+export interface FormulaEditorOptions extends Pick<RenameBoxOptions, "findNamedField" | "onRename"> {
     /** Name for screen readers. */
     readonly label: string;
     /** Gives the fields that a formula can name now. */
@@ -79,8 +81,8 @@ const LOOK = EditorView.theme({
         backgroundColor: "var(--color-code-selection)",
     },
     ".cm-placeholder": { color: "var(--color-muted-foreground)" },
-    // the list and the hints. A hint under the pointer is inside a tooltip
-    ".cm-tooltip.cm-tooltip-autocomplete, .cm-tooltip.cm-hint, .cm-tooltip:has(> .cm-hint)": {
+    // the list, the hints, and the box for a new name. A hint under the pointer is inside a tooltip
+    ".cm-tooltip:is(.cm-tooltip-autocomplete, .cm-hint, .cm-renameBox, :has(> .cm-hint))": {
         maxWidth: "none",
         padding: "0",
         overflow: "hidden", // the rows of the list go from edge to edge
@@ -181,6 +183,11 @@ export function buildFormulaEditor(host: HTMLElement, text: string, options: For
             offerChoices(options),
             showValues(options.readDetails),
             functionHint,
+            offerRename({
+                readOwnKey: () => options.readDetails().key,
+                findNamedField: options.findNamedField,
+                onRename: options.onRename,
+            }),
             keymap.of([
                 { key: "Enter", run: options.onEnter },
                 { key: "Mod-Enter", run: finish },

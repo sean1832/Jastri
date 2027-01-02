@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 import { buildShortcutGroups, filterShortcutGroups } from "./shortcut-list";
 
-// Insert below in a row, Finish a formula in its box, and on a Mac Replace all in the search bar. Each place takes only
-// its own keys
-const SHARED_KEYS = ["Ctrl+Enter", "Cmd+Enter"];
+// Insert below in a row, Finish a formula in its box, and on a Mac Replace all in the search bar. F2 renames in a row
+// and in a formula. Each place takes only its own keys
+const SHARED_KEYS = ["Ctrl+Enter", "Cmd+Enter", "F2"];
 
 test.each([
     ["Windows and Linux", false],

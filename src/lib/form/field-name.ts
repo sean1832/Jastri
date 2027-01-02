@@ -12,11 +12,22 @@ export const REPEATED_NAME_MESSAGE = "Name must be unique in its object.";
  * @returns Message for the user, null when the name fits.
  */
 export function findNameProblem(name: string, field: Field, object: ObjectValue): string | null {
+    const otherFields = object.fields.filter((other) => other.value.id !== field.value.id);
+    return findTakenNameProblem(name, new Set(otherFields.map(({ key }) => key)));
+}
+
+/**
+ * Reason a field cannot have a name, when the names of the other fields are known.
+ *
+ * @param name - Name to check.
+ * @param takenNames - Names of the other fields.
+ * @returns Message for the user, null when the name fits.
+ */
+export function findTakenNameProblem(name: string, takenNames: ReadonlySet<string>): string | null {
     if (name === "") {
         return "Name must have a value.";
     }
-    const isTaken = object.fields.some((other) => other.key === name && other.value.id !== field.value.id);
-    return isTaken ? REPEATED_NAME_MESSAGE : null;
+    return takenNames.has(name) ? REPEATED_NAME_MESSAGE : null;
 }
 
 /**

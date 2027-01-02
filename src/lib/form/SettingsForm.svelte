@@ -6,12 +6,14 @@
     import type { PathStyle } from "../document/file-path-text";
     import { IDENTIFIER_FORMATS, isUuidFormat } from "../document/identifier-text";
     import type { IdentifierFormat, IdentifierStyle } from "../document/identifier-text";
+    import type { NamedField } from "../document/named-field";
     import { buildResult } from "../document/results";
     import type { FormulaDetails } from "../document/results";
     import type { Settings, Shape } from "../document/shape";
     import type { Field, JsonValue } from "../document/value";
     import type { ResultValue } from "../formula/calculation";
     import { usesOwnField } from "../formula/field-path";
+    import type { FieldPath } from "../formula/field-path";
     import { getFieldTypeLook } from "./field-types";
     import type { FieldType, SettingName } from "./field-types";
     import FormulaEditor from "./FormulaEditor.svelte";
@@ -33,6 +35,10 @@
         formulaDetails?: FormulaDetails;
         /** Field that alone has the formula. Undefined when the formula is for several. */
         formulaField?: Field;
+        /** Finds the field that a path of the formula leads to. Undefined when there is nothing to rename. */
+        findNamedField: (path: FieldPath) => NamedField | undefined;
+        /** Receives a field that the formula names, and its new key. */
+        onRename: (field: NamedField, newKey: string) => void;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
         /** Receives the new style of each ID. The IDs in the field change with it. */
@@ -89,6 +95,8 @@
         shapes,
         formulaDetails,
         formulaField,
+        findNamedField,
+        onRename,
         onEdit,
         onChangeIdentifierStyles,
         onChangePathStyle,
@@ -247,6 +255,8 @@
                         details={formulaDetails}
                         onInput={changeFormula}
                         onSetOnce={field === undefined ? undefined : (result) => setOnce(field, result)}
+                        {findNamedField}
+                        {onRename}
                     />
                 </div>
             {:else if name === "options"}

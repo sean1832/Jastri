@@ -16,7 +16,7 @@ import {
 import type { Content, ShapeHome } from "./shape-home";
 import { findItemTemplate, resolveItemShape } from "./template";
 import type { Template } from "./template";
-import type { Entry, Field, JsonValue, ListValue, ObjectValue } from "./value";
+import type { Entry, Field, JsonValue, ListValue, ObjectValue, PrimitiveValue } from "./value";
 
 // Every edit takes a document and returns a new one, which shares all unchanged parts.
 // An edit with nothing to change returns the document it was given.
@@ -46,6 +46,24 @@ type ChangeEntries = <E extends Entry>(entries: readonly E[]) => readonly E[];
  */
 export function replaceValue(document: JastriDocument, id: number, newValue: JsonValue): JastriDocument {
     const root = changeValue(document.root, id, () => ({ ...newValue, id }));
+    return replaceRoot(document, root);
+}
+
+/**
+ * Document with several values replaced, each by one of its own. Their ids, keys, places, and settings stay.
+ *
+ * @param document - Document to edit.
+ * @param newValues - New values, by the id of the value to replace.
+ * @returns New document, or the same document when no value has one of the ids.
+ */
+export function replaceValues(
+    document: JastriDocument,
+    newValues: ReadonlyMap<number, PrimitiveValue>,
+): JastriDocument {
+    const root = changeValues(document.root, new Set(newValues.keys()), (value) => {
+        const newValue = newValues.get(value.id);
+        return newValue === undefined ? value : { ...newValue, id: value.id };
+    });
     return replaceRoot(document, root);
 }
 

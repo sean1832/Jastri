@@ -1,5 +1,5 @@
 import { findFunction } from "./functions";
-import type { FormulaFunction, IfFunction } from "./functions";
+import type { FormulaFunction } from "./functions";
 
 // A key that is not a plain word is in braces, such as `{unit-price} * quantity`. A `}` inside is written twice. Square
 // brackets have no meaning, as they would look like a position or a list. A text is in double or single quotes, and that
@@ -49,7 +49,7 @@ interface SelfToken extends TokenPlace {
 
 interface FunctionToken extends TokenPlace {
     readonly kind: "function";
-    readonly definition: FormulaFunction | IfFunction;
+    readonly definition: FormulaFunction;
 }
 
 interface TextToken extends TokenPlace {

@@ -2,7 +2,7 @@ import { calculate } from "./calculation";
 import type { FieldValue, FindFieldValue, FormulaMistakes, FormulaResult, ResultKind } from "./calculation";
 import { FormulaError } from "./formula-error";
 import { groupKeys } from "./key-groups";
-import { readSyntaxTree } from "./syntax-tree";
+import { findInnerNodes, readSyntaxTree } from "./syntax-tree";
 import type { FormulaNode } from "./syntax-tree";
 import { SELF_WORD } from "./tokens";
 import type { FieldPath } from "./tokens";
@@ -169,42 +169,13 @@ function findCircle({ key: resultKey, circularKeys }: Formula, key: string): Fie
 }
 
 function addUsedPaths(node: FormulaNode, ownKey: string, usedPaths: FieldPath[]): void {
-    switch (node.kind) {
-        case "number":
-        case "boolean":
-        case "text":
-            break;
-        case "field":
-            usedPaths.push(node.path);
-            break;
-        case "self":
-            usedPaths.push([ownKey]);
-            break;
-        case "negation":
-        case "not":
-            addUsedPaths(node.part, ownKey, usedPaths);
-            break;
-        case "arithmetic":
-        case "comparison":
-        case "logic":
-            addUsedPaths(node.left, ownKey, usedPaths);
-            addUsedPaths(node.right, ownKey, usedPaths);
-            break;
-        case "if":
-            for (const { condition, result } of node.cases) {
-                addUsedPaths(condition, ownKey, usedPaths);
-                addUsedPaths(result, ownKey, usedPaths);
-            }
-            if (node.otherwise !== undefined) {
-                addUsedPaths(node.otherwise, ownKey, usedPaths);
-            }
-            break;
-        case "call":
-            for (const part of node.arguments) {
-                addUsedPaths(part, ownKey, usedPaths);
-            }
-            break;
-        default:
-            node satisfies never;
+    if (node.kind === "field") {
+        usedPaths.push(node.path);
+    }
+    if (node.kind === "self") {
+        usedPaths.push([ownKey]);
+    }
+    for (const part of findInnerNodes(node)) {
+        addUsedPaths(part, ownKey, usedPaths);
     }
 }

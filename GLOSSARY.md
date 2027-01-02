@@ -168,6 +168,11 @@ A part of a **Formula** that says how to combine the values beside it, such as `
 _Avoid_: Sign, symbol
 _Reference_: https://en.wikipedia.org/wiki/Operator_(computer_programming)
 
+**Aggregate function**:
+A function of a **Formula** that takes the values of a list and gives one number, such as `sum`.
+_Avoid_: List function
+_Reference_: https://en.wikipedia.org/wiki/Aggregate_function
+
 **Result**:
 The value that a **Formula** gives. The data file holds it as a plain number or boolean.
 _Avoid_: Output, computed value

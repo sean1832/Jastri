@@ -2,7 +2,7 @@ import { FormulaError, quotePart } from "./formula-error";
 import type { TokenSpan } from "./formula-error";
 import { findFormulaOperator } from "./foreign-operators";
 import { FUNCTIONS, writeArguments } from "./functions";
-import type { FormulaFunction, IfFunction } from "./functions";
+import type { AggregateFunction, FormulaFunction, IfFunction, NumberFunction } from "./functions";
 import { readTokens, writeKey } from "./tokens";
 import type { FieldPath, Token } from "./tokens";
 
@@ -32,7 +32,8 @@ interface TextNode {
     readonly text: string;
 }
 
-interface FieldNode {
+/** A field, or the same field of every item in a list. */
+export interface FieldNode {
     readonly kind: "field";
     readonly path: FieldPath;
 }
@@ -91,9 +92,17 @@ interface IfNode {
 
 interface CallNode {
     readonly kind: "call";
-    readonly definition: FormulaFunction;
+    readonly definition: NumberFunction;
     /** Parts in the order of the parameters. Those left out at the end are missing. */
     readonly arguments: readonly FormulaNode[];
+}
+
+/** An aggregate function of a list. */
+interface AggregateNode {
+    readonly kind: "aggregate";
+    readonly definition: AggregateFunction;
+    /** Calculation for one item. Holds no other aggregate function. */
+    readonly part: FormulaNode;
 }
 
 /** One kind of calculation in a formula. */
@@ -109,7 +118,8 @@ type NodeContent =
     | LogicNode
     | NotNode
     | IfNode
-    | CallNode;
+    | CallNode
+    | AggregateNode;
 
 /** Part of a formula, with the parts that it is calculated from. */
 export type FormulaNode = NodeContent & {
@@ -134,6 +144,39 @@ export function readSyntaxTree(formula: string): FormulaNode {
     return new Parser(formula, tokens).readFormula();
 }
 
+/**
+ * Parts that a part of a formula is calculated from.
+ *
+ * @param node - Part of a formula.
+ * @returns Parts directly inside it, in the order of the formula.
+ */
+export function findInnerNodes(node: FormulaNode): readonly FormulaNode[] {
+    switch (node.kind) {
+        case "number":
+        case "boolean":
+        case "text":
+        case "field":
+        case "self":
+            return [];
+        case "negation":
+        case "not":
+        case "aggregate":
+            return [node.part];
+        case "arithmetic":
+        case "comparison":
+        case "logic":
+            return [node.left, node.right];
+        case "if": {
+            const cases = node.cases.flatMap(({ condition, result }) => [condition, result]);
+            return node.otherwise === undefined ? cases : [...cases, node.otherwise];
+        }
+        case "call":
+            return node.arguments;
+        default:
+            return node satisfies never;
+    }
+}
+
 function requireNesting(tokens: readonly Token[]): void {
     let level = 0;
     for (const [index, { text }] of tokens.entries()) {
@@ -155,6 +198,7 @@ function requireNesting(tokens: readonly Token[]): void {
 // recursive descent parser, https://en.wikipedia.org/wiki/Recursive_descent_parser
 class Parser {
     private index = 0; // of the next token
+    private aggregateName: string | undefined; // of the one around the next token
 
     constructor(
         private readonly formula: string,
@@ -273,9 +317,7 @@ class Parser {
             case "self":
                 return this.buildNode(start, { kind: "self" });
             case "function":
-                return token.definition.calculate === undefined
-                    ? this.readIf(start, token.definition)
-                    : this.readCall(start, token.definition);
+                return this.readFunction(start, token.definition);
             case "sign": {
                 if (token.text !== "(") {
                     throw this.buildError(`Formula must have a field or a value before '${token.text}'.`, start);
@@ -332,7 +374,33 @@ class Parser {
         }
     }
 
-    private readCall(start: number, definition: FormulaFunction): FormulaNode {
+    private readFunction(start: number, definition: FormulaFunction): FormulaNode {
+        switch (definition.kind) {
+            case "number":
+                return this.readCall(start, definition);
+            case "aggregate":
+                return this.readAggregate(start, definition);
+            case "if":
+                return this.readIf(start, definition);
+            default:
+                return definition satisfies never;
+        }
+    }
+
+    // one inside another would work out the whole list again for each item
+    private readAggregate(start: number, definition: AggregateFunction): FormulaNode {
+        const { name } = definition;
+        if (this.aggregateName !== undefined) {
+            const message = `'${name}' must not be inside '${this.aggregateName}', so move it to another field.`;
+            throw this.buildError(message, start);
+        }
+        this.aggregateName = name;
+        const [part] = this.readArguments(start, definition, 1);
+        this.aggregateName = undefined;
+        return this.buildNode(start, { kind: "aggregate", definition, part });
+    }
+
+    private readCall(start: number, definition: NumberFunction): FormulaNode {
         const { parameters } = definition;
         const neededParameters = parameters.filter(({ defaultValue }) => defaultValue === undefined);
         const parts = this.readArguments(start, definition, parameters.length);
@@ -355,7 +423,7 @@ class Parser {
         return this.buildNode(start, { kind: "if", cases, otherwise });
     }
 
-    private readArguments(start: number, definition: FormulaFunction | IfFunction, countMax: number): FormulaNode[] {
+    private readArguments(start: number, definition: FormulaFunction, countMax: number): FormulaNode[] {
         const openIndex = this.index;
         this.take("(");
         const parts = [this.readOr()];
@@ -370,7 +438,7 @@ class Parser {
     }
 
     // too many or too few arguments
-    private buildCallError(start: number, definition: FormulaFunction | IfFunction): FormulaError {
+    private buildCallError(start: number, definition: FormulaFunction): FormulaError {
         const { name, example } = definition;
         const message = `'${name}' must have the form ${name}${writeArguments(definition)}, such as ${example}.`;
         return this.buildError(message, start, this.index - 1);

@@ -23,7 +23,7 @@ import { replaceInResults } from "./replace";
 import { findFormulaDetails, findFormulaField, updateResults } from "./results";
 import type { FormulaDetails, ObjectSettings } from "./results";
 import { findSearchResults } from "./search";
-import { EVERY_ITEM, findShape } from "./shape";
+import { EMPTY_SHAPE, EVERY_ITEM, findShape } from "./shape";
 import type { Shape } from "./shape";
 import type { Schema } from "./schema";
 import { editTemplatePage } from "./template-page";
@@ -366,6 +366,115 @@ test("updates one object of a long list without a look at the others", () => {
     expect(findValue(edited.root, [0])).toBe(findValue(list.root, [0]));
 });
 
+// ============ lists in formulas ============
+
+const LINES =
+    '{ "lines": [{ "price": 1, "count": 2 }, { "price": 3, "count": 4 }], "total": 14, "scores": [1, 2], "best": 2 }';
+const LINES_SHAPE = buildShape({ total: "sum(lines.price * lines.count)", best: "max(scores)" });
+
+function findTotals(document: JastriDocument): readonly unknown[] {
+    return ["total", "best"].map((key) => {
+        const value = findValue(document.root, [key]);
+        return value.kind === "number" ? Number(value.text) : value.kind;
+    });
+}
+
+test("updates a formula when an item of its list changes", () => {
+    const order = readDocument(LINES, LINES_SHAPE);
+    expect(findMessages(order)).toEqual([]);
+    expect(findTotals(setNumber(order, ["lines", 1, "price"], "5"))).toEqual([22, 2]);
+    expect(findTotals(setNumber(order, ["scores", 0], "9"))).toEqual([14, 9]);
+});
+
+test("updates a formula when items are added, moved, cleared, or removed", () => {
+    const order = readDocument(LINES, LINES_SHAPE);
+    const list = findValue(order.root, ["lines"]);
+    const item = copyValue(readJson('{ "price": 10, "count": 1 }').root);
+    const longer = edit(order, (current) => addItem(current, list.id, 1, item));
+    expect(findTotals(longer)).toEqual([24, 2]);
+    const moved = edit(longer, (current) => moveEntry(current, item.id, 0));
+    expect(findTotals(moved)).toEqual([24, 2]);
+    const { id } = findValue(moved.root, ["lines", 0, "count"]);
+    const blank = edit(moved, (current) => replaceValue(current, id, { kind: "null", id }));
+    expect(findTotals(blank)).toEqual([14, 2]);
+    expect(findMessages(blank)).toEqual([]);
+    const shorter = edit(blank, (current) => removeEntry(current, findValue(current.root, ["lines", 2]).id));
+    expect(findTotals(shorter)).toEqual([2, 2]);
+});
+
+test("gives 0 for an empty list, and lists a function that needs a value", () => {
+    const order = readDocument(LINES, LINES_SHAPE);
+    const empty = ["lines", "scores"].reduce((document, key) => {
+        const { id } = findValue(document.root, [key]);
+        return edit(document, (current) => replaceValue(current, id, { kind: "list", id, items: [] }));
+    }, order);
+    expect(findTotals(empty)).toEqual([0, 2]);
+    expect(findMessages(empty)).toEqual(["best: 'scores' must have at least one value for max."]);
+});
+
+test("updates a formula when its blank list becomes an empty one", () => {
+    const order = readDocument('{ "lines": null, "total": 14 }', buildShape({ total: "count(lines)" }));
+    const { id } = findValue(order.root, ["lines"]);
+    const empty = edit(order, (current) => replaceValue(current, id, { kind: "list", id, items: [] }));
+    expect(findValue(empty.root, ["total"])).toMatchObject({ text: "0" });
+});
+
+test("calculates the formulas of the items before one that uses them", () => {
+    const shape: Shape = {
+        fields: new Map<string, Shape>([
+            ["total", { formula: "sum(lines.cost)" }],
+            ["lines", { items: buildShape({ cost: "price * 2" }) }],
+        ]),
+    };
+    const order = readDocument(
+        '{ "total": 6, "lines": [{ "price": 1, "cost": 2 }, { "price": 2, "cost": 4 }] }',
+        shape,
+    );
+    const edited = setNumber(order, ["lines", 0, "price"], "5");
+    expect(findValue(edited.root, ["total"])).toMatchObject({ text: "14" });
+});
+
+test("changes no result of a list when another field of an item changes, or the file is minified", () => {
+    const json = '{ "lines": [{ "price": 1, "note": 1 }], "total": 99 }'; // another program wrote the 99
+    const order = readDocument(json, buildShape({ total: "sum(lines.price)" }));
+    expect(findValue(setNumber(order, ["lines", 0, "note"], "8").root, ["total"])).toMatchObject({ text: "99" });
+    expect(findValue(edit(order, minify).root, ["total"])).toMatchObject({ text: "99" });
+});
+
+test("uses the items of a list that follow a template, and of one inside an object", () => {
+    const { schema } = readDishes("[]");
+    const shape: Shape = {
+        fields: new Map<string, Shape>([
+            ["menu", { fields: new Map([["dishes", { itemTemplateKey: "Dish" }]]) }],
+            ["sum", { formula: "sum(menu.dishes.total)" }],
+        ]),
+    };
+    const json = '{ "menu": { "dishes": [{ "price": 2, "count": 3, "total": 6 }, { "count": 1 }] }, "sum": 6 }';
+    const cafe = readDocument(json, shape, [...schema.templates]);
+    const edited = setNumber(cafe, ["menu", "dishes", 0, "price"], "4");
+    expect(findValue(edited.root, ["sum"])).toMatchObject({ text: "12" });
+});
+
+test("takes a field that only the template has for a blank one in every item", () => {
+    const { schema } = readDishes("[]");
+    const shape: Shape = {
+        fields: new Map<string, Shape>([
+            ["dishes", { itemTemplateKey: "Dish" }],
+            ["sum", { formula: "sum(dishes.price)" }],
+        ]),
+    };
+    const cafe = readDocument('{ "dishes": [{ "count": 3 }], "sum": 0 }', shape, [...schema.templates]);
+    expect(findMessages(cafe).filter((message) => message.startsWith("sum"))).toEqual([]);
+});
+
+test("adds up a list of 20,000 items after an edit", () => {
+    const items = Array.from({ length: 20_000 }, () => '{"price": 2, "count": 3}').join(",");
+    const shape = buildShape({ total: "sum(lines.price * lines.count)" });
+    const order = readDocument(`{ "lines": [${items}], "total": 120000 }`, shape);
+    const edited = setNumber(order, ["lines", 19_999, "price"], "3");
+    expect(findValue(edited.root, ["total"])).toMatchObject({ text: "120003" });
+});
+
 // ============ lists and templates ============
 
 test("uses the fields of the same item in a list of one type", () => {
@@ -459,8 +568,8 @@ test("lists a formula once, with the number of its other mistakes", () => {
 });
 
 test("keeps a formula that cannot be read, and lists it", () => {
-    const order = readDocument('{ "total": 1 }', buildShape({ total: "sum(lines.total)" }));
-    expect(findMessages(order)).toEqual(["total: 'sum' must be a function to be before '(', such as sqrt."]);
+    const order = readDocument('{ "total": 1 }', buildShape({ total: "add(lines.total)" }));
+    expect(findMessages(order)).toEqual(["total: 'add' must be a function to be before '(', such as sqrt."]);
 });
 
 test("says nothing about the formula of a field that is gone", () => {
@@ -540,6 +649,7 @@ test("finds the fields that a formula can name, and those that lead back to it",
         { key: "price", kind: "number", text: "12.50", isCircular: false },
         { key: "isPaid", kind: "boolean", text: "false", isCircular: false },
         { key: "count", kind: "blank", text: "", isCircular: false },
+        { key: "lines", kind: "list", text: "[0]", isCircular: false },
         { key: "total", kind: "number", text: "1", isCircular: true },
         { key: "tax", kind: "number", text: "2", isCircular: true },
     ]);
@@ -573,10 +683,49 @@ test("finds the fields inside an object, and those that only its template has", 
     ).toEqual([
         ["width", "number"],
         ["lid", "object"],
+        ["tags", "list"],
         ["height", "blank"],
     ]);
     expect(findFormulaField(fields, ["box", "lid", "height"])).toMatchObject({ kind: "number", text: "3" });
     expect(findFormulaField(fields, ["box", "width", "height"])).toBeUndefined();
+});
+
+test("finds the fields of the items in a list, with their first values", () => {
+    const { root, schema } = readDocument(
+        `{ "lines": [
+            { "name": "Tea", "price": 1, "size": { "width": 1 } }, { "price": null, "tags": [] }, { "price": 2 },
+            { "price": 3, "size": { "width": 4 } }, { "price": 4 }, 5
+        ], "scores": [1], "total": 1 }`,
+        EMPTY_SHAPE,
+    );
+    if (root.kind !== "object") {
+        throw new Error("The root must be an object.");
+    }
+    const { fields } = findFormulaDetails(root, buildSettings(schema), "total");
+    expect(findFormulaField(fields, ["lines"])).toMatchObject({ kind: "list", text: "[6]" });
+    expect(findFormulaField(fields, ["lines"])?.findFields?.()).toMatchObject([
+        { key: "name", kind: "text", text: '"Tea"', isOfItems: true },
+        { key: "price", kind: "number", text: "1, 2, 3, ..." },
+        { key: "size", kind: "object", text: "{1}, {1}" },
+    ]);
+    expect(findFormulaField(fields, ["lines", "size", "width"])).toMatchObject({ kind: "number", text: "1, 4" });
+    expect(findFormulaField(fields, ["scores"])?.findFields).toBeUndefined();
+});
+
+test("finds the fields of the template in an empty list", () => {
+    const { schema } = readDishes("[]");
+    const shape: Shape = { fields: new Map([["dishes", { itemTemplateKey: "Dish" }]]) };
+    const { root, schema: cafe } = readDocument('{ "dishes": [], "sum": 0 }', shape, [...schema.templates]);
+    if (root.kind !== "object") {
+        throw new Error("The root must be an object.");
+    }
+    const { fields } = findFormulaDetails(root, buildSettings(cafe), "sum");
+    const dishFields = findFormulaField(fields, ["dishes"])?.findFields?.() ?? [];
+    expect(dishFields.map(({ key, kind }) => [key, kind])).toEqual([
+        ["price", "blank"],
+        ["count", "blank"],
+        ["total", "blank"],
+    ]);
 });
 
 test("calculates a formula that uses its own field once, from the numbers in the file", () => {

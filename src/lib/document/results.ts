@@ -10,6 +10,7 @@ import type {
 import { calculateFormula, calculateFromItself, findDependentKeys, readFormulas } from "../formula/formulas";
 import type { Formula } from "../formula/formulas";
 import { roundOff } from "../formula/rounding-error";
+import { writeText } from "../formula/tokens";
 import type { FieldPath } from "../formula/tokens";
 import type { Problem } from "./checks";
 import type { JastriDocument } from "./document";
@@ -20,26 +21,31 @@ import { EMPTY_SHAPE } from "./shape";
 import type { Shape } from "./shape";
 import { buildEntryHomes, findContentHome, readHomeShape } from "./shape-home";
 import type { ShapeHome } from "./shape-home";
-import { findOwnTemplate } from "./template";
+import { findItemTemplate, findOwnTemplate, resolveItemShape } from "./template";
 import type { Template } from "./template";
 import { buildId, isPrimitive } from "./value";
-import type { BooleanValue, Entry, Item, JsonValue, NullValue, NumberValue, ObjectValue } from "./value";
+import type { BooleanValue, Entry, Item, JsonValue, ListValue, NullValue, NumberValue, ObjectValue } from "./value";
 
 // a formula uses the values that the file holds, also where another formula should have given another one. Each mistake
 // then shows at one field, and not at every field that uses it
 
-/** Field that a formula can name. */
+/** Field that a formula can name, or the same field of every item in a list. */
 export interface FormulaField {
     readonly key: string;
     /** Type of the value. Blank for one that is not filled in. */
-    readonly kind: "number" | "boolean" | "text" | "object" | "blank";
-    /** Value as in the file, a text without quotes. `{3}` for an object with three fields. Empty for a blank field. */
+    readonly kind: "number" | "boolean" | "text" | "object" | "list" | "blank";
+    /**
+     * Value as in the file, a text without quotes. `{3}` for an object with three fields, and `[3]` for a list with
+     * three items. Empty for a blank field. The first few values for a field of items, texts in quotes.
+     */
     readonly text: string;
+    /** Whether it is a field of the items of a list. Undefined for no. */
+    readonly isOfItems?: boolean;
     /** Texts that a Choice field offers. Undefined for any other field, and for one without options. */
     readonly options?: readonly string[];
     /** Whether a formula that names the field would use its own result. */
     readonly isCircular: boolean;
-    /** Fields inside an object that the formula can name, in their order. Undefined for any other field. */
+    /** Fields inside an object, or inside the items of a list, in their order. Undefined where no field can be inside. */
     readonly findFields?: () => readonly FormulaField[];
 }
 
@@ -57,7 +63,7 @@ export interface ObjectSettings {
 export interface FormulaDetails {
     /** Key of the field with the formula. */
     readonly key: string;
-    /** Fields of the object, in their order. Those with a list are left out. */
+    /** Fields of the object, in their order. */
     readonly fields: readonly FormulaField[];
     /** What the formula gives now, also when the file holds another value. Undefined without a formula. */
     readonly result?: FormulaResult;
@@ -80,11 +86,21 @@ interface PlacedValue {
     readonly home: ShapeHome;
 }
 
+/** An object with what tells about it. */
+interface DescribedObject {
+    /** Undefined for one that is cleared out of a copy. */
+    readonly object?: ObjectValue;
+    readonly settings: ObjectSettings;
+}
+
 /** An object before an edit. */
 interface OldObject {
     readonly object: ObjectValue;
     readonly shape: Shape;
 }
+
+const READ_ITEMS_MAX = 1000; // to know the fields of a list for the editor. It may hold many more
+const SHOWN_VALUES_MAX = 3; // of the items of a list
 
 const NO_PROBLEMS: ReadonlyMap<string, ResultProblem> = new Map();
 
@@ -212,14 +228,14 @@ function findFormulaFields(
             case "boolean":
                 return [{ ...common, kind: value.kind, text: String(value.isTrue) }];
             case "object":
-                return [{ ...common, ...describeObject(value, findInnerSettings(value, key, settings)) }];
+                return [{ ...common, ...describeObject(value, findFieldSettings(value, key, settings)) }];
             case "list":
-                return [];
+                return [{ ...common, ...describeList(value, findFieldShape(settings, key), settings.templates) }];
             case "null":
             case undefined:
                 if (value === undefined && templateValue?.kind === "object") {
                     return [
-                        { ...common, ...describeObject(undefined, findInnerSettings(templateValue, key, settings)) },
+                        { ...common, ...describeObject(undefined, findFieldSettings(templateValue, key, settings)) },
                     ];
                 }
                 return templateValue?.kind === "object" || templateValue?.kind === "list"
@@ -231,8 +247,12 @@ function findFormulaFields(
     });
 }
 
-function findOptions({ shape }: ObjectSettings, key: string): readonly string[] | undefined {
-    return shape.fields?.get(key)?.options;
+function findOptions(settings: ObjectSettings, key: string): readonly string[] | undefined {
+    return findFieldShape(settings, key).options;
+}
+
+function findFieldShape({ shape }: ObjectSettings, key: string): Shape {
+    return shape.fields?.get(key) ?? EMPTY_SHAPE;
 }
 
 function describeObject(
@@ -241,6 +261,55 @@ function describeObject(
 ): Pick<FormulaField, "kind" | "text" | "findFields"> {
     const findFields = (): readonly FormulaField[] => findFormulaFields(object, settings, new Set());
     return { kind: "object", text: `{${object?.fields.length ?? 0}}`, findFields };
+}
+
+function describeList(
+    list: ListValue,
+    shape: Shape,
+    templates: readonly Template[],
+): Pick<FormulaField, "kind" | "text" | "findFields"> {
+    const { itemShape, templateItem } = findItemSettings(list, shape, templates);
+    const buildItem = (object: ObjectValue, isBlank = false): DescribedObject => {
+        const settings = findInnerSettings(object, itemShape, templateItem, templates);
+        return { object: isBlank ? undefined : object, settings };
+    };
+    const objects = list.items.slice(0, READ_ITEMS_MAX).flatMap(({ value }) => {
+        return value.kind === "object" ? [buildItem(value)] : [];
+    });
+    if (list.items.length === 0 && templateItem?.kind === "object") {
+        objects.push(buildItem(templateItem, true));
+    }
+    const findFields = (): readonly FormulaField[] => {
+        return joinItemFields(
+            objects.flatMap(({ object, settings }) => findFormulaFields(object, settings, new Set())),
+        );
+    };
+    return { kind: "list", text: `[${list.items.length}]`, findFields: objects.length > 0 ? findFields : undefined };
+}
+
+// one field for those with the same key. A list inside a list is left out, as no formula can use it
+function joinItemFields(fields: readonly FormulaField[]): readonly FormulaField[] {
+    const fieldsByKey = new Map<string, FormulaField[]>();
+    for (const field of fields) {
+        const sameFields = fieldsByKey.get(field.key) ?? [];
+        sameFields.push(field);
+        fieldsByKey.set(field.key, sameFields);
+    }
+    return [...fieldsByKey.values()].flatMap((sameFields): FormulaField[] => {
+        const filledFields = sameFields.filter(({ kind }) => kind !== "blank");
+        const { key, kind, options } = filledFields.at(0) ?? sameFields[0];
+        if (kind === "list") {
+            return [];
+        }
+        const shown = filledFields.slice(0, SHOWN_VALUES_MAX);
+        const texts = shown.map((field) => (field.kind === "text" ? writeText(field.text) : field.text));
+        const text = [...texts, ...(filledFields.length > shown.length ? ["..."] : [])].join(", ");
+        const findFields =
+            kind === "object"
+                ? () => joinItemFields(filledFields.flatMap((field) => field.findFields?.() ?? []))
+                : undefined;
+        return [{ key, kind, text, options, isOfItems: true, isCircular: false, findFields }];
+    });
 }
 
 /**
@@ -357,8 +426,8 @@ function updateObject(
     const templateObject = findTemplateObject(document.schema, contentHome);
     const templateValues = findValues(templateObject);
     const findValue = buildFindValue(values, { shape, templateObject, templates: document.schema.templates });
-    const isChanged = (path: FieldPath): boolean => {
-        return changedKeys.has(path[0]) || !isSameValue(findValueAt(values, path), findValueAt(oldValues, path));
+    const isChanged = ([key, ...innerPath]: FieldPath): boolean => {
+        return changedKeys.has(key) || !isSameAt(values.get(key), oldValues.get(key), innerPath);
     };
     const results = new Map<string, ResultJson>();
     for (const formula of formulas) {
@@ -436,18 +505,30 @@ function isSameValue(value: JsonValue | undefined, other: JsonValue | undefined)
     if (value?.kind === "boolean" && other?.kind === "boolean") {
         return value.isTrue === other.isTrue;
     }
-    return value?.kind === other?.kind; // what is inside an object has a path of its own
+    return value?.kind === other?.kind; // what is inside an object or a list has a path of its own
 }
 
-function findValueAt(
-    values: ReadonlyMap<string, JsonValue>,
-    [firstKey, ...innerKeys]: FieldPath,
-): JsonValue | undefined {
-    let value = values.get(firstKey);
-    for (const key of innerKeys) {
-        value = value?.kind === "object" ? value.fields.findLast((field) => field.key === key)?.value : undefined;
+// whether a path leads to the same values, those of every item when a list is on the way
+function isSameAt(value: JsonValue | undefined, other: JsonValue | undefined, path: FieldPath): boolean {
+    if (value === other) {
+        return true;
     }
-    return value;
+    if (value?.kind === "list" && other?.kind === "list") {
+        const { items } = other;
+        return (
+            value.items.length === items.length &&
+            value.items.every((item, index) => isSameAt(item.value, items[index].value, path))
+        );
+    }
+    if (path.length === 0 || value?.kind !== "object" || other?.kind !== "object") {
+        return isSameValue(value, other);
+    }
+    const [key, ...innerPath] = path;
+    return isSameAt(findLastValue(value, key), findLastValue(other, key), innerPath);
+}
+
+function findLastValue({ fields }: ObjectValue, key: string): JsonValue | undefined {
+    return fields.findLast((field) => field.key === key)?.value;
 }
 
 // an entry mostly is where it was. The others are looked up, as a list may hold thousands
@@ -488,31 +569,60 @@ function findValues(object: ObjectValue | undefined): Map<string, JsonValue> {
 }
 
 function buildFindValue(values: ReadonlyMap<string, JsonValue>, settings: ObjectSettings): FindFieldValue {
+    const { templates } = settings;
     const templateValues = findValues(settings.templateObject);
+    const lists = new Map<string, FieldValue>(); // several formulas may use the items of one list
     return (key): FieldValue | undefined => {
         const value = values.get(key);
+        const templateValue = templateValues.get(key);
         if (value === undefined) {
-            const templateValue = templateValues.get(key); // one that is cleared out of a copy is blank
+            // one that is cleared out of a copy is blank
             return templateValue?.kind === "object"
-                ? buildObjectValue(undefined, findInnerSettings(templateValue, key, settings))
+                ? buildObjectValue(undefined, findFieldSettings(templateValue, key, settings))
                 : templateValue && { kind: "blank" };
         }
-        switch (value.kind) {
-            case "number":
-                return { kind: "number", number: Number(value.text) };
-            case "null":
-                return { kind: "blank" };
-            case "text":
-                return { kind: "text", text: value.text };
-            case "boolean":
-                return { kind: "boolean", isTrue: value.isTrue };
-            case "object":
-                return buildObjectValue(value, findInnerSettings(value, key, settings));
-            case "list":
-                return { kind: "list" };
-            default:
-                return value satisfies never;
+        if (value.kind !== "list") {
+            return buildFieldValue(value, findFieldShape(settings, key), templateValue, templates);
         }
+        const list = lists.get(key) ?? buildFieldValue(value, findFieldShape(settings, key), templateValue, templates);
+        lists.set(key, list);
+        return list;
+    };
+}
+
+function buildFieldValue(
+    value: JsonValue,
+    shape: Shape,
+    templateValue: JsonValue | undefined,
+    templates: readonly Template[],
+): FieldValue {
+    switch (value.kind) {
+        case "number":
+            return { kind: "number", number: Number(value.text) };
+        case "null":
+            return { kind: "blank" };
+        case "text":
+            return { kind: "text", text: value.text };
+        case "boolean":
+            return { kind: "boolean", isTrue: value.isTrue };
+        case "object":
+            return buildObjectValue(value, findInnerSettings(value, shape, templateValue, templates));
+        case "list":
+            return buildListValue(value, shape, templates);
+        default:
+            return value satisfies never;
+    }
+}
+
+function buildListValue(list: ListValue, shape: Shape, templates: readonly Template[]): FieldValue {
+    let items: readonly FieldValue[] | undefined;
+    return {
+        kind: "list",
+        findItems() {
+            const { itemShape, templateItem } = findItemSettings(list, shape, templates);
+            items ??= list.items.map(({ value }) => buildFieldValue(value, itemShape, templateItem, templates));
+            return items;
+        },
     };
 }
 
@@ -528,19 +638,37 @@ function buildObjectValue(object: ObjectValue | undefined, settings: ObjectSetti
     };
 }
 
-// settings of an object in a field of another one, which may be the copy of a template
+function findFieldSettings(object: ObjectValue, key: string, settings: ObjectSettings): ObjectSettings {
+    const templateValue = findValues(settings.templateObject).get(key);
+    return findInnerSettings(object, findFieldShape(settings, key), templateValue, settings.templates);
+}
+
+// settings of an object at a place inside another value, where it may be the copy of a template
 function findInnerSettings(
     object: ObjectValue,
-    key: string,
-    { shape, templateObject, templates }: ObjectSettings,
+    placeShape: Shape,
+    placeTemplateValue: JsonValue | undefined,
+    templates: readonly Template[],
 ): ObjectSettings {
-    const innerShape = shape.fields?.get(key) ?? EMPTY_SHAPE;
-    const template = findOwnTemplate(templates, innerShape, object);
-    const templateValue = template?.value ?? findValues(templateObject).get(key);
+    const template = findOwnTemplate(templates, placeShape, object);
+    const templateValue = template?.value ?? placeTemplateValue;
     return {
-        shape: template?.shape ?? innerShape,
+        shape: template?.shape ?? placeShape,
         templateObject: templateValue?.kind === "object" ? templateValue : undefined,
         templates,
+    };
+}
+
+// those that an item of a mixed list has of its own are left out, as they tell nothing about the values
+function findItemSettings(
+    list: ListValue,
+    placeShape: Shape,
+    templates: readonly Template[],
+): { readonly itemShape: Shape; readonly templateItem?: JsonValue } {
+    const listShape = findOwnTemplate(templates, placeShape, list)?.shape ?? placeShape;
+    return {
+        itemShape: resolveItemShape(templates, listShape),
+        templateItem: findItemTemplate(templates, listShape)?.value,
     };
 }
 

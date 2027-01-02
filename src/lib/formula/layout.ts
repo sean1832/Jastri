@@ -158,6 +158,9 @@ function hasSpaceBefore(tokens: readonly Token[], index: number): boolean {
     if (index === 0 || previous === undefined || previous.text === "(" || previous.kind === "function") {
         return false;
     }
+    if (previous.kind === "dot" || tokens[index].kind === "dot") {
+        return false;
+    }
     const isAfterNegation = previous.text === "-" && !isOperandEnd(tokens[index - 2]);
     return !isAfterNegation && tokens[index].text !== ")" && tokens[index].text !== ",";
 }

@@ -1,6 +1,5 @@
-import { renameKeys } from "../formula/tokens";
+import { findRenamedFormulas, renameSchemaFormulas } from "./formula-renames";
 import type { Schema } from "./schema";
-import { EMPTY_SHAPE } from "./shape";
 import type { Shape } from "./shape";
 import { buildEntryHomes, findContentHome } from "./shape-home";
 import type { Content, ShapeHome } from "./shape-home";
@@ -34,7 +33,7 @@ type FindNewKey = (field: Field, place: FieldPlace, object: ObjectValue) => stri
 /**
  * Schema after fields of the data are renamed, made in one pass over the data. Settings move to the new keys.
  * When only some of the fields that share settings are renamed, both keys have them. Settings that fields with the new
- * key had before stay as they are. The formulas get the new key of a field once none has the old one.
+ * key had before stay as they are. A formula gets the new key of a field once no object that shares it has the old one.
  * A field of a template is renamed too once every copy that had it has the new key.
  *
  * @param content - Values and settings from before the rename.
@@ -57,16 +56,19 @@ export function buildRenamedSchema({ root, schema }: Content, newKeys: ReadonlyM
     for (const { key, value } of schema.templates) {
         addPlaces(value, { templateKey: key, place: [] }, findTemplatePlace(key, roots), findTemplateKey, roots);
     }
-    const templates = schema.templates.map((template): Template => {
+    // while the settings still have their old places
+    const allNewKeys = new Map([...templateKeys, ...newKeys]);
+    const withFormulas = renameSchemaFormulas(schema, findRenamedFormulas({ root, schema }, allNewKeys, false));
+    const templates = withFormulas.templates.map((template): Template => {
         const shape = moveKeys(template.shape, roots.templates.get(template.key));
         return { ...template, value: renameFields(template.value, templateKeys), shape };
     });
 
     const itemShapes = new Map<number, Shape>();
-    for (const [id, shape] of schema.itemShapes) {
+    for (const [id, shape] of withFormulas.itemShapes) {
         itemShapes.set(id, moveKeys(shape, roots.items.get(id)));
     }
-    return { ...schema, rootShape: moveKeys(schema.rootShape, rootPlace), templates, itemShapes };
+    return { ...schema, rootShape: moveKeys(withFormulas.rootShape, rootPlace), templates, itemShapes };
 }
 
 // the old key while a copy still has it, when no copy has the field, and when the template has the new key already
@@ -172,22 +174,5 @@ function moveKeys(shape: Shape, place: DataPlace | undefined): Shape {
             }
         }
     }
-    return { ...shape, items, fields: renameInFormulas(newShapes, place) };
-}
-
-function renameInFormulas(shapes: ReadonlyMap<string, Shape>, place: DataPlace): ReadonlyMap<string, Shape> {
-    const newKeys = new Map<string, string>();
-    for (const [oldKey, { newKeys: fieldKeys }] of place.fields) {
-        const [newKey] = fieldKeys;
-        if (fieldKeys.size === 1 && newKey !== oldKey) {
-            newKeys.set(oldKey, newKey);
-        }
-    }
-    const renamed = new Map(shapes);
-    for (const [key, shape] of shapes) {
-        if (shape.formula !== undefined) {
-            renamed.set(key, { ...shape, formula: renameKeys(shape.formula, newKeys) });
-        }
-    }
-    return renamed;
+    return { ...shape, items, fields: newShapes };
 }

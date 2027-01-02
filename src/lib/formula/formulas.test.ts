@@ -14,8 +14,23 @@ const VALUES: ReadonlyMap<string, FieldValue> = new Map<string, FieldValue>([
     ["status", { kind: "text", text: "paid" }],
     ["isMember", { kind: "boolean", isTrue: true }],
     ["isClosed", { kind: "boolean", isTrue: false }],
-    ["lines", { kind: "other" }],
+    ["lines", { kind: "list" }],
+    ["parcel", buildObject({ width: { kind: "number", number: 4 }, "net-weight": { kind: "number", number: 0.5 } })],
+    ["a.b", { kind: "number", number: 7 }],
+    [
+        "order",
+        buildObject({
+            note: { kind: "blank" },
+            status: { kind: "text", text: "paid" },
+            size: buildObject({ depth: { kind: "number", number: 6 } }),
+        }),
+    ],
 ]);
+
+function buildObject(values: Readonly<Record<string, FieldValue>>): FieldValue {
+    const fields = new Map(Object.entries(values));
+    return { kind: "object", findValue: (key) => fields.get(key) };
+}
 
 // result, or the messages of the mistakes
 function calculate(text: string, resultKind?: ResultKind): number | boolean | string {
@@ -72,6 +87,66 @@ test.each([
     ["Sqrt (16)", 4],
 ])("calculates %s", (text, result) => {
     expect(calculate(text)).toBe(result);
+});
+
+test.each([
+    ["parcel.width * 2", 8],
+    ["parcel . width", 4],
+    ["parcel.{net-weight} * 2", 1],
+    ["order.size.depth - parcel.width", 2],
+    ["{a.b} + 1", 8],
+    ["order.status == 'paid'", true],
+    ["round(parcel.width, 2)", 4],
+])("uses a field inside an object in %s", (text, result) => {
+    expect(calculate(text)).toBe(result);
+});
+
+test.each([
+    ["parcel.widht", "'widht' must be a field of 'parcel'."],
+    ["order.size.width", "'width' must be a field of 'order.size'."],
+    ["price.width", "'price' must be an object to have the field 'width'."],
+    ["lines.price", "'lines' must be an object to have the field 'price'."],
+    ["discount.width", "'discount' must be filled in."],
+    ["order.note * 2", "'order.note' must be filled in."],
+    ["box.width", "'box' must be a field of this object."],
+    ["parcel * 2", "'parcel' must be a number."],
+    ["order.status * 2", "'order.status' must be a number."],
+    ["parcel.constructor", "'constructor' must be a field of 'parcel'."],
+    ["parcel.", "Formula must have a field after '.'."],
+    ["parcel.2", "Formula must have a field after '.'."],
+    ["parcel..width", "Formula must have a field after '.'."],
+    [".width", "'.' must be between an object and its field, such as size.width."],
+    ["self.width", "'.' must be between an object and its field, such as size.width."],
+    ["parcel.root", "'root' must be written as {root} to name a field."],
+])("lists the mistake in the path of %s", (text, message) => {
+    expect(calculate(text)).toBe(message);
+});
+
+test("places the mistake at the whole path", () => {
+    expect(findMistakeParts("2 * parcel.widht + price")).toEqual(["parcel.widht"]);
+});
+
+test("follows a path of 900 objects", () => {
+    let value: FieldValue = { kind: "number", number: 5 };
+    for (let i = 0; i < 900; i++) {
+        value = buildObject({ a: value });
+    }
+    const [formula] = readFormulas(new Map([["total", `a${".a".repeat(900)}`]]));
+    expect(calculateFormula(formula, (key) => (key === "a" ? value : undefined))).toEqual({
+        kind: "number",
+        number: 5,
+    });
+});
+
+test("orders formulas by the first key of their paths", () => {
+    const formulas = readFormulas(
+        new Map([
+            ["total", "size.total + width"],
+            ["width", "size.width"],
+        ]),
+    ); // no circle
+    expect(formulas.map(({ key }) => key)).toEqual(["width", "total"]);
+    expect(formulas.map(({ usedPaths }) => usedPaths)).toEqual([[["size", "width"]], [["size", "total"], ["width"]]]);
 });
 
 test.each([

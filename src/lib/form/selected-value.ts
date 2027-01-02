@@ -2,7 +2,7 @@ import { findFieldValue, findFormulaDetails, findResultProblems, findTemplateObj
 import type { FormulaDetails, ResultProblem } from "../document/results";
 import { EVERY_ITEM, pickFieldSettings } from "../document/shape";
 import type { FieldSettings, Shape } from "../document/shape";
-import { findContentHome, findPlacedEntries, isSharedHome, readHomeShape } from "../document/shape-home";
+import { findContentHome, findPlacedEntries, isSharedHome, nameHome, readHomeShape } from "../document/shape-home";
 import type { Content, PlacedEntry, ShapeHome } from "../document/shape-home";
 import { findItemTemplate } from "../document/template";
 import type { Template } from "../document/template";
@@ -65,7 +65,7 @@ export function findSelectedValues(
             name: "Value",
             shape: readHomeShape(schema, findContentHome(schema, home, root)),
             reach: findReach(content, home, template),
-            settingsPlace: nameSettingsPlace(home),
+            settingsPlace: nameHome(home),
         },
     ];
 }
@@ -82,18 +82,21 @@ function buildSelectedValue(
         value,
         shape,
         reach: findReach(content, home, template),
-        settingsPlace: nameSettingsPlace(home),
+        settingsPlace: nameHome(home),
     };
     if (container.kind === "object" && "key" in entry) {
         const objectShape = readHomeShape(schema, containerHome);
-        const templateObject = findTemplateObject(schema, containerHome);
-        const resultProblems =
-            shape.formula === undefined ? undefined : findResultProblems(container, objectShape, templateObject);
+        const settings = {
+            shape: objectShape,
+            templateObject: findTemplateObject(schema, containerHome),
+            templates: schema.templates,
+        };
+        const resultProblems = shape.formula === undefined ? undefined : findResultProblems(container, settings);
         return {
             ...selected,
             resultProblem: resultProblems?.get(entry.key),
-            findFormulaDetails: () => findFormulaDetails(container, objectShape, templateObject, entry.key),
-            findOtherValue: (key) => findFieldValue(container, templateObject, key),
+            findFormulaDetails: () => findFormulaDetails(container, settings, entry.key),
+            findOtherValue: (key) => findFieldValue(container, settings, key),
             name: buildLabel(entry, index),
             placedField: { field: entry, object: container },
             field: pickFieldSettings(readHomeShape(schema, home)),
@@ -105,11 +108,6 @@ function buildSelectedValue(
         return { ...selected, name: buildLabel(entry, index, itemName, shape) };
     }
     return { ...selected, name: `Item ${index + 1}` }; // its row shows only the number
-}
-
-// no key is a number, so an item never has the name of a field
-function nameSettingsPlace({ templateKey, mixedItem, place }: ShapeHome): string {
-    return JSON.stringify([templateKey, mixedItem?.id, place.map((step) => (step === EVERY_ITEM ? 0 : step))]);
 }
 
 // directly in the item. Without a template key, a template is the one whose page is open

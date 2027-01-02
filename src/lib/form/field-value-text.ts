@@ -7,7 +7,8 @@ const TEXT_LENGTH_MAX = 40; // characters, as a description can fill a page
  * Value of a field beside a formula, for the user.
  *
  * @param field - Field that the formula can name.
- * @returns Value on one line as the formula would have it, a long text cut. "Blank" for a field that is not filled in.
+ * @returns Value on one line as the formula would have it, a long text cut. `{3}` for an object with three fields, and
+ * "Blank" for a field that is not filled in.
  */
 export function writeFieldValue({ kind, text }: FormulaField): string {
     if (kind === "blank") {

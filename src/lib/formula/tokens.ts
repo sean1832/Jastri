@@ -13,6 +13,7 @@ const TOKEN_PATTERN = new RegExp(
         String.raw`(?<number>\d+(?:\.\d+)?)`,
         String.raw`(?<text>"(?:[^"\r\n]|"")*"|'(?:[^'\r\n]|'')*')`,
         String.raw`(?<sign>[<>=!]=|<(?!>)|[-+*/^(),>])`,
+        String.raw`(?<dot>\.)`,
         String.raw`(?<unclosed>[{"'][^\r\n]*)`,
         String.raw`(?<unknown><>|&&|\|\||.)`,
     ].join("|"),
@@ -58,12 +59,26 @@ interface TextToken extends TokenPlace {
 }
 
 interface PlainToken extends TokenPlace {
-    /** A sign is an operator, a parenthesis, or a comma. A word is an operator in letters, such as `and`. */
-    readonly kind: "number" | "boolean" | "sign" | "word" | "reserved" | "unclosed" | "unknown";
+    /**
+     * A sign is an operator, a parenthesis, or a comma. A word is an operator in letters, such as `and`. A dot is
+     * between an object and its field.
+     */
+    readonly kind: "number" | "boolean" | "sign" | "dot" | "word" | "reserved" | "unclosed" | "unknown";
 }
 
 /** Smallest part of a formula, such as a number or an operator. */
 export type Token = KeyToken | SelfToken | FunctionToken | TextToken | PlainToken;
+
+/** Keys that lead to a field, from the object of the formula inwards. `size.width` is `["size", "width"]`. */
+export type FieldPath = readonly string[];
+
+/** Field that a formula names. */
+export interface FieldReference {
+    /** At least one key. That of the field with the formula for `self`. */
+    readonly path: FieldPath;
+    /** One key for each step of the path, without the dots. Or `self` alone. */
+    readonly steps: readonly (KeyToken | SelfToken)[];
+}
 
 /**
  * Parts of a formula in order, without the spaces.
@@ -85,6 +100,8 @@ export function readTokens(formula: string): Token[] {
             tokens.push({ kind: "text", content: readText(text), ...place });
         } else if (groups.sign !== undefined) {
             tokens.push({ kind: "sign", ...place });
+        } else if (groups.dot !== undefined) {
+            tokens.push({ kind: "dot", ...place });
         } else if (groups.unclosed !== undefined) {
             tokens.push({ kind: "unclosed", ...place });
         } else if (groups.unknown !== undefined) {
@@ -148,6 +165,40 @@ export function writeText(content: string): string {
 }
 
 /**
+ * Fields that a formula names. It may hold a mistake.
+ *
+ * @param tokens - Parts of the formula.
+ * @param ownKey - Key of the field with the formula, for `self`.
+ * @returns Fields in the order of the formula. One that is there twice is listed twice.
+ */
+export function findFieldReferences(tokens: readonly Token[], ownKey: string): readonly FieldReference[] {
+    const references: FieldReference[] = [];
+    for (const [index, token] of tokens.entries()) {
+        const isStart = tokens[index - 1]?.kind !== "dot";
+        if (isStart && token.kind === "self") {
+            references.push({ path: [ownKey], steps: [token] });
+        }
+        if (isStart && token.kind === "key") {
+            const steps = readSteps(tokens, index, token);
+            references.push({ path: steps.map(({ key }) => key), steps });
+        }
+    }
+    return references;
+}
+
+function readSteps(tokens: readonly Token[], start: number, first: KeyToken): readonly KeyToken[] {
+    const steps = [first];
+    for (let i = start + 1; tokens[i]?.kind === "dot"; i += 2) {
+        const step = tokens.at(i + 1);
+        if (step?.kind !== "key") {
+            break;
+        }
+        steps.push(step);
+    }
+    return steps;
+}
+
+/**
  * Whether a formula uses its own field, by the key or as `self`. It may hold a mistake.
  *
  * @param formula - Formula as typed.
@@ -155,35 +206,28 @@ export function writeText(content: string): string {
  * @returns Whether the field is in the formula.
  */
 export function usesOwnField(formula: string, ownKey: string): boolean {
-    return readTokens(formula).some((token) => findFieldKey(token, ownKey) === ownKey);
-}
-
-/**
- * Key of the field that a part of a formula stands for.
- *
- * @param token - Part of a formula.
- * @param ownKey - Key of the field with the formula, for `self`.
- * @returns Key, undefined for a part that is no field.
- */
-export function findFieldKey(token: Token, ownKey: string): string | undefined {
-    if (token.kind === "self") {
-        return ownKey;
-    }
-    return token.kind === "key" ? token.key : undefined;
+    return findFieldReferences(readTokens(formula), ownKey).some(({ path }) => path[0] === ownKey);
 }
 
 /**
  * Formula with the keys of its fields changed, all at once. It may hold a mistake, and nothing else of it changes.
  *
  * @param formula - Formula as typed.
- * @param newKeys - New keys, by the old one.
- * @returns New formula, or the same one when it names none of the keys.
+ * @param findNewKey - Gives the new key of the last step of a path, by the old keys. The steps before it are asked for
+ * on their own. Undefined for a key that stays.
+ * @returns New formula, or the same one when every key stays.
  */
-export function renameKeys(formula: string, newKeys: ReadonlyMap<string, string>): string {
-    return replaceTokens(formula, (token) => {
-        const newKey = token.kind === "key" ? newKeys.get(token.key) : undefined;
-        return newKey === undefined ? undefined : writeKey(newKey);
-    });
+export function renameKeys(formula: string, findNewKey: (path: FieldPath) => string | undefined): string {
+    const replacements: Replacement[] = [];
+    for (const { path, steps } of findFieldReferences(readTokens(formula), "")) {
+        for (const [index, { kind, start, end }] of steps.entries()) {
+            const newKey = kind === "self" ? undefined : findNewKey(path.slice(0, index + 1));
+            if (newKey !== undefined) {
+                replacements.push({ start, end, text: writeKey(newKey) });
+            }
+        }
+    }
+    return replaceParts(formula, replacements);
 }
 
 /**
@@ -191,27 +235,40 @@ export function renameKeys(formula: string, newKeys: ReadonlyMap<string, string>
  *
  * @param formula - Formula as typed.
  * @param ownKey - Key of the field with the formula.
- * @param findText - Gives the value of a field by its key, as the formula would have it. Undefined for a name that stays.
+ * @param findText - Gives the value of a field as the formula would have it. Undefined for a name that stays.
  * @returns Text for the user. A negative number is in parentheses.
  */
-export function fillInValues(formula: string, ownKey: string, findText: (key: string) => string | undefined): string {
-    return replaceTokens(formula, (token) => {
-        const key = findFieldKey(token, ownKey);
-        const text = key === undefined ? undefined : findText(key);
-        return text?.startsWith("-") ? `(${text})` : text;
-    });
+export function fillInValues(
+    formula: string,
+    ownKey: string,
+    findText: (path: FieldPath) => string | undefined,
+): string {
+    const replacements: Replacement[] = [];
+    for (const { path, steps } of findFieldReferences(readTokens(formula), ownKey)) {
+        const text = findText(path);
+        if (text !== undefined) {
+            const { start } = steps[0];
+            const { end } = steps[steps.length - 1];
+            replacements.push({ start, end, text: text.startsWith("-") ? `(${text})` : text });
+        }
+    }
+    return replaceParts(formula, replacements);
 }
 
-// a part without a new text stays
-function replaceTokens(formula: string, findText: (token: Token) => string | undefined): string {
+/** New text for a part of a formula. */
+interface Replacement {
+    readonly start: number;
+    readonly end: number;
+    readonly text: string;
+}
+
+// in the order of the formula
+function replaceParts(formula: string, replacements: readonly Replacement[]): string {
     let replaced = "";
     let keptEnd = 0;
-    for (const token of readTokens(formula)) {
-        const text = findText(token);
-        if (text !== undefined) {
-            replaced += formula.slice(keptEnd, token.start) + text;
-            keptEnd = token.end;
-        }
+    for (const { start, end, text } of replacements) {
+        replaced += formula.slice(keptEnd, start) + text;
+        keptEnd = end;
     }
     return replaced + formula.slice(keptEnd);
 }

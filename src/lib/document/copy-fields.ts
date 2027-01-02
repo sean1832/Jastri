@@ -1,6 +1,7 @@
 import type { JastriDocument } from "./document";
 import { changeValues, findValue, removeEntry, renameField, replaceValue } from "./edits";
 import { moveEntryInto } from "./entry-move";
+import { findRenamedFormulas, putRenamedFormulas } from "./formula-renames";
 import { addMissingField, clearField, findMissingFields, isRemembered } from "./missing-fields";
 import type { ClearedField, Clearing } from "./missing-fields";
 import { EMPTY_SHAPE, findShape } from "./shape";
@@ -294,7 +295,7 @@ export function findCopiesWith(content: Content, field: TemplateField): Readonly
 
 /**
  * Document with a field renamed in every copy of its template. A copy that has the new key already is left alone.
- * No value and no setting changes.
+ * No value changes, and of the settings only the formulas outside the template that use the field.
  *
  * @param document - Document to edit.
  * @param field - Field with its old key.
@@ -303,7 +304,14 @@ export function findCopiesWith(content: Content, field: TemplateField): Readonly
  */
 export function renameCopyFields(document: JastriDocument, field: TemplateField, newKey: string): JastriDocument {
     const copyIds = findRenamableCopies(document, field, newKey);
-    return changeCopyFields(document, copyIds, field, (page, valueId) => renameField(page, valueId, newKey));
+    const renamed = changeCopyFields(document, copyIds, field, (page, valueId) => renameField(page, valueId, newKey));
+    const newKeys = new Map<number, string>();
+    for (const { copyId, value } of findCopyFields(document, field)) {
+        if (value !== undefined && copyIds.has(copyId)) {
+            newKeys.set(value.id, newKey);
+        }
+    }
+    return putRenamedFormulas(renamed, findRenamedFormulas(document, newKeys, true));
 }
 
 /**

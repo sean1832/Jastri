@@ -5,12 +5,15 @@ import { groupKeys } from "./key-groups";
 import { readSyntaxTree } from "./syntax-tree";
 import type { FormulaNode } from "./syntax-tree";
 import { SELF_WORD } from "./tokens";
+import type { FieldPath } from "./tokens";
 
 /** Formula of one field, ready to calculate. */
 export interface Formula {
     /** Key of the field that holds the result. */
     readonly key: string;
-    /** Keys of the fields that the formula uses. Empty for one that cannot be read. */
+    /** Fields that the formula uses. Empty for one that cannot be read. */
+    readonly usedPaths: readonly FieldPath[];
+    /** Keys of the fields of its object that the formula uses or looks into. */
     readonly usedKeys: ReadonlySet<string>;
     /** Keys that the formula uses and that use its result themselves, directly or through others. */
     readonly circularKeys: ReadonlySet<string>;
@@ -147,11 +150,12 @@ function givesBoolean(node: FormulaNode): boolean {
 
 function readFormula(key: string, text: string): Formula {
     const content = readFormulaText(text);
-    const usedKeys = new Set<string>();
+    const usedPaths: FieldPath[] = [];
     if (content.kind !== "mistakes") {
-        addUsedKeys(content, key, usedKeys);
+        addUsedPaths(content, key, usedPaths);
     }
-    return { key, usedKeys, circularKeys: new Set(), content }; // the circles are known once all formulas are read
+    const usedKeys = new Set(usedPaths.map(([usedKey]) => usedKey)); // an object never uses what is around it
+    return { key, usedPaths, usedKeys, circularKeys: new Set(), content }; // the circles are known once all are read
 }
 
 function findCircle({ key: resultKey, circularKeys }: Formula, key: string): FieldValue | undefined {
@@ -164,40 +168,40 @@ function findCircle({ key: resultKey, circularKeys }: Formula, key: string): Fie
     return undefined;
 }
 
-function addUsedKeys(node: FormulaNode, ownKey: string, usedKeys: Set<string>): void {
+function addUsedPaths(node: FormulaNode, ownKey: string, usedPaths: FieldPath[]): void {
     switch (node.kind) {
         case "number":
         case "boolean":
         case "text":
             break;
         case "field":
-            usedKeys.add(node.key);
+            usedPaths.push(node.path);
             break;
         case "self":
-            usedKeys.add(ownKey);
+            usedPaths.push([ownKey]);
             break;
         case "negation":
         case "not":
-            addUsedKeys(node.part, ownKey, usedKeys);
+            addUsedPaths(node.part, ownKey, usedPaths);
             break;
         case "arithmetic":
         case "comparison":
         case "logic":
-            addUsedKeys(node.left, ownKey, usedKeys);
-            addUsedKeys(node.right, ownKey, usedKeys);
+            addUsedPaths(node.left, ownKey, usedPaths);
+            addUsedPaths(node.right, ownKey, usedPaths);
             break;
         case "if":
             for (const { condition, result } of node.cases) {
-                addUsedKeys(condition, ownKey, usedKeys);
-                addUsedKeys(result, ownKey, usedKeys);
+                addUsedPaths(condition, ownKey, usedPaths);
+                addUsedPaths(result, ownKey, usedPaths);
             }
             if (node.otherwise !== undefined) {
-                addUsedKeys(node.otherwise, ownKey, usedKeys);
+                addUsedPaths(node.otherwise, ownKey, usedPaths);
             }
             break;
         case "call":
             for (const part of node.arguments) {
-                addUsedKeys(part, ownKey, usedKeys);
+                addUsedPaths(part, ownKey, usedPaths);
             }
             break;
         default:

@@ -4,7 +4,7 @@ import { findFormulaOperator } from "./foreign-operators";
 import { FUNCTIONS, writeArguments } from "./functions";
 import type { FormulaFunction, IfFunction } from "./functions";
 import { readTokens, writeKey } from "./tokens";
-import type { Token } from "./tokens";
+import type { FieldPath, Token } from "./tokens";
 
 /** Largest number of characters in a formula on one line, as a file from someone else must not freeze the app. */
 export const FORMULA_LENGTH_MAX = 2000;
@@ -34,7 +34,7 @@ interface TextNode {
 
 interface FieldNode {
     readonly kind: "field";
-    readonly key: string;
+    readonly path: FieldPath;
 }
 
 /** The field that the formula is for. */
@@ -269,7 +269,7 @@ class Parser {
             case "boolean":
                 return this.buildNode(start, { kind: "boolean", isTrue: token.text.toLowerCase() === "true" });
             case "key":
-                return this.buildNode(start, { kind: "field", key: token.key });
+                return this.buildNode(start, { kind: "field", path: this.readPath(token.key) });
             case "self":
                 return this.buildNode(start, { kind: "self" });
             case "function":
@@ -292,16 +292,43 @@ class Parser {
                 throw this.buildError(message, start);
             }
             case "reserved":
-                throw this.buildError(
-                    `'${token.text}' must be written as ${writeKey(token.text)} to name a field.`,
-                    start,
-                );
+                throw this.buildReservedError(token.text, start);
+            case "dot":
+                throw this.buildDotError(start);
             case "unclosed":
                 throw this.buildUnclosedError(token.text, start);
             case "unknown":
                 throw this.buildUnknownError(token.text, start);
             default:
                 return token satisfies never;
+        }
+    }
+
+    // the next token is after the first key
+    private readPath(firstKey: string): FieldPath {
+        const path = [firstKey];
+        while (this.tokens.at(this.index)?.kind === "dot") {
+            this.index += 1;
+            path.push(this.readKeyAfterDot());
+        }
+        return path;
+    }
+
+    private readKeyAfterDot(): string {
+        const token = this.tokens.at(this.index);
+        switch (token?.kind) {
+            case "key":
+                this.index += 1;
+                return token.key;
+            case "self":
+            case "word":
+            case "boolean":
+            case "reserved":
+                throw this.buildReservedError(token.text, this.index);
+            case "unclosed":
+                throw this.buildUnclosedError(token.text, this.index);
+            default:
+                throw this.buildError("Formula must have a field after '.'.", this.index - 1);
         }
     }
 
@@ -382,9 +409,19 @@ class Parser {
                 return this.buildUnclosedError(token.text, this.index);
             case "unknown":
                 return this.buildUnknownError(token.text, this.index);
+            case "dot":
+                return this.buildDotError(this.index);
             default:
                 return this.buildError(`Formula must have an operator before ${quotePart(token.text)}.`, this.index);
         }
+    }
+
+    private buildReservedError(text: string, index: number): FormulaError {
+        return this.buildError(`'${text}' must be written as ${writeKey(text)} to name a field.`, index);
+    }
+
+    private buildDotError(index: number): FormulaError {
+        return this.buildError("'.' must be between an object and its field, such as size.width.", index);
     }
 
     private buildUnclosedError(text: string, index: number): FormulaError {

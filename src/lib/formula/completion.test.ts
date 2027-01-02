@@ -1,21 +1,30 @@
 import { expect, test } from "vitest";
 import {
     findCallAt,
-    findComparedKey,
+    findComparedPath,
     findCompletion,
     findFieldAt,
     findMatches,
     findOpenText,
     isValueMissing,
 } from "./completion";
+import type { FieldPath } from "./tokens";
 
-const NAMES = ["price", "quantity", "unit-price", "shipping cost"];
+const NAMES = ["price", "quantity", "unit-price", "shipping cost", "parcel"];
+const INNER_NAMES = new Map([
+    ["parcel", ["width", "net-weight", "lid"]],
+    ["parcel.lid", ["height"]],
+]);
+
+function findNames(objectPath: FieldPath): readonly string[] {
+    return objectPath.length === 0 ? NAMES : (INNER_NAMES.get(objectPath.join(".")) ?? []);
+}
 
 // `|` is the caret. Gives the part to replace and the typed name
 function complete(marked: string): readonly [string, string] | null {
     const caret = marked.indexOf("|");
     const text = marked.replace("|", "");
-    const completion = findCompletion(text, caret, NAMES);
+    const completion = findCompletion(text, caret, findNames);
     return completion && [text.slice(completion.start, completion.end), completion.query];
 }
 
@@ -47,7 +56,31 @@ test.each([
 });
 
 test.each([
+    ["parcel.|", "", "", ["parcel"]],
+    ["2 * parcel . |", "", "", ["parcel"]],
+    ["parcel.wi|", "wi", "wi", ["parcel"]],
+    ["parcel.wi|dth * 2", "width", "wi", ["parcel"]],
+    ["parcel.net-w|", "net-w", "net-w", ["parcel"]],
+    ["parcel.{net-|}", "{net-}", "net-", ["parcel"]],
+    ["parcel.x|", "x", "x", ["parcel"]],
+    ["sqrt(parcel.lid.he|)", "he", "he", ["parcel", "lid"]],
+    ["{shipping cost}.|", "", "", ["shipping cost"]],
+    ["parcel.width * pri|", "pri", "pri", []],
+])("completes a field inside an object in %s", (marked, replaced, query, objectPath) => {
+    const text = marked.replace("|", "");
+    const completion = findCompletion(text, marked.indexOf("|"), findNames);
+    expect(completion && text.slice(completion.start, completion.end)).toBe(replaced);
+    expect(completion).toMatchObject({ query, objectPath });
+});
+
+test.each([
     "price |",
+    "2 * 3 .|",
+    "self.|",
+    "sqrt(price).|",
+    "parcel..|",
+    ".|",
+    "parcel.width |",
     "price qu|",
     "2|",
     "(price)|",
@@ -70,6 +103,8 @@ test.each([
     ["price * | + 2", true],
     ["sqrt(|)", true],
     ["round(price, |)", true],
+    ["parcel.|", true],
+    ["parcel.| * 2", true],
     ["price |* 2", false],
     ["price *| 2", false],
     ["price + |-2", false],
@@ -106,12 +141,13 @@ test.each([
     ["status == |", "status"],
     ["price > 2 and {order status} != |'paid'", "order status"],
     ["self == |", "total"],
+    ["parcel.lid == |", "parcel.lid"],
     ["status < |", undefined],
     ["'paid' == |", undefined],
     ["status == 'paid' and |", undefined],
     ["|", undefined],
 ])("finds the field that is compared in %s", (marked, key) => {
-    expect(findComparedKey(marked.replace("|", ""), marked.indexOf("|"), "total")).toBe(key);
+    expect(findComparedPath(marked.replace("|", ""), marked.indexOf("|"), "total")?.join(".")).toBe(key);
 });
 
 test("puts names that start with the typed text first", () => {
@@ -122,10 +158,17 @@ test("puts names that start with the typed text first", () => {
 
 test("finds the field at the caret", () => {
     const text = "sqrt(price) * {unit-price}";
-    expect(findFieldAt(text, 7)).toMatchObject({ key: "price" });
-    expect(findFieldAt(text, text.length)).toMatchObject({ key: "unit-price", start: 14 });
-    expect(findFieldAt(text, 2)).toBeUndefined();
-    expect(findFieldAt("2 * self", 5)).toMatchObject({ kind: "self", start: 4 });
+    expect(findFieldAt(text, 7, "total")).toEqual({ start: 5, end: 10, path: ["price"] });
+    expect(findFieldAt(text, text.length, "total")).toMatchObject({ path: ["unit-price"], start: 14 });
+    expect(findFieldAt(text, 2, "total")).toBeUndefined();
+    expect(findFieldAt("2 * self", 5, "total")).toMatchObject({ path: ["total"], start: 4 });
+});
+
+test("finds the object and the field at the caret in a path", () => {
+    const text = "2 * parcel.lid.height";
+    expect(findFieldAt(text, 6, "total")).toEqual({ start: 4, end: 10, path: ["parcel"] });
+    expect(findFieldAt(text, 12, "total")).toEqual({ start: 11, end: 14, path: ["parcel", "lid"] });
+    expect(findFieldAt(text, text.length, "total")).toMatchObject({ path: ["parcel", "lid", "height"] });
 });
 
 test.each([

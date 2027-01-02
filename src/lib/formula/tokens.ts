@@ -47,10 +47,11 @@ interface FunctionToken extends TokenPlace {
 }
 
 interface PlainToken extends TokenPlace {
+    /** A sign is an operator, a parenthesis, or a comma. */
     readonly kind: "number" | "sign" | "reserved" | "unclosed" | "unknown";
 }
 
-/** Smallest part of a formula, such as a number or a sign. */
+/** Smallest part of a formula, such as a number or an operator. */
 export type Token = KeyToken | SelfToken | FunctionToken | PlainToken;
 
 /**
@@ -185,7 +186,17 @@ function replaceTokens(formula: string, findText: (token: Token) => string | und
 }
 
 /**
- * Whether a part ends a value, so that a sign comes next.
+ * Whether a part is an operator, such as `*`.
+ *
+ * @param token - Part of a formula.
+ * @returns Whether it is one. False for a parenthesis and a comma.
+ */
+export function isOperator({ kind, text }: Token): boolean {
+    return kind === "sign" && !["(", ")", ","].includes(text);
+}
+
+/**
+ * Whether a part ends a value, so that an operator comes next.
  *
  * @param token - Part of a formula. Undefined at the start.
  * @returns Whether it is a field, a number, or a closing parenthesis.

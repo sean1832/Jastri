@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { findCallAt, findCompletion, findFieldAt, findMatches } from "./completion";
+import { findCallAt, findCompletion, findFieldAt, findMatches, isValueMissing } from "./completion";
 
 const NAMES = ["price", "quantity", "unit-price", "shipping cost"];
 
@@ -35,6 +35,21 @@ test.each([
 
 test.each(["price |", "price qu|", "2|", "(price)|", "round(price, 2) |"])("offers nothing for %s", (marked) => {
     expect(complete(marked)).toBeNull();
+});
+
+test.each([
+    ["|", true],
+    ["price * |", true],
+    ["price * | + 2", true],
+    ["sqrt(|)", true],
+    ["round(price, |)", true],
+    ["price |* 2", false],
+    ["price *| 2", false],
+    ["price + |-2", false],
+    ["price + |(2)", false],
+    ["price * 2|", false],
+])("tells whether a value is missing in %s", (marked, isMissing) => {
+    expect(isValueMissing(marked.replace("|", ""), marked.indexOf("|"))).toBe(isMissing);
 });
 
 test("puts names that start with the typed text first", () => {

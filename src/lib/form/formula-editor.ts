@@ -14,16 +14,16 @@ import type { Completion, CompletionContext, CompletionResult } from "@codemirro
 import { bracketMatching, indentService, StreamLanguage } from "@codemirror/language";
 import { EditorState, StateEffect, StateField } from "@codemirror/state";
 import type { Extension } from "@codemirror/state";
-import { Decoration, EditorView, hoverTooltip, keymap, placeholder, ViewPlugin } from "@codemirror/view";
+import { Decoration, drawSelection, EditorView, hoverTooltip, keymap, placeholder, ViewPlugin } from "@codemirror/view";
 import type { DecorationSet, ViewUpdate } from "@codemirror/view";
 import { buildCodeEditor } from "../code-editor/code-editor";
 import type { FormulaDetails, FormulaField } from "../document/results";
-import { findCompletion, findFieldAt, findMatches } from "../formula/completion";
+import { findCompletion, findFieldAt, findMatches, isValueMissing } from "../formula/completion";
 import type { FormulaMistake } from "../formula/formula-error";
 import { FUNCTIONS, writeParameters } from "../formula/functions";
 import { buildIndentation } from "../formula/layout";
 import { FORMULA_LENGTH_MAX } from "../formula/syntax-tree";
-import { findFieldKey, readTokens, SELF_WORD, writeKey } from "../formula/tokens";
+import { findFieldKey, isOperator, readTokens, SELF_WORD, writeKey } from "../formula/tokens";
 import type { Token } from "../formula/tokens";
 import { functionHint } from "./function-hint";
 
@@ -79,6 +79,10 @@ const LOOK = EditorView.theme({
     ".cm-scroller": { maxHeight: "50vh", overflow: "auto" },
     ".cm-content": { padding: "4px 0" },
     ".cm-line": { padding: `0 ${LINE_PADDING_PIXELS}px` },
+    ".cm-cursor": { borderLeftColor: "var(--color-foreground)" },
+    "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground": {
+        backgroundColor: "var(--color-code-selection)",
+    },
     ".cm-placeholder": { color: "var(--color-muted-foreground)" },
     // the list and the hints. A hint under the pointer is inside a tooltip
     ".cm-tooltip.cm-tooltip-autocomplete, .cm-tooltip.cm-hint, .cm-tooltip:has(> .cm-hint)": {
@@ -161,6 +165,7 @@ export function buildFormulaEditor(host: HTMLElement, text: string, options: For
             formulaLanguage,
             LOOK,
             placeholder("None"),
+            drawSelection(), // the browser hides the cursor while a name is selected
             EditorView.lineWrapping,
             bracketMatching({ brackets: "()" }),
             indentation,
@@ -405,20 +410,23 @@ function offerChoices({ readDetails, canSetOnce }: FormulaEditorOptions): Extens
         };
     }
 
-    function clickField(event: MouseEvent, view: EditorView): void {
+    function click(event: MouseEvent, view: EditorView): void {
         const { head, empty } = view.state.selection.main;
         if (!empty || event.detail > 1) {
             return; // the user selects text
         }
         const text = view.state.doc.toString();
-        const field = findFieldAt(text, head);
-        if (field === undefined) {
-            startCompletion(view);
+        const token = findTokenUnder(event, view);
+        if (token?.kind !== "key" && token?.kind !== "self") {
+            const isOnOperator = token !== undefined && isOperator(token);
+            if (!isOnOperator && isValueMissing(text, head)) {
+                startCompletion(view);
+            }
             return;
         }
-        const isAtEnd = text.slice(head).trim() === "" && field.end === head; // ready to go on
-        if (!isAtEnd && field.start !== pressedStart) {
-            view.dispatch({ selection: { anchor: field.start, head: field.end } });
+        const isAtEnd = text.slice(head).trim() === "" && token.end === head; // ready to go on
+        if (!isAtEnd && token.start !== pressedStart) {
+            view.dispatch({ selection: { anchor: token.start, head: token.end } });
         } // else the second click puts the caret in the name, as in any text box
     }
 
@@ -451,9 +459,20 @@ function offerChoices({ readDetails, canSetOnce }: FormulaEditorOptions): Extens
                 const field = findFieldAt(state.doc.toString(), from);
                 pressedStart = field?.start === from && field.end === to ? from : null;
             },
-            click: clickField,
+            click,
         }),
     ];
+}
+
+// undefined beside the text. A click puts the caret at the nearest side of the character under the pointer
+function findTokenUnder({ clientX }: MouseEvent, view: EditorView): Token | undefined {
+    const { head } = view.state.selection.main;
+    const offset = [Math.max(head - 1, 0), head].find((position) => {
+        const box = view.coordsForChar(position);
+        return box !== null && box.left <= clientX && clientX < box.right;
+    });
+    const tokens = offset === undefined ? [] : readTokens(view.state.doc.toString());
+    return tokens.find(({ start, end }) => offset !== undefined && start <= offset && offset < end);
 }
 
 function buildOption(choice: Choice, { start, end }: Offer): Completion {

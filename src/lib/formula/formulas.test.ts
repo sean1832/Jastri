@@ -14,7 +14,21 @@ const VALUES: ReadonlyMap<string, FieldValue> = new Map<string, FieldValue>([
     ["status", { kind: "text", text: "paid" }],
     ["isMember", { kind: "boolean", isTrue: true }],
     ["isClosed", { kind: "boolean", isTrue: false }],
-    ["lines", { kind: "list" }],
+    ["lines", buildList(buildLine(4, 2, "open"), buildLine(10, 1, "paid"), buildLine(0.5, 6, "paid"))],
+    ["scores", buildList(buildNumber(3), { kind: "blank" }, buildNumber(-1), buildNumber(7))],
+    ["nothing", buildList()],
+    ["gaps", buildList({ kind: "blank" }, { kind: "blank" })],
+    [
+        "stock", // one item without a count, one that is blank there, and a count that is a text
+        buildList(
+            buildObject({ name: { kind: "text", text: "Tea" }, price: buildNumber(2) }),
+            buildObject({ count: { kind: "blank" }, price: buildNumber(3) }),
+            buildObject({ count: buildNumber(5), price: buildNumber(4), isSold: { kind: "boolean", isTrue: false } }),
+        ),
+    ],
+    ["mixed", buildList(buildNumber(1), { kind: "text", text: "two" }, buildNumber(3))],
+    ["orders", buildList(buildObject({ lines: buildList(buildLine(1, 1, "open")) }))],
+    ["bill", buildObject({ lines: buildList(buildLine(8, 2, "open")) })],
     ["parcel", buildObject({ width: { kind: "number", number: 4 }, "net-weight": { kind: "number", number: 0.5 } })],
     ["a.b", { kind: "number", number: 7 }],
     [
@@ -26,6 +40,24 @@ const VALUES: ReadonlyMap<string, FieldValue> = new Map<string, FieldValue>([
         }),
     ],
 ]);
+
+function buildNumber(number: number): FieldValue {
+    return { kind: "number", number };
+}
+
+function buildList(...items: readonly FieldValue[]): FieldValue {
+    return { kind: "list", findItems: () => items };
+}
+
+function buildLine(price: number, quantity: number, status: string): FieldValue {
+    return buildObject({
+        price: buildNumber(price),
+        "unit-count": buildNumber(quantity),
+        status: { kind: "text", text: status },
+        isPaid: { kind: "boolean", isTrue: status === "paid" },
+        size: buildObject({ width: buildNumber(price * 2) }),
+    });
+}
 
 function buildObject(values: Readonly<Record<string, FieldValue>>): FieldValue {
     const fields = new Map(Object.entries(values));
@@ -105,7 +137,6 @@ test.each([
     ["parcel.widht", "'widht' must be a field of 'parcel'."],
     ["order.size.width", "'width' must be a field of 'order.size'."],
     ["price.width", "'price' must be an object to have the field 'width'."],
-    ["lines.price", "'lines' must be an object to have the field 'price'."],
     ["discount.width", "'discount' must be filled in."],
     ["order.note * 2", "'order.note' must be filled in."],
     ["box.width", "'box' must be a field of this object."],
@@ -150,6 +181,108 @@ test("orders formulas by the first key of their paths", () => {
 });
 
 test.each([
+    ["sum(scores)", 9],
+    ["count(scores)", 3],
+    ["min(scores)", -1],
+    ["max(scores)", 7],
+    ["average(scores)", 3],
+    ["sum(lines.price)", 14.5],
+    ["sum(lines.price * lines.{unit-count})", 21],
+    ["sum(lines.price * quantity) + 1", 44.5],
+    ["max(lines.size.width)", 20],
+    ["sum(bill.lines.price)", 8],
+    ["round(average(lines.price), 1)", 4.8],
+    ["count(lines)", 3],
+    ["count(lines.status)", 3],
+    ["count(lines.size)", 3],
+    ["SUM(scores) > 5", true],
+    ["sum(if(lines.status == 'paid', lines.price))", 10.5],
+    ["sum(if(lines.isPaid, lines.price, 1))", 11.5],
+    ["count(if(lines.isPaid, lines))", 2],
+    ["count(if(lines.price >= 4 and not lines.isPaid, 1))", 1],
+    ["max(if(lines.price < price, lines.price))", 10],
+    ["sum(if(lines.price > 100, lines.price))", 0],
+    ["sum(nothing.price)", 0],
+    ["count(nothing)", 0],
+    ["sum(gaps.price) + count(gaps)", 0],
+    ["if(count(nothing) == 0, 0, average(nothing))", 0],
+])("goes through a list in %s", (text, result) => {
+    expect(calculate(text)).toBe(result);
+});
+
+test.each([
+    ["sum(stock.count)", 5],
+    ["count(stock.count)", 1],
+    ["sum(stock.price * stock.count)", 20],
+    ["sum(if(stock.count > 1, stock.price, 100))", 4],
+    ["count(stock.name)", 1],
+])("leaves out the items where a value is blank or not there in %s", (text, result) => {
+    expect(calculate(text)).toBe(result);
+});
+
+test.each([
+    ["lines.price * 2", "'lines.price' must be in a function for lists, such as sum(lines.price)."],
+    ["lines.{unit-count}", "'lines.unit-count' must be in a function for lists, such as sum(lines.{unit-count})."],
+    ["price * scores", "'scores' must be in a function for lists, such as sum(scores)."],
+    ["sum(price)", "'price' must use a list for sum, such as sum(lines.price)."],
+    ["max(price * 2)", "'price * 2' must use a list for max, such as max(lines.price)."],
+    ["sum(discount)", "'discount' must be filled in."],
+    ["sum(boxes.price)", "'boxes' must be a field of this object."],
+    ["sum(lines.prise)", "'prise' must be a field of an item of 'lines'."],
+    ["sum(lines.size.height)", "'size.height' must be a field of an item of 'lines'."],
+    ["sum(lines.price * prise)", "'prise' must be a field of this object."],
+    ["sum(nothing.price * prise)", "'prise' must be a field of this object."],
+    ["sum(lines.price * scores)", "'sum' must use only one list, and not 'lines' and 'scores'."],
+    ["sum(lines)", "'lines' must be a number."],
+    ["sum(lines.status)", "'lines.status' must be a number."],
+    ["sum(mixed)", "In item 2, 'mixed' must be a number."],
+    ["sum(1 / (lines.price - 4))", "In item 1, '(lines.price - 4)' must not be 0, as nothing can be divided by it."],
+    ["sum(lines.price * discount)", "'discount' must be filled in."],
+    ["count(lines.isPaid)", "'lines.isPaid' must be in an if for count, such as count(if(lines.isPaid, 1))."],
+    ["count(lines.price > 5)", "'lines.price > 5' must be in an if for count, such as count(if(lines.price > 5, 1))."],
+    ["sum(orders.lines.price)", "'orders.lines.price' must not be a list inside a list."],
+    ["count(orders.lines)", "'orders.lines' must not be a list inside a list."],
+    ["average(nothing.price)", "'nothing.price' must have at least one value for average."],
+    [
+        "min(if(lines.price > 99, lines.price))",
+        "'if(lines.price > 99, lines.price)' must have at least one value for min.",
+    ],
+    ["sum(lines.price / max(lines.price))", "'max' must not be inside 'sum', so move it to another field."],
+    ["max(price, 0)", "'max' must have the form max(values), such as max(lines.price)."],
+    ["sum()", "Formula must have a field or a value before ')'."],
+    [
+        "sum(2 * if(lines.isPaid, lines.price))",
+        "'if' must have an else when another part uses its result, such as if(isMember, 10, 0).",
+    ],
+])("says what is wrong with the list in %s", (text, message) => {
+    expect(calculate(text)).toBe(message);
+});
+
+test("lists every mistake for the items once, in the order of the formula", () => {
+    expect(findMistakeParts("sum(mixed * 2) + sum(lines.a + lines.b)")).toEqual(["mixed", "lines.a", "lines.b"]);
+});
+
+test("says nothing about the values of a list that is not needed", () => {
+    expect(calculate("if(true, 1, average(nothing) + sum(1 / (lines.price - 4)))")).toBe(1);
+    expect(calculate("if(true, 1, sum(lines.prise))")).toBe("'prise' must be a field of an item of 'lines'.");
+});
+
+test("adds up a long list without drift, and takes the largest of 200,000 items", () => {
+    const items = Array.from({ length: 200_000 }, () => buildNumber(0.1));
+    const [sum, max] = readFormulas(
+        new Map([
+            ["sum", "sum(items)"],
+            ["max", "max(items * 2)"],
+        ]),
+    ).map((formula) => calculateFormula(formula, () => ({ kind: "list", findItems: () => items })));
+    expect(sum).toEqual({ kind: "number", number: 20_000 });
+    expect(max).toEqual({ kind: "number", number: 0.2 });
+    const cents = buildList(buildNumber(0.1), buildNumber(0.2), buildNumber(-0.3));
+    const [total] = readFormulas(new Map([["total", "sum(cents)"]]));
+    expect(calculateFormula(total, () => cents)).toEqual({ kind: "number", number: 0 });
+});
+
+test.each([
     ["round(2.5)", 3],
     ["round(-2.5)", -3],
     ["round(1.005, 2)", 1.01],
@@ -182,7 +315,7 @@ test.each([
     ["lines[price]", "Formula must not contain '['."],
     ["[price] * 2", "Formula must not contain '['."],
     ["price % 2", "Formula must not contain '%'."],
-    ["sum(price)", "'sum' must be a function to be before '(', such as sqrt."],
+    ["total(price)", "'total' must be a function to be before '(', such as sqrt."],
     ["root * 2", "'root' must be written as {root} to name a field."],
     ["sqrt(1, 2)", "'sqrt' must have the form sqrt(x), such as sqrt(16)."],
     ["round(1, 2, 3)", "'round' must have the form round(number, decimals = 0), such as round(total, 2)."],
@@ -195,7 +328,6 @@ test.each([
     ["price * round", "'round' must have parentheses, such as round(total, 2)."],
     ["price - discount", "'discount' must be filled in."],
     ["price * name", "'name' must be a number."],
-    ["price * lines", "'lines' must be a number."],
     ["-isMember", "'isMember' must be a number."],
     ["price / zero", "'zero' must not be 0, as nothing can be divided by it."],
     ["price / (quantity - 3)", "'(quantity - 3)' must not be 0, as nothing can be divided by it."],
@@ -215,7 +347,7 @@ test.each([
     ["2 * (price", "("],
     ["price)", ")"],
     ["1,5 * price", ","],
-    ["2 * sum(price)", "sum"],
+    ["2 * total(price)", "total"],
     ["2 + sqrt(1, 2)", "sqrt(1,"],
     ["price * size", "size"],
     ["price / (quantity - 3)", "(quantity - 3)"],

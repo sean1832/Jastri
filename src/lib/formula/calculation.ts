@@ -1,12 +1,12 @@
 import { quotePart } from "./formula-error";
 import type { FormulaMistake, TokenSpan } from "./formula-error";
 import { findFunction, IF_FUNCTION } from "./functions";
-import { roundOff } from "./rounding-error";
-import type { ComparisonOperator, FormulaNode } from "./syntax-tree";
+import type { AggregateFunction } from "./functions";
+import { add, roundOff } from "./rounding-error";
+import { findInnerNodes } from "./syntax-tree";
+import type { ComparisonOperator, FieldNode, FormulaNode } from "./syntax-tree";
 import { writeKey, writeText } from "./tokens";
 import type { FieldPath } from "./tokens";
-
-const ROUNDING_ERROR_FRACTION = 2 ** -50; // of the larger number, in a sum
 
 /** What a formula finds in a field. */
 export type FieldValue =
@@ -17,7 +17,8 @@ export type FieldValue =
     | { readonly kind: "blank" }
     /** Object with the fields inside it. */
     | { readonly kind: "object"; readonly findValue: FindFieldValue }
-    | { readonly kind: "list" }
+    /** List with its items, in their order. */
+    | { readonly kind: "list"; readonly findItems: () => readonly FieldValue[] }
     /** Field that this formula must not use, with one sentence for the user. */
     | { readonly kind: "unusable"; readonly message: string };
 
@@ -44,28 +45,59 @@ export type ResultKind = Exclude<ResultValue["kind"], "blank">;
 /** Result of a formula, or why it has none. */
 export type FormulaResult = ResultValue | FormulaMistakes;
 
-type OperandKind = "number" | "boolean" | "text" | "other";
+type OperandKind = "number" | "boolean" | "text" | "object" | "list";
+
+/** An object only counts as one value, so its fields stand for it. */
+type OperandValue = number | boolean | string | FindFieldValue;
 
 /** What a formula finds, with its name for messages. */
 interface NamedValue {
     readonly name: string;
     /** Undefined for a field that is not there. */
     readonly value?: FieldValue;
+    /** Whether it is the field of an item, which is left out without a value. Undefined for no. */
+    readonly isOfItem?: boolean;
+}
+
+/** List that an aggregate function goes through, and its item that is calculated now. */
+interface ItemScope {
+    /** Ways from the item to the fields that the formula uses. */
+    readonly innerPaths: ReadonlyMap<FormulaNode, FieldPath>;
+    /** Undefined for a list without items. */
+    readonly item?: FieldValue;
+    /** Whether a value that the calculation needs is blank in this item. */
+    isLeftOut: boolean;
+}
+
+/** List in an aggregate function. */
+interface UsedList {
+    readonly name: string;
+    readonly items: readonly FieldValue[];
+    readonly innerPaths: ReadonlyMap<FormulaNode, FieldPath>;
+}
+
+/** Mistake of one or more items. */
+interface ItemMistake {
+    readonly mistake: FormulaMistake;
+    readonly firstIndex: number;
+    lastIndex: number;
+    itemCount: number;
 }
 
 /** Part of a formula once it is calculated. */
 interface Operand {
     /** Undefined when nothing tells, as for a blank field. */
     readonly kind?: OperandKind;
-    /** Undefined for a part with a mistake, for one that is not needed, for an object or a list, and for a blank result. */
-    readonly value?: number | boolean | string;
+    /** Undefined for a part with a mistake, for one that is not needed, for a list, and for a blank result. */
+    readonly value?: OperandValue;
 }
 
 const KIND_NAMES: Readonly<Record<OperandKind, string>> = {
     number: "a number",
     boolean: "a boolean",
     text: "a text",
-    other: "an object or a list",
+    object: "an object",
+    list: "a list",
 };
 
 /**
@@ -93,7 +125,7 @@ export function calculate(
     if (typeof value === "number" && !Number.isFinite(value)) {
         mistakes.push({ message: "Result must be a smaller number.", span: node.span });
     }
-    if (mistakes.length > 0 || typeof value === "string") {
+    if (mistakes.length > 0 || typeof value === "string" || typeof value === "function") {
         return { kind: "mistakes", mistakes };
     }
     if (value === undefined) {
@@ -139,6 +171,8 @@ class Calculation {
     readonly mistakes: FormulaMistake[] = [];
     /** Whether the part is not needed for the result. Only what is wrong with any values then counts. */
     private isSkipping = false;
+    /** Undefined outside an aggregate function. */
+    private scope: ItemScope | undefined;
 
     constructor(
         private readonly findValue: FindFieldValue,
@@ -154,7 +188,7 @@ class Calculation {
             case "text":
                 return this.buildOperand("text", node.text);
             case "field":
-                return this.readValue(this.findField(node.path), node.span);
+                return this.readValue(this.findNodeValue(node), node.span);
             case "self":
                 return this.readValue({ name: node.source, value: this.ownValue }, node.span);
             case "negation": {
@@ -179,12 +213,14 @@ class Calculation {
                 return this.choose(node);
             case "call":
                 return { kind: "number", value: this.calculateCall(node) };
+            case "aggregate":
+                return { kind: "number", value: this.aggregate(node) };
             default:
                 return node satisfies never;
         }
     }
 
-    private buildOperand(kind: OperandKind, value: number | boolean | string): Operand {
+    private buildOperand(kind: OperandKind, value: OperandValue): Operand {
         return this.isSkipping ? { kind } : { kind, value };
     }
 
@@ -199,9 +235,15 @@ class Calculation {
     }
 
     private requireNumber(node: FormulaNode): number | undefined {
-        const { kind, value } = this.calculatePart(node);
+        return this.readNumber(node, this.calculatePart(node));
+    }
+
+    private readNumber(node: FormulaNode, { kind, value }: Operand): number | undefined {
         if (typeof value === "number") {
             return value;
+        }
+        if (kind === "list" && node.kind === "field") {
+            return this.addMistake(buildAggregateMessage(node.path), node.span);
         }
         if (kind !== undefined && kind !== "number") {
             this.addMistake(this.findKeyMessage(node) ?? `${namePart(node)} must be a number.`, node.span);
@@ -283,12 +325,12 @@ class Calculation {
         if (leftSide.kind === undefined || rightSide.kind === undefined) {
             return undefined;
         }
-        if (leftSide.kind !== rightSide.kind || leftSide.kind === "other") {
+        const isComparable = ![leftSide.kind, rightSide.kind].some((kind) => kind === "object" || kind === "list");
+        if (leftSide.kind !== rightSide.kind || !isComparable) {
             const kinds = `${KIND_NAMES[leftSide.kind]} and ${KIND_NAMES[rightSide.kind]}`;
-            const message =
-                leftSide.kind === "other"
-                    ? `${quotePart(node.source)} must not compare objects or lists.`
-                    : `${quotePart(node.source)} must compare values of the same type, and not ${kinds}.`;
+            const message = isComparable
+                ? `${quotePart(node.source)} must compare values of the same type, and not ${kinds}.`
+                : `${quotePart(node.source)} must not compare objects or lists.`;
             return this.addMistake(message, node.span);
         }
         const leftValue = this.roundPart(left, leftSide.value);
@@ -301,7 +343,7 @@ class Calculation {
     private calculateSide(node: FormulaNode, otherSide: FormulaNode): Operand {
         const [key] = node.kind === "field" && node.path.length === 1 ? node.path : [];
         const isMissing = key !== undefined && this.findValue(key) === undefined;
-        const otherKind = otherSide.kind === "field" ? this.findField(otherSide.path).value?.kind : undefined;
+        const otherKind = otherSide.kind === "field" ? this.findNodeValue(otherSide).value?.kind : undefined;
         if (isMissing && (otherKind === "text" || otherKind === "blank")) {
             const message = `Text must be in quotes, such as ${writeText(key)}, as there is no field of that name.`;
             return { value: this.addMistake(message, node.span) };
@@ -310,7 +352,7 @@ class Calculation {
     }
 
     // 0.1 + 0.2 is then 0.3 in a comparison too
-    private roundPart<Value extends number | boolean | string>(
+    private roundPart<Value extends OperandValue>(
         node: FormulaNode,
         value: Value | undefined,
     ): Value | number | undefined {
@@ -352,13 +394,149 @@ class Calculation {
         return definition.calculate(...numbers);
     }
 
+    // goes through a list, with the same calculation for each item
+    private aggregate({ definition, part }: Extract<FormulaNode, { kind: "aggregate" }>): number | undefined {
+        const mistakeCount = this.mistakes.length;
+        const list = this.findList(definition, part);
+        if (list === undefined) {
+            return undefined;
+        }
+        const { items, innerPaths } = list;
+        const numbers: number[] = [];
+        let valueCount = 0;
+        const itemMistakes = new Map<string, ItemMistake>();
+        for (const [index, item] of items.entries()) {
+            this.scope = { innerPaths, item, isLeftOut: false };
+            const value = this.calculateItem(definition, part);
+            if (this.mistakes.length > mistakeCount) {
+                addItemMistakes(itemMistakes, this.mistakes.splice(mistakeCount), index);
+            }
+            if (value === undefined || this.scope.isLeftOut) {
+                continue;
+            }
+            valueCount += 1;
+            if (typeof value === "number") {
+                numbers.push(value);
+            }
+        }
+        if (items.length === 0) {
+            this.checkWithoutItems(definition, part, innerPaths);
+        }
+        this.scope = undefined;
+        this.addMissingFields(list);
+        this.mistakes.push(...writeItemMistakes(itemMistakes, items.length));
+        if (this.isSkipping || this.mistakes.length > mistakeCount) {
+            return undefined;
+        }
+        if (definition.needsValue && valueCount === 0) {
+            const message = `${namePart(part)} must have at least one value for ${definition.name}.`;
+            return this.addMistake(message, part.span);
+        }
+        return definition.valueType === "number" ? definition.calculate(numbers) : definition.calculate(valueCount);
+    }
+
+    // a wrong name is a mistake in an empty list too
+    private checkWithoutItems(
+        definition: AggregateFunction,
+        part: FormulaNode,
+        innerPaths: ItemScope["innerPaths"],
+    ): void {
+        const wasSkipping = this.isSkipping;
+        this.isSkipping = true;
+        this.scope = { innerPaths, isLeftOut: false };
+        this.calculateItem(definition, part);
+        this.isSkipping = wasSkipping;
+    }
+
+    // undefined for an item that is left out. An `if` needs no else here
+    private calculateItem({ name, valueType }: AggregateFunction, part: FormulaNode): OperandValue | undefined {
+        const operand = this.calculateNode(part);
+        if (valueType === "number") {
+            return this.readNumber(part, operand);
+        }
+        if (operand.kind === "boolean") {
+            // would count the false ones too
+            const message = `${namePart(part)} must be in an if for ${name}, such as ${name}(if(${part.source}, 1)).`;
+            return this.addMistake(message, part.span);
+        }
+        return operand.value;
+    }
+
+    // undefined with a mistake
+    private findList({ name, example }: AggregateFunction, part: FormulaNode): UsedList | undefined {
+        const fields = findFieldNodes(part);
+        const innerPaths = new Map<FormulaNode, FieldPath>();
+        const lists = new Map<string, () => readonly FieldValue[]>();
+        for (const field of fields) {
+            const { path } = field;
+            const { value, depth } = this.findFirstList(path);
+            if (value?.kind === "list") {
+                innerPaths.set(field, path.slice(depth));
+                lists.set(path.slice(0, depth).join("."), value.findItems);
+            }
+        }
+        const [[listName, findItems] = [], ...others] = lists;
+        if (others.length > 0) {
+            const names = [...lists.keys()].map((list) => `'${list}'`).join(" and ");
+            return this.addMistake(`'${name}' must use only one list, and not ${names}.`, part.span);
+        }
+        if (listName !== undefined && findItems !== undefined) {
+            return { name: listName, items: findItems(), innerPaths };
+        }
+        const isUnknown = fields.some(({ path }) => {
+            const { value } = this.findField(path);
+            return value === undefined || value.kind === "blank" || value.kind === "unusable";
+        });
+        if (isUnknown) {
+            this.calculateNode(part); // tells what is wrong with the field
+            return undefined;
+        }
+        return this.addMistake(`${namePart(part)} must use a list for ${name}, such as ${example}.`, part.span);
+    }
+
+    // the last value on the way when there is no list, and the number of keys up to it
+    private findFirstList(path: FieldPath): { readonly value?: FieldValue; readonly depth: number } {
+        let value = this.findValue(path[0]);
+        let depth = 1;
+        while (value?.kind === "object" && depth < path.length) {
+            value = value.findValue(path[depth]);
+            depth += 1;
+        }
+        return { value, depth };
+    }
+
+    // an item may lack a field that others have. One that no item has is a wrong name
+    private addMissingFields({ name, items, innerPaths }: UsedList): void {
+        if (items.every(({ kind }) => kind === "blank")) {
+            return;
+        }
+        for (const [{ span }, path] of innerPaths) {
+            if (!items.some((item) => findInnerValue(item, path) !== undefined)) {
+                this.addMistake(`'${path.join(".")}' must be a field of an item of '${name}'.`, span);
+            }
+        }
+    }
+
+    private findNodeValue(node: FieldNode & FormulaNode): NamedValue {
+        const innerPath = this.scope?.innerPaths.get(node);
+        if (this.scope === undefined || innerPath === undefined) {
+            return this.findField(node.path);
+        }
+        const { item } = this.scope;
+        return { name: node.path.join("."), value: item && findInnerValue(item, innerPath), isOfItem: true };
+    }
+
     // the object on the way instead, when nothing can be inside it
-    private findField([firstKey, ...innerKeys]: FieldPath): NamedValue {
+    private findField(path: FieldPath): NamedValue {
+        const [firstKey, ...innerKeys] = path;
         let name = firstKey;
         let value = this.findValue(firstKey);
         for (const key of innerKeys) {
             if (value === undefined || value.kind === "blank" || value.kind === "unusable") {
                 break;
+            }
+            if (value.kind === "list") {
+                return { name, value: { kind: "unusable", message: buildAggregateMessage(path) } };
             }
             if (value.kind !== "object") {
                 const message = `'${name}' must be an object to have the field '${key}'.`;
@@ -374,7 +552,14 @@ class Calculation {
         return { name, value };
     }
 
-    private readValue({ name, value }: NamedValue, span: TokenSpan): Operand {
+    private readValue({ name, value, isOfItem = false }: NamedValue, span: TokenSpan): Operand {
+        if (this.scope !== undefined && isOfItem && (value === undefined || value.kind === "blank")) {
+            this.scope.isLeftOut ||= !this.isSkipping;
+            return {};
+        }
+        if (isOfItem && value?.kind === "list") {
+            return { value: this.addMistake(`'${name}' must not be a list inside a list.`, span) };
+        }
         if (value === undefined) {
             const definition = findFunction(name);
             const message =
@@ -393,8 +578,9 @@ class Calculation {
             case "blank":
                 return { value: this.isSkipping ? undefined : this.addMistake(`'${name}' must be filled in.`, span) };
             case "object":
+                return this.buildOperand("object", value.findValue);
             case "list":
-                return { kind: "other" };
+                return { kind: "list" };
             case "unusable":
                 return { value: this.addMistake(value.message, span) };
             default:
@@ -466,14 +652,56 @@ function findOpenIf(node: FormulaNode): FormulaNode | undefined {
         : [...cases.map(({ result }) => result), otherwise].map(findOpenIf).find(Boolean);
 }
 
+function findFieldNodes(node: FormulaNode): readonly (FieldNode & FormulaNode)[] {
+    return node.kind === "field" ? [node] : findInnerNodes(node).flatMap(findFieldNodes);
+}
+
+// undefined where the item has no such field
+function findInnerValue(item: FieldValue, path: FieldPath): FieldValue | undefined {
+    let value: FieldValue | undefined = item;
+    for (const key of path) {
+        if (value?.kind === "list") {
+            return value; // a list inside a list, which has its own message
+        }
+        value = value?.kind === "object" ? value.findValue(key) : undefined;
+    }
+    return value;
+}
+
+function addItemMistakes(known: Map<string, ItemMistake>, mistakes: readonly FormulaMistake[], index: number): void {
+    for (const mistake of mistakes) {
+        const { message, span } = mistake;
+        const name = `${span?.first} ${message}`;
+        const same = known.get(name);
+        if (same === undefined) {
+            known.set(name, { mistake, firstIndex: index, lastIndex: index, itemCount: 1 });
+        } else if (same.lastIndex !== index) {
+            same.lastIndex = index;
+            same.itemCount += 1;
+        }
+    }
+}
+
+// with the first item that has the mistake, unless all of them have it. One for each part, in the order of the formula
+function writeItemMistakes(known: ReadonlyMap<string, ItemMistake>, itemCount: number): readonly FormulaMistake[] {
+    const mistakes = new Map<string, FormulaMistake>();
+    for (const { mistake, firstIndex, itemCount: count } of known.values()) {
+        const { message, span } = mistake;
+        const place = `${span?.first}-${span?.last}`;
+        if (!mistakes.has(place)) {
+            const inItem = `In item ${firstIndex + 1}, ${message.charAt(0).toLowerCase()}${message.slice(1)}`;
+            mistakes.set(place, count === itemCount ? mistake : { message: inItem, span });
+        }
+    }
+    return [...mistakes.values()].sort((one, other) => (one.span?.first ?? 0) - (other.span?.first ?? 0));
+}
+
+function buildAggregateMessage(path: FieldPath): string {
+    const name = path.map(writeKey).join(".");
+    return `'${path.join(".")}' must be in a function for lists, such as sum(${name}).`;
+}
+
 // a field by its keys, without the braces that the formula needs
 function namePart(node: FormulaNode): string {
     return node.kind === "field" ? `'${node.path.join(".")}'` : quotePart(node.source);
-}
-
-// 0.1 + 0.2 - 0.3 is 0, not 5.6e-17
-function add(left: number, right: number): number {
-    const sum = left + right;
-    const errorMax = Math.max(Math.abs(left), Math.abs(right)) * ROUNDING_ERROR_FRACTION;
-    return Math.abs(sum) < errorMax ? 0 : sum;
 }

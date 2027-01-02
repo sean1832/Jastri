@@ -62,10 +62,12 @@
         }
         const line = fillInValues(writeOnOneLine(formula), details.key, (path) => {
             const field = findFormulaField(details.fields, path);
-            const hasValue = field !== undefined && field.kind !== "blank" && field.kind !== "object";
-            return hasValue ? writeFieldValue(field) : undefined;
+            const isOneValue =
+                field !== undefined && !field.isOfItems && ["number", "boolean", "text"].includes(field.kind);
+            return isOneValue ? writeFieldValue(field) : undefined;
         });
-        return `${line} ${result.kind === "number" ? "=" : "is"} ${writeResult(result)}`; // `3 == 3 = true` is hard to read
+        const shownLine = line === writeOnOneLine(formula) ? "" : `${line} `; // a list has no single value to fill in
+        return `${shownLine}${result.kind === "number" ? "=" : "is"} ${writeResult(result)}`; // `3 == 3 = true` is hard to read
     });
 
     onMount(() => {

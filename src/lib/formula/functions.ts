@@ -1,4 +1,4 @@
-import { roundOff } from "./rounding-error";
+import { addAll, roundOff } from "./rounding-error";
 
 /** What a function takes as an argument. */
 export interface ArgumentType {
@@ -26,17 +26,34 @@ interface FunctionGuide {
     readonly example: string;
 }
 
-/** Function that a formula can use, with all that the app knows about it. */
-export interface FormulaFunction extends FunctionGuide {
+/** Function of one or more numbers, with all that the app knows about it. */
+export interface NumberFunction extends FunctionGuide {
+    readonly kind: "number";
     readonly parameters: readonly Parameter[];
     /** Gives the result. It gets one number for each parameter, and each fits its type. */
     readonly calculate: (...numbers: number[]) => number;
 }
 
+/** What an aggregate function does with the values of a list. Blank ones are left out before. */
+type Aggregation =
+    | { readonly valueType: "number"; readonly calculate: (numbers: readonly number[]) => number }
+    | { readonly valueType: "any"; readonly calculate: (valueCount: number) => number };
+
+/** Function of the values of a list. Its one argument is worked out once for each item. */
+export type AggregateFunction = FunctionGuide &
+    Aggregation & {
+        readonly kind: "aggregate";
+        /** Whether it has no result for a list without values. */
+        readonly needsValue: boolean;
+    };
+
 /** The `if`, which is a part of the language. It calculates only the result that it takes. */
 export interface IfFunction extends FunctionGuide {
-    readonly calculate?: undefined;
+    readonly kind: "if";
 }
+
+/** Function that a formula can use. */
+export type FormulaFunction = NumberFunction | AggregateFunction | IfFunction;
 
 /** One argument of a function, for the user. */
 export interface ArgumentNote {
@@ -58,6 +75,7 @@ const DECIMAL_COUNT: ArgumentType = {
 
 /** The only `if`. */
 export const IF_FUNCTION: IfFunction = {
+    kind: "if",
     name: "if",
     description: [
         "Return the result after the first condition that is true, or the else when none is.",
@@ -66,9 +84,13 @@ export const IF_FUNCTION: IfFunction = {
     example: "if(isMember, 10, 0)",
 };
 
+const AGGREGATE_NOTE =
+    "A calculation is worked out once for each item, such as lines.price * lines.quantity. Blank values are left out.";
+
 /** Functions that a formula can use beside `if`. A new one needs an entry here, and nothing elsewhere. */
-export const FUNCTIONS: readonly FormulaFunction[] = [
+export const FUNCTIONS: readonly (NumberFunction | AggregateFunction)[] = [
     {
+        kind: "number",
         name: "sqrt",
         parameters: [{ name: "x", type: NON_NEGATIVE_NUMBER }],
         description: ["Return the square root of x."],
@@ -76,6 +98,7 @@ export const FUNCTIONS: readonly FormulaFunction[] = [
         calculate: (x) => Math.sqrt(x),
     },
     {
+        kind: "number",
         name: "round",
         parameters: [
             { name: "number", type: ANY_NUMBER },
@@ -96,6 +119,51 @@ export const FUNCTIONS: readonly FormulaFunction[] = [
             return (Math.sign(number) * rounded) / scale;
         },
     },
+    {
+        kind: "aggregate",
+        name: "sum",
+        valueType: "number",
+        needsValue: false,
+        description: ["Return the sum of the values in a list.", AGGREGATE_NOTE],
+        example: "sum(lines.price)",
+        calculate: addAll,
+    },
+    {
+        kind: "aggregate",
+        name: "count",
+        valueType: "any",
+        needsValue: false,
+        description: ["Return the number of values in a list.", AGGREGATE_NOTE],
+        example: "count(lines)",
+        calculate: (valueCount) => valueCount,
+    },
+    {
+        kind: "aggregate",
+        name: "min",
+        valueType: "number",
+        needsValue: true,
+        description: ["Return the smallest value in a list.", AGGREGATE_NOTE],
+        example: "min(lines.price)",
+        calculate: (numbers) => numbers.reduce((smallest, number) => Math.min(smallest, number)),
+    },
+    {
+        kind: "aggregate",
+        name: "max",
+        valueType: "number",
+        needsValue: true,
+        description: ["Return the largest value in a list.", AGGREGATE_NOTE],
+        example: "max(lines.price)",
+        calculate: (numbers) => numbers.reduce((largest, number) => Math.max(largest, number)),
+    },
+    {
+        kind: "aggregate",
+        name: "average",
+        valueType: "number",
+        needsValue: true,
+        description: ["Return the average of the values in a list.", AGGREGATE_NOTE],
+        example: "average(lines.price)",
+        calculate: (numbers) => addAll(numbers) / numbers.length,
+    },
 ];
 
 /**
@@ -104,7 +172,7 @@ export const FUNCTIONS: readonly FormulaFunction[] = [
  * @param name - Name as typed. The case does not matter.
  * @returns Function. Undefined when there is none.
  */
-export function findFunction(name: string): FormulaFunction | IfFunction | undefined {
+export function findFunction(name: string): FormulaFunction | undefined {
     const lowerName = name.toLowerCase();
     return lowerName === IF_FUNCTION.name ? IF_FUNCTION : FUNCTIONS.find((known) => known.name === lowerName);
 }
@@ -116,23 +184,27 @@ export function findFunction(name: string): FormulaFunction | IfFunction | undef
  * @param argumentCount - Number of arguments that the formula has. An `if` has a condition and a result for every two.
  * @returns Arguments in order.
  */
-export function describeArguments(
-    definition: FormulaFunction | IfFunction,
-    argumentCount: number,
-): readonly ArgumentNote[] {
-    if (definition.calculate !== undefined) {
-        return definition.parameters.map(({ name, type, defaultValue }) => ({
-            name,
-            defaultText: defaultValue === undefined ? undefined : String(defaultValue),
-            requirement: type === ANY_NUMBER ? undefined : type.requirement,
-        }));
+export function describeArguments(definition: FormulaFunction, argumentCount: number): readonly ArgumentNote[] {
+    switch (definition.kind) {
+        case "number":
+            return definition.parameters.map(({ name, type, defaultValue }) => ({
+                name,
+                defaultText: defaultValue === undefined ? undefined : String(defaultValue),
+                requirement: type === ANY_NUMBER ? undefined : type.requirement,
+            }));
+        case "aggregate":
+            return [{ name: "values" }];
+        case "if": {
+            const caseCount = Math.max(1, Math.floor(argumentCount / 2));
+            const cases = Array.from({ length: caseCount }, (): ArgumentNote[] => [
+                { name: "condition", requirement: "true or false" },
+                { name: "result" },
+            ]);
+            return [...cases.flat(), { name: "else", defaultText: "blank" }];
+        }
+        default:
+            return definition satisfies never;
     }
-    const caseCount = Math.max(1, Math.floor(argumentCount / 2));
-    const cases = Array.from({ length: caseCount }, (): ArgumentNote[] => [
-        { name: "condition", requirement: "true or false" },
-        { name: "result" },
-    ]);
-    return [...cases.flat(), { name: "else", defaultText: "blank" }];
 }
 
 /**
@@ -141,7 +213,7 @@ export function describeArguments(
  * @param definition - Function to look at.
  * @returns Names in parentheses, such as `(number, decimals = 0)`. One with a default can be left out.
  */
-export function writeArguments(definition: FormulaFunction | IfFunction): string {
+export function writeArguments(definition: FormulaFunction): string {
     return `(${describeArguments(definition, 0).map(writeArgument).join(", ")})`;
 }
 

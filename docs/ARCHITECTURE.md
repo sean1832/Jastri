@@ -492,7 +492,7 @@ The language is a folder of its own. Like `document/`, it is plain TypeScript, a
 | `form/` | The formula editor, and the formula beside its result | `formula/`, `code-editor/` |
 | `json-view/` | As before, without its own setup of CodeMirror | `code-editor/` |
 
-Each function is one entry in `formula/functions.ts`, with its parameters, their types, its description, an example, and its calculation. The parser, the messages, the list of choices, and the hints all read that entry, so a new function changes no other file. `if` will be a part of the language instead, as it calculates only the result that it takes.
+Each function is one entry in `formula/functions.ts`, with its parameters, their types, its description, an example, and its calculation. The parser, the messages, the list of choices, and the hints all read that entry, so a new function changes no other file. An aggregate function, such as `sum`, is an entry there too, with its calculation over the values of a list. `if` is a part of the language instead, as it calculates only the result that it takes.
 
 `formula/` becomes a package when a second program needs it, such as a command that updates results without the window. Until then, a package only adds a build and a version to keep.
 
@@ -540,8 +540,10 @@ Operators, from the first to the last that is calculated:
 - An `if` without an else gives a blank. Inside a calculation or a comparison it needs the else, also while its condition is true. The formula would otherwise stop working when a value changes.
 - A function for lists takes a whole calculation and works it out once for each item, as in `sum(lines.price * lines.quantity)`. `lines.price` is then the price of that item, and a plain name such as `budget` is still a field beside the list. All lists in one function must be the same one, as the items of two lists do not belong together.
 - An `if` directly in a function for lists needs no else, as blanks are left out. `sum(if(lines.status == "paid", lines.price))` adds up the paid items, so a condition needs no syntax of its own.
+- A function for lists cannot be inside another one, such as `sum(lines.price / max(lines.price))`. The inner one would go through the whole list for each item. Its result can be a field of its own.
+- `count` takes values of any type, and a whole list, as in `count(lines)`. True and false are a mistake, as `count(lines.isPaid)` would count the false ones too. `count(if(lines.isPaid, 1))` counts the paid items.
 - There is no loop. A formula on a field of an item already applies to every item, and a loop would need variables and give a list of values.
-- Functions for lists leave out blank items. Without any other item, `sum` and `count` give 0, and `average`, `min`, and `max` are a mistake.
+- Functions for lists leave out an item when a value that the calculation needs is blank or not there, so a new item that is not filled in yet does no harm. A field that no item has is a mistake, as its name is wrong. Without any item left, `sum` and `count` give 0, and `average`, `min`, and `max` are a mistake.
 - A name starts at the object of the formula, and not at the root. From the root, `lines.price` in an item would be the price of that item, while `sum(lines.price)` beside the list is that of every item. The same text would mean two things. A template is used in several places, so no path from the root fits all its copies.
 - A dot goes inside. Each key has its own braces, as in `size.{unit-price}`, while `{size.width}` is one key with a dot in it.
 - `lines.total` outside a function for lists is a mistake, as it is many values. So are `self.width` and a list inside a list, such as `sum(orders.lines.total)`.
@@ -570,7 +572,8 @@ Files hold formulas, so a released formula must keep its result:
 - Each field is calculated once, after the fields that it uses. Without this, 30 formulas that each use the one before twice take hours.
 - Tarjan's algorithm gives that order and finds the circles in one pass. It uses a stack of its own, as recursion overflows on a long chain of formulas.
 - The formulas inside an object come before those around it. A formula cannot look outwards, so a circle only forms between the fields of one object.
-- A formula with `size.width` is calculated again when the value at that path changes, and not for every edit inside `size`.
+- A formula with `size.width` is calculated again when the value at that path changes, and not for every edit inside `size`. For `lines.price`, that is the price of any item, or the number of items.
+- A mistake that only some items have names the first one, such as "In item 3, 'lines.price' must be a number." The number is the one in the form.
 - A rename of a field changes its name in the formulas too, in the same undo step. Formulas around its object follow, also into a copy of a template. Items share their formulas, so there it changes once no item has the old name. `document/formula-renames.ts` finds these formulas in one pass.
 
 ### One item of a list
@@ -622,6 +625,7 @@ A formula cannot use its own result. Each calculation would start from the last 
 - Enter and Tab pick from the list only after the user has typed a part of a name or moved in the list. Else Enter starts a line, and Tab leaves the box. Ctrl+Enter leaves it too, as a click elsewhere does, and first sets the number of a formula that uses its own field. Held too long, it does not insert a row in the form.
 - The hint of a function shows above the box, and not above the line of the cursor, as it would cover the formula there. It opens when the user types, as a cursor that only passes by needs none.
 - After a dot, the list has only the fields of the object before it. Picking an object adds the dot, as an object alone has no number.
+- Lists are offered only inside a function for lists, and come first there. Picking one with objects adds the dot, except in `count`. A field of the items shows its first three values, and the fields come from the first 1,000 items.
 - After `==` and `!=`, the options of a Choice field come first. Inside quotes, the list has only them, as a text there is no field. Inside braces, it has only fields.
 - A typed `=`, `<>`, `&&`, `||`, or `!` becomes the operator of a formula at the next character, as `=` can still become `==`. A pasted one stays, and its message names the right one. A single `&` or `|` stays too.
 - A click opens the list only where a field or a value is missing, such as after the operator of `price *`. A click on an operator just puts the cursor there.

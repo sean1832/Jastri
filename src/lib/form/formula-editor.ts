@@ -26,6 +26,7 @@ import {
     findOpenText,
     isValueMissing,
 } from "../formula/completion";
+import { findOperatorChange } from "../formula/foreign-operators";
 import type { FormulaMistake } from "../formula/formula-error";
 import { FUNCTIONS, IF_FUNCTION, writeArguments } from "../formula/functions";
 import { buildIndentation } from "../formula/layout";
@@ -187,6 +188,7 @@ export function buildFormulaEditor(host: HTMLElement, text: string, options: For
             EditorView.lineWrapping,
             bracketMatching({ brackets: "()" }),
             indentation,
+            operatorChanges, // before the pairs, as it takes a typed parenthesis too
             pairs,
             shownMistakes,
             mistakeMarks,
@@ -266,6 +268,27 @@ const pairs: Extension = [
     EditorState.languageData.of(() => [{ closeBrackets: { brackets: ["(", '"', "'"] } }]),
     keymap.of(closeBracketsKeymap),
 ];
+
+// `&&` becomes `and` while the user types on. A pasted one stays, and is a mistake
+const operatorChanges = EditorView.inputHandler.of((view, from, to, text) => {
+    const change =
+        from === to && text.length === 1 && !view.composing
+            ? findOperatorChange(view.state.sliceDoc(), from, text)
+            : undefined;
+    if (change === undefined) {
+        return false;
+    }
+    const { start, insert } = change;
+    const changed = view.state.update({
+        changes: { from: start, to: from, insert },
+        selection: { anchor: start + insert.length },
+    });
+    const typed =
+        insertBracket(changed.state, text) ??
+        changed.state.update(changed.state.replaceSelection(text), { userEvent: "input.type", scrollIntoView: true });
+    view.dispatch([changed, typed]);
+    return true;
+});
 
 // name of the highlighting tag. Null for plain text
 function findTag(token: Token): string | null {

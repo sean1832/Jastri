@@ -1,5 +1,6 @@
 import { FormulaError, quotePart } from "./formula-error";
 import type { TokenSpan } from "./formula-error";
+import { findFormulaOperator } from "./foreign-operators";
 import { FUNCTIONS, writeArguments } from "./functions";
 import type { FormulaFunction, IfFunction } from "./functions";
 import { readTokens } from "./tokens";
@@ -15,17 +16,6 @@ export type ArithmeticOperator = "+" | "-" | "*" | "/" | "^";
 const COMPARISON_OPERATORS = ["<", "<=", ">", ">=", "==", "!="] as const;
 /** Operator between two values that gives true or false. */
 export type ComparisonOperator = (typeof COMPARISON_OPERATORS)[number];
-
-// what another language or Excel has, in a pasted formula
-const KNOWN_OPERATORS: ReadonlyMap<string, string> = new Map([
-    ["=", "=="],
-    ["<>", "!="],
-    ["&", "and"],
-    ["&&", "and"],
-    ["|", "or"],
-    ["||", "or"],
-    ["!", "not"],
-]);
 
 interface NumberNode {
     readonly kind: "number";
@@ -390,7 +380,10 @@ class Parser {
     }
 
     private buildUnknownError(text: string, index: number): FormulaError {
-        const operator = KNOWN_OPERATORS.get(text);
+        if (text === "=" && index === 0) {
+            return this.buildError("Formula must not start with '='.", index); // as in Excel
+        }
+        const operator = findFormulaOperator(text);
         const message =
             operator === undefined ? `Formula must not contain '${text}'.` : `'${text}' must be '${operator}'.`;
         return this.buildError(message, index);

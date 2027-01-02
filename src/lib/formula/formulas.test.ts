@@ -246,6 +246,7 @@ test("says that a text is in single quotes, where the other side can be one", ()
 test.each([
     ["1 < price < 5", "'1 < price < 5' must be two comparisons, such as 1 < price and price < 5."],
     ["price = 2", "'=' must be '=='."],
+    ["=price * 2", "Formula must not start with '='."],
     ["price <> 2", "'<>' must be '!='."],
     ["isMember && isClosed", "'&&' must be 'and'."],
     ["isMember & isClosed", "'&' must be 'and'."],

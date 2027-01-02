@@ -29,6 +29,7 @@ import {
     isInAggregate,
     isValueMissing,
 } from "../formula/completion";
+import type { ObjectPath } from "../formula/completion";
 import { findOperatorChange } from "../formula/foreign-operators";
 import type { FormulaMistake } from "../formula/formula-error";
 import { FUNCTIONS, IF_FUNCTION, writeArguments } from "../formula/functions";
@@ -36,7 +37,9 @@ import type { FormulaFunction } from "../formula/functions";
 import { buildIndentation } from "../formula/layout";
 import { FORMULA_LENGTH_MAX } from "../formula/syntax-tree";
 import { isOperator, readTokens, SELF_WORD, writeKey, writeText } from "../formula/tokens";
-import type { FieldPath, Token } from "../formula/tokens";
+import type { Token } from "../formula/tokens";
+import { namePath } from "../formula/field-path";
+import type { FieldPath } from "../formula/field-path";
 import { writeFieldValue } from "./field-value-text";
 import { functionHint } from "./function-hint";
 
@@ -317,6 +320,8 @@ function findTag(token: Token): string | null {
             return "number";
         case "sign":
         case "dot":
+        case "bracket":
+        case "colon":
         case "word":
         case "reserved":
         case "unknown":
@@ -430,11 +435,8 @@ function offerChoices({ readDetails, canSetOnce }: FormulaEditorOptions): Extens
         const call = findCallAt(text, from)?.definition;
         const takesWholeList = call?.kind === "aggregate" && call.valueType === "any";
         const isInCalculation = CALCULATION_SIGNS.includes(before.at(-1)?.text ?? "");
-        const findFieldsIn = (objectPath: FieldPath): readonly FormulaField[] => {
-            return objectPath.length === 0 ? fields : (findFormulaField(fields, objectPath)?.findFields?.() ?? []);
-        };
-        const buildFieldChoices = (objectPath: FieldPath): readonly Choice[] => {
-            const usableFields = findFieldsIn(objectPath).filter(({ kind, isCircular }) => {
+        const buildFieldChoices = (objectPath: ObjectPath): readonly Choice[] => {
+            const usableFields = findFieldsIn(fields, objectPath).filter(({ kind, isCircular }) => {
                 const isUnfit = isInCalculation && (kind === "text" || kind === "boolean");
                 return !isCircular && !isUnfit && (kind !== "list" || canUseLists);
             });
@@ -451,7 +453,7 @@ function offerChoices({ readDetails, canSetOnce }: FormulaEditorOptions): Extens
             if (field?.start !== from || field.end !== to) {
                 return null;
             }
-            const choices = buildFieldChoices(field.path.slice(0, -1));
+            const choices = buildFieldChoices(getObjectPath(field.path));
             return {
                 start: from,
                 end: to,
@@ -477,7 +479,7 @@ function offerChoices({ readDetails, canSetOnce }: FormulaEditorOptions): Extens
         }
         const names = [...choices.map(({ name }) => name), ...fields.flatMap(({ options = [] }) => options)];
         const completion = findCompletion(text, from, (objectPath) => {
-            return objectPath.length === 0 ? names : findFieldsIn(objectPath).map(({ key }) => key);
+            return objectPath.length === 0 ? names : findFieldsIn(fields, objectPath).map(({ key }) => key);
         });
         if (completion === null) {
             return null;
@@ -562,6 +564,24 @@ function offerChoices({ readDetails, canSetOnce }: FormulaEditorOptions): Extens
             click,
         }),
     ];
+}
+
+function getObjectPath([firstKey, ...steps]: FieldPath): ObjectPath {
+    return steps.length === 0 ? [] : [firstKey, ...steps.slice(0, -1)];
+}
+
+// for an item that is not found, those of any item
+function findFieldsIn(fields: readonly FormulaField[], objectPath: ObjectPath): readonly FormulaField[] {
+    const [firstKey, ...steps] = objectPath;
+    if (firstKey === undefined) {
+        return fields;
+    }
+    const path: FieldPath = [firstKey, ...steps];
+    const object = findFormulaField(fields, path);
+    if (object !== undefined || typeof path.at(-1) === "string") {
+        return object?.findFields?.() ?? [];
+    }
+    return findFieldsIn(fields, getObjectPath(path));
 }
 
 function buildFunctionChoice(definition: FormulaFunction): Choice {
@@ -670,7 +690,7 @@ function showValues(readDetails: () => FormulaDetails): Extension {
             if (place === undefined || field === undefined) {
                 return null; // the mistake says what is wrong with it
             }
-            const name = place.path.join(".");
+            const name = namePath(place.path);
             return {
                 pos: place.start,
                 end: place.end,

@@ -14,6 +14,8 @@ test.each([
     ['a=="x  y"', 'a == "x  y"'],
     ["a == -1 or - b<2", "a == -1 or -b < 2"],
     ["size . width*size.{unit-price}", "size.width * size.{unit-price}"],
+    ["lines [ 0 ] .price-scores[1]", "lines[0].price - scores[1]"],
+    ['lines[name:"Tea",cost :- 2].price', 'lines[name: "Tea", cost: -2].price'],
     [" \n ", ""],
 ])("writes %j on one line", (text, line) => {
     expect(writeOnOneLine(text)).toBe(line);
@@ -37,6 +39,7 @@ test.each([
     ["discount - unit_price * quantity", "discount\n- unit_price\n  * quantity"],
     ["(unit_price + discount) * 2", "(\n  unit_price\n  + discount\n)\n* 2"],
     ["round(unit_price * quantity, 2)", "round(\n  unit_price\n  * quantity,\n  2\n)"],
+    ['lines[name: "Oat latte", size: "L"].price * 2', 'lines[name: "Oat latte", size: "L"].price\n* 2'],
     ["-(unit_price + discount)", "-(\n  unit_price\n  + discount\n)"],
     ["price >= 100 and isMember or isStaff", "price >= 100\n  and isMember\nor isStaff"],
     ["not unit_price >= quantity and isMember", "not unit_price\n  >= quantity\nand isMember"],

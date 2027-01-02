@@ -24,7 +24,7 @@
     import { findItemTemplate } from "../document/template";
     import type { Template } from "../document/template";
     import type { Entry, Field, JsonValue, ListValue, ObjectValue } from "../document/value";
-    import type { FindFieldValue } from "../formula/calculation";
+    import type { FindFieldValue } from "../formula/field-value";
     import AddButton from "./AddButton.svelte";
     import { applyAddition, buildAddition, buildDuplicate, buildPasted, findStartId } from "./addition";
     import type { Addition } from "./addition";

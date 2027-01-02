@@ -125,7 +125,7 @@ function startLine(column: number): string {
     return `\n${" ".repeat(column)}`;
 }
 
-// only at the signs that are not inside parentheses, and not at a minus before a value
+// only at the signs that are not inside parentheses or brackets, and not at a minus before a value
 function splitTokens(tokens: readonly Token[], signs: readonly string[]): readonly Part[] {
     const parts: Part[] = [{ tokens: [] }];
     let level = 0;
@@ -134,10 +134,10 @@ function splitTokens(tokens: readonly Token[], signs: readonly string[]): readon
             parts.push({ sign: token, tokens: [] });
             continue;
         }
-        if (token.text === "(") {
+        if (token.text === "(" || token.text === "[") {
             level += 1;
         }
-        if (token.text === ")") {
+        if (token.text === ")" || token.text === "]") {
             level -= 1;
         }
         parts[parts.length - 1].tokens.push(token);
@@ -158,9 +158,9 @@ function hasSpaceBefore(tokens: readonly Token[], index: number): boolean {
     if (index === 0 || previous === undefined || previous.text === "(" || previous.kind === "function") {
         return false;
     }
-    if (previous.kind === "dot" || tokens[index].kind === "dot") {
+    if (previous.kind === "dot" || previous.text === "[") {
         return false;
     }
     const isAfterNegation = previous.text === "-" && !isOperandEnd(tokens[index - 2]);
-    return !isAfterNegation && tokens[index].text !== ")" && tokens[index].text !== ",";
+    return !isAfterNegation && ![")", ",", ".", "[", "]", ":"].includes(tokens[index].text);
 }

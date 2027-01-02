@@ -1,17 +1,11 @@
 import { writeResult } from "../formula/calculation";
-import type {
-    FieldValue,
-    FindFieldValue,
-    FormulaMistakes,
-    FormulaResult,
-    ResultKind,
-    ResultValue,
-} from "../formula/calculation";
+import type { FormulaMistakes, FormulaResult, ResultKind, ResultValue } from "../formula/calculation";
+import type { FieldValue, FindFieldValue } from "../formula/field-value";
 import { calculateFormula, calculateFromItself, findDependentKeys, readFormulas } from "../formula/formulas";
 import type { Formula } from "../formula/formulas";
 import { roundOff } from "../formula/rounding-error";
 import { writeText } from "../formula/tokens";
-import type { FieldPath } from "../formula/tokens";
+import type { FieldPath, PathStep } from "../formula/field-path";
 import type { Problem } from "./checks";
 import type { JastriDocument } from "./document";
 import { addMissingField } from "./missing-fields";
@@ -509,7 +503,7 @@ function isSameValue(value: JsonValue | undefined, other: JsonValue | undefined)
 }
 
 // whether a path leads to the same values, those of every item when a list is on the way
-function isSameAt(value: JsonValue | undefined, other: JsonValue | undefined, path: FieldPath): boolean {
+function isSameAt(value: JsonValue | undefined, other: JsonValue | undefined, path: readonly PathStep[]): boolean {
     if (value === other) {
         return true;
     }
@@ -520,10 +514,10 @@ function isSameAt(value: JsonValue | undefined, other: JsonValue | undefined, pa
             value.items.every((item, index) => isSameAt(item.value, items[index].value, path))
         );
     }
-    if (path.length === 0 || value?.kind !== "object" || other?.kind !== "object") {
+    const [key, ...innerPath] = path;
+    if (typeof key !== "string" || value?.kind !== "object" || other?.kind !== "object") {
         return isSameValue(value, other);
     }
-    const [key, ...innerPath] = path;
     return isSameAt(findLastValue(value, key), findLastValue(other, key), innerPath);
 }
 

@@ -1,29 +1,17 @@
+import { namePath, writePath } from "./field-path";
+import type { FieldPath, IndexStep, LookupCondition, LookupStep, PathStep } from "./field-path";
+import { readLiteral } from "./field-value";
+import type { FieldValue, FindFieldValue, Literal, UnusableValue } from "./field-value";
 import { quotePart } from "./formula-error";
 import type { FormulaMistake, TokenSpan } from "./formula-error";
 import { findFunction, IF_FUNCTION } from "./functions";
 import type { AggregateFunction } from "./functions";
+import { findItem, findItemIndexes, findItemLiteral } from "./list-item";
+import type { ItemStep } from "./list-item";
 import { add, roundOff } from "./rounding-error";
 import { findInnerNodes } from "./syntax-tree";
 import type { ComparisonOperator, FieldNode, FormulaNode } from "./syntax-tree";
 import { writeKey, writeText } from "./tokens";
-import type { FieldPath } from "./tokens";
-
-/** What a formula finds in a field. */
-export type FieldValue =
-    | { readonly kind: "number"; readonly number: number }
-    | { readonly kind: "boolean"; readonly isTrue: boolean }
-    | { readonly kind: "text"; readonly text: string }
-    /** Not filled in. */
-    | { readonly kind: "blank" }
-    /** Object with the fields inside it. */
-    | { readonly kind: "object"; readonly findValue: FindFieldValue }
-    /** List with its items, in their order. */
-    | { readonly kind: "list"; readonly findItems: () => readonly FieldValue[] }
-    /** Field that this formula must not use, with one sentence for the user. */
-    | { readonly kind: "unusable"; readonly message: string };
-
-/** Gives the value of a field of one object by its key. Undefined for a field that is not there. */
-export type FindFieldValue = (key: string) => FieldValue | undefined;
 
 /** Why a formula has no result. */
 export interface FormulaMistakes {
@@ -59,10 +47,12 @@ interface NamedValue {
     readonly isOfItem?: boolean;
 }
 
+/** Steps from an item to the fields that a formula uses. */
+type InnerPaths = ReadonlyMap<FormulaNode, readonly PathStep[]>;
+
 /** List that an aggregate function goes through, and its item that is calculated now. */
 interface ItemScope {
-    /** Ways from the item to the fields that the formula uses. */
-    readonly innerPaths: ReadonlyMap<FormulaNode, FieldPath>;
+    readonly innerPaths: InnerPaths;
     /** Undefined for a list without items. */
     readonly item?: FieldValue;
     /** Whether a value that the calculation needs is blank in this item. */
@@ -73,7 +63,7 @@ interface ItemScope {
 interface UsedList {
     readonly name: string;
     readonly items: readonly FieldValue[];
-    readonly innerPaths: ReadonlyMap<FormulaNode, FieldPath>;
+    readonly innerPaths: InnerPaths;
 }
 
 /** Mistake of one or more items. */
@@ -173,6 +163,9 @@ class Calculation {
     private isSkipping = false;
     /** Undefined outside an aggregate function. */
     private scope: ItemScope | undefined;
+    // inside an aggregate function, a lookup would else go through its list for each item
+    private readonly foundFields = new Map<FieldPath, NamedValue>();
+    private readonly foundSteps = new Map<PathStep, ItemStep | UnusableValue>();
 
     constructor(
         private readonly findValue: FindFieldValue,
@@ -341,12 +334,11 @@ class Calculation {
 
     // one side of `==` or `!=`
     private calculateSide(node: FormulaNode, otherSide: FormulaNode): Operand {
-        const [key] = node.kind === "field" && node.path.length === 1 ? node.path : [];
+        const key = node.kind === "field" && node.path.length === 1 ? node.path[0] : undefined;
         const isMissing = key !== undefined && this.findValue(key) === undefined;
         const otherKind = otherSide.kind === "field" ? this.findNodeValue(otherSide).value?.kind : undefined;
         if (isMissing && (otherKind === "text" || otherKind === "blank")) {
-            const message = `Text must be in quotes, such as ${writeText(key)}, as there is no field of that name.`;
-            return { value: this.addMistake(message, node.span) };
+            return { value: this.addMistake(buildQuotesMessage(key), node.span) };
         }
         return this.calculatePart(node);
     }
@@ -424,7 +416,7 @@ class Calculation {
         }
         this.scope = undefined;
         this.addMissingFields(list);
-        this.mistakes.push(...writeItemMistakes(itemMistakes, items.length));
+        this.mistakes.push(...writeItemMistakes(itemMistakes, list));
         if (this.isSkipping || this.mistakes.length > mistakeCount) {
             return undefined;
         }
@@ -436,11 +428,7 @@ class Calculation {
     }
 
     // a wrong name is a mistake in an empty list too
-    private checkWithoutItems(
-        definition: AggregateFunction,
-        part: FormulaNode,
-        innerPaths: ItemScope["innerPaths"],
-    ): void {
+    private checkWithoutItems(definition: AggregateFunction, part: FormulaNode, innerPaths: InnerPaths): void {
         const wasSkipping = this.isSkipping;
         this.isSkipping = true;
         this.scope = { innerPaths, isLeftOut: false };
@@ -465,14 +453,14 @@ class Calculation {
     // undefined with a mistake
     private findList({ name, example }: AggregateFunction, part: FormulaNode): UsedList | undefined {
         const fields = findFieldNodes(part);
-        const innerPaths = new Map<FormulaNode, FieldPath>();
+        const innerPaths = new Map<FormulaNode, readonly PathStep[]>();
         const lists = new Map<string, () => readonly FieldValue[]>();
         for (const field of fields) {
             const { path } = field;
             const { value, depth } = this.findFirstList(path);
             if (value?.kind === "list") {
                 innerPaths.set(field, path.slice(depth));
-                lists.set(path.slice(0, depth).join("."), value.findItems);
+                lists.set(namePath(path.slice(0, depth)), value.findItems);
             }
         }
         const [[listName, findItems] = [], ...others] = lists;
@@ -494,12 +482,19 @@ class Calculation {
         return this.addMistake(`${namePart(part)} must use a list for ${name}, such as ${example}.`, part.span);
     }
 
-    // the last value on the way when there is no list, and the number of keys up to it
+    // the first list that the path takes no single item of, and the number of steps up to it. The last value on the way
+    // when there is none
     private findFirstList(path: FieldPath): { readonly value?: FieldValue; readonly depth: number } {
         let value = this.findValue(path[0]);
         let depth = 1;
-        while (value?.kind === "object" && depth < path.length) {
-            value = value.findValue(path[depth]);
+        for (const step of path.slice(1)) {
+            if (value?.kind === "object" && typeof step === "string") {
+                value = value.findValue(step);
+            } else if (value?.kind === "list" && typeof step !== "string") {
+                value = this.findItem(path.slice(0, depth), value.findItems(), step);
+            } else {
+                break;
+            }
             depth += 1;
         }
         return { value, depth };
@@ -511,8 +506,8 @@ class Calculation {
             return;
         }
         for (const [{ span }, path] of innerPaths) {
-            if (!items.some((item) => findInnerValue(item, path) !== undefined)) {
-                this.addMistake(`'${path.join(".")}' must be a field of an item of '${name}'.`, span);
+            if (!items.some((item) => this.findInnerValue(item, path) !== undefined)) {
+                this.addMistake(`'${namePath(path)}' must be a field of an item of '${name}'.`, span);
             }
         }
     }
@@ -523,33 +518,110 @@ class Calculation {
             return this.findField(node.path);
         }
         const { item } = this.scope;
-        return { name: node.path.join("."), value: item && findInnerValue(item, innerPath), isOfItem: true };
+        return { name: namePath(node.path), value: item && this.findInnerValue(item, innerPath), isOfItem: true };
+    }
+
+    private findField(path: FieldPath): NamedValue {
+        const field = this.foundFields.get(path) ?? this.followPath(path);
+        this.foundFields.set(path, field);
+        return field;
     }
 
     // the object on the way instead, when nothing can be inside it
-    private findField(path: FieldPath): NamedValue {
-        const [firstKey, ...innerKeys] = path;
-        let name = firstKey;
-        let value = this.findValue(firstKey);
-        for (const key of innerKeys) {
+    private followPath(path: FieldPath): NamedValue {
+        let value = this.findValue(path[0]);
+        for (const [index, step] of path.slice(1).entries()) {
+            const way = path.slice(0, index + 1);
             if (value === undefined || value.kind === "blank" || value.kind === "unusable") {
-                break;
+                return { name: namePath(way), value };
+            }
+            if (typeof step !== "string") {
+                value =
+                    value.kind === "list"
+                        ? this.findItem(way, value.findItems(), step)
+                        : { kind: "unusable", message: `'${namePath(way)}' must be a list to have an item.` };
+                continue;
             }
             if (value.kind === "list") {
-                return { name, value: { kind: "unusable", message: buildAggregateMessage(path) } };
+                return { name: namePath(way), value: { kind: "unusable", message: buildAggregateMessage(path) } };
             }
             if (value.kind !== "object") {
-                const message = `'${name}' must be an object to have the field '${key}'.`;
-                return { name, value: { kind: "unusable", message } };
+                const message = `'${namePath(way)}' must be an object to have the field '${step}'.`;
+                return { name: namePath(way), value: { kind: "unusable", message } };
             }
-            const innerValue = value.findValue(key);
-            if (innerValue === undefined) {
-                return { name, value: { kind: "unusable", message: `'${key}' must be a field of '${name}'.` } };
-            }
-            name = `${name}.${key}`;
-            value = innerValue;
+            const message = `'${step}' must be a field of '${namePath(way)}'.`;
+            value = value.findValue(step) ?? { kind: "unusable", message };
         }
-        return { name, value };
+        return { name: namePath(path), value };
+    }
+
+    // undefined where the item has no such field, and no such item of a list inside it
+    private findInnerValue(item: FieldValue, path: readonly PathStep[]): FieldValue | undefined {
+        let value: FieldValue | undefined = item;
+        for (const [index, step] of path.entries()) {
+            if (value?.kind === "list" && typeof step !== "string") {
+                const items: readonly FieldValue[] = value.findItems();
+                const itemStep = this.readItemStep(step);
+                const isThere: boolean =
+                    itemStep.kind === "unusable" || findItemIndexes(items, itemStep, findItemLiteral).length > 0;
+                value = isThere ? this.findItem(path.slice(0, index), items, step) : undefined;
+                continue;
+            }
+            if (value?.kind === "list" || value?.kind === "unusable") {
+                return value; // a list inside a list has its own message
+            }
+            value = value?.kind === "object" && typeof step === "string" ? value.findValue(step) : undefined;
+        }
+        return value;
+    }
+
+    private findItem(
+        listPath: readonly PathStep[],
+        items: readonly FieldValue[],
+        step: IndexStep | LookupStep,
+    ): FieldValue {
+        const itemStep = this.readItemStep(step);
+        return itemStep.kind === "unusable" ? itemStep : findItem(listPath, items, step, itemStep);
+    }
+
+    private readItemStep(step: IndexStep | LookupStep): ItemStep | UnusableValue {
+        if (step.kind === "index") {
+            return step;
+        }
+        const itemStep = this.foundSteps.get(step) ?? this.readLookup(step);
+        this.foundSteps.set(step, itemStep);
+        return itemStep;
+    }
+
+    // its fields are beside the list, also inside an aggregate function
+    private readLookup(step: LookupStep): ItemStep | UnusableValue {
+        const conditions: LookupCondition<Literal>[] = [];
+        for (const { key, value } of step.conditions) {
+            const literal = value.kind === "field" ? this.readLookupField(value.path) : value;
+            if (literal.kind === "unusable") {
+                return literal;
+            }
+            conditions.push({ key, value: literal });
+        }
+        return { kind: "lookup", conditions };
+    }
+
+    private readLookupField(path: FieldPath): Literal | UnusableValue {
+        if (this.findFirstList(path).value?.kind === "list") {
+            return { kind: "unusable", message: `'${namePath(path)}' must be one value to find an item by.` };
+        }
+        const { name, value } = this.findField(path);
+        if (value?.kind === "unusable") {
+            return value;
+        }
+        if (value === undefined) {
+            return { kind: "unusable", message: buildQuotesMessage(name) };
+        }
+        if (value.kind === "blank") {
+            return { kind: "unusable", message: `'${name}' must be filled in.`, dependsOnValues: true };
+        }
+        const message = `'${name}' must be a text, a number, or a boolean to find an item by.`;
+        return readLiteral(value) ?? { kind: "unusable", message };
     }
 
     private readValue({ name, value, isOfItem = false }: NamedValue, span: TokenSpan): Operand {
@@ -581,8 +653,10 @@ class Calculation {
                 return this.buildOperand("object", value.findValue);
             case "list":
                 return { kind: "list" };
-            case "unusable":
-                return { value: this.addMistake(value.message, span) };
+            case "unusable": {
+                const isHidden = this.isSkipping && value.dependsOnValues === true;
+                return { value: isHidden ? undefined : this.addMistake(value.message, span) };
+            }
             default:
                 return value satisfies never;
         }
@@ -656,18 +730,6 @@ function findFieldNodes(node: FormulaNode): readonly (FieldNode & FormulaNode)[]
     return node.kind === "field" ? [node] : findInnerNodes(node).flatMap(findFieldNodes);
 }
 
-// undefined where the item has no such field
-function findInnerValue(item: FieldValue, path: FieldPath): FieldValue | undefined {
-    let value: FieldValue | undefined = item;
-    for (const key of path) {
-        if (value?.kind === "list") {
-            return value; // a list inside a list, which has its own message
-        }
-        value = value?.kind === "object" ? value.findValue(key) : undefined;
-    }
-    return value;
-}
-
 function addItemMistakes(known: Map<string, ItemMistake>, mistakes: readonly FormulaMistake[], index: number): void {
     for (const mistake of mistakes) {
         const { message, span } = mistake;
@@ -683,25 +745,31 @@ function addItemMistakes(known: Map<string, ItemMistake>, mistakes: readonly For
 }
 
 // with the first item that has the mistake, unless all of them have it. One for each part, in the order of the formula
-function writeItemMistakes(known: ReadonlyMap<string, ItemMistake>, itemCount: number): readonly FormulaMistake[] {
+function writeItemMistakes(
+    known: ReadonlyMap<string, ItemMistake>,
+    { name, items }: UsedList,
+): readonly FormulaMistake[] {
     const mistakes = new Map<string, FormulaMistake>();
     for (const { mistake, firstIndex, itemCount: count } of known.values()) {
         const { message, span } = mistake;
         const place = `${span?.first}-${span?.last}`;
         if (!mistakes.has(place)) {
-            const inItem = `In item ${firstIndex + 1}, ${message.charAt(0).toLowerCase()}${message.slice(1)}`;
-            mistakes.set(place, count === itemCount ? mistake : { message: inItem, span });
+            const inItem = `In ${name}[${firstIndex}], ${message.charAt(0).toLowerCase()}${message.slice(1)}`;
+            mistakes.set(place, count === items.length ? mistake : { message: inItem, span });
         }
     }
     return [...mistakes.values()].sort((one, other) => (one.span?.first ?? 0) - (other.span?.first ?? 0));
 }
 
 function buildAggregateMessage(path: FieldPath): string {
-    const name = path.map(writeKey).join(".");
-    return `'${path.join(".")}' must be in a function for lists, such as sum(${name}).`;
+    return `'${namePath(path)}' must be in a function for lists, such as sum(${writePath(path)}).`;
+}
+
+function buildQuotesMessage(name: string): string {
+    return `Text must be in quotes, such as ${writeText(name)}, as there is no field of that name.`;
 }
 
 // a field by its keys, without the braces that the formula needs
 function namePart(node: FormulaNode): string {
-    return node.kind === "field" ? `'${node.path.join(".")}'` : quotePart(node.source);
+    return node.kind === "field" ? `'${namePath(node.path)}'` : quotePart(node.source);
 }

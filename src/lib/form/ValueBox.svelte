@@ -12,7 +12,7 @@
     import type { Shape } from "../document/shape";
     import type { JsonValue, PrimitiveValue } from "../document/value";
     import { writeResult } from "../formula/calculation";
-    import type { FindFieldValue } from "../formula/calculation";
+    import type { FindFieldValue } from "../formula/field-value";
     import ChoiceBox from "./ChoiceBox.svelte";
     import ColorBox from "./ColorBox.svelte";
     import DateTimeBox from "./DateTimeBox.svelte";

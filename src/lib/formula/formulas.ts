@@ -1,17 +1,18 @@
 import { calculate } from "./calculation";
-import type { FieldValue, FindFieldValue, FormulaMistakes, FormulaResult, ResultKind } from "./calculation";
+import type { FormulaMistakes, FormulaResult, ResultKind } from "./calculation";
+import type { FieldPath } from "./field-path";
+import type { FieldValue, FindFieldValue } from "./field-value";
 import { FormulaError } from "./formula-error";
 import { groupKeys } from "./key-groups";
 import { findInnerNodes, readSyntaxTree } from "./syntax-tree";
 import type { FormulaNode } from "./syntax-tree";
 import { SELF_WORD } from "./tokens";
-import type { FieldPath } from "./tokens";
 
 /** Formula of one field, ready to calculate. */
 export interface Formula {
     /** Key of the field that holds the result. */
     readonly key: string;
-    /** Fields that the formula uses. Empty for one that cannot be read. */
+    /** Fields that the formula uses, those in its lookups too. Empty for one that cannot be read. */
     readonly usedPaths: readonly FieldPath[];
     /** Keys of the fields of its object that the formula uses or looks into. */
     readonly usedKeys: ReadonlySet<string>;
@@ -168,9 +169,21 @@ function findCircle({ key: resultKey, circularKeys }: Formula, key: string): Fie
     return undefined;
 }
 
+// the path and the fields that its lookups find an item by
+function addLookupPaths(path: FieldPath, usedPaths: FieldPath[]): void {
+    usedPaths.push(path);
+    for (const step of path) {
+        for (const { value } of typeof step !== "string" && step.kind === "lookup" ? step.conditions : []) {
+            if (value.kind === "field") {
+                addLookupPaths(value.path, usedPaths);
+            }
+        }
+    }
+}
+
 function addUsedPaths(node: FormulaNode, ownKey: string, usedPaths: FieldPath[]): void {
     if (node.kind === "field") {
-        usedPaths.push(node.path);
+        addLookupPaths(node.path, usedPaths);
     }
     if (node.kind === "self") {
         usedPaths.push([ownKey]);

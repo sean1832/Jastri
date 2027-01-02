@@ -1,5 +1,6 @@
 import { calculate } from "./calculation";
-import type { FieldValue, FindFieldValue, FormulaResult } from "./calculation";
+import type { FormulaResult } from "./calculation";
+import type { FieldValue, FindFieldValue } from "./field-value";
 import { readFormulaText } from "./formulas";
 import { findFunction } from "./functions";
 import { SELF_WORD } from "./tokens";

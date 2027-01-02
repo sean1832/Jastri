@@ -9,7 +9,7 @@
     import { writeResult } from "../formula/calculation";
     import type { FormulaResult, ResultValue } from "../formula/calculation";
     import { layOutFormula, writeOnOneLine } from "../formula/layout";
-    import { fillInValues } from "../formula/tokens";
+    import { fillInValues } from "../formula/field-path";
     import { writeFieldValue } from "./field-value-text";
     import { buildFormulaEditor, showMistakes } from "./formula-editor";
 

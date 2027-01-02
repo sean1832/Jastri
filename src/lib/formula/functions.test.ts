@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import type { FieldValue } from "./calculation";
+import type { FieldValue } from "./field-value";
 import { calculateFormula, readFormulas } from "./formulas";
 import { describeArguments, findFunction, FUNCTIONS, IF_FUNCTION, writeArguments } from "./functions";
 

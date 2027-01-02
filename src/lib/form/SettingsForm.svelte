@@ -11,7 +11,7 @@
     import type { Settings, Shape } from "../document/shape";
     import type { Field, JsonValue } from "../document/value";
     import type { ResultValue } from "../formula/calculation";
-    import { usesOwnField } from "../formula/tokens";
+    import { usesOwnField } from "../formula/field-path";
     import { getFieldTypeLook } from "./field-types";
     import type { FieldType, SettingName } from "./field-types";
     import FormulaEditor from "./FormulaEditor.svelte";

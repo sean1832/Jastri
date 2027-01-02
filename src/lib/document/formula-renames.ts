@@ -1,5 +1,6 @@
-import { findFieldReferences, readTokens, renameKeys } from "../formula/tokens";
-import type { FieldPath } from "../formula/tokens";
+import { readTokens } from "../formula/tokens";
+import { findFieldReferences, renameKeys } from "../formula/field-path";
+import type { FieldPath } from "../formula/field-path";
 import type { JastriDocument } from "./document";
 import { hasFormulas } from "./schema";
 import type { Schema } from "./schema";
@@ -181,10 +182,10 @@ function followPath(
             followPath(item.value, path, depth, formula, newKeys);
         }
     }
-    if (value?.kind !== "object") {
+    const key = path[depth];
+    if (value?.kind !== "object" || typeof key !== "string") {
         return;
     }
-    const key = path[depth];
     const fields = value.fields.filter((field) => field.key === key); // a file may repeat a key
     const step = JSON.stringify(path.slice(0, depth + 1));
     const stepKeys = formula.newKeys.get(step) ?? new Set();

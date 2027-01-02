@@ -7,7 +7,7 @@ import type { Content, PlacedEntry, ShapeHome } from "../document/shape-home";
 import { findItemTemplate } from "../document/template";
 import type { Template } from "../document/template";
 import type { Field, JsonValue, ObjectValue } from "../document/value";
-import type { FindFieldValue } from "../formula/calculation";
+import type { FindFieldValue } from "../formula/field-value";
 import { buildLabel } from "./entry-labels";
 
 /** A field with the object that holds it. */

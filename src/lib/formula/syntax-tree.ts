@@ -1,14 +1,16 @@
+import { readLiteralPart } from "./field-path";
+import type { FieldPath, IndexStep, LookupCondition, LookupStep } from "./field-path";
 import { FormulaError, quotePart } from "./formula-error";
 import type { TokenSpan } from "./formula-error";
 import { findFormulaOperator } from "./foreign-operators";
 import { FUNCTIONS, writeArguments } from "./functions";
 import type { AggregateFunction, FormulaFunction, IfFunction, NumberFunction } from "./functions";
 import { readTokens, writeKey } from "./tokens";
-import type { FieldPath, Token } from "./tokens";
+import type { Token } from "./tokens";
 
 /** Largest number of characters in a formula on one line, as a file from someone else must not freeze the app. */
 export const FORMULA_LENGTH_MAX = 2000;
-const NESTING_LEVELS_MAX = 10; // parentheses inside each other, those of functions too
+const NESTING_LEVELS_MAX = 10; // parentheses and brackets inside each other, those of functions too
 
 /** Operator between two parts of a calculation. */
 export type ArithmeticOperator = "+" | "-" | "*" | "/" | "^";
@@ -180,10 +182,10 @@ export function findInnerNodes(node: FormulaNode): readonly FormulaNode[] {
 function requireNesting(tokens: readonly Token[]): void {
     let level = 0;
     for (const [index, { text }] of tokens.entries()) {
-        if (text === ")") {
+        if (text === ")" || text === "]") {
             level -= 1;
         }
-        if (text === "(") {
+        if (text === "(" || text === "[") {
             level += 1;
         }
         if (level > NESTING_LEVELS_MAX) {
@@ -337,6 +339,10 @@ class Parser {
                 throw this.buildReservedError(token.text, start);
             case "dot":
                 throw this.buildDotError(start);
+            case "bracket":
+                throw this.buildBracketError(token.text, start);
+            case "colon":
+                throw this.buildColonError(start);
             case "unclosed":
                 throw this.buildUnclosedError(token.text, start);
             case "unknown":
@@ -348,12 +354,100 @@ class Parser {
 
     // the next token is after the first key
     private readPath(firstKey: string): FieldPath {
-        const path = [firstKey];
-        while (this.tokens.at(this.index)?.kind === "dot") {
-            this.index += 1;
-            path.push(this.readKeyAfterDot());
+        const start = this.index - 1;
+        let path: FieldPath = [firstKey];
+        for (let sign = this.tokens.at(this.index); sign !== undefined; sign = this.tokens.at(this.index)) {
+            if (sign.kind === "dot") {
+                this.index += 1;
+                path = [...path, this.readKeyAfterDot()];
+            } else if (sign.text === "[") {
+                path = [...path, this.readItem(start)];
+            } else {
+                break;
+            }
         }
         return path;
+    }
+
+    // the next token is the `[`, and the path to the list starts at `start`
+    private readItem(start: number): IndexStep | LookupStep {
+        const openIndex = this.index;
+        const first = readLiteralPart(this.tokens, openIndex + 1);
+        if (first?.value.kind === "number" && this.tokens.at(first.next)?.text === "]") {
+            this.index = first.next + 1;
+            const { number } = first.value;
+            if (!Number.isInteger(number)) {
+                const message = `The index of ${this.quoteTokens(start, first.next)} must be an integer.`;
+                throw this.buildError(message, openIndex, first.next);
+            }
+            return { kind: "index", index: number };
+        }
+        const conditions: LookupCondition[] = [];
+        do {
+            this.index += 1; // the `[` or the comma
+            conditions.push(this.readCondition(start, openIndex));
+        } while (this.tokens.at(this.index)?.text === ",");
+        const end = this.tokens.at(this.index);
+        if (end === undefined) {
+            throw this.buildError("Formula must close its bracket.", openIndex);
+        }
+        if (end.text !== "]") {
+            throw this.buildError(`Formula must have a comma or ']' before ${quotePart(end.text)}.`, this.index);
+        }
+        this.index += 1;
+        return { kind: "lookup", conditions };
+    }
+
+    // a field of the item and its value, as `name: "Coffee"`
+    private readCondition(start: number, openIndex: number): LookupCondition {
+        const name = this.tokens.at(this.index);
+        const sign = this.tokens.at(this.index + 1);
+        if (name?.kind === "unclosed") {
+            throw this.buildUnclosedError(name.text, this.index);
+        }
+        if (name?.kind === "key" && (sign?.text === "==" || sign?.text === "=")) {
+            throw this.buildError(`'${sign.text}' must be ':' in brackets.`, this.index + 1);
+        }
+        if (name?.kind !== "key" || sign?.kind !== "colon") {
+            throw this.buildItemError(start, openIndex);
+        }
+        this.index += 2;
+        const literal = readLiteralPart(this.tokens, this.index);
+        if (literal !== undefined) {
+            this.index = literal.next;
+            return { key: name.key, value: literal.value };
+        }
+        const token = this.tokens.at(this.index);
+        switch (token?.kind) {
+            case "key":
+                this.index += 1;
+                return { key: name.key, value: { kind: "field", path: this.readPath(token.key) } };
+            case "self":
+            case "word":
+            case "reserved":
+                throw this.buildReservedError(token.text, this.index);
+            case "unclosed":
+                throw this.buildUnclosedError(token.text, this.index);
+            default:
+                throw this.buildError("Formula must have a field or a value after ':'.", this.index - 1);
+        }
+    }
+
+    private buildItemError(start: number, openIndex: number): FormulaError {
+        const closeIndex = this.tokens.findIndex(({ text }, index) => index > openIndex && text === "]");
+        if (closeIndex === -1) {
+            return this.buildError("Formula must close its bracket.", openIndex);
+        }
+        const name = this.quoteTokens(start, closeIndex);
+        const message =
+            closeIndex === openIndex + 1
+                ? `${name} must name an item, such as 0 for the first one.`
+                : `${name} must have an index, or a field and its value, such as name: "Coffee".`;
+        return this.buildError(message, openIndex, closeIndex);
+    }
+
+    private quoteTokens(first: number, last: number): string {
+        return quotePart(this.formula.slice(this.tokens[first].start, this.tokens[last].end));
     }
 
     private readKeyAfterDot(): string {
@@ -467,11 +561,6 @@ class Parser {
             const message = "Formula must have a comma only in a function, and a point in a number.";
             return this.buildError(message, this.index);
         }
-        const [position, closing] = this.tokens.slice(this.index + 1);
-        if (token.text === "[" && previous.kind === "key" && position?.kind === "number" && closing?.text === "]") {
-            const message = `'${previous.text}[${position.text}]' must not name an item by its position.`;
-            return this.buildError(message, previousIndex, this.index + 2);
-        }
         switch (token.kind) {
             case "unclosed":
                 return this.buildUnclosedError(token.text, this.index);
@@ -479,6 +568,10 @@ class Parser {
                 return this.buildUnknownError(token.text, this.index);
             case "dot":
                 return this.buildDotError(this.index);
+            case "bracket":
+                return this.buildBracketError(token.text, this.index);
+            case "colon":
+                return this.buildColonError(this.index);
             default:
                 return this.buildError(`Formula must have an operator before ${quotePart(token.text)}.`, this.index);
         }
@@ -490,6 +583,16 @@ class Parser {
 
     private buildDotError(index: number): FormulaError {
         return this.buildError("'.' must be between an object and its field, such as size.width.", index);
+    }
+
+    private buildBracketError(text: string, index: number): FormulaError {
+        const message = text === "[" ? "'[' must be after a list, such as lines[0]." : "Formula must open its bracket.";
+        return this.buildError(message, index);
+    }
+
+    private buildColonError(index: number): FormulaError {
+        const message = "':' must be between a field and its value in brackets, such as lines[name: \"Coffee\"].";
+        return this.buildError(message, index);
     }
 
     private buildUnclosedError(text: string, index: number): FormulaError {

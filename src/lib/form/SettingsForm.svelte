@@ -118,12 +118,8 @@
         return shape.isFullPath ? "Full" : "Relative";
     });
 
-    // nobody drags a result
     function isOffered(name: SettingName): boolean {
-        if (name === "formula") {
-            return formulaDetails !== undefined;
-        }
-        return shape.formula === undefined || (name !== "isSlider" && name !== "step");
+        return name !== "formula" || formulaDetails !== undefined;
     }
 
     function isCrossed({ minimum, maximum }: Shape): boolean {
@@ -131,6 +127,9 @@
     }
 
     function findSliderNeed(one: Shape): string {
+        if (one.formula !== undefined) {
+            return "Not for the result of a formula";
+        }
         if (one.minimum === undefined || one.maximum === undefined) {
             return "Needs a min and a max";
         }
@@ -301,7 +300,8 @@
             {:else if name === "isInteger"}
                 {@render checkboxSetting(name, false)}
             {:else if name === "isSlider"}
-                {@render checkboxSetting(name, unfitShape !== undefined)}
+                <!-- it stays in place with a formula, or the formula box would move on the first letter -->
+                {@render checkboxSetting(name, unfitShape !== undefined || shape.formula !== undefined)}
             {:else if name === "step" && unfitShape !== undefined}
                 <p class="text-muted-foreground col-span-2 -mt-2 ml-6 text-xs">{findSliderNeed(unfitShape)}</p>
             {:else if name === "step" && shape.isSlider}

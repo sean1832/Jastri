@@ -81,6 +81,7 @@ interface Offer {
 }
 
 const LINE_PADDING_PIXELS = 7;
+const SHOWN_LINES_MIN = 3; // room for a longer formula, and fewer jumps while typing
 const CALCULATION_SIGNS: readonly string[] = ["+", "-", "*", "/", "^"]; // only a number can come after them
 const NESTABLE_FUNCTIONS = [IF_FUNCTION, ...FUNCTIONS.filter(({ kind }) => kind !== "aggregate")];
 const AGGREGATE_FUNCTIONS = FUNCTIONS.filter(({ kind }) => kind === "aggregate");
@@ -100,7 +101,7 @@ const ICON_PATHS: Readonly<Record<IconName, string>> = {
 
 const LOOK = EditorView.theme({
     ".cm-scroller": { maxHeight: "50vh", overflow: "auto" },
-    ".cm-content": { padding: "4px 0" },
+    ".cm-content": { minHeight: `calc(${SHOWN_LINES_MIN}lh + 8px)`, padding: "4px 0" }, // also takes the clicks there
     ".cm-line": { padding: `0 ${LINE_PADDING_PIXELS}px` },
     ".cm-cursor": { borderLeftColor: "var(--color-foreground)" },
     "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground": {

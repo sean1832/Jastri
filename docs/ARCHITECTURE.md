@@ -613,6 +613,7 @@ A formula cannot use its own result. Each calculation would start from the last 
 
 - The sidecar keeps one line, and the editor lays it out the same way each time. Line breaks of the user are not kept, as the settings of a file must not differ by layout.
 - A click in the form always selects the row. Putting the clicked field in the formula was tried in a prototype and dropped, as a user who only wants another row would change the formula by accident.
+- The formula is the last setting and its box starts with three lines. It is the only setting that grows while the user types, so it pushes no other one down. The slider settings above it stay in place while there is a formula. Without them, the box would move up on the first letter. It is never collapsed, as it decides the value of its field.
 - The list of fields leaves out those that would make a circle.
 - The editor has no undo history of its own, as in the JSON view.
 - The width of the box sets the length of a line. What the user types stays as typed until the focus leaves the box.

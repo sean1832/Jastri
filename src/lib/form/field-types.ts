@@ -71,7 +71,7 @@ export const FIELD_TYPES: readonly FieldTypeLook[] = [
         label: "Number",
         icon: HashIcon,
         kind: "number",
-        settings: ["formula", "minimum", "maximum", "isInteger", "isSlider", "step"],
+        settings: ["minimum", "maximum", "isInteger", "isSlider", "step", "formula"], // the formula grows downward
     },
     { type: "boolean", label: "Boolean", icon: ToggleLeftIcon, kind: "boolean", settings: ["formula"] },
     { type: "object", label: "Object", icon: BracesIcon, kind: "object" },

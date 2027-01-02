@@ -444,7 +444,7 @@ function renameInFormulas(
     let isChanged = false;
     for (const [fieldKey, oldFormula] of formulas) {
         const shape = fields.get(fieldKey);
-        const formula = renameKeys(oldFormula, newKeys);
+        const formula = renameKeys(oldFormula, (path) => (path.length === 1 ? newKeys.get(path[0]) : undefined));
         if (shape?.formula !== undefined && shape.formula !== formula) {
             fields.set(fieldKey, { ...shape, formula });
             isChanged = true;

@@ -86,6 +86,7 @@ const ICON_PATHS: Readonly<Record<IconName, string>> = {
     number: "M4 9h16M4 15h16M10 3 8 21M16 3l-2 18",
     boolean: "M9 5h6a7 7 0 0 1 0 14H9A7 7 0 0 1 9 5M6 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
     text: "M12 4v16M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2M9 20h6",
+    object: "M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1",
     blank: "M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M9 15l6-6",
     function:
         "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M9 17c2 0 2.8-1 2.8-2.8V10c0-2 1-3.3 3.2-3M9 11.2h5.7",
@@ -308,6 +309,7 @@ function findTag(token: Token): string | null {
         case "number":
             return "number";
         case "sign":
+        case "dot":
         case "word":
         case "reserved":
         case "unknown":

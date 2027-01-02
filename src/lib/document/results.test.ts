@@ -20,11 +20,12 @@ import { minify } from "./spacing";
 import { clearField } from "./missing-fields";
 import { findProblems } from "./problems";
 import { replaceInResults } from "./replace";
-import { findFormulaDetails, updateResults } from "./results";
-import type { FormulaDetails } from "./results";
+import { findFormulaDetails, findFormulaField, updateResults } from "./results";
+import type { FormulaDetails, ObjectSettings } from "./results";
 import { findSearchResults } from "./search";
 import { EVERY_ITEM, findShape } from "./shape";
 import type { Shape } from "./shape";
+import type { Schema } from "./schema";
 import { editTemplatePage } from "./template-page";
 import type { Template } from "./template";
 import { copyValue } from "./value";
@@ -49,6 +50,10 @@ function readDishes(json: string): JastriDocument {
     }
     const dish: Template = { key: "Dish", name: "Dish", value, shape: buildShape({ total: "price * count" }) };
     return readDocument(json, { itemTemplateKey: "Dish" }, [dish]);
+}
+
+function buildSettings({ rootShape, templates }: Schema): ObjectSettings {
+    return { shape: rootShape, templates };
 }
 
 function edit(document: JastriDocument, change: Edit): JastriDocument {
@@ -222,6 +227,102 @@ test("leaves a field out of a copy while its result is blank", () => {
     expect(writeJson(setNumber(filled, [0, "price"], "5"))).toBe('[{ "price": 5, "discount": null }]');
 });
 
+// ============ fields inside an object ============
+
+const PARCEL = '{ "parcel": { "width": 2, "lid": { "height": 3 } }, "area": 6, "note": "x" }';
+const PARCEL_SHAPE = buildShape({ area: "parcel.width * parcel.lid.height" });
+
+test("updates a formula when a field inside an object changes", () => {
+    const wider = setNumber(readDocument(PARCEL, PARCEL_SHAPE), ["parcel", "width"], "4");
+    expect(findValue(wider.root, ["area"])).toMatchObject({ text: "12" });
+    const higher = setNumber(wider, ["parcel", "lid", "height"], "5");
+    expect(findValue(higher.root, ["area"])).toMatchObject({ text: "20" });
+    expect(findMessages(higher)).toEqual([]);
+});
+
+test("updates a formula when its object is removed, added, or replaced", () => {
+    const order = readDocument(PARCEL, PARCEL_SHAPE);
+    const gone = edit(order, (current) => removeEntry(current, findValue(current.root, ["parcel"]).id));
+    expect(findValue(gone.root, ["area"])).toMatchObject({ text: "6" });
+    expect(findMessages(gone)).toEqual(["area: 'parcel' must be a field of this object."]);
+    const back = edit(gone, (current) => readEditedText(current, PARCEL.replace('"width": 2', '"width": 10')));
+    expect(findValue(back.root, ["area"])).toMatchObject({ text: "30" });
+    const { id } = findValue(back.root, ["parcel", "lid"]);
+    const lid = { ...readJson('{ "height": 7 }').root, id };
+    expect(findValue(edit(back, (current) => replaceValue(current, id, lid)).root, ["area"])).toMatchObject({
+        text: "70",
+    });
+});
+
+test("lists an object on the way that is blank or of another type", () => {
+    const order = readDocument('{ "parcel": null, "area": 6 }', buildShape({ area: "parcel.width * 2" }));
+    expect(findMessages(order)).toEqual(["area: 'parcel' must be filled in."]);
+    const text = readDocument('{ "parcel": "small", "area": 6 }', buildShape({ area: "parcel.width * 2" }));
+    expect(findMessages(text)).toEqual(["area: 'parcel' must be an object to have the field 'width'."]);
+});
+
+test("calculates the formulas inside an object before those around it", () => {
+    const shape: Shape = {
+        fields: new Map([
+            ["total", { formula: "line.total + 1" }],
+            ["line", buildShape({ total: "price * 2" })],
+        ]),
+    };
+    const order = readDocument('{ "total": 7, "line": { "total": 6, "price": 3 } }', shape);
+    const edited = setNumber(order, ["line", "price"], "5");
+    expect(writeJson(edited)).toBe('{ "total": 11, "line": { "total": 10, "price": 5 } }');
+});
+
+test("changes no result when only other fields inside the object change, or the file is minified", () => {
+    const order = readDocument(
+        '{ "parcel": { "width": 2, "depth": 1 }, "area": 99 }', // another program wrote it
+        buildShape({ area: "parcel.width * 2" }),
+    );
+    expect(findValue(setNumber(order, ["parcel", "depth"], "8").root, ["area"])).toMatchObject({ text: "99" });
+    expect(findValue(edit(order, minify).root, ["area"])).toMatchObject({ text: "99" });
+});
+
+test("takes the last of a repeated key inside an object", () => {
+    const order = readDocument(
+        '{ "parcel": { "width": 2, "width": 5 }, "area": 10 }',
+        buildShape({ area: "parcel.width * 2" }),
+    );
+    expect(findMessages(order)).toEqual(["width must be unique in its object."]);
+});
+
+function readCopies(): JastriDocument {
+    const { root: value } = readJson('{ "width": 1, "height": 1 }');
+    if (value.kind !== "object") {
+        throw new Error("The template must be an object.");
+    }
+    const box: Template = { key: "Box", name: "Box", value, shape: buildShape({ height: "width * 2" }) };
+    const shape: Shape = {
+        fields: new Map([
+            ["first", { templateKey: "Box" }],
+            ["second", { templateKey: "Box" }],
+            ["area", { formula: "first.width * second.height" }],
+        ]),
+    };
+    const json = '{ "first": { "width": 3, "height": 6 }, "second": { "width": 2, "height": 4 }, "area": 12 }';
+    return readDocument(json, shape, [box]);
+}
+
+test("uses the fields inside a copy of a template, and takes one that it lacks for blank", () => {
+    const boxes = setNumber(readCopies(), ["second", "width"], "5");
+    expect(findValue(boxes.root, ["area"])).toMatchObject({ text: "30" });
+    const { id } = findValue(boxes.root, ["first", "width"]);
+    const cleared = edit(boxes, (current) => clearField(current, id)?.document ?? current);
+    expect(findMessages(cleared)).toContain("area: 'first.width' must be filled in.");
+});
+
+test("updates one object of a long list without a look at the others", () => {
+    const items = Array.from({ length: 20_000 }, () => '{"size": {"width": 3}, "area": 6}').join(",");
+    const list = readDocument(`[${items}]`, { items: buildShape({ area: "size.width * 2" }) });
+    const edited = setNumber(list, [19_999, "size", "width"], "4");
+    expect(findValue(edited.root, [19_999, "area"])).toMatchObject({ text: "8" });
+    expect(findValue(edited.root, [0])).toBe(findValue(list.root, [0]));
+});
+
 // ============ lists and templates ============
 
 test("uses the fields of the same item in a list of one type", () => {
@@ -390,7 +491,7 @@ test("finds the fields that a formula can name, and those that lead back to it",
     if (root.kind !== "object") {
         throw new Error("The root must be an object.");
     }
-    const { fields, result } = findFormulaDetails(root, schema.rootShape, undefined, "total");
+    const { fields, result } = findFormulaDetails(root, buildSettings(schema), "total");
     expect(fields).toEqual([
         { key: "name", kind: "text", text: "Ada", isCircular: false },
         { key: "price", kind: "number", text: "12.50", isCircular: false },
@@ -403,7 +504,36 @@ test("finds the fields that a formula can name, and those that lead back to it",
         kind: "mistakes",
         mistakes: [{ message: "'quantity' must be a field of this object." }],
     });
-    expect(findFormulaDetails(root, schema.rootShape, undefined, "price").result).toBeUndefined();
+    expect(findFormulaDetails(root, buildSettings(schema), "price").result).toBeUndefined();
+});
+
+test("finds the fields inside an object, and those that only its template has", () => {
+    const { root, schema } = readDocument(
+        '{ "box": { "width": 2, "lid": { "height": 3 }, "tags": [] }, "total": 1 }',
+        {
+            fields: new Map<string, Shape>([
+                ["box", { templateKey: "Box" }],
+                ["total", { formula: "box.width" }],
+            ]),
+        },
+        readCopies().schema.templates.slice(),
+    );
+    if (root.kind !== "object") {
+        throw new Error("The root must be an object.");
+    }
+    const { fields } = findFormulaDetails(root, buildSettings(schema), "total");
+    expect(findFormulaField(fields, ["box"])).toMatchObject({ kind: "object", text: "{3}" });
+    expect(
+        findFormulaField(fields, ["box"])
+            ?.findFields?.()
+            .map(({ key, kind }) => [key, kind]),
+    ).toEqual([
+        ["width", "number"],
+        ["lid", "object"],
+        ["height", "blank"],
+    ]);
+    expect(findFormulaField(fields, ["box", "lid", "height"])).toMatchObject({ kind: "number", text: "3" });
+    expect(findFormulaField(fields, ["box", "width", "height"])).toBeUndefined();
 });
 
 test("calculates a formula that uses its own field once, from the numbers in the file", () => {
@@ -412,7 +542,7 @@ test("calculates a formula that uses its own field once, from the numbers in the
         if (root.kind !== "object") {
             throw new Error("The root must be an object.");
         }
-        return findFormulaDetails(root, schema.rootShape, undefined, "total").resultOnce;
+        return findFormulaDetails(root, buildSettings(schema), "total").resultOnce;
     };
     expect(calculateOnce("total * 2 + price")).toEqual({ kind: "number", number: 11 });
     expect(calculateOnce("self * 2 + price")).toEqual({ kind: "number", number: 11 });
@@ -425,7 +555,7 @@ test("turns a boolean over once", () => {
     if (root.kind !== "object") {
         throw new Error("The root must be an object.");
     }
-    const { resultOnce } = findFormulaDetails(root, schema.rootShape, undefined, "isOpen");
+    const { resultOnce } = findFormulaDetails(root, buildSettings(schema), "isOpen");
     expect(resultOnce).toEqual({ kind: "boolean", isTrue: false });
 });
 
@@ -435,8 +565,14 @@ test("gives the options of a field", () => {
     if (root.kind !== "object") {
         throw new Error("The root must be an object.");
     }
-    const { fields } = findFormulaDetails(root, schema.rootShape, undefined, "isPaid");
+    const { fields } = findFormulaDetails(root, buildSettings(schema), "isPaid");
     expect(fields.map(({ options }) => options)).toEqual([["open", "paid"], undefined]);
+    const outer = readDocument('{ "order": { "status": "open" } }', { fields: new Map([["order", shape]]) });
+    if (outer.root.kind !== "object") {
+        throw new Error("The root must be an object.");
+    }
+    const details = findFormulaDetails(outer.root, buildSettings(outer.schema), "total");
+    expect(findFormulaField(details.fields, ["order", "status"])?.options).toEqual(["open", "paid"]);
 });
 
 test("offers a field that only the template has", () => {
@@ -445,7 +581,11 @@ test("offers a field that only the template has", () => {
     if (root.kind !== "object" || dish.value.kind !== "object") {
         throw new Error("The root and the template must be objects.");
     }
-    const { fields } = findFormulaDetails(root, dish.shape, dish.value, "total");
+    const { fields } = findFormulaDetails(
+        root,
+        { shape: dish.shape, templateObject: dish.value, templates: schema.templates },
+        "total",
+    );
     expect(fields.map(({ key, kind }) => [key, kind])).toEqual([
         ["price", "number"],
         ["count", "blank"],

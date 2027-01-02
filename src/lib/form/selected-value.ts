@@ -86,14 +86,17 @@ function buildSelectedValue(
     };
     if (container.kind === "object" && "key" in entry) {
         const objectShape = readHomeShape(schema, containerHome);
-        const templateObject = findTemplateObject(schema, containerHome);
-        const resultProblems =
-            shape.formula === undefined ? undefined : findResultProblems(container, objectShape, templateObject);
+        const settings = {
+            shape: objectShape,
+            templateObject: findTemplateObject(schema, containerHome),
+            templates: schema.templates,
+        };
+        const resultProblems = shape.formula === undefined ? undefined : findResultProblems(container, settings);
         return {
             ...selected,
             resultProblem: resultProblems?.get(entry.key),
-            findFormulaDetails: () => findFormulaDetails(container, objectShape, templateObject, entry.key),
-            findOtherValue: (key) => findFieldValue(container, templateObject, key),
+            findFormulaDetails: () => findFormulaDetails(container, settings, entry.key),
+            findOtherValue: (key) => findFieldValue(container, settings, key),
             name: buildLabel(entry, index),
             placedField: { field: entry, object: container },
             field: pickFieldSettings(readHomeShape(schema, home)),

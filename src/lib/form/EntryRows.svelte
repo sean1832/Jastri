@@ -217,16 +217,15 @@
 
     const repeatedIds = $derived(findRepeatedIds(container));
     // right away, as the message of a formula says what to type
-    const resultProblems = $derived(
-        container.kind === "object" ? findResultProblems(container, shape, templateObject) : undefined,
-    );
+    const resultProblems = $derived(container.kind === "object" ? findResultProblems(container, holder) : undefined);
 
     const findOtherValue: FindFieldValue | undefined = $derived.by(() => {
         if (container.kind !== "object") {
             return undefined;
         }
         const object = container;
-        return (key) => findFieldValue(object, templateObject, key);
+        const settings = holder;
+        return (key) => findFieldValue(object, settings, key);
     });
 
     const missingRows = new MissingRows();

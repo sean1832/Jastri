@@ -4,6 +4,7 @@
     import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
     import { onMount } from "svelte";
     import { showText } from "../code-editor/code-editor";
+    import { findFormulaField } from "../document/results";
     import type { FormulaDetails } from "../document/results";
     import { writeResult } from "../formula/calculation";
     import type { FormulaResult, ResultValue } from "../formula/calculation";
@@ -59,9 +60,11 @@
         if (formula === undefined || result === undefined) {
             return null;
         }
-        const filledFields = details.fields.filter(({ kind }) => kind !== "blank");
-        const texts = new Map(filledFields.map((field) => [field.key, writeFieldValue(field)]));
-        const line = fillInValues(writeOnOneLine(formula), details.key, (key) => texts.get(key));
+        const line = fillInValues(writeOnOneLine(formula), details.key, (path) => {
+            const field = findFormulaField(details.fields, path);
+            const hasValue = field !== undefined && field.kind !== "blank" && field.kind !== "object";
+            return hasValue ? writeFieldValue(field) : undefined;
+        });
         return `${line} ${result.kind === "number" ? "=" : "is"} ${writeResult(result)}`; // `3 == 3 = true` is hard to read
     });
 

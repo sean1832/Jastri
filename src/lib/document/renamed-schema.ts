@@ -1,4 +1,5 @@
 import { renameKeys } from "../formula/tokens";
+import type { FieldPath } from "../formula/tokens";
 import type { Schema } from "./schema";
 import { EMPTY_SHAPE } from "./shape";
 import type { Shape } from "./shape";
@@ -183,10 +184,13 @@ function renameInFormulas(shapes: ReadonlyMap<string, Shape>, place: DataPlace):
             newKeys.set(oldKey, newKey);
         }
     }
+    const findNewKey = (path: FieldPath): string | undefined => {
+        return path.length === 1 ? newKeys.get(path[0]) : undefined;
+    };
     const renamed = new Map(shapes);
     for (const [key, shape] of shapes) {
         if (shape.formula !== undefined) {
-            renamed.set(key, { ...shape, formula: renameKeys(shape.formula, newKeys) });
+            renamed.set(key, { ...shape, formula: renameKeys(shape.formula, findNewKey) });
         }
     }
     return renamed;

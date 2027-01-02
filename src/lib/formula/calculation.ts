@@ -4,6 +4,7 @@ import { findFunction, IF_FUNCTION } from "./functions";
 import { roundOff } from "./rounding-error";
 import type { ComparisonOperator, FormulaNode } from "./syntax-tree";
 import { writeKey, writeText } from "./tokens";
+import type { FieldPath } from "./tokens";
 
 const ROUNDING_ERROR_FRACTION = 2 ** -50; // of the larger number, in a sum
 
@@ -14,12 +15,13 @@ export type FieldValue =
     | { readonly kind: "text"; readonly text: string }
     /** Not filled in. */
     | { readonly kind: "blank" }
-    /** Object or list. */
-    | { readonly kind: "other" }
+    /** Object with the fields inside it. */
+    | { readonly kind: "object"; readonly findValue: FindFieldValue }
+    | { readonly kind: "list" }
     /** Field that this formula must not use, with one sentence for the user. */
     | { readonly kind: "unusable"; readonly message: string };
 
-/** Gives the value of a field by its key. Undefined for a field that is not there. */
+/** Gives the value of a field of one object by its key. Undefined for a field that is not there. */
 export type FindFieldValue = (key: string) => FieldValue | undefined;
 
 /** Why a formula has no result. */
@@ -43,6 +45,13 @@ export type ResultKind = Exclude<ResultValue["kind"], "blank">;
 export type FormulaResult = ResultValue | FormulaMistakes;
 
 type OperandKind = "number" | "boolean" | "text" | "other";
+
+/** What a formula finds, with its name for messages. */
+interface NamedValue {
+    readonly name: string;
+    /** Undefined for a field that is not there. */
+    readonly value?: FieldValue;
+}
 
 /** Part of a formula once it is calculated. */
 interface Operand {
@@ -145,9 +154,9 @@ class Calculation {
             case "text":
                 return this.buildOperand("text", node.text);
             case "field":
-                return this.readValue(node.key, this.findValue(node.key), node.span);
+                return this.readValue(this.findField(node.path), node.span);
             case "self":
-                return this.readValue(node.source, this.ownValue, node.span);
+                return this.readValue({ name: node.source, value: this.ownValue }, node.span);
             case "negation": {
                 const number = this.requireNumber(node.part);
                 return { kind: "number", value: number === undefined ? undefined : -number };
@@ -290,10 +299,11 @@ class Calculation {
 
     // one side of `==` or `!=`
     private calculateSide(node: FormulaNode, otherSide: FormulaNode): Operand {
-        const isMissing = node.kind === "field" && this.findValue(node.key) === undefined;
-        const otherKind = otherSide.kind === "field" ? this.findValue(otherSide.key)?.kind : undefined;
+        const [key] = node.kind === "field" && node.path.length === 1 ? node.path : [];
+        const isMissing = key !== undefined && this.findValue(key) === undefined;
+        const otherKind = otherSide.kind === "field" ? this.findField(otherSide.path).value?.kind : undefined;
         if (isMissing && (otherKind === "text" || otherKind === "blank")) {
-            const message = `Text must be in quotes, such as ${writeText(node.key)}, as there is no field of that name.`;
+            const message = `Text must be in quotes, such as ${writeText(key)}, as there is no field of that name.`;
             return { value: this.addMistake(message, node.span) };
         }
         return this.calculatePart(node);
@@ -342,7 +352,29 @@ class Calculation {
         return definition.calculate(...numbers);
     }
 
-    private readValue(name: string, value: FieldValue | undefined, span: TokenSpan): Operand {
+    // the object on the way instead, when nothing can be inside it
+    private findField([firstKey, ...innerKeys]: FieldPath): NamedValue {
+        let name = firstKey;
+        let value = this.findValue(firstKey);
+        for (const key of innerKeys) {
+            if (value === undefined || value.kind === "blank" || value.kind === "unusable") {
+                break;
+            }
+            if (value.kind !== "object") {
+                const message = `'${name}' must be an object to have the field '${key}'.`;
+                return { name, value: { kind: "unusable", message } };
+            }
+            const innerValue = value.findValue(key);
+            if (innerValue === undefined) {
+                return { name, value: { kind: "unusable", message: `'${key}' must be a field of '${name}'.` } };
+            }
+            name = `${name}.${key}`;
+            value = innerValue;
+        }
+        return { name, value };
+    }
+
+    private readValue({ name, value }: NamedValue, span: TokenSpan): Operand {
         if (value === undefined) {
             const definition = findFunction(name);
             const message =
@@ -360,7 +392,8 @@ class Calculation {
                 return this.buildOperand("text", value.text);
             case "blank":
                 return { value: this.isSkipping ? undefined : this.addMistake(`'${name}' must be filled in.`, span) };
-            case "other":
+            case "object":
+            case "list":
                 return { kind: "other" };
             case "unusable":
                 return { value: this.addMistake(value.message, span) };
@@ -433,9 +466,9 @@ function findOpenIf(node: FormulaNode): FormulaNode | undefined {
         : [...cases.map(({ result }) => result), otherwise].map(findOpenIf).find(Boolean);
 }
 
-// a field by its key, without the braces that the formula needs
+// a field by its keys, without the braces that the formula needs
 function namePart(node: FormulaNode): string {
-    return node.kind === "field" ? `'${node.key}'` : quotePart(node.source);
+    return node.kind === "field" ? `'${node.path.join(".")}'` : quotePart(node.source);
 }
 
 // 0.1 + 0.2 - 0.3 is 0, not 5.6e-17

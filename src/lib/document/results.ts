@@ -10,13 +10,18 @@ import type {
 import { calculateFormula, calculateFromItself, findDependentKeys, readFormulas } from "../formula/formulas";
 import type { Formula } from "../formula/formulas";
 import { roundOff } from "../formula/rounding-error";
+import type { FieldPath } from "../formula/tokens";
 import type { Problem } from "./checks";
 import type { JastriDocument } from "./document";
 import { addMissingField } from "./missing-fields";
+import { hasFormulas } from "./schema";
 import type { Schema } from "./schema";
+import { EMPTY_SHAPE } from "./shape";
 import type { Shape } from "./shape";
 import { buildEntryHomes, findContentHome, readHomeShape } from "./shape-home";
 import type { ShapeHome } from "./shape-home";
+import { findOwnTemplate } from "./template";
+import type { Template } from "./template";
 import { buildId, isPrimitive } from "./value";
 import type { BooleanValue, Entry, Item, JsonValue, NullValue, NumberValue, ObjectValue } from "./value";
 
@@ -27,20 +32,32 @@ import type { BooleanValue, Entry, Item, JsonValue, NullValue, NumberValue, Obje
 export interface FormulaField {
     readonly key: string;
     /** Type of the value. Blank for one that is not filled in. */
-    readonly kind: "number" | "boolean" | "text" | "blank";
-    /** Value as in the file, a text without quotes. Empty for a blank field. */
+    readonly kind: "number" | "boolean" | "text" | "object" | "blank";
+    /** Value as in the file, a text without quotes. `{3}` for an object with three fields. Empty for a blank field. */
     readonly text: string;
     /** Texts that a Choice field offers. Undefined for any other field, and for one without options. */
     readonly options?: readonly string[];
     /** Whether a formula that names the field would use its own result. */
     readonly isCircular: boolean;
+    /** Fields inside an object that the formula can name, in their order. Undefined for any other field. */
+    readonly findFields?: () => readonly FormulaField[];
+}
+
+/** What tells about the fields of an object, beside their values. */
+export interface ObjectSettings {
+    /** Settings of the object. */
+    readonly shape: Shape;
+    /** Object of a template that stands for it. Undefined for one that follows none. */
+    readonly templateObject?: ObjectValue;
+    /** Templates of the file, for the copies inside the object. */
+    readonly templates: readonly Template[];
 }
 
 /** What a formula has to do with the other fields of its object. */
 export interface FormulaDetails {
     /** Key of the field with the formula. */
     readonly key: string;
-    /** Fields of the object with a number, a boolean, or a text, in their order. */
+    /** Fields of the object, in their order. Those with a list are left out. */
     readonly fields: readonly FormulaField[];
     /** What the formula gives now, also when the file holds another value. Undefined without a formula. */
     readonly result?: FormulaResult;
@@ -109,22 +126,17 @@ export function updateResults(before: JastriDocument, after: JastriDocument): Ja
  * Problems of the fields of an object that have a formula.
  *
  * @param object - Object that holds the fields.
- * @param shape - Settings of the object.
- * @param templateObject - Object of a template that stands for it. Undefined for one that follows none.
+ * @param settings - Settings of the object.
  * @returns Problems by key. One with a result offers to set it. A field that only the template has is there too.
  */
-export function findResultProblems(
-    object: ObjectValue,
-    shape: Shape,
-    templateObject: ObjectValue | undefined,
-): ReadonlyMap<string, ResultProblem> {
-    const formulas = readShapeFormulas(shape);
+export function findResultProblems(object: ObjectValue, settings: ObjectSettings): ReadonlyMap<string, ResultProblem> {
+    const formulas = readShapeFormulas(settings.shape);
     if (formulas.length === 0) {
         return NO_PROBLEMS;
     }
     const values = findValues(object);
-    const templateValues = findValues(templateObject);
-    const findValue = buildFindValue(values, templateValues);
+    const templateValues = findValues(settings.templateObject);
+    const findValue = buildFindValue(values, settings);
     const problems = new Map<string, ResultProblem>();
     for (const formula of formulas) {
         const { key } = formula;
@@ -147,69 +159,100 @@ export function findResultProblems(
  * Fields that the formula of a field can name, and its result.
  *
  * @param object - Object that holds the fields.
- * @param shape - Settings of the object.
- * @param templateObject - Object of a template that stands for it. Undefined for one that follows none.
+ * @param settings - Settings of the object.
  * @param key - Key of the field with the formula.
  * @returns Details of the formula.
  */
-export function findFormulaDetails(
-    object: ObjectValue,
-    shape: Shape,
-    templateObject: ObjectValue | undefined,
-    key: string,
-): FormulaDetails {
-    const formulas = readShapeFormulas(shape);
+export function findFormulaDetails(object: ObjectValue, settings: ObjectSettings, key: string): FormulaDetails {
+    const formulas = readShapeFormulas(settings.shape);
     const values = findValues(object);
-    const templateValues = findValues(templateObject);
-    const dependentKeys = findDependentKeys(formulas, key);
-    const fields = [...new Set([...values.keys(), ...templateValues.keys()])].flatMap((fieldKey): FormulaField[] => {
-        const value = values.get(fieldKey);
-        const options = shape.fields?.get(fieldKey)?.options;
-        const common = { key: fieldKey, options, isCircular: dependentKeys.has(fieldKey) };
-        switch (value?.kind) {
-            case "number":
-            case "text":
-                return [{ ...common, kind: value.kind, text: value.text }];
-            case "boolean":
-                return [{ ...common, kind: value.kind, text: String(value.isTrue) }];
-            case "object":
-            case "list":
-                return [];
-            case "null":
-            case undefined: {
-                const templateKind = templateValues.get(fieldKey)?.kind; // a blank value does not tell its type
-                const isUsable = templateKind !== "object" && templateKind !== "list";
-                return isUsable ? [{ ...common, kind: "blank", text: "" }] : [];
-            }
-            default:
-                return value satisfies never;
-        }
-    });
     const formula = formulas.find((one) => one.key === key);
-    const findValue = buildFindValue(values, templateValues);
-    const resultKind = findResultKind(values.get(key), templateValues.get(key));
+    const findValue = buildFindValue(values, settings);
+    const resultKind = findResultKind(values.get(key), findValues(settings.templateObject).get(key));
     return {
         key,
-        fields,
+        fields: findFormulaFields(object, settings, findDependentKeys(formulas, key)),
         result: formula && calculateFormula(formula, findValue, resultKind),
         resultOnce: formula && calculateFromItself(formula, findValue, resultKind),
     };
 }
 
 /**
+ * Field that a path leads to.
+ *
+ * @param fields - Fields of the object that the path starts at.
+ * @param path - Keys that lead to the field.
+ * @returns Field, undefined when the path leads nowhere.
+ */
+export function findFormulaField(fields: readonly FormulaField[], path: FieldPath): FormulaField | undefined {
+    let field: FormulaField | undefined;
+    for (const [index, step] of path.entries()) {
+        const inner: readonly FormulaField[] = index === 0 ? fields : (field?.findFields?.() ?? []);
+        field = inner.find(({ key }) => key === step);
+    }
+    return field;
+}
+
+// those of an object inside never depend on what is around it, so only the first level has circular ones
+function findFormulaFields(
+    object: ObjectValue | undefined,
+    settings: ObjectSettings,
+    dependentKeys: ReadonlySet<string>,
+): readonly FormulaField[] {
+    const values = findValues(object);
+    const templateValues = findValues(settings.templateObject);
+    return [...new Set([...values.keys(), ...templateValues.keys()])].flatMap((key): FormulaField[] => {
+        const value = values.get(key);
+        const templateValue = templateValues.get(key); // a blank value does not tell its type
+        const common = { key, isCircular: dependentKeys.has(key) };
+        switch (value?.kind) {
+            case "number":
+            case "text":
+                return [{ ...common, kind: value.kind, text: value.text, options: findOptions(settings, key) }];
+            case "boolean":
+                return [{ ...common, kind: value.kind, text: String(value.isTrue) }];
+            case "object":
+                return [{ ...common, ...describeObject(value, findInnerSettings(value, key, settings)) }];
+            case "list":
+                return [];
+            case "null":
+            case undefined:
+                if (value === undefined && templateValue?.kind === "object") {
+                    return [
+                        { ...common, ...describeObject(undefined, findInnerSettings(templateValue, key, settings)) },
+                    ];
+                }
+                return templateValue?.kind === "object" || templateValue?.kind === "list"
+                    ? []
+                    : [{ ...common, kind: "blank", text: "", options: findOptions(settings, key) }];
+            default:
+                return value satisfies never;
+        }
+    });
+}
+
+function findOptions({ shape }: ObjectSettings, key: string): readonly string[] | undefined {
+    return shape.fields?.get(key)?.options;
+}
+
+function describeObject(
+    object: ObjectValue | undefined,
+    settings: ObjectSettings,
+): Pick<FormulaField, "kind" | "text" | "findFields"> {
+    const findFields = (): readonly FormulaField[] => findFormulaFields(object, settings, new Set());
+    return { kind: "object", text: `{${object?.fields.length ?? 0}}`, findFields };
+}
+
+/**
  * What a calculation finds in a field of an object.
  *
  * @param object - Object that holds the field.
- * @param templateObject - Object of a template that stands for it. Undefined for one that follows none.
+ * @param settings - Settings of the object.
  * @param key - Key of the field.
  * @returns Value, undefined for a field that is not there.
  */
-export function findFieldValue(
-    object: ObjectValue,
-    templateObject: ObjectValue | undefined,
-    key: string,
-): FieldValue | undefined {
-    return buildFindValue(findValues(object), findValues(templateObject))(key);
+export function findFieldValue(object: ObjectValue, settings: ObjectSettings, key: string): FieldValue | undefined {
+    return buildFindValue(findValues(object), settings)(key);
 }
 
 /**
@@ -309,17 +352,18 @@ function updateObject(
         return object;
     }
     const values = findValues(object);
+    const oldValues = findValues(old?.object);
     const changedKeys = findChangedKeys(values, shape, old);
-    if (changedKeys.size === 0) {
-        return object;
-    }
     const templateObject = findTemplateObject(document.schema, contentHome);
     const templateValues = findValues(templateObject);
-    const findValue = buildFindValue(values, templateValues);
+    const findValue = buildFindValue(values, { shape, templateObject, templates: document.schema.templates });
+    const isChanged = (path: FieldPath): boolean => {
+        return changedKeys.has(path[0]) || !isSameValue(findValueAt(values, path), findValueAt(oldValues, path));
+    };
     const results = new Map<string, ResultJson>();
     for (const formula of formulas) {
-        const { key, usedKeys } = formula;
-        const isAffected = changedKeys.has(key) || [...usedKeys].some((used) => changedKeys.has(used));
+        const { key, usedPaths } = formula;
+        const isAffected = changedKeys.has(key) || usedPaths.some(isChanged);
         const value = values.get(key);
         const canHold = value === undefined ? templateValues.has(key) : RESULT_HOLDERS.includes(value.kind);
         if (!isAffected || !canHold) {
@@ -392,7 +436,18 @@ function isSameValue(value: JsonValue | undefined, other: JsonValue | undefined)
     if (value?.kind === "boolean" && other?.kind === "boolean") {
         return value.isTrue === other.isTrue;
     }
-    return value?.kind === other?.kind; // no formula uses what is inside an object or a list
+    return value?.kind === other?.kind; // what is inside an object has a path of its own
+}
+
+function findValueAt(
+    values: ReadonlyMap<string, JsonValue>,
+    [firstKey, ...innerKeys]: FieldPath,
+): JsonValue | undefined {
+    let value = values.get(firstKey);
+    for (const key of innerKeys) {
+        value = value?.kind === "object" ? value.fields.findLast((field) => field.key === key)?.value : undefined;
+    }
+    return value;
 }
 
 // an entry mostly is where it was. The others are looked up, as a list may hold thousands
@@ -409,18 +464,6 @@ function buildFindEntry(entries: readonly Entry[]): (id: number, index: number) 
 }
 
 // ============ formulas and values ============
-
-function hasFormulas({ rootShape, templates, itemShapes }: Schema): boolean {
-    const isHolding = (shape: Shape): boolean => {
-        const inner = [...(shape.fields?.values() ?? []), ...(shape.items === undefined ? [] : [shape.items])];
-        return shape.formula !== undefined || inner.some(isHolding);
-    };
-    return (
-        isHolding(rootShape) ||
-        templates.some((template) => isHolding(template.shape)) ||
-        [...itemShapes.values()].some(isHolding)
-    );
-}
 
 // in the order of their calculation
 function readShapeFormulas(shape: Shape): readonly Formula[] {
@@ -444,14 +487,15 @@ function findValues(object: ObjectValue | undefined): Map<string, JsonValue> {
     return new Map(object?.fields.map(({ key, value }) => [key, value]));
 }
 
-function buildFindValue(
-    values: ReadonlyMap<string, JsonValue>,
-    templateValues: ReadonlyMap<string, JsonValue>,
-): FindFieldValue {
+function buildFindValue(values: ReadonlyMap<string, JsonValue>, settings: ObjectSettings): FindFieldValue {
+    const templateValues = findValues(settings.templateObject);
     return (key): FieldValue | undefined => {
         const value = values.get(key);
         if (value === undefined) {
-            return templateValues.has(key) ? { kind: "blank" } : undefined; // cleared out of a copy
+            const templateValue = templateValues.get(key); // one that is cleared out of a copy is blank
+            return templateValue?.kind === "object"
+                ? buildObjectValue(undefined, findInnerSettings(templateValue, key, settings))
+                : templateValue && { kind: "blank" };
         }
         switch (value.kind) {
             case "number":
@@ -463,11 +507,40 @@ function buildFindValue(
             case "boolean":
                 return { kind: "boolean", isTrue: value.isTrue };
             case "object":
+                return buildObjectValue(value, findInnerSettings(value, key, settings));
             case "list":
-                return { kind: "other" };
+                return { kind: "list" };
             default:
                 return value satisfies never;
         }
+    };
+}
+
+// undefined for an object that is cleared out of a copy
+function buildObjectValue(object: ObjectValue | undefined, settings: ObjectSettings): FieldValue {
+    let findValue: FindFieldValue | undefined;
+    return {
+        kind: "object",
+        findValue(key) {
+            findValue ??= buildFindValue(findValues(object), settings); // mostly nothing looks inside
+            return findValue(key);
+        },
+    };
+}
+
+// settings of an object in a field of another one, which may be the copy of a template
+function findInnerSettings(
+    object: ObjectValue,
+    key: string,
+    { shape, templateObject, templates }: ObjectSettings,
+): ObjectSettings {
+    const innerShape = shape.fields?.get(key) ?? EMPTY_SHAPE;
+    const template = findOwnTemplate(templates, innerShape, object);
+    const templateValue = template?.value ?? findValues(templateObject).get(key);
+    return {
+        shape: template?.shape ?? innerShape,
+        templateObject: templateValue?.kind === "object" ? templateValue : undefined,
+        templates,
     };
 }
 

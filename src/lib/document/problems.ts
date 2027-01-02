@@ -84,7 +84,8 @@ function addProblems(
 
     const repeatedIds = findRepeatedIds(container);
     const templateObject = findTemplateObject(schema, contentHome);
-    const resultProblems = findResultProblems(container, containerShape, templateObject);
+    const { templates } = schema;
+    const resultProblems = findResultProblems(container, { shape: containerShape, templateObject, templates });
     const keys = new Set<string>();
     for (const field of container.fields) {
         const { key, value } = field;

@@ -107,6 +107,20 @@ export function isEmptySchema({ rootShape, templates, itemShapes, isLocked }: Sc
     return !isLocked && templates.length === 0 && shapes.every((shape) => isEmptyShape(dropItemKinds(shape)));
 }
 
+/**
+ * Whether any field of the data or of a template has a formula.
+ *
+ * @param schema - Schema to look at.
+ * @returns Whether there is one.
+ */
+export function hasFormulas({ rootShape, templates, itemShapes }: Schema): boolean {
+    return [rootShape, ...templates.map(({ shape }) => shape), ...itemShapes.values()].some(holdsFormula);
+}
+
+function holdsFormula({ formula, fields, items }: Shape): boolean {
+    return formula !== undefined || [...(fields?.values() ?? []), ...(items ? [items] : [])].some(holdsFormula);
+}
+
 function dropItemKinds(shape: Shape): Shape {
     const fields = new Map<string, Shape>();
     for (const [key, fieldShape] of shape.fields ?? []) {

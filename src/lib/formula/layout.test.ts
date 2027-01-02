@@ -13,6 +13,7 @@ test.each([
     ["a>=2 and  not(b!='x  y')", "a >= 2 and not (b != 'x  y')"],
     ['a=="x  y"', 'a == "x  y"'],
     ["a == -1 or - b<2", "a == -1 or -b < 2"],
+    ["size . width*size.{unit-price}", "size.width * size.{unit-price}"],
     [" \n ", ""],
 ])("writes %j on one line", (text, line) => {
     expect(writeOnOneLine(text)).toBe(line);

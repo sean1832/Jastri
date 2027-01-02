@@ -1,5 +1,13 @@
 import { expect, test } from "vitest";
-import { fillInValues, readTokens, renameKeys, usesOwnField, writeKey, writeText } from "./tokens";
+import { fillInValues, findFieldReferences, readTokens, renameKeys, usesOwnField, writeKey, writeText } from "./tokens";
+
+function renameFields(formula: string, newKeys: Readonly<Record<string, string>>): string {
+    return renameKeys(formula, (path) => newKeys[path.join(".")]);
+}
+
+function findPaths(formula: string): readonly string[][] {
+    return findFieldReferences(readTokens(formula), "total").map(({ path }) => [...path]);
+}
 
 function findKinds(formula: string): string[] {
     return readTokens(formula).map(({ kind, text }) => `${kind} ${text}`);
@@ -59,7 +67,24 @@ test("takes self for the field of the formula, and for a key in braces", () => {
     expect(usesOwnField("self * 2", "price")).toBe(true);
     expect(usesOwnField("price * 2", "price")).toBe(true);
     expect(usesOwnField("{self} * 2", "price")).toBe(false);
-    expect(fillInValues("self * {self}", "price", (key) => (key === "price" ? "-3" : "5"))).toBe("(-3) * 5");
+    expect(fillInValues("self * {self}", "price", ([key]) => (key === "price" ? "-3" : "5"))).toBe("(-3) * 5");
+});
+
+test("reads the path of each field", () => {
+    expect(findKinds("size.width*2.5")).toEqual(["key size", "dot .", "key width", "sign *", "number 2.5"]);
+    expect(findPaths("size.width * {a.b} + size . {unit-price}.x")).toEqual([
+        ["size", "width"],
+        ["a.b"],
+        ["size", "unit-price", "x"],
+    ]);
+    expect(findPaths("self + a.")).toEqual([["total"], ["a"]]);
+    expect(usesOwnField("total.width * 2", "total")).toBe(true);
+    expect(usesOwnField("size.total * 2", "total")).toBe(false);
+});
+
+test("puts a value in the place of a whole path", () => {
+    const values = new Map([["size.width", "-2"]]);
+    expect(fillInValues("size.width * width", "total", (path) => values.get(path.join(".")))).toBe("(-2) * width");
 });
 
 test("puts a key in braces unless it is a plain word", () => {
@@ -97,24 +122,14 @@ test("reads every written key back", () => {
 });
 
 test("renames keys and keeps the rest as typed", () => {
-    expect(renameKeys("self + a", new Map([["a", "self"]]))).toBe("self + {self}");
-    expect(renameKeys("a  *(b + a)", new Map([["a", "unit price"]]))).toBe("{unit price}  *(b + {unit price})");
-    expect(
-        renameKeys(
-            "a - b",
-            new Map([
-                ["a", "b"],
-                ["b", "a"],
-            ]),
-        ),
-    ).toBe("b - a");
-    expect(
-        renameKeys(
-            "sqrt(a",
-            new Map([
-                ["a", "c"],
-                ["sqrt", "d"],
-            ]),
-        ),
-    ).toBe("sqrt(c");
+    expect(renameFields("self + a", { a: "self" })).toBe("self + {self}");
+    expect(renameFields("a  *(b + a)", { a: "unit price" })).toBe("{unit price}  *(b + {unit price})");
+    expect(renameFields("a - b", { a: "b", b: "a" })).toBe("b - a");
+    expect(renameFields("sqrt(a", { a: "c", sqrt: "d" })).toBe("sqrt(c");
+});
+
+test("renames one key of a path", () => {
+    expect(renameFields("size.width * width", { "size.width": "unit-width" })).toBe("size.{unit-width} * width");
+    expect(renameFields("size . width * width", { size: "box" })).toBe("box . width * width");
+    expect(renameFields("size.width", { size: "box", "size.width": "depth" })).toBe("box.depth");
 });

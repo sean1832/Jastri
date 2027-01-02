@@ -19,8 +19,8 @@ const TOKEN_PATTERN = new RegExp(
 
 /** Word for the field that the formula or the calculation is for. A field of that name is in quotes. */
 export const SELF_WORD = "self";
-/** Words that are a key only in quotes. Conditions use them. */
-const RESERVED_WORDS: readonly string[] = ["and", "or", "not", "true", "false"];
+/** Words that are a key only in quotes. Conditions use them, and `null` is kept for later. */
+const RESERVED_WORDS: readonly string[] = ["and", "or", "not", "true", "false", "null"];
 
 interface TokenPlace {
     /** Text as typed. */

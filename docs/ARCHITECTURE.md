@@ -503,7 +503,6 @@ A formula is one expression. It has no variables, loops, or functions of the use
 | Part | Form |
 | --- | --- |
 | Field of the same object | `quantity`, or `"unit-price"` when the key is not a plain word |
-| One item of a list | `lines[2].quantity`, counted from 0 |
 | Field of every item, in a function for lists | `lines.total` |
 | List of numbers, in a function for lists | `scores` |
 | Text | `'paid'` |
@@ -523,16 +522,30 @@ Operators, from the first to the last that is calculated:
 7. `and`
 8. `or`
 
-- As in SQL, a key is in double quotes and a text in single ones. A quote inside is written twice. Brackets are for the items of a list.
-- The keys `self`, `and`, `or`, `not`, `true`, and `false` always need quotes. A function name is a function only before a parenthesis, so a field may be named `sum`.
+- As in SQL, a key is in double quotes and a text in single ones. A quote inside is written twice.
+- The keys `self`, `and`, `or`, `not`, `true`, `false`, and `null` always need quotes. `null` has no use yet. It is kept free for a test for a blank field. A function name is a function only before a parenthesis, so a field may be named `sum`.
 - `-2 ^ 2` is -4 and `2 ^ 3 ^ 2` is 512, as in mathematics and most programming languages. Excel gives 4 and 64.
 - `round` moves halves away from zero, as Excel does.
 - A result has 15 significant digits, so `0.1 + 0.2` gives `0.3`.
 - `if` calculates only the result that it takes, so `if(quantity == 0, 0, total / quantity)` never divides by zero. All its results have the same type.
+- `and` and `or` stop as soon as the answer is known, so `quantity != 0 and total / quantity > 3` never divides by zero.
+- Two texts are equal only when every character is, as in JSON. `'Paid' == 'paid'` is false.
+- Two numbers are rounded to 15 digits before a comparison, as results are, so `0.1 + 0.2 == 0.3` is true.
+- Only values of the same type can be compared. A number beside a text is a mistake, and not false, as the user meant something else. So is a blank field.
+- `1 < size < 5` is a mistake, with `1 < size and size < 5` as the way to write it.
 - An `if` without an else gives a blank. Inside a calculation or a comparison it needs the else, also while its condition is true. The formula would otherwise stop working when a value changes.
-- Functions for lists leave out blank items.
+- Functions for lists leave out blank items. Without any other item, `sum` and `count` give 0, and `average`, `min`, and `max` are a mistake.
 - A formula uses fields of its own object and lists of that object. An item cannot use the fields around its list.
-- `lines[2]` is a position. It does not follow an item that moves.
+- There is no way to name one item by its position, such as `lines[2]`. The form counts items from 1 and JSON from 0, and a position does not follow an item that moves. Both would give a wrong number without a word.
+
+### Changes to the language
+
+Files hold formulas, so a released formula must keep its result:
+
+- What a formula means never changes. Another meaning gets another name.
+- What is a mistake can get a meaning later, as no formula uses it. When in doubt, a new part of the language is strict.
+- A new feature is a function or an operator made of signs, and never a new plain word. A word may be the name of a field, while a function name counts only before a parenthesis.
+- Formulas have no version number. If a change must break these rules, the new formulas get another keyword than `x-formula`. An older Jastri keeps a keyword that it does not know, and cannot calculate it in the wrong way.
 
 ### Results
 

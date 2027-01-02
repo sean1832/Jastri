@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import type { FieldValue, FormulaResult, ResultKind } from "./calculation";
+import type { FormulaResult, ResultKind } from "./calculation";
+import type { FieldValue } from "./field-value";
 import { calculateFormula, findDependentKeys, isForBoolean, readFormulas } from "./formulas";
 import { readTokens } from "./tokens";
 
@@ -235,8 +236,8 @@ test.each([
     ["sum(lines.price * scores)", "'sum' must use only one list, and not 'lines' and 'scores'."],
     ["sum(lines)", "'lines' must be a number."],
     ["sum(lines.status)", "'lines.status' must be a number."],
-    ["sum(mixed)", "In item 2, 'mixed' must be a number."],
-    ["sum(1 / (lines.price - 4))", "In item 1, '(lines.price - 4)' must not be 0, as nothing can be divided by it."],
+    ["sum(mixed)", "In mixed[1], 'mixed' must be a number."],
+    ["sum(1 / (lines.price - 4))", "In lines[0], '(lines.price - 4)' must not be 0, as nothing can be divided by it."],
     ["sum(lines.price * discount)", "'discount' must be filled in."],
     ["count(lines.isPaid)", "'lines.isPaid' must be in an if for count, such as count(if(lines.isPaid, 1))."],
     ["count(lines.price > 5)", "'lines.price > 5' must be in an if for count, such as count(if(lines.price > 5, 1))."],
@@ -310,10 +311,10 @@ test.each([
     ["1,5 * price", "Formula must have a comma only in a function, and a point in a number."],
     ["{price", "Formula must close its brace."],
     ["price {quantity", "Formula must close its brace."],
-    ["lines[4]", "'lines[4]' must not name an item by its position."],
-    ["price * lines [0].total", "'lines[0]' must not name an item by its position."],
-    ["lines[price]", "Formula must not contain '['."],
-    ["[price] * 2", "Formula must not contain '['."],
+    ["[price] * 2", "'[' must be after a list, such as lines[0]."],
+    ["sum(scores)[0]", "'[' must be after a list, such as lines[0]."],
+    ["price]", "Formula must open its bracket."],
+    ["price : 2", "':' must be between a field and its value in brackets, such as lines[name: \"Coffee\"]."],
     ["price % 2", "Formula must not contain '%'."],
     ["total(price)", "'total' must be a function to be before '(', such as sqrt."],
     ["root * 2", "'root' must be written as {root} to name a field."],
@@ -369,6 +370,125 @@ test.each([
     ["size + price *", ["*"]], // the rest of a formula that cannot be read is a guess
 ])("tells every mistake in %s that does not follow from another", (text, parts) => {
     expect(findMistakeParts(text)).toEqual(parts);
+});
+
+// ============ one item of a list ============
+
+test.each([
+    ["scores[0] + scores[3]", 10],
+    ["lines[1].price", 10],
+    ["lines [ 2 ] . price", 0.5],
+    ["lines[1].size.width", 20],
+    ["orders[0].lines[0].price", 1],
+    ["bill.lines[0].price", 8],
+    ["lines[price: 4].{unit-count}", 2],
+    ["lines[price: 0.1 + 0]", "Formula must have a comma or ']' before '+'."],
+    ['lines[status: "open"].price', 4],
+    ["lines[status: 'paid', {unit-count}: 1].price", 10],
+    ["lines[status: status, isPaid: TRUE, price: 0.5].{unit-count}", 6],
+    ["lines[isPaid: isClosed].price", 4],
+    ["lines[price: scores[3]].price", "'lines[price: scores[3]]' must match an item, and none has the 'price' 7."],
+    ["lines[price: lines[{unit-count}: 1].price].status == 'paid'", true],
+    ["scores[1] == 2", "'scores[1]' must be filled in."],
+    ["if(isClosed, scores[9] + lines[status: 'sold'].price, 5)", 5],
+])("uses one item of a list in %s", (text, result) => {
+    expect(calculate(text)).toBe(result);
+});
+
+test.each([
+    ["sum(orders[0].lines.price)", 1],
+    ["sum(orders.lines[0].price)", 1],
+    ["sum(orders.lines[1].price)", "'lines[1].price' must be a field of an item of 'orders'."],
+    ["sum(lines.price * lines[1].price)", 145],
+    ["sum(scores * bill.lines[0].price)", 72],
+    ["max(lines.price * orders[0].lines[status: 'open'].price)", 10],
+    ["sum(lines[0].price)", "'lines[0].price' must use a list for sum, such as sum(lines.price)."],
+])("uses one item in a function for lists in %s", (text, result) => {
+    expect(calculate(text)).toBe(result);
+});
+
+test.each([
+    ["lines[3].price", "The index of 'lines[3]' must be from 0 to 2."],
+    ["lines[-1].price", "The index of 'lines[-1]' must be from 0 to 2."],
+    ["bill.lines[1].price", "The index of 'bill.lines[1]' must be 0."],
+    ["nothing[0]", "'nothing' must have an item for 'nothing[0]'."],
+    ["price[0]", "'price' must be a list to have an item."],
+    ["boxes[0]", "'boxes' must be a field of this object."],
+    ["lines[0] * 2", "'lines[0]' must be a number."],
+    ["lines[0].prise", "'prise' must be a field of 'lines[0]'."],
+    [
+        "lines[status: 'sold'].price",
+        "'lines[status: \"sold\"]' must match an item, and none has the 'status' \"sold\".",
+    ],
+    ["lines[status: name].price", "'lines[status: name]' must match an item, and none has the 'status' \"Tea\"."],
+    ["lines[status: 'paid'].price", "'lines[status: \"paid\"]' must match one item, and not 2, so add another field."],
+    ["lines[stat: 'paid'].price", "'stat' must be a field of an item of 'lines'."],
+    ["scores[name: 'Tea']", "'name' must be a field of an item of 'scores'."],
+    ["lines[price: '4'].price", "'price' must be compared with a number in 'lines[price: \"4\"]'."],
+    ["lines[status: paid].price", 'Text must be in quotes, such as "paid", as there is no field of that name.'],
+    ["lines[status: discount].price", "'discount' must be filled in."],
+    ["lines[status: lines.status].price", "'lines.status' must be one value to find an item by."],
+    ["lines[status: parcel].price", "'parcel' must be a text, a number, or a boolean to find an item by."],
+    ["lines[status: parcel.depth].price", "'depth' must be a field of 'parcel'."],
+    ["if(isClosed, lines[stat: 'x'].price, 5)", "'stat' must be a field of an item of 'lines'."],
+])("says why %s names no single item", (text, message) => {
+    expect(calculate(text)).toBe(message);
+});
+
+test.each([
+    ["lines[]", "'lines[]' must name an item, such as 0 for the first one."],
+    ["lines[1.5]", "The index of 'lines[1.5]' must be an integer."],
+    ["lines[price]", "'lines[price]' must have an index, or a field and its value, such as name: \"Coffee\"."],
+    ['lines["Tea"]', '\'lines["Tea"]\' must have an index, or a field and its value, such as name: "Coffee".'],
+    ["lines[1 + 1]", "'lines[1 + 1]' must have an index, or a field and its value, such as name: \"Coffee\"."],
+    ["lines[status == 'paid']", "'==' must be ':' in brackets."],
+    ["lines[status: ]", "Formula must have a field or a value after ':'."],
+    ["lines[status: self]", "'self' must be written as {self} to name a field."],
+    ["lines[status: 'paid' price: 4]", "Formula must have a comma or ']' before 'price'."],
+    [
+        "lines[price: 4, ]",
+        "'lines[price: 4, ]' must have an index, or a field and its value, such as name: \"Coffee\".",
+    ],
+    ["lines[0", "Formula must close its bracket."],
+    ["lines[status: 'paid'", "Formula must close its bracket."],
+    ["lines[status: 'paid", "Formula must close its quote."],
+    ["self[0]", "'[' must be after a list, such as lines[0]."],
+])("says what is wrong with the brackets of %s", (text, message) => {
+    expect(calculate(text)).toBe(message);
+});
+
+test("places a mistake at the item, or at the brackets", () => {
+    expect(findMistakeParts("2 * lines[9].price")).toEqual(["lines[9].price"]);
+    expect(findMistakeParts("2 * lines[1.5].price")).toEqual(["[1.5]"]);
+    expect(findMistakeParts("2 * lines[status == 'paid']")).toEqual(["=="]);
+});
+
+test("knows the fields in a lookup as used", () => {
+    const formulas = readFormulas(
+        new Map([
+            ["total", "lines[name: drink].price"],
+            ["drink", "total"],
+        ]),
+    );
+    expect(formulas.map(({ circularKeys }) => circularKeys.size)).toEqual([1, 1]);
+});
+
+test("looks through a list once for a lookup inside a function for lists", () => {
+    let readCount = 0;
+    const products = Array.from({ length: 1000 }, (_, index): FieldValue => {
+        const findValue = (key: string): FieldValue => {
+            readCount += 1;
+            return key === "name" ? { kind: "text", text: `p${index}` } : buildNumber(2);
+        };
+        return { kind: "object", findValue };
+    });
+    const values = new Map<string, FieldValue>([
+        ["products", buildList(...products)],
+        ["items", buildList(...products.map(() => buildNumber(1)))],
+    ]);
+    const [formula] = readFormulas(new Map([["total", 'sum(items * products[name: "p7"].price)']]));
+    expect(calculateFormula(formula, (key) => values.get(key))).toEqual({ kind: "number", number: 2000 });
+    expect(readCount).toBeLessThan(5000);
 });
 
 // ============ conditions ============

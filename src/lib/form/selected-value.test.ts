@@ -66,7 +66,7 @@ test("gives several values in file order, without the ones that are gone", () =>
 
     const names = findSelectedValues({ root, schema }, ids).map(({ name }) => name);
 
-    expect(names).toEqual(["host", "Item 2", "port"]);
+    expect(names).toEqual(["host", "[1]", "port"]);
 });
 
 test("gives one settings place to values that share their settings", () => {
@@ -83,7 +83,7 @@ test("gives one settings place to values that share their settings", () => {
 test("names an item by its number or its title", () => {
     const { root, schema } = openJson('{ "sizes": [1, 2], "dishes": [{ "name": "Pie" }] }');
 
-    expect(findSelectedValue({ root, schema }, findAt(root, "sizes", 1).id)?.name).toBe("Item 2");
+    expect(findSelectedValue({ root, schema }, findAt(root, "sizes", 1).id)?.name).toBe("[1]");
     expect(findSelectedValue({ root, schema }, findAt(root, "dishes", 0).id)?.name).toBe("Pie");
 });
 

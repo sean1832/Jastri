@@ -6,7 +6,7 @@
     import { EMPTY_SHAPE } from "../document/shape";
     import type { FieldSettings, Shape } from "../document/shape";
     import type { JsonValue, PrimitiveValue } from "../document/value";
-    import type { FindFieldValue } from "../formula/calculation";
+    import type { FindFieldValue } from "../formula/field-value";
     import ExtraMark from "./ExtraMark.svelte";
     import type { FieldType } from "./field-types";
     import FieldMarks from "./FieldMarks.svelte";

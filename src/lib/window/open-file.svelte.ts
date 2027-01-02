@@ -5,6 +5,7 @@ import { buildDocument } from "../document/document";
 import type { JastriDocument } from "../document/document";
 import { isDraft, readTextEdit, writeText } from "../document/draft";
 import type { Draft } from "../document/draft";
+import { followLookups } from "../document/followed-lookups";
 import { buildHistory, recordEdit, redo, undo } from "../document/history";
 import type { History } from "../document/history";
 import { isSameJson, readJson, writeJson } from "../document/json";
@@ -261,9 +262,17 @@ export class OpenFile {
             return;
         }
         const stop = import.meta.env.MODE !== "production" ? startTimer("update results") : null;
-        const updated = updateResults(this.document, document);
+        const updated = updateResults(this.document, this.followLookups(document, visit));
         stop?.();
         this.setHistory(recordEdit(this.history, updated, visit));
+    }
+
+    // the first document of a visit has the texts that the lookups of its formulas found their items by
+    private followLookups(after: JastriDocument, visit: number | undefined): JastriDocument {
+        const { past, visit: lastVisit } = this.history;
+        const first = visit !== undefined && visit === lastVisit ? past.at(-1) : undefined;
+        const start = first === undefined || isDraft(first) ? this.document : first;
+        return followLookups({ start, before: this.document, after });
     }
 
     /**

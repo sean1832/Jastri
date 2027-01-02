@@ -7,7 +7,7 @@ import type { Content, PlacedEntry, ShapeHome } from "../document/shape-home";
 import { findItemTemplate } from "../document/template";
 import type { Template } from "../document/template";
 import type { Field, JsonValue, ObjectValue } from "../document/value";
-import type { FindFieldValue } from "../formula/calculation";
+import type { FindFieldValue } from "../formula/field-value";
 import { buildLabel } from "./entry-labels";
 
 /** A field with the object that holds it. */
@@ -103,11 +103,8 @@ function buildSelectedValue(
             isItemField: isFieldOfItem(home, template),
         };
     }
-    if (value.kind === "object" || value.kind === "list") {
-        const itemName = findItemTemplate(schema.templates, readHomeShape(schema, containerHome))?.name;
-        return { ...selected, name: buildLabel(entry, index, itemName, shape) };
-    }
-    return { ...selected, name: `Item ${index + 1}` }; // its row shows only the number
+    const itemName = findItemTemplate(schema.templates, readHomeShape(schema, containerHome))?.name;
+    return { ...selected, name: buildLabel(entry, index, itemName, shape) };
 }
 
 // directly in the item. Without a template key, a template is the one whose page is open

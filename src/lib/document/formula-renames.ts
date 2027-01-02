@@ -1,6 +1,8 @@
-import { findFieldReferences, readTokens, renameKeys } from "../formula/tokens";
-import type { FieldPath } from "../formula/tokens";
+import { findFieldReferences, renameKeys } from "../formula/field-path";
+import type { FieldPath } from "../formula/field-path";
+import { readTokens } from "../formula/tokens";
 import type { JastriDocument } from "./document";
+import { findLastValue, findStepItem } from "./formula-path";
 import { hasFormulas } from "./schema";
 import type { Schema } from "./schema";
 import type { Shape } from "./shape";
@@ -15,7 +17,7 @@ import {
 } from "./shape-home";
 import type { Content, ShapeHome } from "./shape-home";
 import { isPrimitive } from "./value";
-import type { JsonValue } from "./value";
+import type { JsonValue, ObjectValue } from "./value";
 
 /** Formula after a rename of fields that it names. */
 export interface RenamedFormula {
@@ -45,6 +47,13 @@ interface Search {
     readonly isSplitting: boolean;
     /** By the name of the home of their object. */
     readonly formulas: Map<string, readonly SharedFormula[]>;
+}
+
+/** A formula in one of the objects that share it. */
+interface FormulaUse {
+    readonly formula: SharedFormula;
+    readonly object: ObjectValue;
+    readonly newKeys: ReadonlyMap<number, string>;
 }
 
 /**
@@ -139,7 +148,7 @@ function addFormulas(value: JsonValue, home: ShapeHome, search: Search): void {
     }
     for (const formula of findSharedFormulas(contentHome, search)) {
         for (const path of formula.paths) {
-            followPath(value, path, 0, formula, search.newKeys);
+            followPath(value, path, 0, { formula, object: value, newKeys: search.newKeys });
         }
     }
     for (const field of value.fields) {
@@ -166,25 +175,23 @@ function findSharedFormulas(home: ShapeHome, { schema, formulas }: Search): read
 }
 
 // the steps before `depth` lead to the value. A list on the way takes none, as the next one is for all its items
-function followPath(
-    value: JsonValue | undefined,
-    path: FieldPath,
-    depth: number,
-    formula: SharedFormula,
-    newKeys: ReadonlyMap<number, string>,
-): void {
+function followPath(value: JsonValue | undefined, path: FieldPath, depth: number, use: FormulaUse): void {
     if (depth === path.length) {
         return;
     }
+    const key = path[depth];
     if (value?.kind === "list") {
-        for (const item of value.items) {
-            followPath(item.value, path, depth, formula, newKeys);
+        const named =
+            typeof key === "string" ? undefined : findStepItem(value, key, (own) => findLastValue(use.object, own));
+        const nextDepth = typeof key === "string" ? depth : depth + 1;
+        for (const item of named === undefined ? value.items : [named]) {
+            followPath(item.value, path, nextDepth, use); // of a lookup that finds no single item, all of them
         }
     }
-    if (value?.kind !== "object") {
+    if (value?.kind !== "object" || typeof key !== "string") {
         return;
     }
-    const key = path[depth];
+    const { formula, newKeys } = use;
     const fields = value.fields.filter((field) => field.key === key); // a file may repeat a key
     const step = JSON.stringify(path.slice(0, depth + 1));
     const stepKeys = formula.newKeys.get(step) ?? new Set();
@@ -193,5 +200,5 @@ function followPath(
         stepKeys.add(newKeys.get(fieldValue.id) ?? key);
         formula.isReached ||= newKeys.has(fieldValue.id);
     }
-    followPath(fields.at(-1)?.value, path, depth + 1, formula, newKeys);
+    followPath(fields.at(-1)?.value, path, depth + 1, use);
 }

@@ -9,7 +9,7 @@ import {
     isInAggregate,
     isValueMissing,
 } from "./completion";
-import type { FieldPath } from "./tokens";
+import type { ObjectPath } from "./completion";
 
 const NAMES = ["price", "quantity", "unit-price", "shipping cost", "parcel"];
 const INNER_NAMES = new Map([
@@ -17,7 +17,7 @@ const INNER_NAMES = new Map([
     ["parcel.lid", ["height"]],
 ]);
 
-function findNames(objectPath: FieldPath): readonly string[] {
+function findNames(objectPath: ObjectPath): readonly string[] {
     return objectPath.length === 0 ? NAMES : (INNER_NAMES.get(objectPath.join(".")) ?? []);
 }
 
@@ -159,7 +159,7 @@ test("puts names that start with the typed text first", () => {
 
 test("finds the field at the caret", () => {
     const text = "sqrt(price) * {unit-price}";
-    expect(findFieldAt(text, 7, "total")).toEqual({ start: 5, end: 10, path: ["price"] });
+    expect(findFieldAt(text, 7, "total")).toMatchObject({ start: 5, end: 10, path: ["price"] });
     expect(findFieldAt(text, text.length, "total")).toMatchObject({ path: ["unit-price"], start: 14 });
     expect(findFieldAt(text, 2, "total")).toBeUndefined();
     expect(findFieldAt("2 * self", 5, "total")).toMatchObject({ path: ["total"], start: 4 });
@@ -167,8 +167,8 @@ test("finds the field at the caret", () => {
 
 test("finds the object and the field at the caret in a path", () => {
     const text = "2 * parcel.lid.height";
-    expect(findFieldAt(text, 6, "total")).toEqual({ start: 4, end: 10, path: ["parcel"] });
-    expect(findFieldAt(text, 12, "total")).toEqual({ start: 11, end: 14, path: ["parcel", "lid"] });
+    expect(findFieldAt(text, 6, "total")).toMatchObject({ start: 4, end: 10, path: ["parcel"] });
+    expect(findFieldAt(text, 12, "total")).toMatchObject({ start: 11, end: 14, path: ["parcel", "lid"] });
     expect(findFieldAt(text, text.length, "total")).toMatchObject({ path: ["parcel", "lid", "height"] });
 });
 

@@ -9,9 +9,11 @@
     import { writeResult } from "../formula/calculation";
     import type { FormulaResult, ResultValue } from "../formula/calculation";
     import { layOutFormula, writeOnOneLine } from "../formula/layout";
-    import { fillInValues } from "../formula/tokens";
+    import { fillInValues } from "../formula/field-path";
     import { writeFieldValue } from "./field-value-text";
-    import { buildFormulaEditor, showMistakes } from "./formula-editor";
+    import { buildFormulaEditor, pickItem, showMistakes } from "./formula-editor";
+    import { findLostItems } from "./item-choices";
+    import type { LostItem } from "./item-choices";
 
     interface Props {
         id: string;
@@ -55,6 +57,7 @@
         return details.result.mistakes;
     });
     const messages = $derived([...new Set(mistakes.map(({ message }) => message))]); // a wrong name can be there twice
+    const lostItems = $derived(mistakes.length === 0 ? [] : findLostItems(shownText, details));
     const calculation = $derived.by(() => {
         const result = findValue(details.result) ?? resultOnce;
         if (formula === undefined || result === undefined) {
@@ -119,6 +122,12 @@
         editor?.contentDOM.blur();
     }
 
+    function pickAgain(place: LostItem): void {
+        if (editor !== undefined) {
+            pickItem(editor, place);
+        }
+    }
+
     function endVisit(event: FocusEvent): void {
         if (document.activeElement !== event.currentTarget) {
             draft = null; // still active when only the window lost the focus
@@ -170,6 +179,16 @@
                 <li>{message}</li>
             {/each}
         </ul>
+        {#each lostItems as lostItem (lostItem.start)}
+            <button
+                type="button"
+                class="text-link cursor-pointer justify-self-start text-left wrap-anywhere hover:underline"
+                onmousedown={(event) => event.preventDefault()}
+                onclick={() => pickAgain(lostItem)}
+            >
+                Pick from {lostItem.listName}
+            </button>
+        {/each}
     </div>
 {/if}
 {#if calculation !== null}

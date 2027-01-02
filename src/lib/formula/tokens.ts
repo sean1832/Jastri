@@ -1,9 +1,8 @@
 import { findFunction } from "./functions";
 import type { FormulaFunction } from "./functions";
 
-// A key that is not a plain word is in braces, such as `{unit-price} * quantity`. A `}` inside is written twice. Square
-// brackets have no meaning, as they would look like a position or a list. A text is in double or single quotes, and that
-// quote inside is written twice.
+// A key that is not a plain word is in braces, such as `{unit-price} * quantity`. A `}` inside is written twice. A text is
+// in double or single quotes, and that quote inside is written twice. Square brackets are around an item of a list.
 const KEY_SOURCE = String.raw`\{(?:[^}\r\n]|\}\})*\}|[\p{L}_][\p{L}\p{N}_]*`;
 const PLAIN_KEY_PATTERN = /^[\p{L}_][\p{L}\p{N}_]*$/u;
 const TOKEN_PATTERN = new RegExp(
@@ -14,6 +13,8 @@ const TOKEN_PATTERN = new RegExp(
         String.raw`(?<text>"(?:[^"\r\n]|"")*"|'(?:[^'\r\n]|'')*')`,
         String.raw`(?<sign>[<>=!]=|<(?!>)|[-+*/^(),>])`,
         String.raw`(?<dot>\.)`,
+        String.raw`(?<bracket>[[\]])`,
+        String.raw`(?<colon>:)`,
         String.raw`(?<unclosed>[{"'][^\r\n]*)`,
         String.raw`(?<unknown><>|&&|\|\||.)`,
     ].join("|"),
@@ -61,24 +62,15 @@ interface TextToken extends TokenPlace {
 interface PlainToken extends TokenPlace {
     /**
      * A sign is an operator, a parenthesis, or a comma. A word is an operator in letters, such as `and`. A dot is
-     * between an object and its field.
+     * between an object and its field. Square brackets are around an item of a list, and a colon is between a field of
+     * that item and its value.
      */
-    readonly kind: "number" | "boolean" | "sign" | "dot" | "word" | "reserved" | "unclosed" | "unknown";
+    readonly kind:
+        "number" | "boolean" | "sign" | "dot" | "bracket" | "colon" | "word" | "reserved" | "unclosed" | "unknown";
 }
 
 /** Smallest part of a formula, such as a number or an operator. */
 export type Token = KeyToken | SelfToken | FunctionToken | TextToken | PlainToken;
-
-/** Keys that lead to a field, from the object of the formula inwards. `size.width` is `["size", "width"]`. */
-export type FieldPath = readonly string[];
-
-/** Field that a formula names. */
-export interface FieldReference {
-    /** At least one key. That of the field with the formula for `self`. */
-    readonly path: FieldPath;
-    /** One key for each step of the path, without the dots. Or `self` alone. */
-    readonly steps: readonly (KeyToken | SelfToken)[];
-}
 
 /**
  * Parts of a formula in order, without the spaces.
@@ -102,6 +94,10 @@ export function readTokens(formula: string): Token[] {
             tokens.push({ kind: "sign", ...place });
         } else if (groups.dot !== undefined) {
             tokens.push({ kind: "dot", ...place });
+        } else if (groups.bracket !== undefined) {
+            tokens.push({ kind: "bracket", ...place });
+        } else if (groups.colon !== undefined) {
+            tokens.push({ kind: "colon", ...place });
         } else if (groups.unclosed !== undefined) {
             tokens.push({ kind: "unclosed", ...place });
         } else if (groups.unknown !== undefined) {
@@ -165,115 +161,6 @@ export function writeText(content: string): string {
 }
 
 /**
- * Fields that a formula names. It may hold a mistake.
- *
- * @param tokens - Parts of the formula.
- * @param ownKey - Key of the field with the formula, for `self`.
- * @returns Fields in the order of the formula. One that is there twice is listed twice.
- */
-export function findFieldReferences(tokens: readonly Token[], ownKey: string): readonly FieldReference[] {
-    const references: FieldReference[] = [];
-    for (const [index, token] of tokens.entries()) {
-        const isStart = tokens[index - 1]?.kind !== "dot";
-        if (isStart && token.kind === "self") {
-            references.push({ path: [ownKey], steps: [token] });
-        }
-        if (isStart && token.kind === "key") {
-            const steps = readSteps(tokens, index, token);
-            references.push({ path: steps.map(({ key }) => key), steps });
-        }
-    }
-    return references;
-}
-
-function readSteps(tokens: readonly Token[], start: number, first: KeyToken): readonly KeyToken[] {
-    const steps = [first];
-    for (let i = start + 1; tokens[i]?.kind === "dot"; i += 2) {
-        const step = tokens.at(i + 1);
-        if (step?.kind !== "key") {
-            break;
-        }
-        steps.push(step);
-    }
-    return steps;
-}
-
-/**
- * Whether a formula uses its own field, by the key or as `self`. It may hold a mistake.
- *
- * @param formula - Formula as typed.
- * @param ownKey - Key of the field with the formula.
- * @returns Whether the field is in the formula.
- */
-export function usesOwnField(formula: string, ownKey: string): boolean {
-    return findFieldReferences(readTokens(formula), ownKey).some(({ path }) => path[0] === ownKey);
-}
-
-/**
- * Formula with the keys of its fields changed, all at once. It may hold a mistake, and nothing else of it changes.
- *
- * @param formula - Formula as typed.
- * @param findNewKey - Gives the new key of the last step of a path, by the old keys. The steps before it are asked for
- * on their own. Undefined for a key that stays.
- * @returns New formula, or the same one when every key stays.
- */
-export function renameKeys(formula: string, findNewKey: (path: FieldPath) => string | undefined): string {
-    const replacements: Replacement[] = [];
-    for (const { path, steps } of findFieldReferences(readTokens(formula), "")) {
-        for (const [index, { kind, start, end }] of steps.entries()) {
-            const newKey = kind === "self" ? undefined : findNewKey(path.slice(0, index + 1));
-            if (newKey !== undefined) {
-                replacements.push({ start, end, text: writeKey(newKey) });
-            }
-        }
-    }
-    return replaceParts(formula, replacements);
-}
-
-/**
- * Formula with values in the place of its fields, such as `12.5 * 3`.
- *
- * @param formula - Formula as typed.
- * @param ownKey - Key of the field with the formula.
- * @param findText - Gives the value of a field as the formula would have it. Undefined for a name that stays.
- * @returns Text for the user. A negative number is in parentheses.
- */
-export function fillInValues(
-    formula: string,
-    ownKey: string,
-    findText: (path: FieldPath) => string | undefined,
-): string {
-    const replacements: Replacement[] = [];
-    for (const { path, steps } of findFieldReferences(readTokens(formula), ownKey)) {
-        const text = findText(path);
-        if (text !== undefined) {
-            const { start } = steps[0];
-            const { end } = steps[steps.length - 1];
-            replacements.push({ start, end, text: text.startsWith("-") ? `(${text})` : text });
-        }
-    }
-    return replaceParts(formula, replacements);
-}
-
-/** New text for a part of a formula. */
-interface Replacement {
-    readonly start: number;
-    readonly end: number;
-    readonly text: string;
-}
-
-// in the order of the formula
-function replaceParts(formula: string, replacements: readonly Replacement[]): string {
-    let replaced = "";
-    let keptEnd = 0;
-    for (const { start, end, text } of replacements) {
-        replaced += formula.slice(keptEnd, start) + text;
-        keptEnd = end;
-    }
-    return replaced + formula.slice(keptEnd);
-}
-
-/**
  * Whether a part is an operator, such as `*` or `and`.
  *
  * @param token - Part of a formula.
@@ -287,11 +174,11 @@ export function isOperator({ kind, text }: Token): boolean {
  * Whether a part ends a value, so that an operator comes next.
  *
  * @param token - Part of a formula. Undefined at the start.
- * @returns Whether it is a field, a value, or a closing parenthesis.
+ * @returns Whether it is a field, a value, or a closing parenthesis or bracket.
  */
 export function isOperandEnd(token: Token | undefined): boolean {
     if (token === undefined) {
         return false;
     }
-    return ["key", "self", "number", "text", "boolean"].includes(token.kind) || token.text === ")";
+    return ["key", "self", "number", "text", "boolean"].includes(token.kind) || [")", "]"].includes(token.text);
 }

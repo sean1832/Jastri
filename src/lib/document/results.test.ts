@@ -1,4 +1,6 @@
 import { expect, test } from "vitest";
+import { findFieldReferences } from "../formula/field-path";
+import { readTokens } from "../formula/tokens";
 import { findCopyFields, findFillableFields, renameCopyFields } from "./copy-fields";
 import { buildDocument } from "./document";
 import type { JastriDocument } from "./document";
@@ -21,7 +23,7 @@ import { clearField } from "./missing-fields";
 import { findProblems } from "./problems";
 import { replaceInResults } from "./replace";
 import { findFormulaDetails, findFormulaField, updateResults } from "./results";
-import type { FormulaDetails, ObjectSettings } from "./results";
+import type { FormulaDetails, FormulaField, ObjectSettings } from "./results";
 import { findSearchResults } from "./search";
 import { EMPTY_SHAPE, EVERY_ITEM, findShape } from "./shape";
 import type { Shape } from "./shape";
@@ -77,6 +79,13 @@ function findValue(root: JsonValue, steps: readonly (string | number)[]): JsonVa
         value = entry.value;
     }
     return value;
+}
+
+function readTexts(document: JastriDocument, keys: readonly string[]): string[] {
+    return keys.map((key) => {
+        const value = findValue(document.root, [key]);
+        return value.kind === "number" ? value.text : value.kind;
+    });
 }
 
 function findMessages(document: JastriDocument): string[] {
@@ -499,6 +508,78 @@ test("adds up a list of 20,000 items after an edit", () => {
     expect(findValue(edited.root, ["total"])).toMatchObject({ text: "120003" });
 });
 
+// ============ one item of a list ============
+
+const DRINKS = `{
+  "drink": "Coffee",
+  "lines": [{ "name": "Coffee", "price": 3, "count": 2 }, { "name": "Tea", "price": 4, "count": 1 }],
+  "cost": 3,
+  "first": 3
+}`;
+const DRINKS_SHAPE = buildShape({ cost: "lines[name: drink].price", first: "lines[0].price" });
+
+test("updates a formula when its item or the field of its lookup changes", () => {
+    const order = readDocument(DRINKS, DRINKS_SHAPE);
+    const cheaper = setNumber(order, ["lines", 0, "price"], "2");
+    expect(readTexts(cheaper, ["cost", "first"])).toEqual(["2", "2"]);
+    const { id } = findValue(order.root, ["drink"]);
+    const tea = edit(order, (current) => replaceValue(current, id, { kind: "text", id, text: "Tea" }));
+    expect(readTexts(tea, ["cost", "first"])).toEqual(["4", "3"]);
+});
+
+test("follows an item that moves by its lookup, and not by its index", () => {
+    const order = readDocument(DRINKS, DRINKS_SHAPE);
+    const moved = edit(order, (current) => moveEntry(current, findValue(current.root, ["lines", 0]).id, 1));
+    expect(readTexts(moved, ["cost", "first"])).toEqual(["3", "4"]);
+});
+
+test("keeps the result when the item is gone", () => {
+    const order = readDocument(DRINKS, DRINKS_SHAPE);
+    const removed = edit(order, (current) => removeEntry(current, findValue(current.root, ["lines", 0]).id));
+    expect(readTexts(removed, ["cost", "first"])).toEqual(["3", "4"]);
+    expect(findMessages(removed)).toEqual([
+        "cost: 'lines[name: drink]' must match an item, and none has the 'name' \"Coffee\".",
+    ]);
+});
+
+test("changes no result when another item or another field of the item changes", () => {
+    const order = readDocument(DRINKS.replace('"cost": 3', '"cost": 99'), DRINKS_SHAPE); // the file holds another one
+    expect(readTexts(setNumber(order, ["lines", 1, "price"], "5"), ["cost"])).toEqual(["99"]);
+    expect(readTexts(setNumber(order, ["lines", 0, "count"], "5"), ["cost"])).toEqual(["99"]);
+    expect(readTexts(setNumber(order, ["lines", 0, "price"], "5"), ["cost"])).toEqual(["5"]);
+});
+
+test("renames the fields of a lookup, and those of its item", () => {
+    const order = readDocument(DRINKS, DRINKS_SHAPE);
+    const inJson = readEditedText(order, DRINKS.replaceAll('"name"', '"title"').replaceAll('"price"', '"unit-price"'));
+    expect(findShape(inJson.schema.rootShape, ["cost"])).toEqual({ formula: "lines[title: drink].{unit-price}" });
+    const { id } = findValue(order.root, ["drink"]);
+    const renamed = edit(order, (current) => renameField(current, id, "my drink"));
+    expect(findShape(renamed.schema.rootShape, ["cost"])).toEqual({ formula: "lines[name: {my drink}].price" });
+    const ofItem = edit(order, (current) =>
+        renameField(current, findValue(current.root, ["lines", 0, "price"]).id, "fee"),
+    );
+    expect(findShape(ofItem.schema.rootShape, ["first"])).toEqual({ formula: "lines[0].fee" });
+    expect(findMessages(ofItem)).toEqual([]);
+});
+
+test("finds the fields of one item", () => {
+    const { root, schema } = readDocument(DRINKS, DRINKS_SHAPE);
+    if (root.kind !== "object") {
+        throw new Error("The root must be an object.");
+    }
+    const { fields } = findFormulaDetails(root, buildSettings(schema), "cost");
+    const lookup = (text: string): FormulaField | undefined => {
+        const [reference] = findFieldReferences(readTokens(text), "cost");
+        return findFormulaField(fields, reference.path);
+    };
+    expect(lookup("lines[1]")).toMatchObject({ key: "[1]", kind: "object", text: "{3}" });
+    expect(lookup("lines[name: drink].price")).toMatchObject({ key: "price", text: "3" });
+    expect(lookup('lines[name: "Tea"].price')).toMatchObject({ key: "price", text: "4" });
+    expect(lookup("lines[2]")).toBeUndefined();
+    expect(lookup('lines[name: "Cocoa"].price')).toBeUndefined();
+});
+
 // ============ lists and templates ============
 
 test("uses the fields of the same item in a list of one type", () => {
@@ -668,7 +749,7 @@ test("finds the fields that a formula can name, and those that lead back to it",
         throw new Error("The root must be an object.");
     }
     const { fields, result } = findFormulaDetails(root, buildSettings(schema), "total");
-    expect(fields).toEqual([
+    expect(fields).toMatchObject([
         { key: "name", kind: "text", text: "Ada", isCircular: false },
         { key: "price", kind: "number", text: "12.50", isCircular: false },
         { key: "isPaid", kind: "boolean", text: "false", isCircular: false },

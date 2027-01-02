@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { calculateOnce } from "./calculate-once";
 import { writeResult } from "./calculation";
-import type { FieldValue } from "./calculation";
+import type { FieldValue } from "./field-value";
 
 // result, or the messages of the mistakes
 function calculate(text: string, number: number | null = 16): number | string {

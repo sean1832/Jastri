@@ -5,7 +5,8 @@
     import { isNumberText } from "../document/json";
     import { calculateOnce } from "../formula/calculate-once";
     import { writeResult } from "../formula/calculation";
-    import type { FindFieldValue, FormulaResult } from "../formula/calculation";
+    import type { FormulaResult } from "../formula/calculation";
+    import type { FindFieldValue } from "../formula/field-value";
     import { SELF_WORD } from "../formula/tokens";
 
     interface Props {

@@ -24,12 +24,12 @@ test("labels a field with its key", () => {
 
 test("labels an item with its first filled text, or its number", () => {
     const text = '[{"id": 7, "note": "", "name": "Flat white"}, {"id": 8}, [1], "tea"]';
-    expect(readLabels(text)).toEqual(["Flat white", "Item 2", "Item 3", "4"]);
+    expect(readLabels(text)).toEqual(["Flat white", "[1]", "[2]", "[3]"]);
 });
 
 test("leaves a UUID out of the label and the preview of an item", () => {
     const id = '"id": "0b9d3c5e-7a41-4f26-9c8d-2e6f1a3b5c70"';
-    expect(readLabels(`[{ ${id}, "name": "Pie" }, { ${id} }]`)).toEqual(["Pie", "Item 2"]);
+    expect(readLabels(`[{ ${id}, "name": "Pie" }, { ${id} }]`)).toEqual(["Pie", "[1]"]);
     expect(buildSummary(readContainer(`{ ${id}, "name": "Pie", "price": 4 }`), true)).toBe("price: 4");
     expect(buildSummary(readContainer(`{ ${id} }`), true)).toBe("");
 });
@@ -45,7 +45,7 @@ test("leaves any field with the type ID out too", () => {
 
 test("numbers an item by the name of its template", () => {
     const list = readContainer('[{"price": 0}]');
-    expect(list.kind === "list" && buildLabel(list.items[0], 0, "Dish")).toBe("Dish 1");
+    expect(list.kind === "list" && buildLabel(list.items[0], 0, "Dish")).toBe("Dish [0]");
 });
 
 test("counts the fields and items of an object or list", () => {

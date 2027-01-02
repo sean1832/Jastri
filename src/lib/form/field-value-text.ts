@@ -1,6 +1,7 @@
 import type { FormulaField } from "../document/results";
 import { writeText } from "../formula/tokens";
 
+const ITEM_FIELDS_MAX = 4;
 const TEXT_LENGTH_MAX = 40; // characters, as a description can fill a page
 
 /**
@@ -19,6 +20,24 @@ export function writeFieldValue({ kind, text, isOfItems = false }: FormulaField)
         return cutText(text);
     }
     return kind === "text" ? writeText(cutText(text)) : text;
+}
+
+/**
+ * Values of an item of a list, to tell it from the others.
+ *
+ * @param item - Item that the formula can name.
+ * @param hiddenKeys - Keys of the fields to leave out.
+ * @returns First filled fields with their values, such as `size: "M", price: 3.5`. For an item that is no object, its
+ * value.
+ */
+export function writeItemValues(item: FormulaField, hiddenKeys: readonly string[] = []): string {
+    if (item.kind !== "object") {
+        return writeFieldValue(item);
+    }
+    const fields = item.findFields?.() ?? [];
+    const shownFields = fields.filter(({ key, kind }) => kind !== "blank" && !hiddenKeys.includes(key));
+    const values = shownFields.slice(0, ITEM_FIELDS_MAX).map((field) => `${field.key}: ${writeFieldValue(field)}`);
+    return values.join(", ");
 }
 
 function cutText(text: string): string {

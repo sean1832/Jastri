@@ -10,19 +10,20 @@ const PREVIEW_FIELDS_MAX = 3;
  *
  * @param entry - Field or item.
  * @param index - Place in its object or list, from 0.
- * @param itemName - What to call a numbered item, such as the name of the template of its list.
+ * @param itemName - Name of the template of its list, to put before the index. Undefined without one.
  * @param shape - Settings of the value.
- * @returns Key of a field. Title or number of an item.
+ * @returns Key of a field. Title of an item, or its index in brackets as in a formula, such as `[0]`.
  */
-export function buildLabel(entry: Entry, index: number, itemName = "Item", shape: Shape = EMPTY_SHAPE): string {
+export function buildLabel(entry: Entry, index: number, itemName?: string, shape: Shape = EMPTY_SHAPE): string {
     if ("key" in entry) {
         return entry.key === "" ? '""' : entry.key; // JSON allows an empty key
     }
     const { value } = entry;
+    const number = `[${index}]`;
     if (value.kind !== "object" && value.kind !== "list") {
-        return String(index + 1);
+        return number;
     }
-    return findTitle(value, shape) ?? `${itemName} ${index + 1}`;
+    return findTitle(value, shape) ?? (itemName === undefined ? number : `${itemName} ${number}`);
 }
 
 /**

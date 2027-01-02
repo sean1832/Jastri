@@ -4,12 +4,14 @@
     import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
     import { onMount } from "svelte";
     import { showText } from "../code-editor/code-editor";
+    import type { NamedField } from "../document/named-field";
     import { findFormulaField } from "../document/results";
     import type { FormulaDetails } from "../document/results";
     import { writeResult } from "../formula/calculation";
     import type { FormulaResult, ResultValue } from "../formula/calculation";
     import { layOutFormula, writeOnOneLine } from "../formula/layout";
     import { fillInValues } from "../formula/field-path";
+    import type { FieldPath } from "../formula/field-path";
     import { writeFieldValue } from "./field-value-text";
     import { buildFormulaEditor, pickItem, showMistakes } from "./formula-editor";
     import { findLostItems } from "./item-choices";
@@ -30,11 +32,15 @@
          * several fields.
          */
         onSetOnce?: (result: ResultValue) => void;
+        /** Finds the field that a path of the formula leads to. Undefined when there is nothing to rename. */
+        findNamedField: (path: FieldPath) => NamedField | undefined;
+        /** Receives a field that the formula names, and its new key. */
+        onRename: (field: NamedField, newKey: string) => void;
     }
 
     const LINE_LENGTH_MIN = 16; // characters, or a narrow panel breaks each line at every operator
 
-    let { id, label, formula, details, onInput, onSetOnce }: Props = $props();
+    let { id, label, formula, details, onInput, onSetOnce, findNamedField, onRename }: Props = $props();
 
     let host: HTMLElement;
     let editor = $state.raw<EditorView>();
@@ -81,6 +87,8 @@
             onInput: update,
             onEnter: setOnce,
             onFinish: finish,
+            findNamedField: (path) => findNamedField(path),
+            onRename: (field, newKey) => onRename(field, newKey),
             onResize: (length) => (lineLength = Math.max(length, LINE_LENGTH_MIN)),
         });
         return () => editor?.destroy();

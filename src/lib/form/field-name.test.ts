@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { readJson } from "../document/json";
 import type { Field, ObjectValue } from "../document/value";
-import { buildNewName, buildNewNames, findNameProblem } from "./field-name";
+import { buildNewName, buildNewNames, findNameProblem, findTakenNameProblem } from "./field-name";
 
 function readObject(text: string): ObjectValue {
     const { root } = readJson(text);
@@ -39,4 +39,11 @@ test("numbers a new name when it is taken", () => {
 
 test("gives several new fields names that differ from each other too", () => {
     expect(buildNewNames(OBJECT, ["price", "size", "size"])).toEqual(["price_2", "size", "size_2"]);
+});
+
+test("rejects an empty name and a taken one among known names", () => {
+    const takenNames = new Set(["price"]);
+    expect(findTakenNameProblem("cost", takenNames)).toBeNull();
+    expect(findTakenNameProblem("", takenNames)).toBe("Name must have a value.");
+    expect(findTakenNameProblem("price", takenNames)).toBe("Name must be unique in its object.");
 });

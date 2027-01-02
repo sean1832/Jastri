@@ -21,6 +21,7 @@
     import FilePathBox from "./FilePathBox.svelte";
     import NumberBox from "./NumberBox.svelte";
     import IdentifierBox from "./IdentifierBox.svelte";
+    import { MIXED_TEXT } from "./shared-settings";
     import { findSliderRange } from "./slider-range";
     import type { SystemAccess } from "./system-access";
     import TextBox from "./TextBox.svelte";
@@ -36,6 +37,8 @@
         value: PrimitiveValue;
         /** Whether the value is not in the file, as for a field that an item lacks. The box is then empty. */
         isMissing?: boolean;
+        /** Whether the box is for several values that differ. It is then empty until the user gives them one. */
+        isMixed?: boolean;
         /** Whether the value is a default of a template. */
         isDefault?: boolean;
         /** Number for a cleared number, which is a null. */
@@ -62,6 +65,8 @@
         isRaw?: boolean;
         /** Receives the new value, with the same id. Changes with the same visit are one undo step. */
         onChange: (newValue: JsonValue, visit?: number) => void;
+        /** Take back the changes of a visit. Needed when the box is for several values, as they may have differed. */
+        onRestore?: (visit: number) => void;
         /** Open the settings, where the options of a choice and the formula are. Neither offers it without. */
         onOpenSettings?: () => void;
         /** What a box can ask of the system. */
@@ -79,6 +84,7 @@
         subject = label,
         value,
         isMissing = false,
+        isMixed = false,
         isDefault = false,
         type,
         shape,
@@ -92,6 +98,7 @@
         addVisit,
         isMarked = false,
         onChange,
+        onRestore,
         onOpenSettings,
         systemAccess,
     }: Props = $props();
@@ -104,6 +111,9 @@
     const problem = $derived.by(() => {
         if (resultProblem !== undefined) {
             return resultProblem;
+        }
+        if (isMixed) {
+            return null; // each row shows its own
         }
         return isMissing ? checkRequired(undefined, shape, subject) : checkValue(value, shape, subject);
     });
@@ -131,12 +141,15 @@
     const message = $derived(problem?.message ?? repeatMessage ?? null);
     const messageId = $derived(message === null ? undefined : `${boxId}-message`);
     const placeholder = $derived.by(() => {
+        if (isMixed) {
+            return MIXED_TEXT;
+        }
         if (type === "identifier" && isDefault) {
             return "Auto-generated"; // one in a template would be the same in every copy
         }
         return isMissing ? "Not set" : "Empty";
     });
-    const numberText = $derived(value.kind === "number" && !isMissing ? value.text : "");
+    const numberText = $derived(value.kind === "number" && !isMissing && !isMixed ? value.text : "");
     const isTrue = $derived(value.kind === "boolean" && value.isTrue);
     const isBlankResult = $derived(value.kind === "null" && formula !== undefined);
     // a cleared number without limits is null, its box stays until the user leaves
@@ -168,7 +181,7 @@
 
     function replaceNumber(text: string): void {
         const { id } = value;
-        if (isMissing && text === "") {
+        if ((isMissing || isMixed) && text === "") {
             return; // only spaces typed
         }
         onChange(text === "" ? { kind: "null", id } : { kind: "number", id, text }, visit);
@@ -211,12 +224,14 @@
                 name={subject}
                 {findOtherValue}
                 text={numberText}
+                {isMixed}
                 {placeholder}
                 isReadOnly={formula !== undefined}
                 {canClear}
                 problem={message}
                 {nearestNumber}
                 onInput={replaceNumber}
+                onRestore={onRestore && (() => onRestore(visit))}
                 onFix={fixNumber}
             />
             {#if sliderRange !== null}
@@ -332,8 +347,8 @@
             <Select
                 id={boxId}
                 {label}
-                text={String(value.isTrue)}
-                value={String(value.isTrue)}
+                text={isMixed ? MIXED_TEXT : String(value.isTrue)}
+                value={isMixed ? "" : String(value.isTrue)}
                 groups={[BOOLEAN_ITEMS]}
                 class={[
                     "bg-box h-7 w-full justify-between border pr-1.5 pl-1.75",

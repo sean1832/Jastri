@@ -3,7 +3,7 @@
     import ResizeHandle from "../controls/ResizeHandle.svelte";
     import { SHORTCUT_KEY } from "../controls/shortcut-key";
     import { findRepeatedIds, isComparable } from "../document/checks";
-    import { replaceValue } from "../document/edits";
+    import { replaceValue, replaceValues } from "../document/edits";
     import type { Edit } from "../document/edits";
     import type { PathStyle } from "../document/file-path-text";
     import type { IdentifierStyle } from "../document/identifier-text";
@@ -13,7 +13,7 @@
     import type { Content } from "../document/shape-home";
     import type { Template } from "../document/template";
     import { isPrimitive } from "../document/value";
-    import type { JsonValue } from "../document/value";
+    import type { JsonValue, PrimitiveValue } from "../document/value";
     import { getFieldType, getFieldTypeLook } from "./field-types";
     import type { FieldType } from "./field-types";
     import FieldSettingsForm from "./FieldSettingsForm.svelte";
@@ -24,6 +24,9 @@
     import { findSelectedValues } from "./selected-value";
     import type { SelectedValue } from "./selected-value";
     import SettingsForm from "./SettingsForm.svelte";
+    import { findSharedSettings } from "./shared-settings";
+    import { findSharedValue } from "./shared-value";
+    import type { SharedValue } from "./shared-value";
     import type { SystemAccess } from "./system-access";
     import ValueBox from "./ValueBox.svelte";
     import { buildVisit } from "./visit";
@@ -47,8 +50,8 @@
         width: number;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
-        /** The user left the panel after changing a value. Receives its id, and the visit that changed it. */
-        onLeaveValue: (valueId: number, visit: number | undefined) => void;
+        /** The user left the panel after changing values. Receives their ids, and the visit that changed them. */
+        onLeaveValues: (valueIds: readonly number[], visit: number | undefined) => void;
         /** The user left the name of a field. Receives the id of its value. */
         onLeaveName: (valueId: number) => void;
         /** Receives the new style of some ID fields, by the id of a value in each. */
@@ -61,10 +64,16 @@
         onResize: (width: number) => void;
     }
 
-    /** A value that was changed in the panel. */
+    /** Values that were changed in the panel. */
     interface ValueChange {
-        readonly valueId: number;
+        readonly valueIds: readonly number[];
         readonly visit?: number;
+    }
+
+    /** Values of several rows, as they were when a visit to their box started. */
+    interface ReplacedValues {
+        readonly visit?: number;
+        readonly values: readonly PrimitiveValue[];
     }
 
     const MIN_WIDTH_PIXELS = 220;
@@ -80,7 +89,7 @@
         systemAccess,
         width,
         onEdit,
-        onLeaveValue,
+        onLeaveValues,
         onLeaveName,
         onChangeIdentifierStyles,
         onChangePathStyle,
@@ -91,6 +100,7 @@
     let draggedWidth = $state<number | null>(null);
     let shownWidth = $state(0); // less than asked for in a narrow window
     let lastChange: ValueChange | null = null;
+    let replaced: ReplacedValues | null = null;
 
     // a root that is a primitive value has no row to select
     const hasRows = $derived(content.root.kind === "object" || content.root.kind === "list");
@@ -129,6 +139,7 @@
         const types = new Set(selectedValues.map(findType));
         return types.size === 1 ? [...types][0] : undefined;
     });
+    const sharedValue = $derived(selectedValues.length > 1 ? findSharedValue(selectedValues, type) : undefined);
     const hasSettings = $derived(
         fields !== undefined || (type !== undefined && getFieldTypeLook(type).settings !== undefined),
     );
@@ -174,8 +185,31 @@
     }
 
     function changeValue(newValue: JsonValue, visit?: number): void {
-        lastChange = { valueId: newValue.id, visit };
+        lastChange = { valueIds: [newValue.id], visit };
         onEdit((document) => replaceValue(document, newValue.id, newValue), visit);
+    }
+
+    function changeValues(newValue: JsonValue, visit?: number): void {
+        if (!isPrimitive(newValue)) {
+            return; // never, a box gives none
+        }
+        const isBlank = newValue.kind === "null" || (newValue.kind === "text" && newValue.text === "");
+        const fieldValues = selectedValues.filter(({ placedField }) => placedField !== undefined);
+        lastChange = { valueIds: isBlank ? fieldValues.map(({ value }) => value.id) : [], visit }; // an item stays
+        if (replaced === null || visit === undefined || replaced.visit !== visit) {
+            replaced = { visit, values: selectedValues.map(({ value }) => value).filter(isPrimitive) };
+        }
+        const newValues = new Map([...shownIds].map((id) => [id, newValue]));
+        onEdit((document) => replaceValues(document, newValues), visit);
+    }
+
+    // `12` on the way to `12 * 2` has replaced them
+    function restoreValues(visit: number): void {
+        if (replaced?.visit === visit) {
+            const oldValues = new Map(replaced.values.map((value) => [value.id, value]));
+            lastChange = null;
+            onEdit((document) => replaceValues(document, oldValues), visit);
+        }
     }
 
     async function renameEverywhere(field: NamedField, newKey: string): Promise<void> {
@@ -190,7 +224,7 @@
         const change = lastChange;
         lastChange = null;
         if (change !== null) {
-            onLeaveValue(change.valueId, change.visit);
+            onLeaveValues(change.valueIds, change.visit);
         }
     }
 
@@ -198,7 +232,7 @@
         const isInside = event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget);
         const isWindowLeft = document.activeElement === event.target;
         if (!isInside && !isWindowLeft) {
-            settleValue();
+            queueMicrotask(settleValue); // the box may be on its way out of the page, which is no time for an edit
         }
     }
 
@@ -271,6 +305,27 @@
     {/if}
 {/snippet}
 
+{#snippet sharedValueSetting({ value, isMixed }: SharedValue, sharedType: FieldType)}
+    <div class="mt-3 grid gap-1">
+        <label for={`settings-${value.id}-value`}>Value</label>
+        <ValueBox
+            id={`settings-${value.id}-value`}
+            label={`Value of ${countLabel}`}
+            subject="Value"
+            {value}
+            {isMixed}
+            type={sharedType}
+            shape={dropFieldSettings(findSharedSettings(selectedValues.map(({ shape }) => shape)).shape)}
+            isLocked={content.schema.isLocked}
+            isRaw
+            onChange={changeValues}
+            onRestore={restoreValues}
+            onOpenSettings={content.schema.isLocked ? undefined : () => void focusFirst(`settings-${value.id}-options`)}
+            {systemAccess}
+        />
+    </div>
+{/snippet}
+
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <aside
     aria-label="Side panel"
@@ -307,6 +362,9 @@
                         {@render valueSetting(first)}
                     {:else}
                         <p class="text-muted-foreground mt-1 line-clamp-4 text-xs wrap-anywhere">{names.join(", ")}</p>
+                        {#if sharedValue !== undefined && type !== undefined}
+                            {@render sharedValueSetting(sharedValue, type)}
+                        {/if}
                     {/if}
                 {/key}
                 <!-- what is above belongs to this row only, what is below can apply to others too -->

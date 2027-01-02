@@ -18,6 +18,7 @@ import {
     removeEntry,
     renameField,
     replaceValue,
+    replaceValues,
     resolveShape,
     retypeValue,
     changeSettings,
@@ -30,7 +31,7 @@ import type { Schema } from "./schema";
 import { EVERY_ITEM, findShape } from "./shape";
 import { makeMixedList } from "./shape-home";
 import { buildId, copyValue } from "./value";
-import type { JsonValue } from "./value";
+import type { JsonValue, PrimitiveValue } from "./value";
 
 const SHOP = '{\n  // in dollars\n  "price": 1.0, // with tax\n  "stock": 3,\n  "tags": ["a", "b", "c"]\n}\n';
 
@@ -40,6 +41,21 @@ test("replaces a value and keeps its id", () => {
     const edited = replaceValue(shop, price.id, buildNumber("2.50"));
     expect(findValue(edited.root, "price").id).toBe(price.id);
     expect(writeJson(edited)).toBe(SHOP.replace("1.0", "2.50"));
+});
+
+test("replaces several values, and keeps their ids", () => {
+    const order = readDocument('{ "price": 1.0, "line": { "cost": 2 }, "box": { "size": 3 } }');
+    const price = findValue(order.root, "price");
+    const cost = findValue(findValue(order.root, "line"), "cost");
+    const newValues = new Map<number, PrimitiveValue>([
+        [price.id, { kind: "number", id: 0, text: "9" }],
+        [cost.id, { kind: "null", id: 0 }],
+    ]);
+    const edited = replaceValues(order, newValues);
+    expect(writeJson(edited)).toBe('{ "price": 9, "line": { "cost": null }, "box": { "size": 3 } }');
+    expect(findValue(findValue(edited.root, "line"), "cost").id).toBe(cost.id);
+    expect(findValue(edited.root, "box")).toBe(findValue(order.root, "box"));
+    expect(replaceValues(order, new Map())).toBe(order);
 });
 
 test("shares every part that did not change", () => {

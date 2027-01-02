@@ -860,7 +860,10 @@ There is no plugin system, event bus, or state library. Two of a thing is an `if
 - The colour of several rows is stronger than that of one, with a line at the left, so the user can count them. It goes on behind the drag handle.
 - The side panel shows only the settings that all of them have. One that differs says "Mixed" and stays as it is until the user changes it. A click on a mixed checkbox ticks it for all.
 - A change goes to all of them as one undo step. Rows that share their settings, such as the same field in two copies of a template, get it once.
-- For several rows the side panel has no box for the name or the value, as the same value in many fields is rarely wanted. "Edit in every Dish" sets one field in every copy.
+- The Value box sets the value of all of them. It shows the value that they share, or "Mixed", and nothing changes until the user types. `12` on the way to `12 * 2` is in the file for a moment, and the first character that makes it a calculation brings back every old number.
+- There is a Value box only when all rows have the same type. Objects, lists, and nulls have none. Neither do unique fields and IDs, as the same value would be a problem, the results of a formula, and choices with different options.
+- `self` works in the box while the numbers are the same. Different numbers have no single one to stand for.
+- There is no box for the name, as two fields of an object cannot have the same one.
 - Del removes all of them as one undo step, and so does the row menu. On the page of a template, one question covers the copies. In a locked file nothing is removed when a field is among them.
 - Every other command of a row works on one row at a time, and says so. Going into a box or onto a heading goes back to one row, as typing changes only that one.
 - An object can be selected together with rows inside it. Removing it removes them too.

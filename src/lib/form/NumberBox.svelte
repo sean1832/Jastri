@@ -6,7 +6,7 @@
     import { calculateOnce } from "../formula/calculate-once";
     import { writeResult } from "../formula/calculation";
     import type { FormulaResult } from "../formula/calculation";
-    import type { FindFieldValue } from "../formula/field-value";
+    import type { FindFieldValue, UnusableValue } from "../formula/field-value";
     import { SELF_WORD } from "../formula/tokens";
 
     interface Props {
@@ -19,6 +19,8 @@
         findOtherValue?: FindFieldValue;
         /** Number as written in the file. Empty for a cleared box. */
         text: string;
+        /** Whether the box is for several numbers that differ. Its text is then empty. */
+        isMixed?: boolean;
         /** Text in a cleared box. */
         placeholder?: string;
         /** Whether the number cannot be changed, as for the result of a formula. */
@@ -34,10 +36,16 @@
         messageClass?: string;
         /** Receives a JSON number, or an empty text. */
         onInput: (text: string) => void;
+        /** Bring back what was there before the typing. The box gives the old text to `onInput` by default. */
+        onRestore?: () => void;
         /** Receives the offered number once the user takes it. */
         onFix?: (text: string) => void;
     }
 
+    const DIFFERENT_NUMBERS: UnusableValue = {
+        kind: "unusable",
+        message: `'${SELF_WORD}' must be the same number in every selected row.`,
+    };
     // "-", "1." and "1e" are on the way to a number
     const NUMBER_START = /^-?(?:(?:0|[1-9]\d*)(?:\.\d*)?(?:[eE][+-]?\d*)?)?$/;
 
@@ -47,6 +55,7 @@
         name = label,
         findOtherValue,
         text,
+        isMixed = false,
         placeholder = "Empty",
         isReadOnly = false,
         canClear = true,
@@ -55,6 +64,7 @@
         class: className,
         messageClass,
         onInput,
+        onRestore,
         onFix,
     }: Props = $props();
 
@@ -67,7 +77,11 @@
     const shownText = $derived(draft !== null && draft.oldText === text ? draft.typed : text);
     const isNumberStart = $derived(shownText === text || NUMBER_START.test(shownText));
     const result = $derived.by(() => {
-        return isNumberStart ? null : calculateOnce(shownText, text === "" ? null : Number(text), name, findOtherValue);
+        if (isNumberStart) {
+            return null;
+        }
+        const number = text === "" ? null : Number(text);
+        return calculateOnce(shownText, isMixed ? DIFFERENT_NUMBERS : number, name, findOtherValue);
     });
     const message = $derived.by(() => {
         if (result === null) {
@@ -81,7 +95,7 @@
         }
         return result.kind === "number"
             ? `= ${result.number} (press Enter to keep)`
-            : `Type a number or a calculation, such as ${SELF_WORD} * 2.`;
+            : `Type a number or a calculation, such as ${isMixed ? "3" : SELF_WORD} * 2.`;
     });
 
     const fix = $derived.by((): Fix | undefined => {
@@ -109,7 +123,12 @@
             draft = { typed, oldText: text };
             return;
         }
-        onInput(startText); // a calculation changes nothing until it is kept
+        // a calculation changes nothing until it is kept
+        if (onRestore === undefined) {
+            onInput(startText);
+        } else {
+            onRestore();
+        }
         draft = { typed, oldText: startText };
     }
 

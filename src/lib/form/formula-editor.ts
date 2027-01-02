@@ -24,12 +24,15 @@ import {
     findCompletion,
     findFieldAt,
     findMatches,
+    findCallAt,
     findOpenText,
+    isInAggregate,
     isValueMissing,
 } from "../formula/completion";
 import { findOperatorChange } from "../formula/foreign-operators";
 import type { FormulaMistake } from "../formula/formula-error";
 import { FUNCTIONS, IF_FUNCTION, writeArguments } from "../formula/functions";
+import type { FormulaFunction } from "../formula/functions";
 import { buildIndentation } from "../formula/layout";
 import { FORMULA_LENGTH_MAX } from "../formula/syntax-tree";
 import { isOperator, readTokens, SELF_WORD, writeKey, writeText } from "../formula/tokens";
@@ -63,6 +66,8 @@ interface Choice {
     /** An option is a text that a Choice field offers. */
     readonly kind: "field" | "self" | "function" | "option";
     readonly icon: IconName;
+    /** Sign that the name needs to be of use. Undefined for none. */
+    readonly follower?: "(" | ".";
 }
 
 type IconName = FormulaField["kind"] | "function";
@@ -77,9 +82,8 @@ interface Offer {
 
 const LINE_PADDING_PIXELS = 7;
 const CALCULATION_SIGNS: readonly string[] = ["+", "-", "*", "/", "^"]; // only a number can come after them
-const FUNCTION_CHOICES: readonly Choice[] = [IF_FUNCTION, ...FUNCTIONS].map((definition) => {
-    return { name: definition.name, detail: writeArguments(definition), kind: "function", icon: "function" };
-});
+const NESTABLE_FUNCTIONS = [IF_FUNCTION, ...FUNCTIONS.filter(({ kind }) => kind !== "aggregate")];
+const AGGREGATE_FUNCTIONS = FUNCTIONS.filter(({ kind }) => kind === "aggregate");
 
 // the icons of the field types and "square-function" of Lucide, https://lucide.dev. The list is no Svelte component, so it
 // draws them itself
@@ -421,16 +425,24 @@ function offerChoices({ readDetails, canSetOnce }: FormulaEditorOptions): Extens
         while (before.at(-1)?.kind === "dot") {
             before.splice(-2); // the object and its dot, to get to the sign before the path
         }
+        const canUseLists = isInAggregate(text, from);
+        const call = findCallAt(text, from)?.definition;
+        const takesWholeList = call?.kind === "aggregate" && call.valueType === "any";
         const isInCalculation = CALCULATION_SIGNS.includes(before.at(-1)?.text ?? "");
         const findFieldsIn = (objectPath: FieldPath): readonly FormulaField[] => {
             return objectPath.length === 0 ? fields : (findFormulaField(fields, objectPath)?.findFields?.() ?? []);
         };
         const buildFieldChoices = (objectPath: FieldPath): readonly Choice[] => {
             const usableFields = findFieldsIn(objectPath).filter(({ kind, isCircular }) => {
-                return !isCircular && !(isInCalculation && (kind === "text" || kind === "boolean"));
+                const isUnfit = isInCalculation && (kind === "text" || kind === "boolean");
+                return !isCircular && !isUnfit && (kind !== "list" || canUseLists);
             });
-            return usableFields.map((field) => {
-                return { name: field.key, detail: writeFieldValue(field), kind: "field", icon: field.kind };
+            const lists = usableFields.filter(({ kind }) => kind === "list"); // first, as the function is for them
+            const others = usableFields.filter(({ kind }) => kind !== "list");
+            return [...lists, ...others].map((field) => {
+                const needsDot = field.findFields !== undefined && !(field.kind === "list" && takesWholeList);
+                const follower = needsDot ? "." : undefined;
+                return { name: field.key, detail: writeFieldValue(field), kind: "field", icon: field.kind, follower };
             });
         };
         if (!empty) {
@@ -456,7 +468,8 @@ function offerChoices({ readDetails, canSetOnce }: FormulaEditorOptions): Extens
             const options = findMatches(optionsAt(openText.start), openText.query);
             return options.length === 0 ? null : { ...openText, choices: options };
         }
-        const choices = [...buildFieldChoices([]), ...FUNCTION_CHOICES];
+        const functions = canUseLists ? NESTABLE_FUNCTIONS : [...NESTABLE_FUNCTIONS, ...AGGREGATE_FUNCTIONS];
+        const choices = [...buildFieldChoices([]), ...functions.map(buildFunctionChoice)];
         const ownField = fields.find(({ key }) => key === ownKey);
         if (ownField !== undefined && canSetOnce()) {
             choices.push({ name: SELF_WORD, detail: writeFieldValue(ownField), kind: "self", icon: ownField.kind });
@@ -550,6 +563,11 @@ function offerChoices({ readDetails, canSetOnce }: FormulaEditorOptions): Extens
     ];
 }
 
+function buildFunctionChoice(definition: FormulaFunction): Choice {
+    const { name } = definition;
+    return { name, detail: writeArguments(definition), kind: "function", icon: "function", follower: "(" };
+}
+
 // undefined beside the text. A click puts the caret at the nearest side of the character under the pointer
 function findTokenUnder({ clientX }: MouseEvent, view: EditorView): Token | undefined {
     const { head } = view.state.selection.main;
@@ -590,13 +608,9 @@ function buildOption(choice: Choice, { start, end }: Offer): Completion {
     };
 }
 
-// sign that a name needs to be of use, unless it is there already
-function findFollower({ kind, icon }: Choice, state: EditorState, end: number): "(" | "." | null {
-    const next = state.sliceDoc(end, end + 1);
-    if (kind === "function" && next !== "(") {
-        return "(";
-    }
-    return kind === "field" && icon === "object" && next !== "." ? "." : null;
+// null when the sign is there already
+function findFollower({ follower }: Choice, state: EditorState, end: number): "(" | "." | null {
+    return follower === undefined || state.sliceDoc(end, end + 1) === follower ? null : follower;
 }
 
 // start and end of the typed letters in a name, which the list shows in another color

@@ -1,4 +1,4 @@
-import type { FormulaFunction, IfFunction } from "./functions";
+import type { FormulaFunction } from "./functions";
 import { findFieldReferences, isOperandEnd, isOperator, readTokens } from "./tokens";
 import type { FieldPath, Token } from "./tokens";
 
@@ -35,7 +35,7 @@ export interface FieldPlace {
 
 /** Function that the caret is inside of. */
 export interface Call {
-    readonly definition: FormulaFunction | IfFunction;
+    readonly definition: FormulaFunction;
     /** Offset of the name in the formula. */
     readonly start: number;
     /** Number of the argument at the caret, counted from 0. Too large when the formula has too many. */
@@ -181,19 +181,9 @@ export function findFieldAt(text: string, caret: number, ownKey: string): FieldP
  */
 export function findCallAt(text: string, caret: number): Call | null {
     const tokens = readTokens(text);
-    const openIndexes: number[] = []; // of the parentheses around the caret
-    for (const [index, token] of tokens.entries()) {
-        if (token.end > caret) {
-            break;
-        }
-        if (token.text === "(") {
-            openIndexes.push(index);
-        }
-        if (token.text === ")") {
-            openIndexes.pop();
-        }
-    }
-    const openIndex = openIndexes.findLast((index) => tokens.at(index - 1)?.kind === "function" && index > 0);
+    const openIndex = findOpenIndexes(tokens, caret).findLast(
+        (index) => tokens.at(index - 1)?.kind === "function" && index > 0,
+    );
     const named = openIndex === undefined ? undefined : tokens[openIndex - 1];
     if (openIndex === undefined || named?.kind !== "function") {
         return null;
@@ -205,6 +195,38 @@ export function findCallAt(text: string, caret: number): Call | null {
         argumentIndex: commas.filter(({ end }) => end <= caret).length,
         argumentCount: commas.length + 1,
     };
+}
+
+/**
+ * Whether the caret is inside an aggregate function, such as `sum`. Only there can a formula use a list.
+ *
+ * @param text - Formula as typed. Its last parentheses may be missing.
+ * @param caret - Offset of the caret.
+ * @returns Whether one is around the caret, also around other parentheses.
+ */
+export function isInAggregate(text: string, caret: number): boolean {
+    const tokens = readTokens(text);
+    return findOpenIndexes(tokens, caret).some((index) => {
+        const token = tokens[index - 1]; // undefined at the start
+        return token?.kind === "function" && token.definition.kind === "aggregate";
+    });
+}
+
+// indexes of the parentheses around the caret, the outermost first
+function findOpenIndexes(tokens: readonly Token[], caret: number): readonly number[] {
+    const openIndexes: number[] = [];
+    for (const [index, token] of tokens.entries()) {
+        if (token.end > caret) {
+            break;
+        }
+        if (token.text === "(") {
+            openIndexes.push(index);
+        }
+        if (token.text === ")") {
+            openIndexes.pop();
+        }
+    }
+    return openIndexes;
 }
 
 // those between the arguments of one function

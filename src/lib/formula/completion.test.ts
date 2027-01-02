@@ -6,6 +6,7 @@ import {
     findFieldAt,
     findMatches,
     findOpenText,
+    isInAggregate,
     isValueMissing,
 } from "./completion";
 import type { FieldPath } from "./tokens";
@@ -182,6 +183,18 @@ test.each([
 ])("finds the argument at the caret in %s", (marked, name, argumentIndex) => {
     const caret = marked.indexOf("|");
     expect(findCallAt(marked.replace("|", ""), caret)).toMatchObject({ definition: { name }, argumentIndex });
+});
+
+test.each([
+    ["sum(|", true],
+    ["sum(lines.price * |)", true],
+    ["sum(if(lines.isPaid, (|)))", true],
+    ["sum(lines.price)|", false],
+    ["sum|(lines)", false],
+    ["sum(lines.price) + sqrt(|", false],
+    ["(|", false],
+])("tells whether the caret is inside a function for lists in %s", (marked, isInside) => {
+    expect(isInAggregate(marked.replace("|", ""), marked.indexOf("|"))).toBe(isInside);
 });
 
 test("counts the arguments up to the end of the function", () => {

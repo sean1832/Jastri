@@ -625,6 +625,7 @@ A formula cannot use its own result. Each calculation would start from the last 
 - Enter and Tab pick from the list only after the user has typed a part of a name or moved in the list. Else Enter starts a line, and Tab leaves the box. Ctrl+Enter leaves it too, as a click elsewhere does, and first sets the number of a formula that uses its own field. Held too long, it does not insert a row in the form.
 - The hint of a function shows above the box, and not above the line of the cursor, as it would cover the formula there. It opens when the user types, as a cursor that only passes by needs none.
 - After a dot, the list has only the fields of the object before it. Picking an object adds the dot, as an object alone has no number.
+- Lists are offered only inside a function for lists, and come first there. Picking one with objects adds the dot, except in `count`. A field of the items shows its first three values, and the fields come from the first 1,000 items.
 - After `==` and `!=`, the options of a Choice field come first. Inside quotes, the list has only them, as a text there is no field. Inside braces, it has only fields.
 - A typed `=`, `<>`, `&&`, `||`, or `!` becomes the operator of a formula at the next character, as `=` can still become `==`. A pasted one stays, and its message names the right one. A single `&` or `|` stays too.
 - A click opens the list only where a field or a value is missing, such as after the operator of `price *`. A click on an operator just puts the cursor there.

@@ -315,6 +315,49 @@ test("uses the fields inside a copy of a template, and takes one that it lacks f
     expect(findMessages(cleared)).toContain("area: 'first.width' must be filled in.");
 });
 
+test("renames a field of a copy in the formulas outside it", () => {
+    const boxes = readCopies();
+    const one = renameField(boxes, findValue(boxes.root, ["second", "height"]).id, "depth");
+    expect(findShape(one.schema.rootShape, ["area"])).toEqual({ formula: "first.width * second.depth" });
+    const all = renameCopyFields(boxes, { templateKey: "Box", keys: ["width"] }, "unit-width");
+    expect(findShape(all.schema.rootShape, ["area"])).toEqual({ formula: "first.{unit-width} * second.height" });
+});
+
+test("renames an object and a field inside it in the formulas, letter by letter and back", () => {
+    const order = readDocument(PARCEL, PARCEL_SHAPE);
+    for (const [steps, half, whole, formula] of [
+        [["parcel", "width"], "wid", "unit-width", "parcel.{unit-width} * parcel.lid.height"],
+        [["parcel"], "b", "box", "box.width * box.lid.height"],
+        [["parcel", "lid"], "", "cover", "parcel.width * parcel.cover.height"],
+    ] as const) {
+        const { id } = findValue(order.root, steps);
+        const start = findRenameStart(order, id);
+        const typed = edit(order, (current) => renameField(current, id, half, undefined, start));
+        const renamed = edit(typed, (current) => renameField(current, id, whole, undefined, start));
+        expect(findShape(renamed.schema.rootShape, ["area"])).toEqual({ formula });
+        expect(findMessages(renamed)).toEqual([]);
+        const back = edit(renamed, (current) => renameField(current, id, steps[steps.length - 1], undefined, start));
+        expect(back.schema.rootShape).toEqual(order.schema.rootShape);
+    }
+});
+
+test("renames a field inside an object in the formulas when its key changes in the JSON or is replaced", () => {
+    const order = readDocument(PARCEL, PARCEL_SHAPE);
+    const edited = readEditedText(order, PARCEL.replace("height", "depth"));
+    expect(findShape(edited.schema.rootShape, ["area"])).toEqual({ formula: "parcel.width * parcel.lid.depth" });
+    const both = readEditedText(order, PARCEL.replace("parcel", "box").replace("width", "size"));
+    expect(findMessages(both)).toEqual([]);
+});
+
+test("keeps a shared formula until the field inside the last item is renamed", () => {
+    const shape: Shape = { items: buildShape({ area: "size.width * 2" }) };
+    const list = readDocument('[{ "size": { "width": 1 }, "area": 2 }, { "size": { "width": 3 }, "area": 6 }]', shape);
+    const first = renameField(list, findValue(list.root, [0, "size", "width"]).id, "depth");
+    expect(findShape(first.schema.rootShape, [EVERY_ITEM, "area"])).toEqual({ formula: "size.width * 2" });
+    const both = renameField(first, findValue(first.root, [1, "size", "width"]).id, "depth");
+    expect(findShape(both.schema.rootShape, [EVERY_ITEM, "area"])).toEqual({ formula: "size.depth * 2" });
+});
+
 test("updates one object of a long list without a look at the others", () => {
     const items = Array.from({ length: 20_000 }, () => '{"size": {"width": 3}, "area": 6}').join(",");
     const list = readDocument(`[${items}]`, { items: buildShape({ area: "size.width * 2" }) });

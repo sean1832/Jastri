@@ -198,23 +198,34 @@ export function readHomeShape(schema: Schema, { templateKey, mixedItem, place }:
  * @returns New document, or the same document when the home holds the shape already.
  */
 export function writeHomeShape(document: JastriDocument, home: ShapeHome, shape: Shape): JastriDocument {
-    const { schema } = document;
-    const { templateKey, mixedItem, place } = home;
-    if (readHomeShape(schema, home) === shape) {
+    if (readHomeShape(document.schema, home) === shape) {
         return document;
     }
+    const { mixedItem } = home;
+    const { schema, ...others } = mixedItem === undefined ? document : makeMixedList(document, mixedItem.listId);
+    return { ...others, schema: replaceHomeShape(schema, home, shape) };
+}
+
+/**
+ * Schema with the shape at a home replaced. Use `writeHomeShape` where a list must become a mixed list with it.
+ *
+ * @param schema - Schema to change.
+ * @param home - Home of the shape.
+ * @param shape - Shape to put there.
+ * @returns New schema.
+ */
+export function replaceHomeShape(schema: Schema, { templateKey, mixedItem, place }: ShapeHome, shape: Shape): Schema {
     if (mixedItem !== undefined) {
-        const mixed = makeMixedList(document, mixedItem.listId);
-        const itemShapes = new Map(mixed.schema.itemShapes);
+        const itemShapes = new Map(schema.itemShapes);
         const itemShape = replaceShape(itemShapes.get(mixedItem.id) ?? EMPTY_SHAPE, place, shape);
         itemShapes.set(mixedItem.id, itemShape);
         if (isEmptyShape(itemShape)) {
             itemShapes.delete(mixedItem.id);
         }
-        return { ...mixed, schema: { ...mixed.schema, itemShapes } };
+        return { ...schema, itemShapes };
     }
     if (templateKey === undefined) {
-        return { ...document, schema: { ...schema, rootShape: replaceShape(schema.rootShape, place, shape) } };
+        return { ...schema, rootShape: replaceShape(schema.rootShape, place, shape) };
     }
     const templates = schema.templates.map((template) => {
         if (template.key !== templateKey) {
@@ -222,7 +233,7 @@ export function writeHomeShape(document: JastriDocument, home: ShapeHome, shape:
         }
         return { ...template, shape: replaceShape(template.shape, place, shape) };
     });
-    return { ...document, schema: { ...schema, templates } };
+    return { ...schema, templates };
 }
 
 /**
@@ -262,6 +273,17 @@ export function makeMixedList(document: JastriDocument, listId: number): JastriD
         itemTemplateKey: undefined,
         items: undefined,
     });
+}
+
+/**
+ * Name of a home. Values that share their settings have homes with the same one.
+ *
+ * @param home - Home to name.
+ * @returns Text that no other home has.
+ */
+export function nameHome({ templateKey, mixedItem, place }: ShapeHome): string {
+    // no key is a number, so an item never has the name of a field
+    return JSON.stringify([templateKey, mixedItem?.id, place.map((step) => (step === EVERY_ITEM ? 0 : step))]);
 }
 
 /**

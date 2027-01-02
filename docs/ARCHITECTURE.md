@@ -571,7 +571,7 @@ Files hold formulas, so a released formula must keep its result:
 - Tarjan's algorithm gives that order and finds the circles in one pass. It uses a stack of its own, as recursion overflows on a long chain of formulas.
 - The formulas inside an object come before those around it. A formula cannot look outwards, so a circle only forms between the fields of one object.
 - A formula with `size.width` is calculated again when the value at that path changes, and not for every edit inside `size`.
-- A rename of a field changes its name in the formulas too, in the same undo step. Items share their formulas, so there it changes once no item has the old name.
+- A rename of a field changes its name in the formulas too, in the same undo step. Formulas around its object follow, also into a copy of a template. Items share their formulas, so there it changes once no item has the old name. `document/formula-renames.ts` finds these formulas in one pass.
 
 ### One item of a list
 

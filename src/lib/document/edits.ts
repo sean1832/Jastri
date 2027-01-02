@@ -1,5 +1,5 @@
-import { renameKeys } from "../formula/tokens";
 import type { JastriDocument } from "./document";
+import { findRenamedFormulas, putRenamedFormulas } from "./formula-renames";
 import { fitsItemKind, resolveItemKind } from "./item-kind";
 import { EMPTY_SHAPE, dropFieldSettings, isEmptyShape, pickFieldSettings } from "./shape";
 import type { FieldSettings, ItemKind, Settings, Shape } from "./shape";
@@ -30,8 +30,8 @@ export interface RenameStart {
     readonly key: string;
     /** Settings that go with the field, with the link to a template that its value follows. */
     readonly shape: Shape;
-    /** Formulas in the same object, by the key of their field. They may use the field. */
-    readonly formulas: ReadonlyMap<string, string>;
+    /** Values and settings, for the formulas that name the field. */
+    readonly content: Content;
 }
 
 type ChangeEntries = <E extends Entry>(entries: readonly E[]) => readonly E[];
@@ -381,7 +381,8 @@ export function addItems(
  * Document with one field renamed. A key that another field already has is not refused.
  * Its settings go with it. Other fields that share them keep them under the old key, and fields that had the new key
  * keep their own. A template keeps its settings when a copy renames a field.
- * The formulas that use the field get the new key, unless other fields that share the formulas still have the old one.
+ * The formulas that use the field get the new key, those of the objects around it too, unless other objects that share
+ * a formula still have the old one.
  *
  * @param document - Document to edit.
  * @param valueId - Id of the value in the field.
@@ -413,44 +414,19 @@ export function renameField(
 
     const oldHome = findOwnHome(document, valueId);
     const newHome = findOwnHome(renamed, valueId);
-    const isInTemplate = oldHome?.templateKey !== undefined;
-    if (oldHome === undefined || newHome === undefined || start === undefined || isInTemplate) {
+    if (oldHome === undefined || newHome === undefined || start === undefined) {
         return renamed;
     }
-    let moved = isHomeUsed(renamed, oldHome) ? renamed : writeHomeShape(renamed, oldHome, EMPTY_SHAPE);
-    if (findHomeValues(renamed, newHome).length === 1) {
+    let moved = renamed;
+    const isInTemplate = oldHome.templateKey !== undefined;
+    if (!isInTemplate && !isHomeUsed(renamed, oldHome)) {
+        moved = writeHomeShape(moved, oldHome, EMPTY_SHAPE);
+    }
+    if (!isInTemplate && findHomeValues(renamed, newHome).length === 1) {
         moved = writeHomeShape(moved, newHome, start.shape);
     }
-    return renameInFormulas(moved, valueId, newHome, key, start);
-}
-
-// starts from the formulas before the first letter, so a name that is typed back gives them back as they were
-function renameInFormulas(
-    document: JastriDocument,
-    valueId: number,
-    home: ShapeHome,
-    newKey: string,
-    { key: oldKey, formulas }: RenameStart,
-): JastriDocument {
-    if (formulas.size === 0) {
-        return document;
-    }
-    const objectHome = { ...home, place: home.place.slice(0, -1) };
-    const oldHome = { ...home, place: [...objectHome.place, oldKey] };
-    const isOldKeyUsed = findHomeValues(document, oldHome).some(({ id }) => id !== valueId);
-    const newKeys = new Map(isOldKeyUsed ? [] : [[oldKey, newKey]]);
-    const objectShape = readHomeShape(document.schema, objectHome);
-    const fields = new Map(objectShape.fields);
-    let isChanged = false;
-    for (const [fieldKey, oldFormula] of formulas) {
-        const shape = fields.get(fieldKey);
-        const formula = renameKeys(oldFormula, (path) => (path.length === 1 ? newKeys.get(path[0]) : undefined));
-        if (shape?.formula !== undefined && shape.formula !== formula) {
-            fields.set(fieldKey, { ...shape, formula });
-            isChanged = true;
-        }
-    }
-    return isChanged ? writeHomeShape(document, objectHome, { ...objectShape, fields }) : document;
+    // from before the first letter, so a name that is typed back gives the formulas back as they were
+    return putRenamedFormulas(moved, findRenamedFormulas(start.content, new Map([[valueId, key]]), true));
 }
 
 /**
@@ -466,14 +442,7 @@ export function findRenameStart(content: Content, valueId: number): RenameStart 
     if (home === undefined || typeof key !== "string") {
         return undefined;
     }
-    const objectShape = readHomeShape(content.schema, { ...home, place: home.place.slice(0, -1) });
-    const formulas = new Map<string, string>();
-    for (const [fieldKey, { formula }] of objectShape.fields ?? []) {
-        if (formula !== undefined) {
-            formulas.set(fieldKey, formula);
-        }
-    }
-    return { key, shape: readHomeShape(content.schema, home), formulas };
+    return { key, shape: readHomeShape(content.schema, home), content };
 }
 
 /**

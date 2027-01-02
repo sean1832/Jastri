@@ -15,7 +15,7 @@ import {
 } from "./shape-home";
 import type { Content, ShapeHome } from "./shape-home";
 import { isPrimitive } from "./value";
-import type { Field, JsonValue, ObjectValue } from "./value";
+import type { JsonValue } from "./value";
 
 /** Formula after a rename of fields that it names. */
 export interface RenamedFormula {
@@ -139,7 +139,7 @@ function addFormulas(value: JsonValue, home: ShapeHome, search: Search): void {
     }
     for (const formula of findSharedFormulas(contentHome, search)) {
         for (const path of formula.paths) {
-            followPath(value, path, formula, search.newKeys);
+            followPath(value, path, 0, formula, search.newKeys);
         }
     }
     for (const field of value.fields) {
@@ -165,27 +165,33 @@ function findSharedFormulas(home: ShapeHome, { schema, formulas }: Search): read
     return found;
 }
 
+// the steps before `depth` lead to the value. A list on the way takes none, as the next one is for all its items
 function followPath(
-    object: ObjectValue,
+    value: JsonValue | undefined,
     path: FieldPath,
+    depth: number,
     formula: SharedFormula,
     newKeys: ReadonlyMap<number, string>,
 ): void {
-    let value: JsonValue | undefined = object;
-    for (const [index, key] of path.entries()) {
-        if (value?.kind !== "object") {
-            return;
-        }
-        const fields: readonly Field[] = value.fields.filter((field) => field.key === key); // a file may repeat a key
-        const step = JSON.stringify(path.slice(0, index + 1));
-        const stepKeys = formula.newKeys.get(step) ?? new Set();
-        formula.newKeys.set(step, stepKeys);
-        for (const {
-            value: { id },
-        } of fields) {
-            stepKeys.add(newKeys.get(id) ?? key);
-            formula.isReached ||= newKeys.has(id);
-        }
-        value = fields.at(-1)?.value;
+    if (depth === path.length) {
+        return;
     }
+    if (value?.kind === "list") {
+        for (const item of value.items) {
+            followPath(item.value, path, depth, formula, newKeys);
+        }
+    }
+    if (value?.kind !== "object") {
+        return;
+    }
+    const key = path[depth];
+    const fields = value.fields.filter((field) => field.key === key); // a file may repeat a key
+    const step = JSON.stringify(path.slice(0, depth + 1));
+    const stepKeys = formula.newKeys.get(step) ?? new Set();
+    formula.newKeys.set(step, stepKeys);
+    for (const { value: fieldValue } of fields) {
+        stepKeys.add(newKeys.get(fieldValue.id) ?? key);
+        formula.isReached ||= newKeys.has(fieldValue.id);
+    }
+    followPath(fields.at(-1)?.value, path, depth + 1, formula, newKeys);
 }

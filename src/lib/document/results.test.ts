@@ -467,6 +467,30 @@ test("takes a field that only the template has for a blank one in every item", (
     expect(findMessages(cafe).filter((message) => message.startsWith("sum"))).toEqual([]);
 });
 
+test("renames a field of the items in the formulas once every item has the new name", () => {
+    const order = readDocument(LINES, LINES_SHAPE);
+    const first = edit(order, (current) =>
+        renameField(current, findValue(current.root, ["lines", 0, "price"]).id, "cost"),
+    );
+    expect(findShape(first.schema.rootShape, ["total"])).toEqual(LINES_SHAPE.fields?.get("total"));
+    const both = edit(first, (current) =>
+        renameField(current, findValue(current.root, ["lines", 1, "price"]).id, "cost"),
+    );
+    expect(findShape(both.schema.rootShape, ["total"])).toEqual({ formula: "sum(lines.cost * lines.count)" });
+    expect(findMessages(both)).toEqual([]);
+});
+
+test("renames a list and a field of its items in the formulas, also when the JSON changes", () => {
+    const order = readDocument(LINES, LINES_SHAPE);
+    const edited = readEditedText(order, LINES.replaceAll('"price"', '"cost"'));
+    expect(findShape(edited.schema.rootShape, ["total"])).toEqual({ formula: "sum(lines.cost * lines.count)" });
+    const { id } = findValue(order.root, ["lines"]);
+    const renamed = edit(order, (current) => renameField(current, id, "order lines"));
+    expect(findShape(renamed.schema.rootShape, ["total"])).toEqual({
+        formula: "sum({order lines}.price * {order lines}.count)",
+    });
+});
+
 test("adds up a list of 20,000 items after an edit", () => {
     const items = Array.from({ length: 20_000 }, () => '{"price": 2, "count": 3}').join(",");
     const shape = buildShape({ total: "sum(lines.price * lines.count)" });

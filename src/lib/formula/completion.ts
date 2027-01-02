@@ -4,6 +4,7 @@ import type { Token } from "./tokens";
 
 const WORD_BEFORE_CARET = /[\p{L}_][\p{L}\p{N}_]*$/u;
 const WORD_AFTER_CARET = /^[\p{L}\p{N}_]*/u;
+const REST_OF_BRACES = /^(?:[^{}\r\n]|\}\})*\}/; // not up to those of the next key
 const WORD_CHARACTER = /[\p{L}\p{N}_]/u;
 
 /** Part of a formula that a picked name takes the place of. */
@@ -12,7 +13,7 @@ export interface Completion {
     readonly start: number;
     /** Offset after the last character. The same as the start when nothing is typed yet. */
     readonly end: number;
-    /** What the user typed of the name, without quotes. */
+    /** What the user typed of the name, without braces or quotes. */
     readonly query: string;
 }
 
@@ -46,7 +47,7 @@ export function findCompletion(text: string, caret: number, names: readonly stri
     const start = findNameStart(before, names);
     if (start !== undefined) {
         const typed = before.slice(start);
-        return { start, end: findQuoteEnd(typed, after, caret) ?? wordEnd, query: dropQuotes(typed) };
+        return { start, end: findBraceEnd(typed, after, caret) ?? wordEnd, query: readTypedKey(typed) };
     }
     const word = WORD_BEFORE_CARET.exec(before);
     const wordStart = word?.index ?? caret;
@@ -58,7 +59,7 @@ export function findCompletion(text: string, caret: number, names: readonly stri
 }
 
 /**
- * Text in single quotes around the caret, to complete.
+ * Text in quotes around the caret, to complete.
  *
  * @param text - Formula as typed.
  * @param caret - Offset of the caret.
@@ -66,13 +67,14 @@ export function findCompletion(text: string, caret: number, names: readonly stri
  */
 export function findOpenText(text: string, caret: number): Completion | null {
     const last = readTokens(text.slice(0, caret)).at(-1);
-    if (last?.kind !== "unclosed" || !last.text.startsWith("'")) {
+    if (last?.kind !== "unclosed" || last.text.startsWith("{")) {
         return null;
     }
     const { start } = last;
+    const [quote] = last.text;
     const whole = readTokens(text).find((token) => token.start === start);
     const end = whole?.kind === "text" ? whole.end : caret;
-    return { start, end, query: last.text.slice(1).replaceAll("''", "'") };
+    return { start, end, query: last.text.slice(1).replaceAll(quote + quote, quote) };
 }
 
 /**
@@ -129,7 +131,7 @@ export function findMatches<Choice extends { readonly name: string }>(
  *
  * @param text - Formula as typed.
  * @param caret - Offset of the caret.
- * @returns Key or `self` with its place, quotes included. Undefined when the caret touches none.
+ * @returns Key or `self` with its place, braces included. Undefined when the caret touches none.
  */
 export function findFieldAt(text: string, caret: number): Extract<Token, { kind: "key" | "self" }> | undefined {
     for (const token of readTokens(text)) {
@@ -200,16 +202,16 @@ function findCommas(tokens: readonly Token[], openIndex: number): readonly Token
 function findNameStart(before: string, names: readonly string[]): number | undefined {
     const lowerNames = names.map((name) => name.toLowerCase());
     const lengthMax = lowerNames.reduce((longest, name) => Math.max(longest, name.length), 0);
-    const startMin = Math.max(0, before.length - lengthMax - 1); // one more for the opening quote
+    const startMin = Math.max(0, before.length - lengthMax - 1); // one more for the opening brace
     for (let start = startMin; start < before.length; start++) {
         const isWordStart = start === 0 || !WORD_CHARACTER.test(before[start - 1]);
         if (!isWordStart || /[\s)]/.test(before[start])) {
             continue;
         }
         const typed = before.slice(start);
-        const query = dropQuotes(typed).toLowerCase();
+        const query = readTypedKey(typed).toLowerCase();
         const isOnTheWay = query !== "" && lowerNames.some((name) => name.startsWith(query));
-        if ((typed === '"' || isOnTheWay) && takesValue(before.slice(0, start))) {
+        if ((typed === "{" || isOnTheWay) && takesValue(before.slice(0, start))) {
             return start;
         }
     }
@@ -221,13 +223,13 @@ function takesValue(before: string): boolean {
     return !isOperandEnd(readTokens(before).at(-1));
 }
 
-// offset after the closing quote of a name that is open at the caret
-function findQuoteEnd(typed: string, after: string, caret: number): number | undefined {
-    const isOpen = typed.split('"').length % 2 === 0;
-    const end = isOpen ? after.split("\n")[0].indexOf('"') : -1;
-    return end === -1 ? undefined : caret + end + 1;
+// offset after the closing brace of a key that is open at the caret
+function findBraceEnd(typed: string, after: string, caret: number): number | undefined {
+    const rest = typed.startsWith("{") ? REST_OF_BRACES.exec(after) : null;
+    return rest === null ? undefined : caret + rest[0].length;
 }
 
-function dropQuotes(typed: string): string {
-    return typed.replaceAll('"', "");
+// key without its opening brace
+function readTypedKey(typed: string): string {
+    return typed.startsWith("{") ? typed.slice(1).replaceAll("}}", "}") : typed;
 }

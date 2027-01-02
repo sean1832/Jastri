@@ -265,7 +265,7 @@ const indentation = indentService.of(({ state }, position) => {
 // a typed half brings the other one
 const pairs: Extension = [
     closeBrackets(),
-    EditorState.languageData.of(() => [{ closeBrackets: { brackets: ["(", '"', "'"] } }]),
+    EditorState.languageData.of(() => [{ closeBrackets: { brackets: ["(", "{", '"', "'"] } }]),
     keymap.of(closeBracketsKeymap),
 ];
 
@@ -296,7 +296,7 @@ function findTag(token: Token): string | null {
         case "key":
             return "propertyName";
         case "unclosed":
-            return token.text.startsWith("'") ? "string" : "propertyName";
+            return token.text.startsWith("{") ? "propertyName" : "string";
         case "text":
             return "string";
         case "boolean":
@@ -448,6 +448,9 @@ function offerChoices({ readDetails, canSetOnce }: FormulaEditorOptions): Extens
             return null;
         }
         const { start, query } = completion;
+        if (text[start] === "{") {
+            return { ...completion, choices: findMatches(fieldChoices, query) }; // braces hold only a key
+        }
         return { ...completion, choices: findMatches([...optionsAt(start), ...choices], query) };
     }
 

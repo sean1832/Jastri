@@ -19,7 +19,7 @@ export interface FormulaMistake {
  * @returns The part in quotes. A text has its own.
  */
 export function quotePart(source: string): string {
-    if (/^'(?:[^']|'')*'$/.test(source)) {
+    if (/^(?:"(?:[^"]|"")*"|'(?:[^']|'')*')$/.test(source)) {
         return source;
     }
     return source.includes("'") ? `"${source}"` : `'${source}'`;

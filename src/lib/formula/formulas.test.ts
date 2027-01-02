@@ -59,7 +59,7 @@ function readChain(length: number, buildFormula: (previousKey: string) => string
 
 test.each([
     ["price * quantity", 37.5],
-    ['"unit-price" * quantity', 6],
+    ["{unit-price} * quantity", 6],
     ["2 + 3 * 4", 14],
     ["(2 + 3) * 4", 20],
     ["10 - 4 - 3", 3],
@@ -100,10 +100,15 @@ test.each([
     ["(price", "Formula must close its parenthesis."],
     ["price)", "Formula must open its parenthesis."],
     ["1,5 * price", "Formula must have a comma only in a function, and a point in a number."],
-    ['"price', "Formula must close its quote."],
+    ["{price", "Formula must close its brace."],
+    ["price {quantity", "Formula must close its brace."],
+    ["lines[4]", "'lines[4]' must not name an item by its position."],
+    ["price * lines [0].total", "'lines[0]' must not name an item by its position."],
+    ["lines[price]", "Formula must not contain '['."],
+    ["[price] * 2", "Formula must not contain '['."],
     ["price % 2", "Formula must not contain '%'."],
     ["sum(price)", "'sum' must be a function to be before '(', such as sqrt."],
-    ["root * 2", "'root' must be in double quotes to name a field."],
+    ["root * 2", "'root' must be written as {root} to name a field."],
     ["sqrt(1, 2)", "'sqrt' must have the form sqrt(x), such as sqrt(16)."],
     ["round(1, 2, 3)", "'round' must have the form round(number, decimals = 0), such as round(total, 2)."],
 ])("says what is wrong with %s", (text, message) => {
@@ -169,6 +174,8 @@ test.each([
     ["quantity == 3", true],
     ["quantity != 3", false],
     ["status == 'paid'", true],
+    ['status == "paid"', true],
+    ['status == "price"', false],
     ["status == 'Paid'", false],
     ["'paid' != status", false],
     ["isMember == true", true],
@@ -221,6 +228,9 @@ test.each([
     ["name > 3", "'name' must be a number."],
     ["price and isMember", "'price' must be true or false."],
     ["not 'paid'", "'paid' must be true or false."],
+    ['"unit-price" * 2', '"unit-price" must be written as {unit-price} to name a field.'],
+    ['"isMember" and price > 2', '"isMember" must be written as isMember to name a field.'],
+    ['price == "paid"', "'price == \"paid\"' must compare values of the same type, and not a number and a text."],
     ["price * (status == 'paid')", `"(status == 'paid')" must be a number.`],
     ["price == status", "'price == status' must compare values of the same type, and not a number and a text."],
     ["isMember != 'yes'", `"isMember != 'yes'" must compare values of the same type, and not a boolean and a text.`],
@@ -234,12 +244,12 @@ test.each([
     expect(calculate(text)).toBe(message);
 });
 
-test("says that a text is in single quotes, where the other side can be one", () => {
-    const message = "Text must be in single quotes, such as 'open', as there is no field of that name.";
-    expect(calculate('status == "open"')).toBe(message);
+test("says that a text is in quotes, where the other side can be one", () => {
+    const message = 'Text must be in quotes, such as "open", as there is no field of that name.';
+    expect(calculate("status == open")).toBe(message);
     expect(calculate("open != status")).toBe(message);
-    expect(calculate('discount == "open"')).toBe(`'discount' must be filled in. ${message}`);
-    expect(calculate('price == "open"')).toBe("'open' must be a field of this object.");
+    expect(calculate("discount == open")).toBe(`'discount' must be filled in. ${message}`);
+    expect(calculate("price == open")).toBe("'open' must be a field of this object.");
     expect(calculate("statu == 'open'")).toBe("'statu' must be a field of this object.");
 });
 
@@ -259,6 +269,7 @@ test.each([
     ["isMember not isClosed", "Formula must have an operator before 'not'."],
     ["status 'paid'", "Formula must have an operator before 'paid'."],
     ["status == 'paid", "Formula must close its quote."],
+    ['status == "paid', "Formula must close its quote."],
 ])("says what is wrong with the condition %s", (text, message) => {
     expect(calculate(text)).toBe(message);
 });

@@ -37,7 +37,8 @@ test.each([
     "a ! b",
     "= a * 2",
     "a == 'x = y && !z '",
-    'a * "x = y" ',
+    'a == "x = y && !z "',
+    "a * {x = y} ",
 ])("leaves %s as it is", (typed) => {
     expect(type(typed)).toBe(typed);
 });

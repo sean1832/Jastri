@@ -37,10 +37,12 @@ test.each([
 test.each([
     ["2 * unit-pr|", "unit-pr", "unit-pr"],
     ["shipping c|", "shipping c", "shipping c"],
-    ['"|"', '""', ""],
-    ['"unit-|" * 2', '"unit-"', "unit-"],
-    ['"unit-pr|', '"unit-pr', "unit-pr"],
-])("completes a key that needs quotes in %s", (marked, replaced, query) => {
+    ["{|}", "{}", ""],
+    ["{unit-|} * 2", "{unit-}", "unit-"],
+    ["{unit-pr|", "{unit-pr", "unit-pr"],
+    ["{unit-pr| * {shipping cost}", "{unit-pr", "unit-pr"],
+    ["price * {ship|ping cost}", "{shipping cost}", "ship"],
+])("completes a key that needs braces in %s", (marked, replaced, query) => {
     expect(complete(marked)).toEqual([replaced, query]);
 });
 
@@ -53,6 +55,9 @@ test.each([
     "price == 'qu|'",
     "price == 'qu|",
     "price == 'paid'|",
+    'price == "qu|"',
+    'price == "qu|',
+    "{unit-price}|",
     "true|",
     "price > 2 and not|",
 ])("offers nothing for %s", (marked) => {
@@ -81,13 +86,16 @@ test.each([
     ["status == 'pa|'", "'pa'", "pa"],
     ["status == 'pa|id' and price", "'paid'", "pa"],
     ["status == 'pa|", "'pa", "pa"],
+    ['status == "|"', '""', ""],
+    ['status == "pa|id" and price', '"paid"', "pa"],
+    ["status == \"it's|", "\"it's", "it's"],
 ])("completes the text in %s", (marked, replaced, query) => {
     const text = marked.replace("|", "");
     const openText = findOpenText(text, marked.indexOf("|"));
     expect(openText && [text.slice(openText.start, openText.end), openText.query]).toEqual([replaced, query]);
 });
 
-test.each(["status == |", "status == 'paid'|", "status == |'paid'", '"unit-|price"'])(
+test.each(["status == |", "status == 'paid'|", "status == |'paid'", "{unit-|price}", "{unit-|"])(
     "finds no text at %s",
     (marked) => {
         expect(findOpenText(marked.replace("|", ""), marked.indexOf("|"))).toBeNull();
@@ -96,7 +104,7 @@ test.each(["status == |", "status == 'paid'|", "status == |'paid'", '"unit-|pric
 
 test.each([
     ["status == |", "status"],
-    ["price > 2 and \"order status\" != |'paid'", "order status"],
+    ["price > 2 and {order status} != |'paid'", "order status"],
     ["self == |", "total"],
     ["status < |", undefined],
     ["'paid' == |", undefined],
@@ -113,7 +121,7 @@ test("puts names that start with the typed text first", () => {
 });
 
 test("finds the field at the caret", () => {
-    const text = 'sqrt(price) * "unit-price"';
+    const text = "sqrt(price) * {unit-price}";
     expect(findFieldAt(text, 7)).toMatchObject({ key: "price" });
     expect(findFieldAt(text, text.length)).toMatchObject({ key: "unit-price", start: 14 });
     expect(findFieldAt(text, 2)).toBeUndefined();

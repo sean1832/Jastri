@@ -3,7 +3,7 @@ import type { FormulaMistake, TokenSpan } from "./formula-error";
 import { findFunction, IF_FUNCTION } from "./functions";
 import { roundOff } from "./rounding-error";
 import type { ComparisonOperator, FormulaNode } from "./syntax-tree";
-import { writeText } from "./tokens";
+import { writeKey, writeText } from "./tokens";
 
 const ROUNDING_ERROR_FRACTION = 2 ** -50; // of the larger number, in a sum
 
@@ -195,7 +195,7 @@ class Calculation {
             return value;
         }
         if (kind !== undefined && kind !== "number") {
-            this.addMistake(`${namePart(node)} must be a number.`, node.span);
+            this.addMistake(this.findKeyMessage(node) ?? `${namePart(node)} must be a number.`, node.span);
         }
         return undefined;
     }
@@ -206,9 +206,17 @@ class Calculation {
             return value;
         }
         if (kind !== undefined && kind !== "boolean") {
-            this.addMistake(`${namePart(node)} must be true or false.`, node.span);
+            this.addMistake(this.findKeyMessage(node) ?? `${namePart(node)} must be true or false.`, node.span);
         }
         return undefined;
+    }
+
+    // for a key in quotes, as in SQL
+    private findKeyMessage(node: FormulaNode): string | undefined {
+        if (node.kind !== "text" || this.findValue(node.text) === undefined) {
+            return undefined;
+        }
+        return `${namePart(node)} must be written as ${writeKey(node.text)} to name a field.`;
     }
 
     // stops at the first part that decides. `quantity != 0 and total / quantity > 3` then never divides by zero
@@ -285,7 +293,7 @@ class Calculation {
         const isMissing = node.kind === "field" && this.findValue(node.key) === undefined;
         const otherKind = otherSide.kind === "field" ? this.findValue(otherSide.key)?.kind : undefined;
         if (isMissing && (otherKind === "text" || otherKind === "blank")) {
-            const message = `Text must be in single quotes, such as ${writeText(node.key)}, as there is no field of that name.`;
+            const message = `Text must be in quotes, such as ${writeText(node.key)}, as there is no field of that name.`;
             return { value: this.addMistake(message, node.span) };
         }
         return this.calculatePart(node);
@@ -425,7 +433,7 @@ function findOpenIf(node: FormulaNode): FormulaNode | undefined {
         : [...cases.map(({ result }) => result), otherwise].map(findOpenIf).find(Boolean);
 }
 
-// a field by its key, without the quotes that the formula needs
+// a field by its key, without the braces that the formula needs
 function namePart(node: FormulaNode): string {
     return node.kind === "field" ? `'${node.key}'` : quotePart(node.source);
 }

@@ -15,7 +15,7 @@ function calculate(text: string, number: number | null = 16): number | string {
 test.each([
     ["12 * 4 + 2", 50],
     ["sqrt(self)", 4],
-    ['"unit-price" * 1.1', 17.6],
+    ["{unit-price} * 1.1", 17.6],
     ["self - SELF / 2", 8],
     ["if(self > 10, 10, self)", 10],
 ])("calculates %s from the number in the box", (text, result) => {
@@ -35,7 +35,7 @@ test("uses the fields beside the number, and its own name for the number in the 
         mistakes: [{ message: "'tax' must be filled in." }, { message: "'price' must be a field of this object." }],
     });
     fields.set("self", { kind: "number", number: 50 });
-    expect(calculateOnce('"self" + self', 4, "quantity", findValue)).toEqual({ kind: "number", number: 54 });
+    expect(calculateOnce("{self} + self", 4, "quantity", findValue)).toEqual({ kind: "number", number: 54 });
 });
 
 test("needs a number only when the calculation uses it", () => {

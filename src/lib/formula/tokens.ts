@@ -1,30 +1,31 @@
 import { findFunction } from "./functions";
 import type { FormulaFunction, IfFunction } from "./functions";
 
-// As in SQL, a key that is not a plain word is in double quotes, such as `"unit-price" * quantity`. A quote inside is
-// written twice. A text is in single quotes, with the same rule.
-const KEY_SOURCE = String.raw`"(?:[^"\r\n]|"")*"|[\p{L}_][\p{L}\p{N}_]*`;
+// A key that is not a plain word is in braces, such as `{unit-price} * quantity`. A `}` inside is written twice. Square
+// brackets have no meaning, as they would look like a position or a list. A text is in double or single quotes, and that
+// quote inside is written twice.
+const KEY_SOURCE = String.raw`\{(?:[^}\r\n]|\}\})*\}|[\p{L}_][\p{L}\p{N}_]*`;
 const PLAIN_KEY_PATTERN = /^[\p{L}_][\p{L}\p{N}_]*$/u;
 const TOKEN_PATTERN = new RegExp(
     [
         String.raw`\s+`,
         `(?<key>${KEY_SOURCE})`,
         String.raw`(?<number>\d+(?:\.\d+)?)`,
-        String.raw`(?<text>'(?:[^'\r\n]|'')*')`,
+        String.raw`(?<text>"(?:[^"\r\n]|"")*"|'(?:[^'\r\n]|'')*')`,
         String.raw`(?<sign>[<>=!]=|<(?!>)|[-+*/^(),>])`,
-        String.raw`(?<unclosed>["'][^\r\n]*)`,
+        String.raw`(?<unclosed>[{"'][^\r\n]*)`,
         String.raw`(?<unknown><>|&&|\|\||.)`,
     ].join("|"),
     "gu",
 );
 
-/** Word for the field that the formula or the calculation is for. A field of that name is in quotes. */
+/** Word for the field that the formula or the calculation is for. A field of that name is in braces. */
 export const SELF_WORD = "self";
 const OPERATOR_WORDS: readonly string[] = ["and", "or", "not"];
 const BOOLEAN_WORDS: readonly string[] = ["true", "false"];
 const RESERVED_WORDS: readonly string[] = ["null", "parent", "root"]; // kept for later
-/** Words that are a key only in quotes, in lowercase. */
-const QUOTED_KEYS: readonly string[] = [SELF_WORD, ...OPERATOR_WORDS, ...BOOLEAN_WORDS, ...RESERVED_WORDS];
+/** Words that are a key only in braces, in lowercase. */
+const BRACED_KEYS: readonly string[] = [SELF_WORD, ...OPERATOR_WORDS, ...BOOLEAN_WORDS, ...RESERVED_WORDS];
 
 interface TokenPlace {
     /** Text as typed. */
@@ -37,7 +38,7 @@ interface TokenPlace {
 
 interface KeyToken extends TokenPlace {
     readonly kind: "key";
-    /** Key without quotes. */
+    /** Key without braces. */
     readonly key: string;
 }
 
@@ -81,7 +82,7 @@ export function readTokens(formula: string): Token[] {
         } else if (groups.number !== undefined) {
             tokens.push({ kind: "number", ...place });
         } else if (groups.text !== undefined) {
-            tokens.push({ kind: "text", content: text.slice(1, -1).replaceAll("''", "'"), ...place });
+            tokens.push({ kind: "text", content: readText(text), ...place });
         } else if (groups.sign !== undefined) {
             tokens.push({ kind: "sign", ...place });
         } else if (groups.unclosed !== undefined) {
@@ -93,10 +94,15 @@ export function readTokens(formula: string): Token[] {
     return tokens;
 }
 
+function readText(source: string): string {
+    const [quote] = source;
+    return source.slice(1, -1).replaceAll(quote + quote, quote);
+}
+
 function readWord(place: TokenPlace, after: string): Token {
     const { text } = place;
-    if (text.startsWith('"')) {
-        return { kind: "key", key: text.slice(1, -1).replaceAll('""', '"'), ...place };
+    if (text.startsWith("{")) {
+        return { kind: "key", key: text.slice(1, -1).replaceAll("}}", "}"), ...place };
     }
     const word = text.toLowerCase();
     if (word === SELF_WORD) {
@@ -122,23 +128,23 @@ function readWord(place: TokenPlace, after: string): Token {
  * Key as a formula names it.
  *
  * @param key - Key of a field.
- * @returns The key, in quotes unless it is a plain word.
+ * @returns The key, in braces unless it is a plain word.
  */
 export function writeKey(key: string): string {
-    if (PLAIN_KEY_PATTERN.test(key) && !QUOTED_KEYS.includes(key.toLowerCase())) {
+    if (PLAIN_KEY_PATTERN.test(key) && !BRACED_KEYS.includes(key.toLowerCase())) {
         return key;
     }
-    return `"${key.replaceAll('"', '""')}"`;
+    return `{${key.replaceAll("}", "}}")}}`;
 }
 
 /**
  * Text as a formula has it.
  *
  * @param content - Text without quotes.
- * @returns The text in single quotes.
+ * @returns The text in double quotes.
  */
 export function writeText(content: string): string {
-    return `'${content.replaceAll("'", "''")}'`;
+    return `"${content.replaceAll('"', '""')}"`;
 }
 
 /**

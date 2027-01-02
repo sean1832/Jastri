@@ -331,7 +331,7 @@ test("renames a field in the formulas that use it, letter by letter and back", (
     const start = findRenameStart(order, id);
     const half = edit(order, (current) => renameField(current, id, "unit-pr", undefined, start));
     const whole = edit(half, (current) => renameField(current, id, "unit-price", undefined, start));
-    expect(findShape(whole.schema.rootShape, ["total"])).toEqual({ formula: '"unit-price" * quantity' });
+    expect(findShape(whole.schema.rootShape, ["total"])).toEqual({ formula: "{unit-price} * quantity" });
     expect(writeJson(whole)).toBe(ORDER.replace("price", "unit-price"));
     const back = edit(whole, (current) => renameField(current, id, "price", undefined, start));
     expect(back.schema.rootShape).toEqual(order.schema.rootShape);

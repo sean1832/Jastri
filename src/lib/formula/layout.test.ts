@@ -9,8 +9,9 @@ test.each([
     ["sqrt (\n  width ^ 2+height^2\n)", "sqrt(width ^ 2 + height ^ 2)"],
     ["round( total*0.1 ,2 )", "round(total * 0.1, 2)"],
     ["2 - - 3 * ( - x )", "2 - -3 * (-x)"],
-    ['"unit-price"*"a  b"', '"unit-price" * "a  b"'],
+    ["{unit-price}*{a  b}", "{unit-price} * {a  b}"],
     ["a>=2 and  not(b!='x  y')", "a >= 2 and not (b != 'x  y')"],
+    ['a=="x  y"', 'a == "x  y"'],
     ["a == -1 or - b<2", "a == -1 or -b < 2"],
     [" \n ", ""],
 ])("writes %j on one line", (text, line) => {

@@ -3,7 +3,7 @@ import type { TokenSpan } from "./formula-error";
 import { findFormulaOperator } from "./foreign-operators";
 import { FUNCTIONS, writeArguments } from "./functions";
 import type { FormulaFunction, IfFunction } from "./functions";
-import { readTokens } from "./tokens";
+import { readTokens, writeKey } from "./tokens";
 import type { Token } from "./tokens";
 
 /** Largest number of characters in a formula on one line, as a file from someone else must not freeze the app. */
@@ -292,9 +292,12 @@ class Parser {
                 throw this.buildError(message, start);
             }
             case "reserved":
-                throw this.buildError(`'${token.text}' must be in double quotes to name a field.`, start);
+                throw this.buildError(
+                    `'${token.text}' must be written as ${writeKey(token.text)} to name a field.`,
+                    start,
+                );
             case "unclosed":
-                throw this.buildError("Formula must close its quote.", start);
+                throw this.buildUnclosedError(token.text, start);
             case "unknown":
                 throw this.buildUnknownError(token.text, start);
             default:
@@ -369,14 +372,23 @@ class Parser {
             const message = "Formula must have a comma only in a function, and a point in a number.";
             return this.buildError(message, this.index);
         }
+        const [position, closing] = this.tokens.slice(this.index + 1);
+        if (token.text === "[" && previous.kind === "key" && position?.kind === "number" && closing?.text === "]") {
+            const message = `'${previous.text}[${position.text}]' must not name an item by its position.`;
+            return this.buildError(message, previousIndex, this.index + 2);
+        }
         switch (token.kind) {
             case "unclosed":
-                return this.buildError("Formula must close its quote.", this.index);
+                return this.buildUnclosedError(token.text, this.index);
             case "unknown":
                 return this.buildUnknownError(token.text, this.index);
             default:
                 return this.buildError(`Formula must have an operator before ${quotePart(token.text)}.`, this.index);
         }
+    }
+
+    private buildUnclosedError(text: string, index: number): FormulaError {
+        return this.buildError(`Formula must close its ${text.startsWith("{") ? "brace" : "quote"}.`, index);
     }
 
     private buildUnknownError(text: string, index: number): FormulaError {

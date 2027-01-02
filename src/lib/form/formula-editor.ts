@@ -39,6 +39,8 @@ export interface FormulaEditorOptions {
     readonly onInput: (text: string, isNewStep: boolean) => void;
     /** Runs on Enter when nothing in the list is picked. Tells whether it did something, else Enter starts a line. */
     readonly onEnter: () => boolean;
+    /** Runs on Ctrl+Enter, or Cmd+Enter on a Mac, when the user is done with the formula. */
+    readonly onFinish: () => void;
     /** Receives the number of characters that fit in a line, at the start and after a change of the width. */
     readonly onResize: (lineLength: number) => void;
 }
@@ -146,6 +148,11 @@ const LOOK = EditorView.theme({
  * @returns Editor. The caller destroys it.
  */
 export function buildFormulaEditor(host: HTMLElement, text: string, options: FormulaEditorOptions): EditorView {
+    function finish(): boolean {
+        options.onFinish();
+        return true;
+    }
+
     const editor: EditorView = buildCodeEditor(host, text, {
         label: options.label,
         takesHostFocus: true,
@@ -164,7 +171,10 @@ export function buildFormulaEditor(host: HTMLElement, text: string, options: For
             offerChoices(options),
             showValues(options.readDetails),
             functionHint,
-            keymap.of([{ key: "Enter", run: options.onEnter }]),
+            keymap.of([
+                { key: "Enter", run: options.onEnter },
+                { key: "Mod-Enter", run: finish },
+            ]),
             EditorView.updateListener.of(({ geometryChanged, view }) => {
                 if (geometryChanged) {
                     const width = view.scrollDOM.clientWidth - 2 * LINE_PADDING_PIXELS;

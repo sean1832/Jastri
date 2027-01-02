@@ -67,6 +67,7 @@
             canSetOnce: () => onSetOnce !== undefined,
             onInput: update,
             onEnter: setOnce,
+            onFinish: finish,
             onResize: (length) => (lineLength = Math.max(length, LINE_LENGTH_MIN)),
         });
         return () => editor?.destroy();
@@ -96,6 +97,12 @@
         }
         onSetOnce(numberOnce);
         return true;
+    }
+
+    // as a click elsewhere does. The selected row then takes the keys
+    function finish(): void {
+        setOnce();
+        editor?.contentDOM.blur();
     }
 
     function endVisit(event: FocusEvent): void {

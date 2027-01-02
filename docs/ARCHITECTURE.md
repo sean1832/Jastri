@@ -578,7 +578,7 @@ A formula cannot use its own result. Each calculation would start from the last 
 - The list of problems has one line for each formula, with its first mistake and the number of the others.
 - The part with a mistake has no underline while the cursor is at it, as the user may not be done yet.
 - The list comes from the completion package of CodeMirror, with its keys and its support for screen readers. What it offers comes from `formula/completion.ts`, as a key may hold spaces and signs: `unit-pr` is the start of `unit-price`.
-- Enter and Tab pick from the list only after the user has typed a part of a name or moved in the list. Else Enter starts a line, and Tab leaves the box.
+- Enter and Tab pick from the list only after the user has typed a part of a name or moved in the list. Else Enter starts a line, and Tab leaves the box. Ctrl+Enter leaves it too, as a click elsewhere does, and first sets the number of a formula that uses its own field. Held too long, it does not insert a row in the form.
 - The hint of a function shows above the box, and not above the line of the cursor, as it would cover the formula there. It opens when the user types, as a cursor that only passes by needs none.
 - The first click on a field name only selects it, and the second one puts the cursor in it. The list opens when the user deletes the name or types over it, as a click alone does not tell that they want another field.
 

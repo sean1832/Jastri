@@ -506,6 +506,7 @@ A formula is one expression. It has no variables, loops, or functions of the use
 | Field inside an object, at any depth | `size.width`, `order.size.width` |
 | Field of every item, in a function for lists | `lines.total`, `order.lines.total` |
 | List of numbers, in a function for lists | `scores` |
+| Field of one item, picked from a list | `lines[Coffee].price` |
 | Text | `"paid"` or `'paid'` |
 | Number, boolean | `12.5`, `true`, `false` |
 | Function of a number | `sqrt(number)`, `round(number, decimals)` |
@@ -525,7 +526,7 @@ Operators, from the first to the last that is calculated:
 
 - A text is in double quotes, as in JSON and Excel, or in single ones. That quote inside is written twice. People type texts by hand, so the usual quotes are for them.
 - A key that is not a plain word is in braces, as in Airtable. A `}` inside is written twice. The editor adds the braces to a name from its list.
-- Square brackets have no meaning. Around a key they would look like a position, as in `lines[4]`, or like a list, and they stay free for these.
+- Square brackets are for one item of a list, and not for a key, as `[4]` looks like a position in most languages.
 - The keys `self`, `and`, `or`, `not`, `true`, `false`, `null`, `parent`, and `root` always need braces, so `{root} * 2` uses a field named `root`. The last three have no use yet. `null` is kept free for a test for a blank field, and the other two for fields further out. A function name is a function only before a parenthesis, so a field may be named `sum`.
 - `-2 ^ 2` is -4 and `2 ^ 3 ^ 2` is 512, as in mathematics and most programming languages. Excel gives 4 and 64.
 - `round` moves halves away from zero, as Excel does.
@@ -538,11 +539,11 @@ Operators, from the first to the last that is calculated:
 - `1 < size < 5` is a mistake, with `1 < size and size < 5` as the way to write it.
 - An `if` without an else gives a blank. Inside a calculation or a comparison it needs the else, also while its condition is true. The formula would otherwise stop working when a value changes.
 - Functions for lists leave out blank items. Without any other item, `sum` and `count` give 0, and `average`, `min`, and `max` are a mistake.
-- A name starts at the object of the formula, and not at the root. Items share their formula, so a path from the root could not say which item it means. Templates are used in several places.
+- A name starts at the object of the formula, and not at the root. From the root, `lines.price` in an item would be the price of that item, while `sum(lines.price)` beside the list is that of every item. The same text would mean two things. A template is used in several places, so no path from the root fits all its copies.
 - A dot goes inside. Each key has its own braces, as in `size.{unit-price}`, while `{size.width}` is one key with a dot in it.
 - `lines.total` outside a function for lists is a mistake, as it is many values. So are `self.width` and a list inside a list, such as `sum(orders.lines.total)`.
 - A formula cannot use the fields around its object or its list yet. Later, `parent.taxRate` can be one level out and `root.taxRate` the top of the file. Formulas of several objects can then form a circle, so the order of calculation must cover the whole file first.
-- There is no way to name one item by its position, such as `lines[4]`. The form counts items from 1 and JSON from 0, and a position does not follow an item that moves. Both would give a wrong number without a word.
+- An item is never named by its position, such as `lines[4]`. The form counts items from 1 and JSON from 0, and a position does not follow an item that moves. Both would give a wrong number without a word. "One item of a list" below has the way to name one.
 
 ### Changes to the language
 
@@ -566,6 +567,21 @@ Files hold formulas, so a released formula must keep its result:
 - Each field is calculated once, after the fields that it uses. Without this, 30 formulas that each use the one before twice take hours.
 - Tarjan's algorithm gives that order and finds the circles in one pass. It uses a stack of its own, as recursion overflows on a long chain of formulas.
 - A rename of a field changes its name in the formulas too, in the same undo step. Items share their formulas, so there it changes once no item has the old name.
+
+### One item of a list
+
+A formula can use one item of a list, such as `lines[Coffee].price * 2`. The user picks the item, and the formula shows its name. Behind the name is a link, so the formula keeps its item when items are moved, added, or renamed.
+
+| List | Link |
+| --- | --- |
+| Its items have an ID field | The ID. It is in the data, so the link holds whatever another program changes |
+| Any other list | The path and a hash in the sidecar, as for the items of a mixed list |
+
+- While the file is open, the link is the id that every value has in memory. The ID or the path and the hash only bring it back on open and on reload.
+- A link is never guessed. It is lost when the item is removed, when two items have the same ID, or when no ID is there and another program changed the item. The formula then keeps its old result and is a problem, with a way to pick the item again.
+- Without an ID, a changed price in another program loses the link, as the hash no longer fits. The position alone could be another item by then.
+- "New ID" and another ID format change the link in the same undo step.
+- The formula of a list item or of a template is shared, so it cannot pick an item of a list inside itself, as each copy has other items there. This is a mistake.
 
 ### Calculate once
 

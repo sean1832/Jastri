@@ -41,7 +41,7 @@ test("puts a key in quotes unless it is a plain word", () => {
 });
 
 test("reads every written key back", () => {
-    for (const key of ["price", "a b", 'say "hi"', "", "and", "null", "self", "__proto__"]) {
+    for (const key of ["price", "a b", 'say "hi"', "", "and", "null", "parent", "root", "self", "__proto__"]) {
         expect(readTokens(writeKey(key))).toMatchObject([{ kind: "key", key }]);
     }
 });

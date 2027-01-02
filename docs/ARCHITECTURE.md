@@ -503,7 +503,8 @@ A formula is one expression. It has no variables, loops, or functions of the use
 | Part | Form |
 | --- | --- |
 | Field of the same object | `quantity`, or `"unit-price"` when the key is not a plain word |
-| Field of every item, in a function for lists | `lines.total` |
+| Field inside an object, at any depth | `size.width`, `order.size.width` |
+| Field of every item, in a function for lists | `lines.total`, `order.lines.total` |
 | List of numbers, in a function for lists | `scores` |
 | Text | `'paid'` |
 | Number, boolean | `12.5`, `true`, `false` |
@@ -523,7 +524,7 @@ Operators, from the first to the last that is calculated:
 8. `or`
 
 - As in SQL, a key is in double quotes and a text in single ones. A quote inside is written twice.
-- The keys `self`, `and`, `or`, `not`, `true`, `false`, and `null` always need quotes. `null` has no use yet. It is kept free for a test for a blank field. A function name is a function only before a parenthesis, so a field may be named `sum`.
+- The keys `self`, `and`, `or`, `not`, `true`, `false`, `null`, `parent`, and `root` always need quotes, so `"root" * 2` uses a field named `root`. The last three have no use yet. `null` is kept free for a test for a blank field, and the other two for fields further out. A function name is a function only before a parenthesis, so a field may be named `sum`.
 - `-2 ^ 2` is -4 and `2 ^ 3 ^ 2` is 512, as in mathematics and most programming languages. Excel gives 4 and 64.
 - `round` moves halves away from zero, as Excel does.
 - A result has 15 significant digits, so `0.1 + 0.2` gives `0.3`.
@@ -535,7 +536,10 @@ Operators, from the first to the last that is calculated:
 - `1 < size < 5` is a mistake, with `1 < size and size < 5` as the way to write it.
 - An `if` without an else gives a blank. Inside a calculation or a comparison it needs the else, also while its condition is true. The formula would otherwise stop working when a value changes.
 - Functions for lists leave out blank items. Without any other item, `sum` and `count` give 0, and `average`, `min`, and `max` are a mistake.
-- A formula uses fields of its own object and lists of that object. An item cannot use the fields around its list.
+- A name starts at the object of the formula, and not at the root. Items share their formula, so a path from the root could not say which item it means. Templates are used in several places.
+- A dot goes inside. Each key has its own quotes, as in `size."unit-price"`, while `"size.width"` is one key with a dot in it.
+- `lines.total` outside a function for lists is a mistake, as it is many values. So are `self.width` and a list inside a list, such as `sum(orders.lines.total)`.
+- A formula cannot use the fields around its object or its list yet. Later, `parent.taxRate` can be one level out and `root.taxRate` the top of the file. Formulas of several objects can then form a circle, so the order of calculation must cover the whole file first.
 - There is no way to name one item by its position, such as `lines[2]`. The form counts items from 1 and JSON from 0, and a position does not follow an item that moves. Both would give a wrong number without a word.
 
 ### Changes to the language

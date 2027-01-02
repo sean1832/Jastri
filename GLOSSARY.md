@@ -173,6 +173,16 @@ A function of a **Formula** that takes the values of a list and gives one number
 _Avoid_: List function
 _Reference_: https://en.wikipedia.org/wiki/Aggregate_function
 
+**Index**:
+The place of an **Item** in its **List**, counted from 0, such as the 2 in `lines[2]`.
+_Avoid_: Position, item number
+_Reference_: https://en.wikipedia.org/wiki/Zero-based_numbering
+
+**Lookup**:
+The part of a **Formula** in square brackets that finds one **Item** by the values of its **Fields**, such as `[name: "Coffee"]`.
+_Avoid_: Filter, query, link
+_Reference_: https://support.microsoft.com/en-us/office/xlookup-function-b7fd680e-6d10-43e6-84f9-88eae8bf5929
+
 **Result**:
 The value that a **Formula** gives. The data file holds it as a plain number or boolean.
 _Avoid_: Output, computed value

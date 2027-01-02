@@ -506,7 +506,8 @@ A formula is one expression. It has no variables, loops, or functions of the use
 | Field inside an object, at any depth | `size.width`, `order.size.width` |
 | Field of every item, in a function for lists | `lines.total`, `order.lines.total` |
 | List of numbers, in a function for lists | `scores` |
-| Field of one item, picked from a list | `lines[Coffee].price` |
+| Field of one item, found by its values | `lines[name: "Coffee"].price`, `lines[name: "Tea", size: "L"].price` |
+| Field of one item, or an item, by its index | `lines[0].price`, `scores[1]` |
 | Text | `"paid"` or `'paid'` |
 | Number, boolean | `12.5`, `true`, `false` |
 | Function of a number | `sqrt(number)`, `round(number, decimals)` |
@@ -526,7 +527,7 @@ Operators, from the first to the last that is calculated:
 
 - A text is in double quotes, as in JSON and Excel, or in single ones. That quote inside is written twice. People type texts by hand, so the usual quotes are for them.
 - A key that is not a plain word is in braces, as in Airtable. A `}` inside is written twice. The editor adds the braces to a name from its list.
-- Square brackets are for one item of a list, and not for a key, as `[4]` looks like a position in most languages.
+- Square brackets are for one item of a list, and not for a key, as `[4]` is an index in most languages.
 - The keys `self`, `and`, `or`, `not`, `true`, `false`, `null`, `parent`, and `root` always need braces, so `{root} * 2` uses a field named `root`. The last three have no use yet. `null` is kept free for a test for a blank field, and the other two for fields further out. A function name is a function only before a parenthesis, so a field may be named `sum`.
 - `-2 ^ 2` is -4 and `2 ^ 3 ^ 2` is 512, as in mathematics and most programming languages. Excel gives 4 and 64.
 - `round` moves halves away from zero, as Excel does.
@@ -548,7 +549,7 @@ Operators, from the first to the last that is calculated:
 - A dot goes inside. Each key has its own braces, as in `size.{unit-price}`, while `{size.width}` is one key with a dot in it.
 - `lines.total` outside a function for lists is a mistake, as it is many values. So are `self.width` and a list inside a list, such as `sum(orders.lines.total)`.
 - A formula cannot use the fields around its object or its list yet. Later, `parent.taxRate` can be one level out and `root.taxRate` the top of the file. Formulas of several objects can then form a circle, so the order of calculation must cover the whole file first.
-- An item is never named by its position, such as `lines[4]`. The form counts items from 1 and JSON from 0, and a position does not follow an item that moves. Both would give a wrong number without a word. "One item of a list" below has the way to name one.
+- An item is named by its values or by its index. "One item of a list" below has the rules.
 
 ### Changes to the language
 
@@ -573,23 +574,38 @@ Files hold formulas, so a released formula must keep its result:
 - Tarjan's algorithm gives that order and finds the circles in one pass. It uses a stack of its own, as recursion overflows on a long chain of formulas.
 - The formulas inside an object come before those around it. A formula cannot look outwards, so a circle only forms between the fields of one object.
 - A formula with `size.width` is calculated again when the value at that path changes, and not for every edit inside `size`. For `lines.price`, that is the price of any item, or the number of items.
-- A mistake that only some items have names the first one, such as "In item 3, 'lines.price' must be a number." The number is the one in the form.
+- A mistake that only some items have names the first one, such as "'lines[2].price' must be a number."
 - A rename of a field changes its name in the formulas too, in the same undo step. Formulas around its object follow, also into a copy of a template. Items share their formulas, so there it changes once no item has the old name. `document/formula-renames.ts` finds these formulas in one pass.
 
 ### One item of a list
 
-A formula can use one item of a list, such as `lines[Coffee].price * 2`. The user picks the item, and the formula shows its name. Behind the name is a link, so the formula keeps its item when items are moved, added, or renamed.
+A formula can use one item of a list in two ways:
 
-| List | Link |
+| Form | Meaning |
 | --- | --- |
-| Its items have an ID field | The ID. It is in the data, so the link holds whatever another program changes |
-| Any other list | The path and a hash in the sidecar, as for the items of a mixed list |
+| `lines[name: "Coffee"].price` | Lookup: the item with this value, wherever it is |
+| `lines[0].price` | Index: the item that is there now, whichever it is |
 
-- While the file is open, the link is the id that every value has in memory. The ID or the path and the hash only bring it back on open and on reload.
-- A link is never guessed. It is lost when the item is removed, when two items have the same ID, or when no ID is there and another program changed the item. The formula then keeps its old result and is a problem, with a way to pick the item again.
-- Without an ID, a changed price in another program loses the link, as the hash no longer fits. The position alone could be another item by then.
-- "New ID" and another ID format change the link in the same undo step.
-- The formula of a list item or of a template is shared, so it cannot pick an item of a list inside itself, as each copy has other items there. This is a mistake.
+- The formula has all that it takes to find the item. A link behind the text was tried in a prototype and dropped: it needed a hash in the sidecar, got lost when another program changed the item, and had no meaning in a template.
+- A lookup compares as `==` does. Its value is a text, a number, a boolean, or a field beside the list: `lines[name: drink]` finds the item that the field `drink` names. The name before the colon is always a field of the items.
+- A lookup must match exactly one item. None or several are a mistake, as the first one would be a guess. A second field after a comma tells two items apart, as in `lines[name: "Tea", size: "L"]`.
+- An index counts from 0, as in JSON and most programming languages. It does not follow an item that moves. An index that is not there, or below 0, is a mistake.
+- The form shows the same index for an item without a text, such as `[0]`, and so do the problems. The same item must not have two numbers in Jastri.
+- The item may hold more objects and lists, as in `orders[0].lines[0].price`, and a function for lists can use one of them: `sum(orders[0].lines.price)`. One item can also be used inside a function for lists, where it is the same one for every item of the other list.
+- While the user changes a text in the form that a lookup finds its item by, the lookup changes along, in the same undo step. Else a rename would break the formula. A formula that items or a template share stays as it is, as the other copies still have the old text. So does any formula when the value changes in the JSON view or in another program.
+- The lookups that change along are found when the user enters the box, and not for every letter. On the way from "Tea" to "Teapot", another item may have the same text.
+- After a mistake, the old result stays, as for any formula. A button below the box opens the list to pick another item.
+- The list in the editor inserts a lookup when the first texts of the items, taken together, tell all of them apart, and an index otherwise. A text that only this item has is not enough: a status such as "open" may be there once by accident. Numbers are left out, as a price changes too often, but the user can type a lookup with one.
+
+### Rename from a formula
+
+F2 in the formula box renames the field at the cursor, as it does for the selected row of the form.
+
+- A small box with the key opens at the name. Enter renames, and Esc leaves everything as it was.
+- The field gets the new key in the data, its settings, and every formula that uses it, in one undo step.
+- In a list, the field gets the new key in every item that has it, as `lines.price` stands for all of them, and so does the name before the colon of a lookup. A rename in the form reaches only the one item.
+- `self` renames the field with the formula. A function, a text, and a number have no name to change, so F2 does nothing there.
+- A key that the object has already is refused with a message, as two fields would become one. A locked file refuses every rename.
 
 ### Calculate once
 

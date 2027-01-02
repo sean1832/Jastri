@@ -99,6 +99,32 @@ test("is unsaved after a change of text type, until it is undone", () => {
     expect(file.isUnsaved).toBe(false);
 });
 
+test("changes a lookup while its text is typed, and takes both back with one undo", () => {
+    const file = new OpenFile(readJson('{ "lines": [{ "name": "Tea", "price": 3 }], "total": 0 }'), null);
+    const { root } = file.document;
+    if (root.kind !== "object" || root.fields[0].value.kind !== "list") {
+        throw new Error("The sample must be an object with a list first.");
+    }
+    const line = root.fields[0].value.items[0].value;
+    if (line.kind !== "object") {
+        throw new Error("The item must be an object.");
+    }
+    const readFormula = (): string | undefined => findShape(file.document.schema.rootShape, ["total"])?.formula;
+    file.edit(changeSettings(file.document, root.fields[1].value.id, { formula: 'lines[name: "Tea"].price * 2' }));
+    expect(writeJson(file.document)).toContain('"total": 6');
+
+    const { id } = line.fields[0].value;
+    for (const text of ["Teap", "Teapot"]) {
+        file.edit(replaceValue(file.document, id, { kind: "text", id, text }), 1);
+    }
+    expect(readFormula()).toBe('lines[name: "Teapot"].price * 2');
+    expect(writeJson(file.document)).toContain('"total": 6');
+
+    file.undo();
+    expect(readFormula()).toBe('lines[name: "Tea"].price * 2');
+    expect(writeJson(file.document)).toContain('"name": "Tea"');
+});
+
 // ============ saving ============
 
 const PATH = "D:\\cafe\\menu.json";

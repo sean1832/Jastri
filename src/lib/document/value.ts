@@ -232,3 +232,21 @@ function indentBracketSpacing(spacing: BracketSpacing | undefined, unit: string)
 function indentText(text: string, unit: string): string {
     return text.replace(/(?:\r\n|\r|\n)(?![\r\n])/g, (lineBreak) => lineBreak + unit);
 }
+
+/**
+ * Lookup for entries by the id of their value.
+ *
+ * @param entries - Fields of one object, or items of one list.
+ * @returns Function that gives the entry with an id. It is fast for one at the given index, where an entry mostly is.
+ */
+export function buildFindEntry(entries: readonly Entry[]): (id: number, index: number) => Entry | undefined {
+    let entriesById: ReadonlyMap<number, Entry> | undefined;
+    return (id, index) => {
+        const entry = entries.at(index);
+        if (entry?.value.id === id) {
+            return entry;
+        }
+        entriesById ??= new Map(entries.map((other) => [other.value.id, other])); // a list may hold thousands
+        return entriesById.get(id);
+    };
+}

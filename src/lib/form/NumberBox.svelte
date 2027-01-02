@@ -3,11 +3,18 @@
     import ValidationMessage from "../controls/ValidationMessage.svelte";
     import type { Fix } from "../controls/ValidationMessage.svelte";
     import { isNumberText } from "../document/json";
+    import { calculateOnce } from "../formula/calculate-once";
+    import type { FindFieldValue, FormulaResult } from "../formula/calculation";
+    import { SELF_WORD } from "../formula/tokens";
 
     interface Props {
         id: string;
         /** Name of the value, for the message. */
         label: string;
+        /** Name that a calculation in the box can use for the number, beside `self`. The label by default. */
+        name?: string;
+        /** Gives the fields that a calculation can use. Undefined when it can only use the number itself. */
+        findOtherValue?: FindFieldValue;
         /** Number as written in the file. Empty for a cleared box. */
         text: string;
         /** Text in a cleared box. */
@@ -35,6 +42,8 @@
     let {
         id,
         label,
+        name = label,
+        findOtherValue,
         text,
         placeholder = "Empty",
         isReadOnly = false,
@@ -49,10 +58,29 @@
 
     // typed text that is not a number, shown until the value changes or the box is left
     let draft = $state.raw<{ typed: string; oldText: string } | null>(null);
+    let refusedText = $state.raw<string | null>(null); // calculation with a mistake that the user tried to keep
+    // number in the box before the user typed the current one. `12` in `12 * self` must not become the value
+    let replaced: { text: string; typedText: string } | null = null;
 
     const shownText = $derived(draft !== null && draft.oldText === text ? draft.typed : text);
     const isNumberStart = $derived(shownText === text || NUMBER_START.test(shownText));
-    const message = $derived(isNumberStart ? problem : `${label} must be a number, such as 12 or -0.5.`);
+    const result = $derived.by(() => {
+        return isNumberStart ? null : calculateOnce(shownText, text === "" ? null : Number(text), name, findOtherValue);
+    });
+    const message = $derived.by(() => {
+        if (result === null) {
+            return problem;
+        }
+        return result.kind === "mistakes" && refusedText === shownText ? result.mistakes[0].message : null;
+    });
+    const hint = $derived.by(() => {
+        if (result === null) {
+            return undefined;
+        }
+        return result.kind === "number"
+            ? `= ${result.number} (press Enter to keep)`
+            : `Type a number or a calculation, such as ${SELF_WORD} * 2.`;
+    });
 
     const fix = $derived.by((): Fix | undefined => {
         if (!isNumberStart || nearestNumber === undefined) {
@@ -68,18 +96,52 @@
 
     function update(typed: string): void {
         const trimmed = typed.trim(); // pasted spaces
+        const startText = replaced?.typedText === text ? replaced.text : text;
         if ((trimmed === "" && canClear) || isNumberText(trimmed)) {
             draft = null;
+            replaced = { text: startText, typedText: trimmed };
             onInput(trimmed);
             return;
         }
-        draft = { typed, oldText: text };
+        if (NUMBER_START.test(typed) || text === startText) {
+            draft = { typed, oldText: text };
+            return;
+        }
+        onInput(startText); // a calculation changes nothing until it is kept
+        draft = { typed, oldText: startText };
     }
 
     function dropDraft(event: FocusEvent): void {
         if (document.activeElement !== event.currentTarget) {
             draft = null; // still active when only the window lost the focus
+            replaced = null;
         }
+    }
+
+    function runKey(event: KeyboardEvent): void {
+        if (event.isComposing) {
+            return;
+        }
+        if (result !== null && (event.key === "Enter" || event.key === "Tab")) {
+            keepResult(event, result);
+            return;
+        }
+        undoDraft(event);
+    }
+
+    // Tab leaves the box in any case, and a mistake then brings the old number back
+    function keepResult(event: KeyboardEvent, shownResult: FormulaResult): void {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            event.stopPropagation(); // in the last item of a list, it would add another one
+        }
+        if (shownResult.kind === "mistakes") {
+            refusedText = shownText;
+            return;
+        }
+        draft = null;
+        replaced = null;
+        onInput(String(shownResult.number));
     }
 
     // a draft is not in the document, so the undo of the app would skip it and change another value
@@ -94,7 +156,7 @@
     }
 </script>
 
-<ValidationMessage id={`${id}-message`} text={message} {fix} class={className} {messageClass}>
+<ValidationMessage id={`${id}-message`} text={message} {hint} {fix} class={className} {messageClass}>
     <Input
         {id}
         inputmode="decimal"
@@ -104,9 +166,9 @@
         {placeholder}
         value={shownText}
         aria-invalid={message !== null}
-        aria-describedby={message === null ? undefined : `${id}-message`}
+        aria-describedby={message === null && hint === undefined ? undefined : `${id}-message`}
         oninput={(event) => update(event.currentTarget.value)}
         onblur={dropDraft}
-        onkeydown={undoDraft}
+        onkeydown={runKey}
     />
 </ValidationMessage>

@@ -14,16 +14,16 @@ import type { Completion, CompletionContext, CompletionResult } from "@codemirro
 import { bracketMatching, indentService, StreamLanguage } from "@codemirror/language";
 import { EditorState, StateEffect, StateField } from "@codemirror/state";
 import type { Extension } from "@codemirror/state";
-import { Decoration, EditorView, hoverTooltip, keymap, placeholder, ViewPlugin } from "@codemirror/view";
+import { Decoration, drawSelection, EditorView, hoverTooltip, keymap, placeholder, ViewPlugin } from "@codemirror/view";
 import type { DecorationSet, ViewUpdate } from "@codemirror/view";
 import { buildCodeEditor } from "../code-editor/code-editor";
-import type { FormulaField } from "../document/results";
-import { findCompletion, findKeyAt, findMatches } from "../formula/completion";
+import type { FormulaDetails, FormulaField } from "../document/results";
+import { findCompletion, findFieldAt, findMatches, isValueMissing } from "../formula/completion";
 import type { FormulaMistake } from "../formula/formula-error";
 import { FUNCTIONS, writeParameters } from "../formula/functions";
 import { buildIndentation } from "../formula/layout";
 import { FORMULA_LENGTH_MAX } from "../formula/syntax-tree";
-import { readTokens, writeKey } from "../formula/tokens";
+import { findFieldKey, isOperator, readTokens, SELF_WORD, writeKey } from "../formula/tokens";
 import type { Token } from "../formula/tokens";
 import { functionHint } from "./function-hint";
 
@@ -32,9 +32,15 @@ export interface FormulaEditorOptions {
     /** Name for screen readers. */
     readonly label: string;
     /** Gives the fields that a formula can name now. */
-    readonly readFields: () => readonly FormulaField[];
+    readonly readDetails: () => FormulaDetails;
+    /** Whether a formula with its own field in it can set the number once. The list then offers `self`. */
+    readonly canSetOnce: () => boolean;
     /** Receives the text after typing or a pick, and whether that starts a new undo step. */
     readonly onInput: (text: string, isNewStep: boolean) => void;
+    /** Runs on Enter when nothing in the list is picked. Tells whether it did something, else Enter starts a line. */
+    readonly onEnter: () => boolean;
+    /** Runs on Ctrl+Enter, or Cmd+Enter on a Mac, when the user is done with the formula. */
+    readonly onFinish: () => void;
     /** Receives the number of characters that fit in a line, at the start and after a change of the width. */
     readonly onResize: (lineLength: number) => void;
 }
@@ -44,7 +50,7 @@ interface Choice {
     readonly name: string;
     /** Value of a field, or the parameters of a function. */
     readonly detail: string;
-    readonly isFunction: boolean;
+    readonly kind: "field" | "self" | "function";
 }
 
 /** Part of the text that a picked choice takes the place of, with the choices. */
@@ -57,12 +63,14 @@ interface Offer {
 
 const LINE_PADDING_PIXELS = 7;
 const FUNCTION_CHOICES: readonly Choice[] = FUNCTIONS.map(({ name, parameters }) => {
-    return { name, detail: writeParameters(parameters), isFunction: true };
+    return { name, detail: writeParameters(parameters), kind: "function" };
 });
 
+const FIELD_ICON_PATH = "M4 9h16M4 15h16M10 3 8 21M16 3l-2 18";
 // "hash" and "square-function" of Lucide, https://lucide.dev. The list is no Svelte component, so it draws them itself
-const ICON_PATHS = {
-    field: "M4 9h16M4 15h16M10 3 8 21M16 3l-2 18",
+const ICON_PATHS: Readonly<Record<Choice["kind"], string>> = {
+    field: FIELD_ICON_PATH,
+    self: FIELD_ICON_PATH,
     function:
         "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M9 17c2 0 2.8-1 2.8-2.8V10c0-2 1-3.3 3.2-3M9 11.2h5.7",
 };
@@ -71,6 +79,10 @@ const LOOK = EditorView.theme({
     ".cm-scroller": { maxHeight: "50vh", overflow: "auto" },
     ".cm-content": { padding: "4px 0" },
     ".cm-line": { padding: `0 ${LINE_PADDING_PIXELS}px` },
+    ".cm-cursor": { borderLeftColor: "var(--color-foreground)" },
+    "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground": {
+        backgroundColor: "var(--color-code-selection)",
+    },
     ".cm-placeholder": { color: "var(--color-muted-foreground)" },
     // the list and the hints. A hint under the pointer is inside a tooltip
     ".cm-tooltip.cm-tooltip-autocomplete, .cm-tooltip.cm-hint, .cm-tooltip:has(> .cm-hint)": {
@@ -115,6 +127,7 @@ const LOOK = EditorView.theme({
     ".cm-fieldNumber": { color: "var(--color-code-number)" },
     ".cm-choiceIcon": { flexShrink: "0", width: "14px", height: "14px" },
     ".cm-choiceIcon-field": { color: "var(--color-code-key)" },
+    ".cm-choiceIcon-self": { color: "var(--color-code-constant)" },
     ".cm-choiceIcon-function": { color: "var(--color-code-function)" },
     ".cm-completionLabel": { overflow: "hidden", textOverflow: "ellipsis" },
     ".cm-completionMatchedText": { color: "var(--color-link)", fontWeight: "bold", textDecoration: "none" },
@@ -139,6 +152,11 @@ const LOOK = EditorView.theme({
  * @returns Editor. The caller destroys it.
  */
 export function buildFormulaEditor(host: HTMLElement, text: string, options: FormulaEditorOptions): EditorView {
+    function finish(): boolean {
+        options.onFinish();
+        return true;
+    }
+
     const editor: EditorView = buildCodeEditor(host, text, {
         label: options.label,
         takesHostFocus: true,
@@ -147,6 +165,7 @@ export function buildFormulaEditor(host: HTMLElement, text: string, options: For
             formulaLanguage,
             LOOK,
             placeholder("None"),
+            drawSelection(), // the browser hides the cursor while a name is selected
             EditorView.lineWrapping,
             bracketMatching({ brackets: "()" }),
             indentation,
@@ -154,9 +173,13 @@ export function buildFormulaEditor(host: HTMLElement, text: string, options: For
             shownMistakes,
             mistakeMarks,
             mistakeHint,
-            offerChoices(options.readFields),
-            showValues(options.readFields),
+            offerChoices(options),
+            showValues(options.readDetails),
             functionHint,
+            keymap.of([
+                { key: "Enter", run: options.onEnter },
+                { key: "Mod-Enter", run: finish },
+            ]),
             EditorView.updateListener.of(({ geometryChanged, view }) => {
                 if (geometryChanged) {
                     const width = view.scrollDOM.clientWidth - 2 * LINE_PADDING_PIXELS;
@@ -232,6 +255,8 @@ function findTag(token: Token): string | null {
         case "key":
         case "unclosed":
             return "propertyName";
+        case "self":
+            return "self";
         case "function":
             return "name.function";
         case "number":
@@ -334,23 +359,28 @@ function placeMistakes(state: EditorState): readonly PlacedMistake[] {
 
 // ============ list of what can come next ============
 
-function offerChoices(readFields: () => readonly FormulaField[]): Extension {
-    let pressedKeyStart: number | null = null; // of the name that was selected when the mouse button went down
+function offerChoices({ readDetails, canSetOnce }: FormulaEditorOptions): Extension {
+    let pressedStart: number | null = null; // of the name that was selected when the mouse button went down
 
     function findOffer(state: EditorState): Offer | null {
         const text = state.doc.toString();
         const { from, to, empty } = state.selection.main;
-        const fields = readFields().filter(({ isCircular }) => !isCircular);
-        const fieldChoices = fields.map(({ key, number }): Choice => {
-            return { name: key, detail: number ?? "Blank", isFunction: false };
+        const { key: ownKey, fields } = readDetails();
+        const usableFields = fields.filter(({ isCircular }) => !isCircular);
+        const fieldChoices = usableFields.map(({ key, number }): Choice => {
+            return { name: key, detail: number ?? "Blank", kind: "field" };
         });
         if (!empty) {
-            const key = findKeyAt(text, from);
-            const isWholeKey = key?.start === from && key.end === to;
-            const others = fieldChoices.filter(({ name }) => name !== key?.key);
-            return isWholeKey ? { start: from, end: to, query: "", choices: others } : null;
+            const field = findFieldAt(text, from);
+            const isWholeName = field?.start === from && field.end === to;
+            const others = fieldChoices.filter(({ name }) => name !== (field && findFieldKey(field, ownKey)));
+            return isWholeName ? { start: from, end: to, query: "", choices: others } : null;
         }
         const choices = [...fieldChoices, ...FUNCTION_CHOICES];
+        const ownField = fields.find(({ key }) => key === ownKey);
+        if (ownField !== undefined && canSetOnce()) {
+            choices.push({ name: SELF_WORD, detail: ownField.number ?? "Blank", kind: "self" });
+        }
         const completion = findCompletion(
             text,
             from,
@@ -367,7 +397,7 @@ function offerChoices(readFields: () => readonly FormulaField[]): Extension {
         const { start, end, choices } = offer;
         const [best] = choices;
         const isWholeName = best !== undefined && writeName(best) === state.sliceDoc(start, end);
-        const needsParenthesis = best?.isFunction && state.sliceDoc(end, end + 1) !== "(";
+        const needsParenthesis = best?.kind === "function" && state.sliceDoc(end, end + 1) !== "(";
         if (isWholeName && !needsParenthesis) {
             return null; // nothing left to add
         }
@@ -380,20 +410,23 @@ function offerChoices(readFields: () => readonly FormulaField[]): Extension {
         };
     }
 
-    function clickKey(event: MouseEvent, view: EditorView): void {
+    function click(event: MouseEvent, view: EditorView): void {
         const { head, empty } = view.state.selection.main;
         if (!empty || event.detail > 1) {
             return; // the user selects text
         }
         const text = view.state.doc.toString();
-        const key = findKeyAt(text, head);
-        if (key === undefined) {
-            startCompletion(view);
+        const token = findTokenUnder(event, view);
+        if (token?.kind !== "key" && token?.kind !== "self") {
+            const isOnOperator = token !== undefined && isOperator(token);
+            if (!isOnOperator && isValueMissing(text, head)) {
+                startCompletion(view);
+            }
             return;
         }
-        const isAtEnd = text.slice(head).trim() === "" && key.end === head; // ready to go on
-        if (!isAtEnd && key.start !== pressedKeyStart) {
-            view.dispatch({ selection: { anchor: key.start, head: key.end } });
+        const isAtEnd = text.slice(head).trim() === "" && token.end === head; // ready to go on
+        if (!isAtEnd && token.start !== pressedStart) {
+            view.dispatch({ selection: { anchor: token.start, head: token.end } });
         } // else the second click puts the caret in the name, as in any text box
     }
 
@@ -409,9 +442,7 @@ function offerChoices(readFields: () => readonly FormulaField[]): Extension {
         autocompletion({
             override: [findResult],
             icons: false, // they are letters
-            addToOptions: [
-                { position: 20, render: ({ type }) => buildIcon(type === "function" ? "function" : "field") },
-            ],
+            addToOptions: [{ position: 20, render: ({ type }) => buildIcon(readKind(type)) }],
             selectOnOpen: false, // Enter and Tab keep their use until the user types a name or moves in the list
         }),
         keymap.of([{ key: "Tab", run: acceptCompletion }]),
@@ -425,19 +456,30 @@ function offerChoices(readFields: () => readonly FormulaField[]): Extension {
         EditorView.domEventHandlers({
             mousedown(_event, { state }) {
                 const { from, to } = state.selection.main;
-                const key = findKeyAt(state.doc.toString(), from);
-                pressedKeyStart = key?.start === from && key.end === to ? from : null;
+                const field = findFieldAt(state.doc.toString(), from);
+                pressedStart = field?.start === from && field.end === to ? from : null;
             },
-            click: clickKey,
+            click,
         }),
     ];
+}
+
+// undefined beside the text. A click puts the caret at the nearest side of the character under the pointer
+function findTokenUnder({ clientX }: MouseEvent, view: EditorView): Token | undefined {
+    const { head } = view.state.selection.main;
+    const offset = [Math.max(head - 1, 0), head].find((position) => {
+        const box = view.coordsForChar(position);
+        return box !== null && box.left <= clientX && clientX < box.right;
+    });
+    const tokens = offset === undefined ? [] : readTokens(view.state.doc.toString());
+    return tokens.find(({ start, end }) => offset !== undefined && start <= offset && offset < end);
 }
 
 function buildOption(choice: Choice, { start, end }: Offer): Completion {
     return {
         label: choice.name,
         detail: choice.detail,
-        type: choice.isFunction ? "function" : "field",
+        type: choice.kind,
         apply(view, completion) {
             const insert = writeName(choice);
             const caret = start + insert.length;
@@ -449,7 +491,7 @@ function buildOption(choice: Choice, { start, end }: Offer): Completion {
                 scrollIntoView: true,
             });
             const isCalled = named.state.sliceDoc(caret, caret + 1) === "(";
-            const opened = choice.isFunction && !isCalled ? insertBracket(named.state, "(") : null;
+            const opened = choice.kind === "function" && !isCalled ? insertBracket(named.state, "(") : null;
             if (opened === null) {
                 view.dispatch(named);
                 return;
@@ -466,7 +508,12 @@ function findTypedPart(name: string, query: string): readonly number[] {
     return query === "" || start === -1 ? [] : [start, start + query.length];
 }
 
-function buildIcon(kind: keyof typeof ICON_PATHS): SVGElement {
+// `buildOption` writes the kind there
+function readKind(type: string | undefined): Choice["kind"] {
+    return type === "function" || type === "self" ? type : "field";
+}
+
+function buildIcon(kind: Choice["kind"]): SVGElement {
     const namespace = "http://www.w3.org/2000/svg";
     const icon = document.createElementNS(namespace, "svg");
     const path = document.createElementNS(namespace, "path");
@@ -488,17 +535,19 @@ function buildIcon(kind: keyof typeof ICON_PATHS): SVGElement {
     return icon;
 }
 
-function writeName({ name, isFunction }: Choice): string {
-    return isFunction ? name : writeKey(name);
+function writeName({ name, kind }: Choice): string {
+    return kind === "field" ? writeKey(name) : name;
 }
 
 // ============ values ============
 
-function showValues(readFields: () => readonly FormulaField[]): Extension {
+function showValues(readDetails: () => FormulaDetails): Extension {
     return hoverTooltip(
         ({ state }, position) => {
-            const token = findKeyAt(state.doc.toString(), position);
-            const field = readFields().find(({ key }) => key === token?.key);
+            const token = findFieldAt(state.doc.toString(), position);
+            const { key: ownKey, fields } = readDetails();
+            const usedKey = token && findFieldKey(token, ownKey);
+            const field = fields.find(({ key }) => key === usedKey);
             if (token === undefined || field === undefined) {
                 return null; // the mistake says what is wrong with it
             }

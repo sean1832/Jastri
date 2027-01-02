@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { findCallAt, findCompletion, findKeyAt, findMatches } from "./completion";
+import { findCallAt, findCompletion, findFieldAt, findMatches, isValueMissing } from "./completion";
 
 const NAMES = ["price", "quantity", "unit-price", "shipping cost"];
 
@@ -37,17 +37,33 @@ test.each(["price |", "price qu|", "2|", "(price)|", "round(price, 2) |"])("offe
     expect(complete(marked)).toBeNull();
 });
 
+test.each([
+    ["|", true],
+    ["price * |", true],
+    ["price * | + 2", true],
+    ["sqrt(|)", true],
+    ["round(price, |)", true],
+    ["price |* 2", false],
+    ["price *| 2", false],
+    ["price + |-2", false],
+    ["price + |(2)", false],
+    ["price * 2|", false],
+])("tells whether a value is missing in %s", (marked, isMissing) => {
+    expect(isValueMissing(marked.replace("|", ""), marked.indexOf("|"))).toBe(isMissing);
+});
+
 test("puts names that start with the typed text first", () => {
     const choices = NAMES.map((name) => ({ name }));
     expect(findMatches(choices, "PRI").map(({ name }) => name)).toEqual(["price", "unit-price"]);
     expect(findMatches(choices, "")).toEqual(choices);
 });
 
-test("finds the field name at the caret", () => {
+test("finds the field at the caret", () => {
     const text = 'sqrt(price) * "unit-price"';
-    expect(findKeyAt(text, 7)?.key).toBe("price");
-    expect(findKeyAt(text, text.length)).toMatchObject({ key: "unit-price", start: 14 });
-    expect(findKeyAt(text, 2)).toBeUndefined();
+    expect(findFieldAt(text, 7)).toMatchObject({ key: "price" });
+    expect(findFieldAt(text, text.length)).toMatchObject({ key: "unit-price", start: 14 });
+    expect(findFieldAt(text, 2)).toBeUndefined();
+    expect(findFieldAt("2 * self", 5)).toMatchObject({ kind: "self", start: 4 });
 });
 
 test.each([

@@ -19,37 +19,55 @@
         details: FormulaDetails;
         /** Receives the formula on one line, undefined for a blank one, and whether it starts a new undo step. */
         onInput: (formula: string | undefined, isNewStep: boolean) => void;
+        /**
+         * Receives the number that a formula with its own field in it gives once. Undefined when the formula is for
+         * several fields.
+         */
+        onSetOnce?: (number: number) => void;
     }
 
-    const LINE_LENGTH_MIN = 16; // characters, or a narrow panel breaks each line at every sign
+    const LINE_LENGTH_MIN = 16; // characters, or a narrow panel breaks each line at every operator
 
-    let { id, label, formula, details, onInput }: Props = $props();
+    let { id, label, formula, details, onInput, onSetOnce }: Props = $props();
 
     let host: HTMLElement;
     let editor = $state.raw<EditorView>();
     let lineLength = $state(LINE_LENGTH_MIN);
     let isListOpen = $state(false); // of the problems
+    let isVisited = $state(false);
     let draft = $state.raw<string | null>(null); // with the lines of the user, until the formula changes elsewhere
 
     const shownText = $derived.by(() => {
         const isCurrent = draft !== null && toFormula(draft) === formula;
         return isCurrent && draft !== null ? draft : layOutFormula(formula ?? "", lineLength);
     });
-    const mistakes = $derived(details.result?.kind === "mistakes" ? details.result.mistakes : []);
+    const numberOnce = $derived(details.resultOnce?.kind === "number" ? details.resultOnce.number : undefined);
+    const canSetOnce = $derived(numberOnce !== undefined && onSetOnce !== undefined);
+    // a formula with its own field is only wrong once the user leaves it there
+    const mistakes = $derived.by(() => {
+        if (details.result?.kind !== "mistakes" || (canSetOnce && isVisited)) {
+            return [];
+        }
+        return details.result.mistakes;
+    });
     const messages = $derived([...new Set(mistakes.map(({ message }) => message))]); // a wrong name can be there twice
     const calculation = $derived.by(() => {
-        if (formula === undefined || details.result?.kind !== "number") {
+        const number = details.result?.kind === "number" ? details.result.number : numberOnce;
+        if (formula === undefined || number === undefined) {
             return null;
         }
         const numbers = new Map(details.fields.map(({ key, number }) => [key, number ?? undefined]));
-        return `${fillInNumbers(writeOnOneLine(formula), (key) => numbers.get(key))} = ${details.result.number}`;
+        return `${fillInNumbers(writeOnOneLine(formula), details.key, (key) => numbers.get(key))} = ${number}`;
     });
 
     onMount(() => {
         editor = buildFormulaEditor(host, shownText, {
             label,
-            readFields: () => details.fields,
+            readDetails: () => details,
+            canSetOnce: () => onSetOnce !== undefined,
             onInput: update,
+            onEnter: setOnce,
+            onFinish: finish,
             onResize: (length) => (lineLength = Math.max(length, LINE_LENGTH_MIN)),
         });
         return () => editor?.destroy();
@@ -72,9 +90,25 @@
         onInput(toFormula(text), isNewStep);
     }
 
-    function dropDraft(event: FocusEvent): void {
+    // tells whether the formula gives a number to set
+    function setOnce(): boolean {
+        if (numberOnce === undefined || onSetOnce === undefined) {
+            return false;
+        }
+        onSetOnce(numberOnce);
+        return true;
+    }
+
+    // as a click elsewhere does. The selected row then takes the keys
+    function finish(): void {
+        setOnce();
+        editor?.contentDOM.blur();
+    }
+
+    function endVisit(event: FocusEvent): void {
         if (document.activeElement !== event.currentTarget) {
             draft = null; // still active when only the window lost the focus
+            isVisited = false;
         }
     }
 
@@ -91,7 +125,8 @@
         "focus-within:outline-ring focus-within:outline focus-within:-outline-offset-1",
         mistakes.length === 0 ? "border-input" : "border-destructive",
     ]}
-    onfocusout={dropDraft}
+    onfocusin={() => (isVisited = true)}
+    onfocusout={endVisit}
 ></div>
 {#if messages.length > 0}
     <div class="grid gap-1 text-xs">
@@ -122,6 +157,25 @@
             {/each}
         </ul>
     </div>
-{:else if calculation !== null}
+{/if}
+{#if calculation !== null}
     <p class="text-muted-foreground line-clamp-4 font-mono text-xs wrap-anywhere">{calculation}</p>
+{/if}
+{#if canSetOnce}
+    <p class="text-muted-foreground text-xs">
+        <!-- a press leaves the cursor in the editor, as Enter does -->
+        <button
+            type="button"
+            class="text-link cursor-pointer hover:underline"
+            onmousedown={(event) => event.preventDefault()}
+            onclick={setOnce}
+        >
+            Set to {numberOnce}
+        </button>
+        or press Enter. No formula is saved, as it uses its own field.
+    </p>
+{:else if numberOnce !== undefined}
+    <p class="text-muted-foreground text-xs">
+        To change one number, clear the formula and type this in the box of the number.
+    </p>
 {/if}

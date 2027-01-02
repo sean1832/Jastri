@@ -78,7 +78,7 @@ test.each([
     ["", "Formula must end with a field or a number."],
     ["price *", "Formula must end with a field or a number."],
     ["* price", "Formula must have a field or a number before '*'."],
-    ["price quantity", "Formula must have a sign before 'quantity'."],
+    ["price quantity", "Formula must have an operator before 'quantity'."],
     ["(price", "Formula must close its parenthesis."],
     ["price)", "Formula must open its parenthesis."],
     ["1,5 * price", "Formula must have a comma only in a function, and a point in a number."],
@@ -171,6 +171,7 @@ test("finds formulas that use each other, and not the ones that use those", () =
         ["b", "a + 1"],
         ["c", "a"],
         ["d", "d"],
+        ["e", "self + a"],
     ]);
     const messages = readFormulas(texts).map((formula) => {
         const result = calculateFormula(formula, () => ({ kind: "number", number: 1 }));
@@ -181,6 +182,7 @@ test("finds formulas that use each other, and not the ones that use those", () =
         b: "'a' must not be used, as it depends on 'b'.",
         c: "",
         d: "'d' must not be used in its own formula.",
+        e: "'self' must not be used in a saved formula.",
     });
 });
 

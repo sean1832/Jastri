@@ -8,6 +8,7 @@
     import type { Problem } from "../document/checks";
     import type { Shape } from "../document/shape";
     import type { JsonValue, PrimitiveValue } from "../document/value";
+    import type { FindFieldValue } from "../formula/calculation";
     import ChoiceBox from "./ChoiceBox.svelte";
     import ColorBox from "./ColorBox.svelte";
     import DateTimeBox from "./DateTimeBox.svelte";
@@ -39,6 +40,8 @@
         shape: Shape;
         /** Formula that gives the number, which is then read-only. Undefined for a value that the user fills in. */
         formula?: string;
+        /** Gives the fields beside the value, for a calculation in a number box. Undefined for a value without any. */
+        findOtherValue?: FindFieldValue;
         /** What is wrong with the formula or its result. Undefined when nothing is. */
         resultProblem?: Problem;
         /** Message for a value that another item of the list has too. Undefined for none. */
@@ -76,6 +79,7 @@
         type,
         shape,
         formula,
+        findOtherValue,
         resultProblem,
         repeatMessage,
         isLocked = false,
@@ -162,6 +166,8 @@
                 class={isShort ? "w-24 shrink-0 @max-[280px]:w-full @max-[280px]:shrink" : "w-full"}
                 messageClass={isShort ? "max-w-[min(20rem,50cqw)]" : undefined}
                 {label}
+                name={subject}
+                {findOtherValue}
                 text={numberText}
                 {placeholder}
                 isReadOnly={formula !== undefined}

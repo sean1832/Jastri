@@ -21,6 +21,7 @@ import { clearField } from "./missing-fields";
 import { findProblems } from "./problems";
 import { replaceInResults } from "./replace";
 import { findFormulaDetails, updateResults } from "./results";
+import type { FormulaDetails } from "./results";
 import { findSearchResults } from "./search";
 import { EVERY_ITEM, findShape } from "./shape";
 import type { Shape } from "./shape";
@@ -327,6 +328,20 @@ test("finds the number fields that a formula can name, and those that lead back 
         mistakes: [{ message: "'quantity' must be a field of this object." }],
     });
     expect(findFormulaDetails(root, schema.rootShape, undefined, "price").result).toBeUndefined();
+});
+
+test("calculates a formula that uses its own field once, from the numbers in the file", () => {
+    const calculateOnce = (formula: string): FormulaDetails["resultOnce"] => {
+        const { root, schema } = readDocument('{ "price": 3, "total": 4 }', buildShape({ total: formula }));
+        if (root.kind !== "object") {
+            throw new Error("The root must be an object.");
+        }
+        return findFormulaDetails(root, schema.rootShape, undefined, "total").resultOnce;
+    };
+    expect(calculateOnce("total * 2 + price")).toEqual({ kind: "number", number: 11 });
+    expect(calculateOnce("self * 2 + price")).toEqual({ kind: "number", number: 11 });
+    expect(calculateOnce("total + pric")).toMatchObject({ kind: "mistakes", mistakes: [{}] });
+    expect(calculateOnce("price * 2")).toBeUndefined();
 });
 
 test("offers a number field that only the template has", () => {

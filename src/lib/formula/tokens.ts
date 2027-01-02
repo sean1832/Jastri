@@ -17,6 +17,8 @@ const TOKEN_PATTERN = new RegExp(
     "gu",
 );
 
+/** Word for the field that the formula or the calculation is for. A field of that name is in quotes. */
+export const SELF_WORD = "self";
 /** Words that are a key only in quotes. Conditions use them. */
 const RESERVED_WORDS: readonly string[] = ["and", "or", "not", "true", "false"];
 
@@ -35,17 +37,22 @@ interface KeyToken extends TokenPlace {
     readonly key: string;
 }
 
+interface SelfToken extends TokenPlace {
+    readonly kind: "self";
+}
+
 interface FunctionToken extends TokenPlace {
     readonly kind: "function";
     readonly definition: FormulaFunction;
 }
 
 interface PlainToken extends TokenPlace {
+    /** A sign is an operator, a parenthesis, or a comma. */
     readonly kind: "number" | "sign" | "reserved" | "unclosed" | "unknown";
 }
 
-/** Smallest part of a formula, such as a number or a sign. */
-export type Token = KeyToken | FunctionToken | PlainToken;
+/** Smallest part of a formula, such as a number or an operator. */
+export type Token = KeyToken | SelfToken | FunctionToken | PlainToken;
 
 /**
  * Parts of a formula in order, without the spaces.
@@ -79,6 +86,9 @@ function readWord(place: TokenPlace, after: string): Token {
     if (text.startsWith('"')) {
         return { kind: "key", key: text.slice(1, -1).replaceAll('""', '"'), ...place };
     }
+    if (text.toLowerCase() === SELF_WORD) {
+        return { kind: "self", ...place };
+    }
     if (RESERVED_WORDS.includes(text.toLowerCase())) {
         return { kind: "reserved", ...place };
     }
@@ -96,10 +106,35 @@ function readWord(place: TokenPlace, after: string): Token {
  * @returns The key, in quotes unless it is a plain word.
  */
 export function writeKey(key: string): string {
-    if (PLAIN_KEY_PATTERN.test(key) && !RESERVED_WORDS.includes(key.toLowerCase())) {
+    if (PLAIN_KEY_PATTERN.test(key) && ![SELF_WORD, ...RESERVED_WORDS].includes(key.toLowerCase())) {
         return key;
     }
     return `"${key.replaceAll('"', '""')}"`;
+}
+
+/**
+ * Whether a formula uses its own field, by the key or as `self`. It may hold a mistake.
+ *
+ * @param formula - Formula as typed.
+ * @param ownKey - Key of the field with the formula.
+ * @returns Whether the field is in the formula.
+ */
+export function usesOwnField(formula: string, ownKey: string): boolean {
+    return readTokens(formula).some((token) => findFieldKey(token, ownKey) === ownKey);
+}
+
+/**
+ * Key of the field that a part of a formula stands for.
+ *
+ * @param token - Part of a formula.
+ * @param ownKey - Key of the field with the formula, for `self`.
+ * @returns Key, undefined for a part that is no field.
+ */
+export function findFieldKey(token: Token, ownKey: string): string | undefined {
+    if (token.kind === "self") {
+        return ownKey;
+    }
+    return token.kind === "key" ? token.key : undefined;
 }
 
 /**
@@ -110,8 +145,8 @@ export function writeKey(key: string): string {
  * @returns New formula, or the same one when it names none of the keys.
  */
 export function renameKeys(formula: string, newKeys: ReadonlyMap<string, string>): string {
-    return replaceKeys(formula, (key) => {
-        const newKey = newKeys.get(key);
+    return replaceTokens(formula, (token) => {
+        const newKey = token.kind === "key" ? newKeys.get(token.key) : undefined;
         return newKey === undefined ? undefined : writeKey(newKey);
     });
 }
@@ -120,22 +155,28 @@ export function renameKeys(formula: string, newKeys: ReadonlyMap<string, string>
  * Formula with numbers in the place of its fields, such as `12.5 * 3`.
  *
  * @param formula - Formula as typed.
+ * @param ownKey - Key of the field with the formula.
  * @param findNumber - Gives the number of a field by its key, as text. Undefined for a name that stays.
  * @returns Text for the user. A negative number is in parentheses.
  */
-export function fillInNumbers(formula: string, findNumber: (key: string) => string | undefined): string {
-    return replaceKeys(formula, (key) => {
-        const number = findNumber(key);
+export function fillInNumbers(
+    formula: string,
+    ownKey: string,
+    findNumber: (key: string) => string | undefined,
+): string {
+    return replaceTokens(formula, (token) => {
+        const key = findFieldKey(token, ownKey);
+        const number = key === undefined ? undefined : findNumber(key);
         return number?.startsWith("-") ? `(${number})` : number;
     });
 }
 
-// a key without a new text stays
-function replaceKeys(formula: string, findText: (key: string) => string | undefined): string {
+// a part without a new text stays
+function replaceTokens(formula: string, findText: (token: Token) => string | undefined): string {
     let replaced = "";
     let keptEnd = 0;
     for (const token of readTokens(formula)) {
-        const text = token.kind === "key" ? findText(token.key) : undefined;
+        const text = findText(token);
         if (text !== undefined) {
             replaced += formula.slice(keptEnd, token.start) + text;
             keptEnd = token.end;
@@ -145,11 +186,21 @@ function replaceKeys(formula: string, findText: (key: string) => string | undefi
 }
 
 /**
- * Whether a part ends a value, so that a sign comes next.
+ * Whether a part is an operator, such as `*`.
+ *
+ * @param token - Part of a formula.
+ * @returns Whether it is one. False for a parenthesis and a comma.
+ */
+export function isOperator({ kind, text }: Token): boolean {
+    return kind === "sign" && !["(", ")", ","].includes(text);
+}
+
+/**
+ * Whether a part ends a value, so that an operator comes next.
  *
  * @param token - Part of a formula. Undefined at the start.
  * @returns Whether it is a field, a number, or a closing parenthesis.
  */
 export function isOperandEnd(token: Token | undefined): boolean {
-    return token?.kind === "key" || token?.kind === "number" || token?.text === ")";
+    return token?.kind === "key" || token?.kind === "self" || token?.kind === "number" || token?.text === ")";
 }

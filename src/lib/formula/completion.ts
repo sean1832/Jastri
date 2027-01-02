@@ -1,5 +1,5 @@
 import type { FormulaFunction } from "./functions";
-import { isOperandEnd, readTokens } from "./tokens";
+import { isOperandEnd, isOperator, readTokens } from "./tokens";
 import type { Token } from "./tokens";
 
 const WORD_BEFORE_CARET = /[\p{L}_][\p{L}\p{N}_]*$/u;
@@ -31,7 +31,7 @@ export interface Call {
  * @param text - Formula as typed.
  * @param caret - Offset of the caret.
  * @param names - Names that can come next. They tell that `unit-pr` is the start of one key, and not a minus.
- * @returns Part to complete. Null where a sign must come.
+ * @returns Part to complete. Null where an operator must come.
  */
 export function findCompletion(text: string, caret: number, names: readonly string[]): Completion | null {
     const before = text.slice(0, caret);
@@ -48,6 +48,24 @@ export function findCompletion(text: string, caret: number, names: readonly stri
         return null;
     }
     return word === null ? { start: caret, end: caret, query: "" } : { start: wordStart, end: wordEnd, query: word[0] };
+}
+
+/**
+ * Whether a field or a number is missing at the caret, as after the operator of `price * `.
+ *
+ * @param text - Formula as typed.
+ * @param caret - Offset of the caret.
+ * @returns Whether one must come and none follows.
+ */
+export function isValueMissing(text: string, caret: number): boolean {
+    if (!takesValue(text.slice(0, caret))) {
+        return false;
+    }
+    const next = readTokens(text).find(({ start }) => start >= caret);
+    if (next === undefined || next.text === ")" || next.text === ",") {
+        return true;
+    }
+    return isOperator(next) && next.text !== "-"; // a minus can be before a value
 }
 
 /**
@@ -68,15 +86,15 @@ export function findMatches<Choice extends { readonly name: string }>(
 }
 
 /**
- * Field name at the caret.
+ * Field at the caret.
  *
  * @param text - Formula as typed.
  * @param caret - Offset of the caret.
- * @returns Name with its place, quotes included. Undefined when the caret touches none.
+ * @returns Key or `self` with its place, quotes included. Undefined when the caret touches none.
  */
-export function findKeyAt(text: string, caret: number): Extract<Token, { kind: "key" }> | undefined {
+export function findFieldAt(text: string, caret: number): Extract<Token, { kind: "key" | "self" }> | undefined {
     for (const token of readTokens(text)) {
-        if (token.kind === "key" && token.start <= caret && caret <= token.end) {
+        if ((token.kind === "key" || token.kind === "self") && token.start <= caret && caret <= token.end) {
             return token;
         }
     }
@@ -111,7 +129,7 @@ export function findCallAt(text: string, caret: number): Call | null {
     return openCalls.findLast((call) => call !== null) ?? null;
 }
 
-// start of a name that is typed up to the caret, signs and spaces included. Undefined for a plain word
+// start of a name that is typed up to the caret, its signs and spaces included. Undefined for a plain word
 function findNameStart(before: string, names: readonly string[]): number | undefined {
     const lowerNames = names.map((name) => name.toLowerCase());
     const lengthMax = lowerNames.reduce((longest, name) => Math.max(longest, name.length), 0);

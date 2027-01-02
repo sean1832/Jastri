@@ -745,6 +745,9 @@
             return;
         }
         event.preventDefault();
+        if (event.repeat) {
+            return; // held since it left a box, such as Ctrl+Enter in a formula
+        }
         row.focus();
         const { key, altKey, ctrlKey, metaKey, shiftKey } = event;
         row.dispatchEvent(new KeyboardEvent("keydown", { key, altKey, ctrlKey, metaKey, shiftKey, bubbles: true }));

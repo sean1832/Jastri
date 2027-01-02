@@ -512,7 +512,7 @@ A formula is one expression. It has no variables, loops, or functions of the use
 | Function for a list | `sum`, `count`, `min`, `max`, `average` |
 | Condition | `if(condition, result, condition, result, else)` |
 
-Signs, from the first to the last that is calculated:
+Operators, from the first to the last that is calculated:
 
 1. `^`, from right to left
 2. `-` before a value
@@ -524,7 +524,7 @@ Signs, from the first to the last that is calculated:
 8. `or`
 
 - As in SQL, a key is in double quotes and a text in single ones. A quote inside is written twice. Brackets are for the items of a list.
-- The keys `and`, `or`, `not`, `true`, and `false` always need quotes. A function name is a function only before a parenthesis, so a field may be named `sum`.
+- The keys `self`, `and`, `or`, `not`, `true`, and `false` always need quotes. A function name is a function only before a parenthesis, so a field may be named `sum`.
 - `-2 ^ 2` is -4 and `2 ^ 3 ^ 2` is 512, as in mathematics and most programming languages. Excel gives 4 and 64.
 - `round` moves halves away from zero, as Excel does.
 - A result has 15 significant digits, so `0.1 + 0.2` gives `0.3`.
@@ -547,6 +547,18 @@ Signs, from the first to the last that is calculated:
 - Tarjan's algorithm gives that order and finds the circles in one pass. It uses a stack of its own, as recursion overflows on a long chain of formulas.
 - A rename of a field changes its name in the formulas too, in the same undo step. Items share their formulas, so there it changes once no item has the old name.
 
+### Calculate once
+
+A formula cannot use its own result. Each calculation would start from the last one, so `sqrt(size)` would turn 16 into 4, then 2, then 1.41. To change a number once, the user types a calculation in its box:
+
+- Enter or Tab keeps the result as a plain number. Leaving the box by a click brings the old number back, as for any text that is no number.
+- `self` stands for the number in the box, as an item of a list has no name. The name of the field works too, and so do the other fields of its object, with the numbers that they have then. A field named `self` needs quotes, as the keys `and` and `or` do.
+- The Formula box does the same with Enter when the formula uses its own field, as such a formula can never be saved. Leaving the box changes nothing, and the formula stays as a problem. A number never changes without a key or a click that asks for it.
+- A formula for several fields, such as one of every item, cannot do this. One press would change numbers that are not on screen.
+- A formula on the way to one with its own field may already have a result, such as `discount` in `discount + quantity`. The old number comes back once the formula names its own field.
+- A box changes the document on every key, so `12` on the way to `12 * self` is in the file for a moment. The first character that makes it a calculation puts the old number back. All of it is one undo step.
+- `formula/calculate-once.ts` uses the same parser and functions as a formula.
+
 ### Limits
 
 - A formula has at most 10 levels of parentheses and 2,000 characters on one line. The cases of one `if` are one level. A formula over a limit is kept, and not calculated.
@@ -566,9 +578,10 @@ Signs, from the first to the last that is calculated:
 - The list of problems has one line for each formula, with its first mistake and the number of the others.
 - The part with a mistake has no underline while the cursor is at it, as the user may not be done yet.
 - The list comes from the completion package of CodeMirror, with its keys and its support for screen readers. What it offers comes from `formula/completion.ts`, as a key may hold spaces and signs: `unit-pr` is the start of `unit-price`.
-- Enter and Tab pick from the list only after the user has typed a part of a name or moved in the list. Else Enter starts a line, and Tab leaves the box.
+- Enter and Tab pick from the list only after the user has typed a part of a name or moved in the list. Else Enter starts a line, and Tab leaves the box. Ctrl+Enter leaves it too, as a click elsewhere does, and first sets the number of a formula that uses its own field. Held too long, it does not insert a row in the form.
 - The hint of a function shows above the box, and not above the line of the cursor, as it would cover the formula there. It opens when the user types, as a cursor that only passes by needs none.
-- The first click on a field name only selects it, and the second one puts the cursor in it. The list opens when the user deletes the name or types over it, as a click alone does not tell that they want another field.
+- A click opens the list only where a field or a number is missing, such as after the operator of `price *`. A click on an operator just puts the cursor there.
+- The first click on a field name only selects it, and the second one puts the cursor in it. The editor draws the cursor itself, as the browser hides it while anything is selected. The list opens when the user deletes the name or types over it, as a click alone does not tell that they want another field.
 
 ## Growth points
 

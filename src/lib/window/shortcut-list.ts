@@ -25,6 +25,7 @@ export interface ShortcutGroup {
 export function buildShortcutGroups(isMac: boolean = IS_MAC): ShortcutGroup[] {
     const held = isMac ? "Cmd" : "Ctrl";
     const exit: Shortcut = { label: "Exit", keys: [isMac ? "Cmd+Q" : "Alt+F4"] }; // the system closes the app
+    const finishFormula: Shortcut = { label: "Finish a formula", keys: [`${held}+Enter`] };
     const plainRowKeys: Shortcut[] = [
         { label: "Select the row above", keys: ["Up"] },
         { label: "Select the row below", keys: ["Down"] },
@@ -42,7 +43,7 @@ export function buildShortcutGroups(isMac: boolean = IS_MAC): ShortcutGroup[] {
     ];
     return [
         { title: "File", shortcuts: [...listShortcuts("File", isMac), exit] },
-        { title: "Edit", shortcuts: listShortcuts("Edit", isMac) },
+        { title: "Edit", shortcuts: [...listShortcuts("Edit", isMac), finishFormula] },
         { title: "Selected row", shortcuts: [...plainRowKeys, ...listShortcuts("Selected row", isMac)] },
         { title: "Search", shortcuts: listShortcuts("Search", isMac) },
         { title: "Panels", shortcuts: listShortcuts("Panels", isMac) },

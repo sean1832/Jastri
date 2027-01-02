@@ -538,6 +538,9 @@ Operators, from the first to the last that is calculated:
 - Only values of the same type can be compared. A number beside a text is a mistake, and not false, as the user meant something else. So is a blank field.
 - `1 < size < 5` is a mistake, with `1 < size and size < 5` as the way to write it.
 - An `if` without an else gives a blank. Inside a calculation or a comparison it needs the else, also while its condition is true. The formula would otherwise stop working when a value changes.
+- A function for lists takes a whole calculation and works it out once for each item, as in `sum(lines.price * lines.quantity)`. `lines.price` is then the price of that item, and a plain name such as `budget` is still a field beside the list. All lists in one function must be the same one, as the items of two lists do not belong together.
+- An `if` directly in a function for lists needs no else, as blanks are left out. `sum(if(lines.status == "paid", lines.price))` adds up the paid items, so a condition needs no syntax of its own.
+- There is no loop. A formula on a field of an item already applies to every item, and a loop would need variables and give a list of values.
 - Functions for lists leave out blank items. Without any other item, `sum` and `count` give 0, and `average`, `min`, and `max` are a mistake.
 - A name starts at the object of the formula, and not at the root. From the root, `lines.price` in an item would be the price of that item, while `sum(lines.price)` beside the list is that of every item. The same text would mean two things. A template is used in several places, so no path from the root fits all its copies.
 - A dot goes inside. Each key has its own braces, as in `size.{unit-price}`, while `{size.width}` is one key with a dot in it.

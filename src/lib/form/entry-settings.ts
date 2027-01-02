@@ -228,5 +228,5 @@ export function findTypeProblem(
     if (container.kind !== "list") {
         return null;
     }
-    return checkItemKind(entry.value, shape, templates, `Item ${index + 1}`)?.message ?? null;
+    return checkItemKind(entry.value, shape, templates, `Item [${index}]`)?.message ?? null;
 }

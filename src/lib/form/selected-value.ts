@@ -103,11 +103,8 @@ function buildSelectedValue(
             isItemField: isFieldOfItem(home, template),
         };
     }
-    if (value.kind === "object" || value.kind === "list") {
-        const itemName = findItemTemplate(schema.templates, readHomeShape(schema, containerHome))?.name;
-        return { ...selected, name: buildLabel(entry, index, itemName, shape) };
-    }
-    return { ...selected, name: `Item ${index + 1}` }; // its row shows only the number
+    const itemName = findItemTemplate(schema.templates, readHomeShape(schema, containerHome))?.name;
+    return { ...selected, name: buildLabel(entry, index, itemName, shape) };
 }
 
 // directly in the item. Without a template key, a template is the one whose page is open

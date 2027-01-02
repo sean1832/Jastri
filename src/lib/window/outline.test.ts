@@ -89,7 +89,7 @@ test("names an item by its title, else by its template and number", () => {
     expect(draw(buildOutline(document, { ...CLOSED, openIds: new Set([dishes.id]) }))).toEqual([
         "v dishes 2",
         "  Pie",
-        "  Dish 2",
+        "  Dish [1]",
     ]);
 });
 

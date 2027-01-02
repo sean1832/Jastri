@@ -21,8 +21,8 @@ test("names a copy by its title, number, or key, and tells where it is", () => {
     const names = findCopyNames(root, new Set([pie.id, second.id, special.id]), DISH);
     expect([...names.values()]).toEqual([
         { label: "Pie", location: "menu > dishes" },
-        { label: "Dish 2", location: "menu > dishes" },
-        { label: "special", location: "days > Item 1" },
+        { label: "Dish [1]", location: "menu > dishes" },
+        { label: "special", location: "days > [0]" },
     ]);
 });
 

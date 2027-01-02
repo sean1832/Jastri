@@ -140,11 +140,11 @@ class Calculation {
     }
 
     private calculateArithmetic(
-        { sign, left: leftPart, right: rightPart }: Extract<FormulaNode, { kind: "arithmetic" }>,
+        { operator, left: leftPart, right: rightPart }: Extract<FormulaNode, { kind: "arithmetic" }>,
         left: number,
         right: number,
     ): number | undefined {
-        switch (sign) {
+        switch (operator) {
             case "+":
                 return add(left, right);
             case "-":
@@ -167,7 +167,7 @@ class Calculation {
                 }
                 return left ** right;
             default:
-                return sign satisfies never;
+                return operator satisfies never;
         }
     }
 

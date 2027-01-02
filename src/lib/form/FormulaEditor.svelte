@@ -26,7 +26,7 @@
         onSetOnce?: (number: number) => void;
     }
 
-    const LINE_LENGTH_MIN = 16; // characters, or a narrow panel breaks each line at every sign
+    const LINE_LENGTH_MIN = 16; // characters, or a narrow panel breaks each line at every operator
 
     let { id, label, formula, details, onInput, onSetOnce }: Props = $props();
 

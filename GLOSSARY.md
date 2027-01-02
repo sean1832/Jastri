@@ -163,6 +163,11 @@ A setting that calculates a number or a boolean from other **Fields**, such as `
 _Avoid_: Expression, script, computed field
 _Reference_: https://support.microsoft.com/en-us/office/overview-of-formulas-in-excel-ecfdc708-9162-49e8-b993-c311f47ca173
 
+**Operator**:
+A part of a **Formula** that says how to combine the values beside it, such as `+` or `*`.
+_Avoid_: Sign, symbol
+_Reference_: https://en.wikipedia.org/wiki/Operator_(computer_programming)
+
 **Result**:
 The value that a **Formula** gives. The data file holds it as a plain number or boolean.
 _Avoid_: Output, computed value

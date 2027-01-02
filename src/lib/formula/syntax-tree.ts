@@ -9,8 +9,8 @@ import type { Token } from "./tokens";
 export const FORMULA_LENGTH_MAX = 2000;
 const NESTING_LEVELS_MAX = 10; // parentheses inside each other, those of functions too
 
-/** Sign between two parts of a calculation. */
-export type ArithmeticSign = "+" | "-" | "*" | "/" | "^";
+/** Operator between two parts of a calculation. */
+export type ArithmeticOperator = "+" | "-" | "*" | "/" | "^";
 
 interface NumberNode {
     readonly kind: "number";
@@ -34,7 +34,7 @@ interface NegationNode {
 
 interface ArithmeticNode {
     readonly kind: "arithmetic";
-    readonly sign: ArithmeticSign;
+    readonly operator: ArithmeticOperator;
     readonly left: FormulaNode;
     readonly right: FormulaNode;
 }
@@ -108,14 +108,14 @@ class Parser {
         if (rest.text === ")") {
             throw this.buildError("Formula must open its parenthesis.", this.index);
         }
-        throw this.buildSignError(rest);
+        throw this.buildOperatorError(rest);
     }
 
     private readSum(): FormulaNode {
         const start = this.index;
         let node = this.readProduct();
-        for (let sign = this.take("+", "-"); sign !== null; sign = this.take("+", "-")) {
-            node = this.buildNode(start, { kind: "arithmetic", sign, left: node, right: this.readProduct() });
+        for (let operator = this.take("+", "-"); operator !== null; operator = this.take("+", "-")) {
+            node = this.buildNode(start, { kind: "arithmetic", operator, left: node, right: this.readProduct() });
         }
         return node;
     }
@@ -123,8 +123,8 @@ class Parser {
     private readProduct(): FormulaNode {
         const start = this.index;
         let node = this.readFactor();
-        for (let sign = this.take("*", "/"); sign !== null; sign = this.take("*", "/")) {
-            node = this.buildNode(start, { kind: "arithmetic", sign, left: node, right: this.readFactor() });
+        for (let operator = this.take("*", "/"); operator !== null; operator = this.take("*", "/")) {
+            node = this.buildNode(start, { kind: "arithmetic", operator, left: node, right: this.readFactor() });
         }
         return node;
     }
@@ -136,11 +136,11 @@ class Parser {
             return this.buildNode(start, { kind: "negation", part: this.readFactor() });
         }
         const base = this.readOperand();
-        const sign = this.take("^");
-        if (sign === null) {
+        const operator = this.take("^");
+        if (operator === null) {
             return base;
         }
-        return this.buildNode(start, { kind: "arithmetic", sign, left: base, right: this.readFactor() });
+        return this.buildNode(start, { kind: "arithmetic", operator, left: base, right: this.readFactor() });
     }
 
     private readOperand(): FormulaNode {
@@ -211,11 +211,11 @@ class Parser {
         if (token === undefined) {
             throw this.buildError("Formula must close its parenthesis.", openIndex);
         }
-        throw this.buildSignError(token);
+        throw this.buildOperatorError(token);
     }
 
     // two parts side by side
-    private buildSignError(token: Token): FormulaError {
+    private buildOperatorError(token: Token): FormulaError {
         const previousIndex = this.index - 1;
         const previous = this.tokens[previousIndex];
         if (token.text === "(" && previous.kind === "key") {
@@ -232,7 +232,7 @@ class Parser {
             case "unknown":
                 return this.buildError(`Formula must not contain '${token.text}'.`, this.index);
             default:
-                return this.buildError(`Formula must have a sign before '${token.text}'.`, this.index);
+                return this.buildError(`Formula must have an operator before '${token.text}'.`, this.index);
         }
     }
 

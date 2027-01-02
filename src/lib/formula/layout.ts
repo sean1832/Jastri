@@ -4,11 +4,11 @@ import { isOperandEnd, readTokens } from "./tokens";
 import type { Token } from "./tokens";
 
 const INDENTATION_LENGTH = 2; // spaces
-const SPLIT_SIGNS: readonly (readonly string[])[] = [["+", "-"], ["*", "/"], ["^"]]; // the last calculated first
+const SPLIT_OPERATORS: readonly (readonly string[])[] = [["+", "-"], ["*", "/"], ["^"]]; // the last calculated first
 
-/** Tokens between two signs or commas. */
+/** Tokens between two operators or commas. */
 interface Part {
-    /** Sign or comma before the part. Undefined for the first one. */
+    /** Operator or comma before the part. Undefined for the first one. */
     readonly sign?: string;
     readonly tokens: Token[];
 }
@@ -17,7 +17,7 @@ interface Part {
  * Formula on one line, as the sidecar keeps it.
  *
  * @param text - Formula as typed, over any number of lines.
- * @returns Formula with one space around each sign. One with a mistake keeps its spaces, as they may have a meaning.
+ * @returns Formula with one space around each operator. One with a mistake keeps its spaces, as they may have a meaning.
  */
 export function writeOnOneLine(text: string): string {
     const line = text.trim().replace(/\s*[\r\n]\s*/g, " ");
@@ -61,26 +61,26 @@ function isReadable(formula: string): boolean {
     }
 }
 
-// the first line starts at `column`, and a line that goes on with a sign at `signColumn`
-function layOut(tokens: readonly Token[], column: number, signColumn: number, lineLength: number): string {
+// the first line starts at `column`, and a line that goes on with an operator at `operatorColumn`
+function layOut(tokens: readonly Token[], column: number, operatorColumn: number, lineLength: number): string {
     const line = writeTokens(tokens);
     if (column + line.length <= lineLength) {
         return line;
     }
-    for (const signs of SPLIT_SIGNS) {
-        const [first, ...rest] = splitTokens(tokens, signs);
+    for (const operators of SPLIT_OPERATORS) {
+        const [first, ...rest] = splitTokens(tokens, operators);
         if (rest.length > 0) {
-            const nextColumn = signColumn + INDENTATION_LENGTH; // after the sign and its space
+            const nextColumn = operatorColumn + INDENTATION_LENGTH; // after the operator and its space
             const lines = rest.map((part) => {
                 return `${part.sign} ${layOut(part.tokens, nextColumn, nextColumn, lineLength)}`;
             });
             const firstLine = layOut(first.tokens, column, nextColumn, lineLength);
-            return [firstLine, ...lines].join(startLine(signColumn));
+            return [firstLine, ...lines].join(startLine(operatorColumn));
         }
     }
     const [start] = tokens;
     if (start.text === "-") {
-        return `-${layOut(tokens.slice(1), column, signColumn, lineLength)}`;
+        return `-${layOut(tokens.slice(1), column, operatorColumn, lineLength)}`;
     }
     const openIndex = start.kind === "function" ? 1 : 0;
     if (tokens.at(openIndex)?.text !== "(") {
@@ -97,7 +97,7 @@ function startLine(column: number): string {
     return `\n${" ".repeat(column)}`;
 }
 
-// only at the signs that are not inside parentheses. A minus before a value is no such sign
+// only at the signs that are not inside parentheses, and not at a minus before a value
 function splitTokens(tokens: readonly Token[], signs: readonly string[]): readonly Part[] {
     const parts: Part[] = [{ tokens: [] }];
     let level = 0;

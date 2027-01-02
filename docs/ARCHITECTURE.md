@@ -512,7 +512,7 @@ A formula is one expression. It has no variables, loops, or functions of the use
 | Function for a list | `sum`, `count`, `min`, `max`, `average` |
 | Condition | `if(condition, result, condition, result, else)` |
 
-Signs, from the first to the last that is calculated:
+Operators, from the first to the last that is calculated:
 
 1. `^`, from right to left
 2. `-` before a value

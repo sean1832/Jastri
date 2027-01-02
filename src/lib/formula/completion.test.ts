@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { findCallAt, findCompletion, findKeyAt, findMatches } from "./completion";
+import { findCallAt, findCompletion, findFieldAt, findMatches } from "./completion";
 
 const NAMES = ["price", "quantity", "unit-price", "shipping cost"];
 
@@ -43,11 +43,12 @@ test("puts names that start with the typed text first", () => {
     expect(findMatches(choices, "")).toEqual(choices);
 });
 
-test("finds the field name at the caret", () => {
+test("finds the field at the caret", () => {
     const text = 'sqrt(price) * "unit-price"';
-    expect(findKeyAt(text, 7)?.key).toBe("price");
-    expect(findKeyAt(text, text.length)).toMatchObject({ key: "unit-price", start: 14 });
-    expect(findKeyAt(text, 2)).toBeUndefined();
+    expect(findFieldAt(text, 7)).toMatchObject({ key: "price" });
+    expect(findFieldAt(text, text.length)).toMatchObject({ key: "unit-price", start: 14 });
+    expect(findFieldAt(text, 2)).toBeUndefined();
+    expect(findFieldAt("2 * self", 5)).toMatchObject({ kind: "self", start: 4 });
 });
 
 test.each([

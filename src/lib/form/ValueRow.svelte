@@ -6,6 +6,7 @@
     import { EMPTY_SHAPE } from "../document/shape";
     import type { FieldSettings, Shape } from "../document/shape";
     import type { JsonValue, PrimitiveValue } from "../document/value";
+    import type { FindFieldValue } from "../formula/calculation";
     import ExtraMark from "./ExtraMark.svelte";
     import type { FieldType } from "./field-types";
     import FieldMarks from "./FieldMarks.svelte";
@@ -40,6 +41,8 @@
         shape: Shape;
         /** Formula that gives the number. Undefined for a value that the user fills in. */
         formula?: string;
+        /** Gives the fields beside the value, for a calculation in a number box. Undefined for an item. */
+        findOtherValue?: FindFieldValue;
         /** What is wrong with the formula or its result. Undefined when nothing is. */
         resultProblem?: Problem;
         /** Message for a value that another item of the list has too. Undefined for none. */
@@ -76,6 +79,7 @@
         type,
         shape,
         formula,
+        findOtherValue,
         resultProblem,
         repeatMessage,
         isSelected,
@@ -158,6 +162,7 @@
         {type}
         {shape}
         {formula}
+        {findOtherValue}
         {resultProblem}
         {repeatMessage}
         {isLocked}

@@ -524,7 +524,7 @@ Signs, from the first to the last that is calculated:
 8. `or`
 
 - As in SQL, a key is in double quotes and a text in single ones. A quote inside is written twice. Brackets are for the items of a list.
-- The keys `and`, `or`, `not`, `true`, and `false` always need quotes. A function name is a function only before a parenthesis, so a field may be named `sum`.
+- The keys `self`, `and`, `or`, `not`, `true`, and `false` always need quotes. A function name is a function only before a parenthesis, so a field may be named `sum`.
 - `-2 ^ 2` is -4 and `2 ^ 3 ^ 2` is 512, as in mathematics and most programming languages. Excel gives 4 and 64.
 - `round` moves halves away from zero, as Excel does.
 - A result has 15 significant digits, so `0.1 + 0.2` gives `0.3`.
@@ -552,8 +552,11 @@ Signs, from the first to the last that is calculated:
 A formula cannot use its own result. Each calculation would start from the last one, so `sqrt(size)` would turn 16 into 4, then 2, then 1.41. To change a number once, the user types a calculation in its box:
 
 - Enter or Tab keeps the result as a plain number. Leaving the box by a click brings the old number back, as for any text that is no number.
-- `value` stands for the number in the box, as an item of a list has no name. The name of the field works too. Other fields do not, as a saved formula is for a result that follows from them.
-- A box changes the document on every key, so `12` on the way to `12 * value` is in the file for a moment. The first character that makes it a calculation puts the old number back. All of it is one undo step.
+- `self` stands for the number in the box, as an item of a list has no name. The name of the field works too, and so do the other fields of its object, with the numbers that they have then. A field named `self` needs quotes, as the keys `and` and `or` do.
+- The Formula box does the same with Enter when the formula uses its own field, as such a formula can never be saved. Leaving the box changes nothing, and the formula stays as a problem. A number never changes without a key or a click that asks for it.
+- A formula for several fields, such as one of every item, cannot do this. One press would change numbers that are not on screen.
+- A formula on the way to one with its own field may already have a result, such as `discount` in `discount + quantity`. The old number comes back once the formula names its own field.
+- A box changes the document on every key, so `12` on the way to `12 * self` is in the file for a moment. The first character that makes it a calculation puts the old number back. All of it is one undo step.
 - `formula/calculate-once.ts` uses the same parser and functions as a formula.
 
 ### Limits

@@ -115,6 +115,11 @@
         const isShared = selectedValues.length > 1; // each item has a number of its own
         return isShared && details?.result?.kind === "number" ? { ...details, result: undefined } : details;
     });
+    // field that alone has the formula, so that the formula can change its number once
+    const formulaField = $derived.by(() => {
+        const isAlone = selectedValues.length === 1 && first?.reach === undefined;
+        return isAlone && first?.placedField !== undefined ? first.placedField.field : undefined;
+    });
     // undefined when they differ
     const type = $derived.by(() => {
         const types = new Set(selectedValues.map(findType));
@@ -237,6 +242,7 @@
                 type={valueType}
                 shape={template === undefined ? shape : dropFieldSettings(shape)}
                 formula={selected.placedField === undefined ? undefined : shape.formula}
+                findOtherValue={selected.findOtherValue}
                 resultProblem={selected.resultProblem}
                 repeatMessage={repeatMessages.get(value.id)}
                 isLocked={content.schema.isLocked}
@@ -312,6 +318,7 @@
                                     {type}
                                     shapes={settingsOwners.map(({ shape }) => shape)}
                                     {formulaDetails}
+                                    {formulaField}
                                     {onEdit}
                                     {onChangeIdentifierStyles}
                                     {onChangePathStyle}

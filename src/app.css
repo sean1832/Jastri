@@ -78,7 +78,7 @@
     --color-code-key: light-dark(#116329, #7ee787);
     --color-code-text: light-dark(#0a3069, #a5d6ff);
     --color-code-number: light-dark(#098658, #b5cea8);
-    --color-code-constant: light-dark(#0000ff, #569cd6); /* true, false, null */
+    --color-code-constant: light-dark(#0000ff, #569cd6); /* true, false, null, self */
     --color-code-function: light-dark(#795e26, #dcdcaa);
     --color-code-comment: light-dark(#6e7781, #8b949e);
     --color-code-bracket: light-dark(#0069cc40, #3994bc55); /* behind the bracket at the cursor, and its other half */

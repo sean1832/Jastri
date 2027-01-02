@@ -4,6 +4,7 @@ import { FormulaError } from "./formula-error";
 import { groupKeys } from "./key-groups";
 import { readSyntaxTree } from "./syntax-tree";
 import type { FormulaNode } from "./syntax-tree";
+import { SELF_WORD } from "./tokens";
 
 /** Formula of one field, ready to calculate. */
 export interface Formula {
@@ -54,7 +55,25 @@ export function calculateFormula(formula: Formula, findValue: FindFieldValue): F
     if (content.kind === "mistakes") {
         return content;
     }
-    return calculate(content, (key) => findCircle(formula, key) ?? findValue(key));
+    return calculate(content, (key) => findCircle(formula, key) ?? findValue(key), {
+        kind: "unusable",
+        message: `'${SELF_WORD}' must not be used in a saved formula.`,
+    });
+}
+
+/**
+ * Result of a formula that uses its own field, from the number that is in the field now. Calculated again, it gives
+ * another one.
+ *
+ * @param formula - Formula to calculate.
+ * @param findValue - Gives the fields of its object, that of the result too.
+ * @returns Result, or the mistakes. Undefined for a formula that does not use its own field.
+ */
+export function calculateFromItself(formula: Formula, findValue: FindFieldValue): FormulaResult | undefined {
+    const { key, usedKeys, content } = formula;
+    return content.kind === "mistakes" || !usedKeys.has(key)
+        ? undefined
+        : calculate(content, findValue, findValue(key));
 }
 
 /**
@@ -104,7 +123,7 @@ function readFormula(key: string, text: string): Formula {
     const content = readFormulaText(text);
     const usedKeys = new Set<string>();
     if (content.kind !== "mistakes") {
-        addUsedKeys(content, usedKeys);
+        addUsedKeys(content, key, usedKeys);
     }
     return { key, usedKeys, circularKeys: new Set(), content }; // the circles are known once all formulas are read
 }
@@ -119,23 +138,26 @@ function findCircle({ key: resultKey, circularKeys }: Formula, key: string): Fie
     return undefined;
 }
 
-function addUsedKeys(node: FormulaNode, usedKeys: Set<string>): void {
+function addUsedKeys(node: FormulaNode, ownKey: string, usedKeys: Set<string>): void {
     switch (node.kind) {
         case "number":
             break;
         case "field":
             usedKeys.add(node.key);
             break;
+        case "self":
+            usedKeys.add(ownKey);
+            break;
         case "negation":
-            addUsedKeys(node.part, usedKeys);
+            addUsedKeys(node.part, ownKey, usedKeys);
             break;
         case "arithmetic":
-            addUsedKeys(node.left, usedKeys);
-            addUsedKeys(node.right, usedKeys);
+            addUsedKeys(node.left, ownKey, usedKeys);
+            addUsedKeys(node.right, ownKey, usedKeys);
             break;
         case "call":
             for (const part of node.arguments) {
-                addUsedKeys(part, usedKeys);
+                addUsedKeys(part, ownKey, usedKeys);
             }
             break;
         default:

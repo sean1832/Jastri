@@ -27,7 +27,7 @@ const COLORS = HighlightStyle.define([
     { tag: tags.propertyName, color: "var(--color-code-key)" },
     { tag: tags.string, color: "var(--color-code-text)" },
     { tag: tags.number, color: "var(--color-code-number)" },
-    { tag: [tags.bool, tags.null], color: "var(--color-code-constant)" },
+    { tag: [tags.bool, tags.null, tags.self], color: "var(--color-code-constant)" },
     { tag: tags.function(tags.name), color: "var(--color-code-function)" },
     { tag: tags.comment, color: "var(--color-code-comment)" },
 ]);

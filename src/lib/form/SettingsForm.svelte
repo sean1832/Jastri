@@ -1,13 +1,15 @@
 <script lang="ts">
     import Select from "../controls/Select.svelte";
     import type { SelectItem } from "../controls/Select.svelte";
-    import { changeSettings } from "../document/edits";
+    import { changeSettings, replaceValue } from "../document/edits";
     import type { Edit } from "../document/edits";
     import type { PathStyle } from "../document/file-path-text";
     import { IDENTIFIER_FORMATS, isUuidFormat } from "../document/identifier-text";
     import type { IdentifierFormat, IdentifierStyle } from "../document/identifier-text";
     import type { FormulaDetails } from "../document/results";
     import type { Settings, Shape } from "../document/shape";
+    import type { Field, JsonValue } from "../document/value";
+    import { usesOwnField } from "../formula/tokens";
     import { getFieldTypeLook } from "./field-types";
     import type { FieldType, SettingName } from "./field-types";
     import FormulaEditor from "./FormulaEditor.svelte";
@@ -27,6 +29,8 @@
         shapes: readonly Shape[];
         /** Fields beside the value that a formula can name, and its result. Undefined when it takes no formula. */
         formulaDetails?: FormulaDetails;
+        /** Field that alone has the formula. Undefined when the formula is for several. */
+        formulaField?: Field;
         /** Edits with the same visit are one undo step. */
         onEdit: (edit: Edit, visit?: number) => void;
         /** Receives the new style of each ID. The IDs in the field change with it. */
@@ -77,10 +81,19 @@
         },
     ];
 
-    let { valueIds, type, shapes, formulaDetails, onEdit, onChangeIdentifierStyles, onChangePathStyle }: Props =
-        $props();
+    let {
+        valueIds,
+        type,
+        shapes,
+        formulaDetails,
+        formulaField,
+        onEdit,
+        onChangeIdentifierStyles,
+        onChangePathStyle,
+    }: Props = $props();
 
     let visit = 0;
+    let valueBefore: JsonValue | undefined; // of the formula field, without the results of a formula that is being typed
 
     const [firstId] = $derived(valueIds);
     const { shape, mixedNames } = $derived(findSharedSettings(shapes));
@@ -142,7 +155,30 @@
         if (isNewStep) {
             visit = buildVisit();
         }
-        change({ formula }, visit);
+        const field = formulaField;
+        const oldFormula = shape.formula;
+        if (field !== undefined && (oldFormula === undefined || usesOwnField(oldFormula, field.key))) {
+            valueBefore = field.value; // no result has replaced it, and an undo may have changed it
+        }
+        const oldValue = valueBefore;
+        const isOnce = formula !== undefined && field !== undefined && usesOwnField(formula, field.key);
+        if (!isOnce || oldValue === undefined) {
+            change({ formula }, visit);
+            return;
+        }
+        // `discount` on the way to `discount + quantity` was a formula too, and its result is in the field
+        onEdit((document) => {
+            return replaceValue(changeSettings(document, oldValue.id, { formula }), oldValue.id, oldValue);
+        }, visit);
+    }
+
+    function setOnce(field: Field, number: number): void {
+        const { id } = field.value;
+        const newValue: JsonValue = { kind: "number", id, text: String(number) };
+        visit = buildVisit();
+        onEdit((document) => {
+            return replaceValue(changeSettings(document, id, { formula: undefined }), id, newValue);
+        }, visit);
     }
 
     // each ID keeps the part of its style that the user did not change
@@ -200,7 +236,8 @@
     <div role="presentation" class="grid grid-cols-2 gap-3" onfocusin={() => (visit = buildVisit())}>
         {#each settings as name (name)}
             {#if name === "formula" && formulaDetails !== undefined}
-                <div class="col-span-2 grid gap-1">
+                {const field = $derived(formulaField)}
+                <div role="presentation" class="col-span-2 grid gap-1" onfocusin={() => (valueBefore = field?.value)}>
                     <span>{LABELS[name]}</span>
                     <FormulaEditor
                         id={`settings-${firstId}-${name}`}
@@ -208,6 +245,7 @@
                         formula={shape.formula}
                         details={formulaDetails}
                         onInput={changeFormula}
+                        onSetOnce={field === undefined ? undefined : (number) => setOnce(field, number)}
                     />
                 </div>
             {:else if name === "options"}

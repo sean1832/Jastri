@@ -17,13 +17,14 @@
     import { canStartItem, takesPastedItem } from "../document/lock";
     import { addMissingField, clearField, isRemembered } from "../document/missing-fields";
     import type { SearchQuery } from "../document/search";
-    import { findResultProblems } from "../document/results";
+    import { findFieldValue, findResultProblems } from "../document/results";
     import { dropFieldSettings } from "../document/shape";
     import type { Shape } from "../document/shape";
     import { makeMixedList } from "../document/shape-home";
     import { findItemTemplate } from "../document/template";
     import type { Template } from "../document/template";
     import type { Entry, Field, JsonValue, ListValue, ObjectValue } from "../document/value";
+    import type { FindFieldValue } from "../formula/calculation";
     import AddButton from "./AddButton.svelte";
     import { applyAddition, buildAddition, buildDuplicate, buildPasted, findStartId } from "./addition";
     import type { Addition } from "./addition";
@@ -219,6 +220,14 @@
     const resultProblems = $derived(
         container.kind === "object" ? findResultProblems(container, shape, templateObject) : undefined,
     );
+
+    const findOtherValue: FindFieldValue | undefined = $derived.by(() => {
+        if (container.kind !== "object") {
+            return undefined;
+        }
+        const object = container;
+        return (key) => findFieldValue(object, templateObject, key);
+    });
 
     const missingRows = new MissingRows();
     // a very long object shows the fields it lacks together with its last rows
@@ -964,6 +973,7 @@
                 type={findEntryType(holder, entry)}
                 shape={findBoxShape(entry)}
                 formula={isList ? undefined : resolveEntryShape(holder, entry).formula}
+                {findOtherValue}
                 resultProblem={"key" in entry ? resultProblems?.get(entry.key) : undefined}
                 repeatMessage={problemMarks.repeatMessages.get(entry.value.id)}
                 isSelected={isSelected(entry.value.id)}

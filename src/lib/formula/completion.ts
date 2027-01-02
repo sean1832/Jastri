@@ -68,15 +68,15 @@ export function findMatches<Choice extends { readonly name: string }>(
 }
 
 /**
- * Field name at the caret.
+ * Field at the caret.
  *
  * @param text - Formula as typed.
  * @param caret - Offset of the caret.
- * @returns Name with its place, quotes included. Undefined when the caret touches none.
+ * @returns Key or `self` with its place, quotes included. Undefined when the caret touches none.
  */
-export function findKeyAt(text: string, caret: number): Extract<Token, { kind: "key" }> | undefined {
+export function findFieldAt(text: string, caret: number): Extract<Token, { kind: "key" | "self" }> | undefined {
     for (const token of readTokens(text)) {
-        if (token.kind === "key" && token.start <= caret && caret <= token.end) {
+        if ((token.kind === "key" || token.kind === "self") && token.start <= caret && caret <= token.end) {
             return token;
         }
     }

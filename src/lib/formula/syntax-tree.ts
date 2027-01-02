@@ -22,6 +22,11 @@ interface FieldNode {
     readonly key: string;
 }
 
+/** The field that the formula is for. */
+interface SelfNode {
+    readonly kind: "self";
+}
+
 interface NegationNode {
     readonly kind: "negation";
     readonly part: FormulaNode;
@@ -42,7 +47,7 @@ interface CallNode {
 }
 
 /** One kind of calculation in a formula. */
-type NodeContent = NumberNode | FieldNode | NegationNode | ArithmeticNode | CallNode;
+type NodeContent = NumberNode | FieldNode | SelfNode | NegationNode | ArithmeticNode | CallNode;
 
 /** Part of a formula, with the parts that it is calculated from. */
 export type FormulaNode = NodeContent & {
@@ -150,6 +155,8 @@ class Parser {
                 return this.buildNode(start, { kind: "number", number: Number(token.text) });
             case "key":
                 return this.buildNode(start, { kind: "field", key: token.key });
+            case "self":
+                return this.buildNode(start, { kind: "self" });
             case "function":
                 return this.readCall(start, token.definition);
             case "sign": {

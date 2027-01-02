@@ -33,10 +33,15 @@ export type FormulaResult = { readonly kind: "number"; readonly number: number }
  *
  * @param node - Node of the whole formula.
  * @param findValue - Gives the fields that the formula uses.
+ * @param ownValue - Value that `self` stands for. Undefined for a field that is not there.
  * @returns Result with 15 significant digits, or every mistake that does not follow from another one.
  */
-export function calculate(node: FormulaNode, findValue: FindFieldValue): FormulaResult {
-    const calculation = new Calculation(findValue);
+export function calculate(
+    node: FormulaNode,
+    findValue: FindFieldValue,
+    ownValue: FieldValue | undefined,
+): FormulaResult {
+    const calculation = new Calculation(findValue, ownValue);
     const number = calculation.calculateNode(node);
     if (number === undefined) {
         return { kind: "mistakes", mistakes: calculation.mistakes };
@@ -51,14 +56,19 @@ export function calculate(node: FormulaNode, findValue: FindFieldValue): Formula
 class Calculation {
     readonly mistakes: FormulaMistake[] = [];
 
-    constructor(private readonly findValue: FindFieldValue) {}
+    constructor(
+        private readonly findValue: FindFieldValue,
+        private readonly ownValue: FieldValue | undefined,
+    ) {}
 
     calculateNode(node: FormulaNode): number | undefined {
         switch (node.kind) {
             case "number":
                 return node.number;
             case "field":
-                return this.readField(node);
+                return this.readValue(node.key, this.findValue(node.key), node.span);
+            case "self":
+                return this.readValue(node.source, this.ownValue, node.span);
             case "negation": {
                 const number = this.calculateNode(node.part);
                 return number === undefined ? undefined : -number;
@@ -106,23 +116,22 @@ class Calculation {
         return definition.calculate(...numbers);
     }
 
-    private readField({ key, span }: Extract<FormulaNode, { kind: "field" }>): number | undefined {
-        const value = this.findValue(key);
+    private readValue(name: string, value: FieldValue | undefined, span: TokenSpan): number | undefined {
         if (value === undefined) {
-            const definition = findFunction(key);
+            const definition = findFunction(name);
             const message =
                 definition === undefined
-                    ? `'${key}' must be a field of this object.`
-                    : `'${key}' must have parentheses, such as ${definition.example}.`;
+                    ? `'${name}' must be a field of this object.`
+                    : `'${name}' must have parentheses, such as ${definition.example}.`;
             return this.addMistake(message, span);
         }
         switch (value.kind) {
             case "number":
                 return value.number;
             case "blank":
-                return this.addMistake(`'${key}' must be filled in.`, span);
+                return this.addMistake(`'${name}' must be filled in.`, span);
             case "other":
-                return this.addMistake(`'${key}' must be a number.`, span);
+                return this.addMistake(`'${name}' must be a number.`, span);
             case "unusable":
                 return this.addMistake(value.message, span);
             default:

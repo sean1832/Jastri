@@ -1,5 +1,5 @@
 import type { Problem } from "../document/checks";
-import { findFormulaDetails, findResultProblems, findTemplateObject } from "../document/results";
+import { findFieldValue, findFormulaDetails, findResultProblems, findTemplateObject } from "../document/results";
 import type { FormulaDetails } from "../document/results";
 import { EVERY_ITEM, pickFieldSettings } from "../document/shape";
 import type { FieldSettings, Shape } from "../document/shape";
@@ -8,6 +8,7 @@ import type { Content, PlacedEntry, ShapeHome } from "../document/shape-home";
 import { findItemTemplate } from "../document/template";
 import type { Template } from "../document/template";
 import type { Field, JsonValue, ObjectValue } from "../document/value";
+import type { FindFieldValue } from "../formula/calculation";
 import { buildLabel } from "./entry-labels";
 
 /** A field with the object that holds it. */
@@ -33,6 +34,8 @@ export interface SelectedValue {
     readonly resultProblem?: Problem;
     /** Find the fields that a formula of the field can name, and its result. Undefined for an item and for the root. */
     readonly findFormulaDetails?: () => FormulaDetails;
+    /** Gives the fields beside the value, for a calculation. Undefined for an item and for the root. */
+    readonly findOtherValue?: FindFieldValue;
     /** Which values its settings apply to, such as "every Dish". Undefined for this value alone. */
     readonly reach?: string;
     /** Name of the place of its settings. Values that share their settings have the same one. */
@@ -91,6 +94,7 @@ function buildSelectedValue(
             ...selected,
             resultProblem: resultProblems?.get(entry.key),
             findFormulaDetails: () => findFormulaDetails(container, objectShape, templateObject, entry.key),
+            findOtherValue: (key) => findFieldValue(container, templateObject, key),
             name: buildLabel(entry, index),
             placedField: { field: entry, object: container },
             field: pickFieldSettings(readHomeShape(schema, home)),

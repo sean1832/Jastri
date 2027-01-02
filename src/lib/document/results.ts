@@ -1,5 +1,5 @@
 import type { FieldValue, FindFieldValue, FormulaMistakes, FormulaResult } from "../formula/calculation";
-import { calculateFormula, findDependentKeys, readFormulas } from "../formula/formulas";
+import { calculateFormula, calculateFromItself, findDependentKeys, readFormulas } from "../formula/formulas";
 import type { Formula } from "../formula/formulas";
 import { roundOff } from "../formula/rounding-error";
 import type { Problem } from "./checks";
@@ -26,10 +26,14 @@ export interface FormulaField {
 
 /** What a formula has to do with the other fields of its object. */
 export interface FormulaDetails {
+    /** Key of the field with the formula. */
+    readonly key: string;
     /** Number fields of the object, in their order. */
     readonly fields: readonly FormulaField[];
     /** What the formula gives now, also when the file holds another number. Undefined without a formula. */
     readonly result?: FormulaResult;
+    /** What a formula that uses its own field gives once, from the number in the field. Undefined for any other one. */
+    readonly resultOnce?: FormulaResult;
 }
 
 /** A value and the home of its place. */
@@ -149,7 +153,28 @@ export function findFormulaDetails(
     });
     const formula = formulas.find((one) => one.key === key);
     const findValue = buildFindValue(values, findKeys(templateObject));
-    return { fields, result: formula && calculateFormula(formula, findValue) };
+    return {
+        key,
+        fields,
+        result: formula && calculateFormula(formula, findValue),
+        resultOnce: formula && calculateFromItself(formula, findValue),
+    };
+}
+
+/**
+ * What a calculation finds in a field of an object.
+ *
+ * @param object - Object that holds the field.
+ * @param templateObject - Object of a template that stands for it. Undefined for one that follows none.
+ * @param key - Key of the field.
+ * @returns Value, undefined for a field that is not there.
+ */
+export function findFieldValue(
+    object: ObjectValue,
+    templateObject: ObjectValue | undefined,
+    key: string,
+): FieldValue | undefined {
+    return buildFindValue(findValues(object), findKeys(templateObject))(key);
 }
 
 /**

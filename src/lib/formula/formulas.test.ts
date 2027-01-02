@@ -171,6 +171,7 @@ test("finds formulas that use each other, and not the ones that use those", () =
         ["b", "a + 1"],
         ["c", "a"],
         ["d", "d"],
+        ["e", "self + a"],
     ]);
     const messages = readFormulas(texts).map((formula) => {
         const result = calculateFormula(formula, () => ({ kind: "number", number: 1 }));
@@ -181,6 +182,7 @@ test("finds formulas that use each other, and not the ones that use those", () =
         b: "'a' must not be used, as it depends on 'b'.",
         c: "",
         d: "'d' must not be used in its own formula.",
+        e: "'self' must not be used in a saved formula.",
     });
 });
 

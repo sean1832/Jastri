@@ -18,12 +18,19 @@ import { Decoration, drawSelection, EditorView, hoverTooltip, keymap, placeholde
 import type { DecorationSet, ViewUpdate } from "@codemirror/view";
 import { buildCodeEditor } from "../code-editor/code-editor";
 import type { FormulaDetails, FormulaField } from "../document/results";
-import { findCompletion, findFieldAt, findMatches, isValueMissing } from "../formula/completion";
+import {
+    findComparedKey,
+    findCompletion,
+    findFieldAt,
+    findMatches,
+    findOpenText,
+    isValueMissing,
+} from "../formula/completion";
 import type { FormulaMistake } from "../formula/formula-error";
 import { FUNCTIONS, IF_FUNCTION, writeArguments } from "../formula/functions";
 import { buildIndentation } from "../formula/layout";
 import { FORMULA_LENGTH_MAX } from "../formula/syntax-tree";
-import { findFieldKey, isOperator, readTokens, SELF_WORD, writeKey } from "../formula/tokens";
+import { findFieldKey, isOperator, readTokens, SELF_WORD, writeKey, writeText } from "../formula/tokens";
 import type { Token } from "../formula/tokens";
 import { writeFieldValue } from "./field-value-text";
 import { functionHint } from "./function-hint";
@@ -49,9 +56,10 @@ export interface FormulaEditorOptions {
 /** One line in the list of what can come next. */
 interface Choice {
     readonly name: string;
-    /** Value of a field, or the parameters of a function. */
+    /** Value of a field, or the parameters of a function. Empty for an option. */
     readonly detail: string;
-    readonly kind: "field" | "self" | "function";
+    /** An option is a text that a Choice field offers. */
+    readonly kind: "field" | "self" | "function" | "option";
     readonly icon: IconName;
 }
 
@@ -137,6 +145,7 @@ const LOOK = EditorView.theme({
     ".cm-choiceIcon": { flexShrink: "0", width: "14px", height: "14px" },
     ".cm-choiceIcon-field": { color: "var(--color-code-key)" },
     ".cm-choiceIcon-self": { color: "var(--color-code-constant)" },
+    ".cm-choiceIcon-option": { color: "var(--color-code-text)" },
     ".cm-choiceIcon-function": { color: "var(--color-code-function)" },
     ".cm-completionLabel": { overflow: "hidden", textOverflow: "ellipsis" },
     ".cm-completionMatchedText": { color: "var(--color-link)", fontWeight: "bold", textDecoration: "none" },
@@ -395,17 +404,28 @@ function offerChoices({ readDetails, canSetOnce }: FormulaEditorOptions): Extens
             const others = fieldChoices.filter(({ name }) => name !== (field && findFieldKey(field, ownKey)));
             return isWholeName ? { start: from, end: to, query: "", choices: others } : null;
         }
+        const optionsAt = (start: number): readonly Choice[] => {
+            const comparedKey = findComparedKey(text, start, ownKey);
+            const options = fields.find(({ key }) => key === comparedKey)?.options ?? [];
+            return options.map((option) => ({ name: option, detail: "", kind: "option", icon: "text" }));
+        };
+        const openText = findOpenText(text, from);
+        if (openText !== null) {
+            const options = findMatches(optionsAt(openText.start), openText.query);
+            return options.length === 0 ? null : { ...openText, choices: options };
+        }
         const choices = [...fieldChoices, ...FUNCTION_CHOICES];
         const ownField = fields.find(({ key }) => key === ownKey);
         if (ownField !== undefined && canSetOnce()) {
             choices.push({ name: SELF_WORD, detail: writeFieldValue(ownField), kind: "self", icon: ownField.kind });
         }
-        const completion = findCompletion(
-            text,
-            from,
-            choices.map(({ name }) => name),
-        );
-        return completion && { ...completion, choices: findMatches(choices, completion.query) };
+        const names = [...choices.map(({ name }) => name), ...fields.flatMap(({ options = [] }) => options)];
+        const completion = findCompletion(text, from, names);
+        if (completion === null) {
+            return null;
+        }
+        const { start, query } = completion;
+        return { ...completion, choices: findMatches([...optionsAt(start), ...choices], query) };
     }
 
     function findResult({ state }: CompletionContext): CompletionResult | null {
@@ -553,7 +573,17 @@ function buildIcon(type = ""): SVGElement {
 }
 
 function writeName({ name, kind }: Choice): string {
-    return kind === "field" ? writeKey(name) : name;
+    switch (kind) {
+        case "field":
+            return writeKey(name);
+        case "option":
+            return writeText(name);
+        case "self":
+        case "function":
+            return name;
+        default:
+            return kind satisfies never;
+    }
 }
 
 // ============ values ============

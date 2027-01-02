@@ -30,6 +30,8 @@ export interface FormulaField {
     readonly kind: "number" | "boolean" | "text" | "blank";
     /** Value as in the file, a text without quotes. Empty for a blank field. */
     readonly text: string;
+    /** Texts that a Choice field offers. Undefined for any other field, and for one without options. */
+    readonly options?: readonly string[];
     /** Whether a formula that names the field would use its own result. */
     readonly isCircular: boolean;
 }
@@ -162,7 +164,8 @@ export function findFormulaDetails(
     const dependentKeys = findDependentKeys(formulas, key);
     const fields = [...new Set([...values.keys(), ...templateValues.keys()])].flatMap((fieldKey): FormulaField[] => {
         const value = values.get(fieldKey);
-        const common = { key: fieldKey, isCircular: dependentKeys.has(fieldKey) };
+        const options = shape.fields?.get(fieldKey)?.options;
+        const common = { key: fieldKey, options, isCircular: dependentKeys.has(fieldKey) };
         switch (value?.kind) {
             case "number":
             case "text":

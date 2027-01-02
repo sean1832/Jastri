@@ -1,5 +1,13 @@
 import { expect, test } from "vitest";
-import { findCallAt, findCompletion, findFieldAt, findMatches, isValueMissing } from "./completion";
+import {
+    findCallAt,
+    findComparedKey,
+    findCompletion,
+    findFieldAt,
+    findMatches,
+    findOpenText,
+    isValueMissing,
+} from "./completion";
 
 const NAMES = ["price", "quantity", "unit-price", "shipping cost"];
 
@@ -66,6 +74,36 @@ test.each([
     ["price * 2|", false],
 ])("tells whether a value is missing in %s", (marked, isMissing) => {
     expect(isValueMissing(marked.replace("|", ""), marked.indexOf("|"))).toBe(isMissing);
+});
+
+test.each([
+    ["status == '|'", "''", ""],
+    ["status == 'pa|'", "'pa'", "pa"],
+    ["status == 'pa|id' and price", "'paid'", "pa"],
+    ["status == 'pa|", "'pa", "pa"],
+])("completes the text in %s", (marked, replaced, query) => {
+    const text = marked.replace("|", "");
+    const openText = findOpenText(text, marked.indexOf("|"));
+    expect(openText && [text.slice(openText.start, openText.end), openText.query]).toEqual([replaced, query]);
+});
+
+test.each(["status == |", "status == 'paid'|", "status == |'paid'", '"unit-|price"'])(
+    "finds no text at %s",
+    (marked) => {
+        expect(findOpenText(marked.replace("|", ""), marked.indexOf("|"))).toBeNull();
+    },
+);
+
+test.each([
+    ["status == |", "status"],
+    ["price > 2 and \"order status\" != |'paid'", "order status"],
+    ["self == |", "total"],
+    ["status < |", undefined],
+    ["'paid' == |", undefined],
+    ["status == 'paid' and |", undefined],
+    ["|", undefined],
+])("finds the field that is compared in %s", (marked, key) => {
+    expect(findComparedKey(marked.replace("|", ""), marked.indexOf("|"), "total")).toBe(key);
 });
 
 test("puts names that start with the typed text first", () => {

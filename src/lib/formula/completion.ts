@@ -1,5 +1,5 @@
 import type { FormulaFunction, IfFunction } from "./functions";
-import { isOperandEnd, isOperator, readTokens } from "./tokens";
+import { findFieldKey, isOperandEnd, isOperator, readTokens } from "./tokens";
 import type { Token } from "./tokens";
 
 const WORD_BEFORE_CARET = /[\p{L}_][\p{L}\p{N}_]*$/u;
@@ -38,10 +38,10 @@ export interface Call {
 export function findCompletion(text: string, caret: number, names: readonly string[]): Completion | null {
     const before = text.slice(0, caret);
     const after = text.slice(caret);
-    const last = readTokens(before).at(-1);
-    if (last?.kind === "unclosed" && last.text.startsWith("'")) {
-        return null; // inside a text
+    if (findOpenText(text, caret) !== null) {
+        return null;
     }
+    const last = readTokens(before).at(-1);
     const wordEnd = caret + (WORD_AFTER_CARET.exec(after)?.[0].length ?? 0);
     const start = findNameStart(before, names);
     if (start !== undefined) {
@@ -55,6 +55,38 @@ export function findCompletion(text: string, caret: number, names: readonly stri
         return null;
     }
     return word === null ? { start: caret, end: caret, query: "" } : { start: wordStart, end: wordEnd, query: word[0] };
+}
+
+/**
+ * Text in single quotes around the caret, to complete.
+ *
+ * @param text - Formula as typed.
+ * @param caret - Offset of the caret.
+ * @returns Text with its quotes. Its query is the part before the caret. Null outside a text.
+ */
+export function findOpenText(text: string, caret: number): Completion | null {
+    const last = readTokens(text.slice(0, caret)).at(-1);
+    if (last?.kind !== "unclosed" || !last.text.startsWith("'")) {
+        return null;
+    }
+    const { start } = last;
+    const whole = readTokens(text).find((token) => token.start === start);
+    const end = whole?.kind === "text" ? whole.end : caret;
+    return { start, end, query: last.text.slice(1).replaceAll("''", "'") };
+}
+
+/**
+ * Field that is compared with what comes next, as in `status == `.
+ *
+ * @param text - Formula as typed.
+ * @param start - Offset where the other side starts.
+ * @param ownKey - Key of the field with the formula.
+ * @returns Key of the field. Undefined where no `==` or `!=` after a field comes before.
+ */
+export function findComparedKey(text: string, start: number, ownKey: string): string | undefined {
+    const [field, operator] = readTokens(text.slice(0, start)).slice(-2);
+    const isCompared = operator?.text === "==" || operator?.text === "!=";
+    return isCompared ? findFieldKey(field, ownKey) : undefined;
 }
 
 /**

@@ -429,6 +429,16 @@ test("turns a boolean over once", () => {
     expect(resultOnce).toEqual({ kind: "boolean", isTrue: false });
 });
 
+test("gives the options of a field", () => {
+    const shape: Shape = { fields: new Map([["status", { textType: "choice", options: ["open", "paid"] }]]) };
+    const { root, schema } = readDocument('{ "status": "open", "isPaid": false }', shape);
+    if (root.kind !== "object") {
+        throw new Error("The root must be an object.");
+    }
+    const { fields } = findFormulaDetails(root, schema.rootShape, undefined, "isPaid");
+    expect(fields.map(({ options }) => options)).toEqual([["open", "paid"], undefined]);
+});
+
 test("offers a field that only the template has", () => {
     const { root, schema } = readDishes('{ "price": 3 }');
     const [dish] = schema.templates;

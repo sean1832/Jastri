@@ -1,10 +1,13 @@
 <script lang="ts">
     import Checkbox from "../controls/Checkbox.svelte";
+    import Input from "../controls/Input.svelte";
     import Select from "../controls/Select.svelte";
     import type { SelectItem } from "../controls/Select.svelte";
     import Slider from "../controls/Slider.svelte";
     import ValidationMessage from "../controls/ValidationMessage.svelte";
+    import type { Fix } from "../controls/ValidationMessage.svelte";
     import { checkRequired, checkValue } from "../document/checks";
+    import { buildResult } from "../document/results";
     import type { ResultProblem } from "../document/results";
     import type { Shape } from "../document/shape";
     import type { JsonValue, PrimitiveValue } from "../document/value";
@@ -39,7 +42,7 @@
         type: FieldType;
         /** Settings of the value. */
         shape: Shape;
-        /** Formula that gives the number, which is then read-only. Undefined for a value that the user fills in. */
+        /** Formula that gives the value, which is then read-only. Undefined for a value that the user fills in. */
         formula?: string;
         /** Gives the fields beside the value, for a calculation in a number box. Undefined for a value without any. */
         findOtherValue?: FindFieldValue;
@@ -112,8 +115,16 @@
         const result = resultProblem?.result;
         return result?.kind === "number" ? writeResult(result) : undefined;
     });
+    const resultFix = $derived.by((): Fix | undefined => {
+        const result = resultProblem?.result;
+        if (result === undefined) {
+            return undefined;
+        }
+        return { label: `Set to ${writeResult(result)}`, onSelect: () => onChange(buildResult(result, value.id)) };
+    });
     const hasFormulaBeside = $derived(formula !== undefined && !isRaw);
     const isShort = $derived(sliderRange !== null || hasFormulaBeside);
+    const messageClass = $derived(isShort ? "max-w-[min(20rem,50cqw)]" : undefined);
     const message = $derived(problem?.message ?? repeatMessage ?? null);
     const messageId = $derived(message === null ? undefined : `${boxId}-message`);
     const placeholder = $derived.by(() => {
@@ -154,6 +165,20 @@
     }
 </script>
 
+{#snippet formulaBeside()}
+    <button
+        type="button"
+        class="text-muted-foreground hover:text-foreground min-w-0 cursor-pointer truncate text-left font-mono disabled:cursor-default @max-[280px]:hidden"
+        tabindex="-1"
+        data-tooltip={formula}
+        aria-label={`Formula of ${label}`}
+        disabled={onOpenSettings === undefined}
+        onclick={onOpenSettings}
+    >
+        = {formula}
+    </button>
+{/snippet}
+
 <!-- the letters inside a box cannot be marked, so a found value changes the colors of its whole box -->
 <div
     class={[
@@ -171,7 +196,7 @@
             <NumberBox
                 id={boxId}
                 class={isShort ? "w-24 shrink-0 @max-[280px]:w-full @max-[280px]:shrink" : "w-full"}
-                messageClass={isShort ? "max-w-[min(20rem,50cqw)]" : undefined}
+                {messageClass}
                 {label}
                 name={subject}
                 {findOtherValue}
@@ -199,17 +224,7 @@
                 </div>
             {/if}
             {#if hasFormulaBeside}
-                <button
-                    type="button"
-                    class="text-muted-foreground hover:text-foreground min-w-0 cursor-pointer truncate text-left font-mono disabled:cursor-default @max-[280px]:hidden"
-                    tabindex="-1"
-                    data-tooltip={formula}
-                    aria-label={`Formula of ${label}`}
-                    disabled={onOpenSettings === undefined}
-                    onclick={onOpenSettings}
-                >
-                    = {formula}
-                </button>
+                {@render formulaBeside()}
             {/if}
         </div>
     {:else if value.kind === "text" && isRaw && type !== "choice"}
@@ -290,6 +305,17 @@
                 onInput={replaceText}
             />
         </ValidationMessage>
+    {:else if value.kind === "boolean" && isRaw && formula !== undefined}
+        <ValidationMessage id={`${boxId}-message`} text={message} fix={resultFix}>
+            <Input
+                id={boxId}
+                class="border-transparent bg-transparent"
+                readonly
+                value={String(value.isTrue)}
+                aria-invalid={message !== null}
+                aria-describedby={messageId}
+            />
+        </ValidationMessage>
     {:else if value.kind === "boolean" && isRaw}
         <ValidationMessage id={`${boxId}-message`} text={message}>
             <Select
@@ -306,17 +332,25 @@
             />
         </ValidationMessage>
     {:else if value.kind === "boolean"}
-        <ValidationMessage id={`${boxId}-message`} text={message}>
-            <Checkbox
-                id={boxId}
-                checked={value.isTrue}
-                indeterminate={isMissing}
-                data-tooltip={isMissing && message === null ? "Not set" : undefined}
-                aria-invalid={message !== null}
-                aria-describedby={messageId}
-                onchange={(event) => onChange({ kind: "boolean", id: value.id, isTrue: event.currentTarget.checked })}
-            />
-        </ValidationMessage>
+        <div class="flex items-center gap-3">
+            <ValidationMessage id={`${boxId}-message`} text={message} fix={resultFix} {messageClass}>
+                <Checkbox
+                    id={boxId}
+                    checked={value.isTrue}
+                    indeterminate={isMissing}
+                    isReadOnly={formula !== undefined}
+                    data-tooltip={isMissing && message === null ? "Not set" : undefined}
+                    aria-invalid={message !== null}
+                    aria-describedby={messageId}
+                    onchange={(event) => {
+                        onChange({ kind: "boolean", id: value.id, isTrue: event.currentTarget.checked });
+                    }}
+                />
+            </ValidationMessage>
+            {#if hasFormulaBeside}
+                {@render formulaBeside()}
+            {/if}
+        </div>
     {:else if value.kind === "null"}
         <!-- in line with the text inside the boxes -->
         <ValidationMessage id={`${boxId}-message`} text={message}>
